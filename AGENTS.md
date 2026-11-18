@@ -127,7 +127,8 @@ reach CI unnoticed.
 
 - `pre-commit`: serialized commit-identity check + `lint-staged --concurrent 1`.
 - `pre-push`: serialized, resource-pressure-guarded **scoped** typecheck +
-  `lint-scopes --changed` + file budget + doc metrics.
+  `lint-scopes --changed` + file budget + doc metrics + an advisory Code Health delta
+  (`docs/development/quality-toolchain.md`; never fails the push).
 
 Hooks execute installed repository-local tools directly. They never invoke `pnpm exec` or
 install dependencies implicitly. A successful explicit install records a repository-owned stamp

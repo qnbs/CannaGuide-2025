@@ -169,12 +169,12 @@ every PR.
 
 ## Pre-commit / pre-push
 
-| Hook                           | Command                                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `pre-commit`                   | commit identity + serialized `lint-staged --concurrent 1` (security + eslint + prettier)           |
-| `commit-msg`                   | commitlint conventional commits                                                                    |
-| `pre-push`                     | single-hook lock + memory/dependency preflight + scoped typecheck + changed lint + local gates     |
-| **`gate:push`** (manual, full) | `pnpm run gate:push` — identity, lint, mdc, graphify, typecheck, tests, scopes, file-budget, build |
+| Hook                           | Command                                                                                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pre-commit`                   | commit identity + serialized `lint-staged --concurrent 1` (security + eslint + prettier)                                                                        |
+| `commit-msg`                   | commitlint conventional commits                                                                                                                                 |
+| `pre-push`                     | single-hook lock + memory/dependency preflight + scoped typecheck + changed lint + local gates + advisory [Code Health delta](development/quality-toolchain.md) |
+| **`gate:push`** (manual, full) | `pnpm run gate:push` — identity, lint, mdc, graphify, typecheck, tests, scopes, file-budget, build                                                              |
 
 Hooks are mandatory for both commit and push. A failing hook must be repaired or recorded as
 a blocker; manual checks do not replace it. On the low-memory maintainer host, do not run

@@ -141,7 +141,8 @@ branch, remote or flag out literally (`git push -u origin "refs/heads/$BRANCH"` 
 
 - `pre-commit`: commit-identity check + `lint-staged` (seconds).
 - `pre-push`: scoped typecheck + `lint-scopes --changed` + file budget + `check:doc-metrics`
-  (README badges vs source).
+  (README badges vs source) + an **advisory** Code Health delta (`cs delta` on the changed
+  files; reports and exits 0, see `docs/development/quality-toolchain.md`).
 
 Both slow steps used to ignore the diff: typecheck ran a bare `turbo run` (6-9 min), and
 `lint-scopes` linted every file under the strict scopes -- **measured at 7 min 34 s for a

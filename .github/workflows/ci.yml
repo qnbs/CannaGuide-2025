@@ -313,6 +313,9 @@ jobs:
               run: node --test --test-concurrency=1 ./scripts/generate-strain-files.test.mjs ./scripts/extract-strains-to-json.test.mjs
             - name: Release tooling regression tests
               run: node --test --test-concurrency=1 ./scripts/release/*.test.mjs
+            # The tests replace the CodeScene CLI, so they need no license and no network.
+            - name: Code Health delta regression tests
+              run: node --test --test-concurrency=1 ./scripts/quality/*.test.mjs
             - name: Desktop app carries the root version
               run: node scripts/release/check-desktop-version.mjs
             - name: Install pinned uv

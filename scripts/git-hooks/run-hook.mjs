@@ -179,6 +179,14 @@ try {
             label: 'doc-metric truth',
             timeoutMs: 2 * 60_000,
         })
+        assertNotInterrupted()
+        // Advisory: reports new or worsened Code Health findings and exits 0, also when
+        // the CodeScene CLI is missing (SKIP) or fails (ERROR). See
+        // docs/development/quality-toolchain.md before promoting it to --enforce.
+        await runNodeScript('scripts/quality/code-health-delta.mjs', [], {
+            label: 'Code Health delta (advisory)',
+            timeoutMs: 5 * 60_000,
+        })
     }
 
     assertNotInterrupted()

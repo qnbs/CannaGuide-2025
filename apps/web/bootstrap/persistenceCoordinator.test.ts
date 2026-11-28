@@ -252,7 +252,9 @@ describe('stopPersistenceForOwnershipLoss (GH #669)', () => {
     })
 
     it('skips every write that has not started, for good', async () => {
+        expect(stopCoordinator.isPersistenceStopped()).toBe(false)
         await stopCoordinator.stopPersistenceForOwnershipLoss()
+        expect(stopCoordinator.isPersistenceStopped()).toBe(true)
         const skipped = vi.fn(() => Promise.resolve())
 
         await expect(stopCoordinator.schedulePersistenceWrite(skipped)).resolves.toBe(false)

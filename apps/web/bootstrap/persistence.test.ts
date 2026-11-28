@@ -24,10 +24,11 @@ import { dbService } from '@/services/dbService'
 const runtimeTabContext = globalThis as typeof globalThis & {
     __cannaguidePersistenceFailureTabId?: string
 }
-const { persistedItems, storageSetItem } = vi.hoisted(() => {
+const { persistedItems, storageSetItem, persistenceControl } = vi.hoisted(() => {
     const items = new Map<string, string>()
     return {
         persistedItems: items,
+        persistenceControl: { stopped: false },
         storageSetItem: vi.fn(async (key: string, value: string) => {
             items.set(key, value)
         }),
@@ -39,8 +40,12 @@ const CANARY = 'sk_canary_0000000000000000000000000000'
 const RECOVERY_KEYS = [REDUX_STATE_BACKUP_KEY, REDUX_STATE_QUARANTINE_KEY, REDUX_STATE_ROLLBACK_KEY]
 
 vi.mock('./persistenceCoordinator', () => ({
-    schedulePersistenceWrite: vi.fn((write: (isBlocked: () => boolean) => Promise<unknown>) =>
-        write(() => false),
+    isPersistenceStopped: () => persistenceControl.stopped,
+    schedulePersistenceWrite: vi.fn(
+        async (write: (isBlocked: () => boolean) => Promise<unknown>) => {
+            if (persistenceControl.stopped) return false
+            return (await write(() => false)) !== false
+        },
     ),
     runWithExclusiveRecoveryLock: vi.fn(async (operation: () => Promise<unknown>) => operation()),
 }))
@@ -176,6 +181,7 @@ describe('persisted settings snapshot (#654)', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         persistedItems.clear()
+        persistenceControl.stopped = false
         localStorage.clear()
         sessionStorage.clear()
         delete runtimeTabContext.__cannaguidePersistenceFailureTabId
@@ -228,6 +234,7 @@ describe('AI archive cleanup on app exit (#678)', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         persistedItems.clear()
+        persistenceControl.stopped = false
         localStorage.clear()
         sessionStorage.clear()
         setUncheckedWritePermit(() => true)
@@ -318,6 +325,25 @@ describe('AI archive cleanup on app exit (#678)', () => {
         expect(store.dispatch).not.toHaveBeenCalledWith(clearArchives())
         expect(JSON.parse(savedSnapshot()).archives.archivedMentorResponses).toHaveLength(1)
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
+    it('does not start shared AI archive cleanup after the tab loses writer ownership', async () => {
+        const replacementStore = storeWithAiArchives(false)
+        const replacementSave = setupPersistedStateSync(replacementStore)
+        await expect(replacementSave()).resolves.toBe(true)
+        const replacementSnapshot = persistedItems.get(REDUX_STATE_KEY)
+        expect(replacementSnapshot).toBeDefined()
+
+        persistenceControl.stopped = true
+        const staleStore = storeWithAiArchives()
+        setupPersistedStateSync(staleStore)
+
+        window.dispatchEvent(new Event('pagehide'))
+        await Promise.resolve()
+
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+        expect(staleStore.dispatch).not.toHaveBeenCalledWith(clearArchives())
+        expect(persistedItems.get(REDUX_STATE_KEY)).toBe(replacementSnapshot)
     })
 
     it.each([

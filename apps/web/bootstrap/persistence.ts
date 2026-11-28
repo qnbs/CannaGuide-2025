@@ -32,7 +32,11 @@ import {
     markPersistenceFailureTabClosed,
     type PendingSnapshotSaveFailureMarker,
 } from '@/services/persistenceFailureMarker'
-import { runWithExclusiveRecoveryLock, schedulePersistenceWrite } from './persistenceCoordinator'
+import {
+    isPersistenceStopped,
+    runWithExclusiveRecoveryLock,
+    schedulePersistenceWrite,
+} from './persistenceCoordinator'
 
 export type FlushPersistedState = () => Promise<boolean>
 
@@ -99,6 +103,20 @@ const finishPendingAiHistoryClearAfterSave = async (
     } catch {
         // Keep the marker so startup retries without exposing archived replies.
     }
+}
+
+const requestAiHistoryClearOnExit = (
+    hydratedStore: AppStore,
+    event: PageTransitionEvent,
+    clearOnExit: boolean | undefined,
+): void => {
+    if (event.persisted) return
+    if (isPersistenceStopped()) return
+    if (!clearOnExit) return
+
+    const pendingMarker = markAiHistoryClearPending(getRememberedSnapshotRevision())
+    if (pendingMarker === null) return
+    hydratedStore.dispatch(clearArchives())
 }
 
 /**
@@ -213,10 +231,11 @@ export const setupPersistedStateSync = (
 
     window.addEventListener('pagehide', (event: PageTransitionEvent) => {
         const { settings } = hydratedStore.getState()
-        if (!event.persisted && settings.settings.privacy?.clearAiHistoryOnExit) {
-            const pendingMarker = markAiHistoryClearPending(getRememberedSnapshotRevision())
-            if (pendingMarker !== null) hydratedStore.dispatch(clearArchives())
-        }
+        requestAiHistoryClearOnExit(
+            hydratedStore,
+            event,
+            settings.settings.privacy?.clearAiHistoryOnExit,
+        )
         clearTimeout(saveTimeout)
         void saveState()
         markPersistenceFailureTabClosed(failureMarkerTabId)

@@ -73,7 +73,7 @@ export const ALLOWED_PATTERNS = [
     /^cannaguide_coach_cooldown$/,
     // AI settings and usage counters; the audit log holds a timestamp and an endpoint,
     // never a prompt or a response, and the key metadata only its update time.
-    /^cg\.ai\.(activeProvider|auditLog|costTracker|monthlyBudget|clear-on-exit\.pending)$/,
+    /^cg\.ai\.(activeProvider|auditLog|costTracker|monthlyBudget|clear-on-exit\.(pending|optout-request))$/,
     /^cg\.ai\.consent\./,
     /^cg\.gemini\.apiKey\.meta\.v1$/,
     /^cg\.image\.ai\.consent\.v1$/,

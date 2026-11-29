@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PlantStage, type AppSettings, type Plant } from '@/types'
+import * as nativeBridgeService from '@/services/nativeBridgeService'
 
 const platform = vi.hoisted(() => ({ isTauri: false }))
 
@@ -290,6 +291,17 @@ describe('GrowReminderService', () => {
             await expect(growReminderService.requestPermission()).resolves.toBe('default')
             expect(requestPermission).toHaveBeenCalled()
         })
+
+        it('uses the platform-aware permission service for Tauri opt-in', async () => {
+            platform.isTauri = true
+            const requestPermission = vi
+                .spyOn(nativeBridgeService, 'requestNotificationPermission')
+                .mockResolvedValue(true)
+
+            await expect(growReminderService.requestPermission()).resolves.toBe('granted')
+
+            expect(requestPermission).toHaveBeenCalledOnce()
+        })
     })
 
     describe('service worker messaging', () => {
@@ -318,6 +330,29 @@ describe('GrowReminderService', () => {
                 userOptedIn: true,
             })
             expect(getRegistration).not.toHaveBeenCalled()
+            expect(ready).not.toHaveBeenCalled()
+        })
+
+        it('does not wait for worker readiness when a browser has no registration', async () => {
+            expect(allowNotificationConsent()).toBe(true)
+            const getRegistration = vi.fn().mockResolvedValue(undefined)
+            const ready = vi.fn(() => new Promise<ServiceWorkerRegistration>(() => undefined))
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: null,
+                    getRegistration,
+                    get ready() {
+                        return ready()
+                    },
+                },
+            })
+            const decisionId = beginNotificationConsentDecision()
+
+            await expect(
+                growReminderService.setReminderWorkerConsent(true, decisionId),
+            ).resolves.toBe(true)
+
+            expect(getRegistration).toHaveBeenCalledOnce()
             expect(ready).not.toHaveBeenCalled()
         })
 
@@ -433,12 +468,12 @@ describe('GrowReminderService', () => {
             })
             const postMessage = vi.fn()
             const registration = {
-                active: { postMessage },
+                active: null,
             } as unknown as ServiceWorkerRegistration
             vi.stubGlobal('navigator', {
                 serviceWorker: {
                     controller: null,
-                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                    getRegistration: vi.fn().mockResolvedValue(registration),
                     ready,
                 },
             })
@@ -458,7 +493,7 @@ describe('GrowReminderService', () => {
             const pendingUpdate = growReminderService.syncRemindersToWorker(reminders)
             await Promise.resolve()
             const pendingOptOut = growReminderService.setReminderWorkerConsent(false)
-            resolveReady(registration)
+            resolveReady({ active: { postMessage } } as unknown as ServiceWorkerRegistration)
             await Promise.all([pendingUpdate, pendingOptOut])
 
             expect(postMessage).toHaveBeenCalledTimes(2)
@@ -488,12 +523,12 @@ describe('GrowReminderService', () => {
             })
             const postMessage = vi.fn()
             const registration = {
-                active: { postMessage },
+                active: null,
             } as unknown as ServiceWorkerRegistration
             vi.stubGlobal('navigator', {
                 serviceWorker: {
                     controller: null,
-                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                    getRegistration: vi.fn().mockResolvedValue(registration),
                     ready,
                 },
             })
@@ -516,7 +551,7 @@ describe('GrowReminderService', () => {
             expect(decisionId).not.toBeNull()
             const pendingOptIn = growReminderService.setReminderWorkerConsent(true, decisionId)
             const pendingOptOut = growReminderService.setReminderWorkerConsent(false)
-            resolveReady(registration)
+            resolveReady({ active: { postMessage } } as unknown as ServiceWorkerRegistration)
             await Promise.all([pendingUpdate, pendingOptIn, pendingOptOut])
 
             expect(postMessage).toHaveBeenCalledWith(

@@ -3,6 +3,10 @@ import type { AppSettings } from '@/types'
 import { PLANT_STAGE_DETAILS } from '@/services/plantSimulationService'
 import { platform } from '@/services/platformService'
 import {
+    getNotificationPermissionState,
+    requestNotificationPermission,
+} from '@/services/nativeBridgeService'
+import {
     beginNotificationConsentDecision,
     commitNotificationConsentDecision,
     isNotificationConsentAllowed,
@@ -340,15 +344,8 @@ class GrowReminderService {
     }
 
     public async requestPermission(): Promise<NotificationPermission> {
-        if (!('Notification' in window)) {
-            return 'denied'
-        }
-
-        if (Notification.permission === 'granted') {
-            return 'granted'
-        }
-
-        return Notification.requestPermission()
+        if (await requestNotificationPermission()) return 'granted'
+        return (await getNotificationPermissionState()) === 'default' ? 'default' : 'denied'
     }
 
     /** Refresh reminder data without allowing a stale tab to alter saved consent. */
@@ -426,14 +423,10 @@ class GrowReminderService {
         const controller = navigator.serviceWorker.controller
         if (controller) return controller
 
-        const registeredWorker = await this.getCurrentRegisteredReminderWorker()
-        if (registeredWorker) return registeredWorker
-        return this.getReadyReminderWorker()
-    }
-
-    private async getCurrentRegisteredReminderWorker(): Promise<ServiceWorker | null> {
         const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
-        return registration?.active ?? null
+        if (!registration) return null
+        if (registration.active) return registration.active
+        return this.getReadyReminderWorker()
     }
 
     private async getReadyReminderWorker(): Promise<ServiceWorker | null> {

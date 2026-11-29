@@ -1,4 +1,3 @@
-import { growReminderService } from '@/services/growReminderService'
 import { platform } from '@/services/platformService'
 
 const postSkipWaiting = (worker: ServiceWorker): void => {
@@ -98,9 +97,6 @@ export const registerServiceWorker = (): void => {
             .register(swUrl.pathname, { scope: scopeUrl.pathname, updateViaCache: 'none' })
             .then((registration) => {
                 console.debug('ServiceWorker registration successful:', registration)
-                void growReminderService.registerPeriodicSync(registration).catch((error) => {
-                    console.debug('[SW] Could not register periodic reminder sync:', error)
-                })
 
                 // controllerchange means a client already posted SKIP_WAITING.
                 // A worker that is only installed does not reach this listener.

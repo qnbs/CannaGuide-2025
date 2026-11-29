@@ -3,10 +3,37 @@ import { defaultSettings } from '@/stores/slices/settingsSlice'
 
 /* eslint-disable @typescript-eslint/no-unsafe-type-assertion */
 
+const isObject = (item: unknown): item is Record<string, unknown> =>
+    !!item && typeof item === 'object' && !Array.isArray(item)
+
+const disableNotificationsWithoutOptIn = (output: Record<string, unknown>): void => {
+    const notifications = isObject(output.notifications)
+        ? output.notifications
+        : structuredClone(defaultSettings.notifications)
+    notifications.enabled = false
+    notifications.userOptedIn = false
+    output.notifications = notifications
+}
+
+const applyNotificationOptIn = (
+    persisted: Partial<AppSettings>,
+    output: Record<string, unknown>,
+): void => {
+    if (!isObject(persisted)) {
+        disableNotificationsWithoutOptIn(output)
+        return
+    }
+    const persistedNotifications = persisted.notifications
+    if (!isObject(persistedNotifications)) {
+        disableNotificationsWithoutOptIn(output)
+        return
+    }
+    if (persistedNotifications.userOptedIn === true) return
+    disableNotificationsWithoutOptIn(output)
+}
+
 export const deepMergeSettings = (persisted: Partial<AppSettings>): AppSettings => {
     const blockedMergeKeys = new Set(['__proto__', 'constructor', 'prototype'])
-    const isObject = (item: unknown): item is Record<string, unknown> =>
-        !!item && typeof item === 'object' && !Array.isArray(item)
     const isSafeMergeKey = (key: string): boolean => !blockedMergeKeys.has(key)
 
     const output = structuredClone(defaultSettings) as unknown as Record<string, unknown>
@@ -31,9 +58,10 @@ export const deepMergeSettings = (persisted: Partial<AppSettings>): AppSettings 
         merge(output, persisted)
     }
 
+    applyNotificationOptIn(persisted, output)
+
     const simulationSettings = (output as Record<string, unknown>).simulation as
-        | Record<string, unknown>
-        | undefined
+        Record<string, unknown> | undefined
     if (
         simulationSettings &&
         Object.prototype.hasOwnProperty.call(simulationSettings, 'speedMultiplier')

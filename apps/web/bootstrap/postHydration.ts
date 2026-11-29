@@ -1,4 +1,5 @@
 import type { AppStore, RootState } from '@/stores/store'
+import { selectActivePlants } from '@/stores/selectors'
 import type { Plant } from '@/types'
 import type { SupportedLocale } from '@/i18n'
 import { changeAppLanguage, isSupportedLocale } from '@/i18n'
@@ -6,6 +7,15 @@ import { getUISnapshot } from '@/stores/useUIStore'
 import { strainService } from '@/services/strainService'
 import { initializeSimulation } from '@/stores/slices/simulationSlice'
 import { ttsService } from '@/services/ttsService'
+import { growReminderService } from '@/services/growReminderService'
+import { setSetting } from '@/stores/slices/settingsSlice'
+import { platform } from '@/services/platformService'
+import { getNotificationPermissionState } from '@/services/nativeBridgeService'
+import {
+    getNotificationConsentState,
+    NOTIFICATION_CONSENT_STORAGE_KEY,
+    seedNotificationConsentState,
+} from '@/services/notificationConsentFence'
 import type { FlushPersistedState } from './persistence'
 
 /**
@@ -98,6 +108,122 @@ const setUpDesktopLifecycle = async (
 /** How long the start waits for the saved MQTT login before the IoT client goes on. */
 export const IOT_START_WAIT_MS = 5000
 
+const replayReminderConsentWhenWorkerReady = async (): Promise<boolean> => {
+    const consent = getNotificationConsentState()
+    if (!consent) return false
+    if (!consent.userOptedIn) {
+        await growReminderService.setReminderWorkerConsent(false, consent.decisionId)
+        return false
+    }
+
+    const permissionGranted = (await getNotificationPermissionState()) === 'granted'
+    const currentConsent = getNotificationConsentState()
+    if (!currentConsent) return false
+    if (!currentConsent.userOptedIn) {
+        await growReminderService.setReminderWorkerConsent(false, currentConsent.decisionId)
+        return false
+    }
+
+    if (!permissionGranted) {
+        await growReminderService.setReminderWorkerConsent(false, currentConsent.decisionId)
+        return false
+    }
+
+    return growReminderService.setReminderWorkerConsent(
+        true,
+        currentConsent.decisionId,
+    )
+}
+
+const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
+    let previousPlants: RootState['simulation']['plants']['entities'] | undefined
+    let previousNotifications: RootState['settings']['settings']['notifications'] | undefined
+    let previousPermission: boolean | undefined
+    let sharedConsentInitialized = false
+
+    const sync = (): void => {
+        const state = hydratedStore.getState() as RootState
+        const notificationPermissionGranted =
+            typeof Notification !== 'undefined' && Notification.permission === 'granted'
+        const notifications = state.settings.settings.notifications
+        const plants = state.simulation.plants.entities
+        if (!sharedConsentInitialized) {
+            seedNotificationConsentState(
+                notifications.enabled === true && notifications.userOptedIn === true,
+            )
+            sharedConsentInitialized = true
+        }
+        if (
+            plants === previousPlants &&
+            notifications === previousNotifications &&
+            notificationPermissionGranted === previousPermission
+        ) {
+            return
+        }
+        previousPlants = plants
+        previousNotifications = notifications
+        previousPermission = notificationPermissionGranted
+
+        const userOptedIn =
+            notificationPermissionGranted &&
+            notifications.enabled === true &&
+            notifications.userOptedIn === true
+        const reminders = userOptedIn
+            ? growReminderService.filterEnabledReminders(
+                  growReminderService.buildReminders(selectActivePlants(state)),
+                  state.settings.settings,
+              )
+            : []
+
+        void growReminderService
+            .syncRemindersToWorker(reminders, notifications.quietHours)
+            .catch((error: unknown) => {
+                console.debug('[SW] Could not sync reminder data:', error)
+            })
+    }
+
+    sync()
+    hydratedStore.subscribe(sync)
+
+    if (!platform.isTauri && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        void navigator.serviceWorker.ready
+            .then(async () => {
+                if (!(await replayReminderConsentWhenWorkerReady())) return
+                previousPlants = undefined
+                previousNotifications = undefined
+                previousPermission = undefined
+                sync()
+            })
+            .catch((error: unknown) => {
+                console.debug('[SW] Could not replay reminder consent:', error)
+            })
+    }
+
+    window.addEventListener('storage', (event) => {
+        if (event.key !== NOTIFICATION_CONSENT_STORAGE_KEY) return
+        const consent = getNotificationConsentState()
+        if (!consent) return
+
+        if (!consent.userOptedIn) {
+            hydratedStore.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+            hydratedStore.dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
+            return
+        }
+
+        void getNotificationPermissionState().then((permission) => {
+            if (getNotificationConsentState()?.decisionId !== consent.decisionId) return
+            const enabled = permission === 'granted'
+            if (!enabled) {
+                void growReminderService.setReminderWorkerConsent(false, consent.decisionId)
+            }
+            hydratedStore.dispatch(setSetting({ path: 'notifications.enabled', value: enabled }))
+            hydratedStore.dispatch(
+                setSetting({ path: 'notifications.userOptedIn', value: enabled }),
+            )
+        })
+    })
+}
+
 export const runPostHydrationServices = async (
     hydratedStore: AppStore,
     flushPersistedState?: FlushPersistedState,
@@ -123,6 +249,7 @@ export const runPostHydrationServices = async (
     // Before any slower startup work: every desktop quit waits for this listener's
     // confirmation, so it has to exist as soon as there is state to save.
     await setUpDesktopLifecycle(hydratedStore, flushPersistedState)
+    syncGrowReminderWorkerState(hydratedStore)
 
     await strainService.init()
     hydratedStore.dispatch(initializeSimulation())
@@ -159,13 +286,11 @@ export const runPostHydrationServices = async (
         { mqttClientService },
         { useIotStore },
         { proactiveCoachService },
-        { requestNotificationPermission },
         { localAiPreloadService, startBackgroundPrecomputation },
     ] = await Promise.all([
         import('@/services/mqttClientService'),
         import('@/stores/useIotStore'),
         import('@/services/proactiveCoachService'),
-        import('@/services/nativeBridgeService'),
         import('@/services/local-ai'),
     ])
 
@@ -193,7 +318,6 @@ export const runPostHydrationServices = async (
     await initializeWorkerInfrastructure(hydratedStore)
 
     proactiveCoachService.init(hydratedStore)
-    void requestNotificationPermission()
 
     // Opt-in only. This used to run unconditionally on every boot and fetch the
     // `standard` tier -- nine ONNX models, hundreds of MB from the HuggingFace

@@ -78,6 +78,7 @@ export const ALLOWED_PATTERNS = [
     /^cg\.gemini\.apiKey\.meta\.v1$/,
     /^cg\.image\.ai\.consent\.v1$/,
     /^cg\.reminders\.lastNotified$/,
+    /^cg\.notifications\.consent-decision$/,
     // Caches of public data: the daily strain feed and the strain-lookup session cache.
     /^cg\.daily-drop\.(feed|dismissed)$/,
     /^cg\.sl\./,

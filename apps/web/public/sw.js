@@ -152,9 +152,12 @@ function requestReplayReadiness(client, queueId) {
 // Note: This app is client-only (no backend). Background sync asks one open client to
 // replay each queued action locally and waits for persisted-state acknowledgement.
 const REMINDER_DB_NAME = 'CannaGuideReminderDB'
-const REMINDER_DB_VERSION = 1
+const REMINDER_DB_VERSION = 2
 const REMINDER_STORE = 'grow_reminders'
+const REMINDER_CONSENT_STORE = 'notification_consent'
+const REMINDER_CONSENT_ID = 'grow-reminders'
 const REMINDER_COOLDOWN_MS = 4 * 60 * 60 * 1000
+let reminderEventQueue = Promise.resolve()
 
 const offlineFallback = new Response(
     `
@@ -574,11 +577,30 @@ self.addEventListener('message', (event) => {
     }
 
     if (event.data?.type === 'UPDATE_REMINDERS' && Array.isArray(event.data.payload)) {
-        event.waitUntil(replaceReminders(event.data.payload))
+        event.waitUntil(
+            queueReminderEvent(() =>
+                syncReminderDataAndBackgroundSync(event.data.payload, event.data.quietHours),
+            ),
+        )
+    }
+
+    if (
+        event.data?.type === 'SET_REMINDER_CONSENT' &&
+        typeof event.data.userOptedIn === 'boolean' &&
+        (!event.data.userOptedIn || typeof event.data.decisionId === 'string')
+    ) {
+        event.waitUntil(
+            queueReminderEvent(() =>
+                setReminderConsentAndBackgroundSync(
+                    event.data.userOptedIn,
+                    event.data.decisionId ?? null,
+                ),
+            ),
+        )
     }
 
     if (event.data?.type === 'REQUEST_REMINDER_CHECK') {
-        event.waitUntil(notifyDueReminders())
+        event.waitUntil(queueReminderEvent(notifyDueReminders))
     }
 })
 
@@ -676,25 +698,138 @@ function openReminderDB() {
             if (!db.objectStoreNames.contains(REMINDER_STORE)) {
                 db.createObjectStore(REMINDER_STORE, { keyPath: 'id' })
             }
+            if (!db.objectStoreNames.contains(REMINDER_CONSENT_STORE)) {
+                db.createObjectStore(REMINDER_CONSENT_STORE, { keyPath: 'id' })
+            }
         }
         request.onsuccess = () => resolve(request.result)
     })
 }
 
-async function replaceReminders(reminders) {
+function normalizeReminderQuietHours(quietHours) {
+    if (
+        !quietHours ||
+        typeof quietHours.enabled !== 'boolean' ||
+        typeof quietHours.start !== 'string' ||
+        typeof quietHours.end !== 'string'
+    ) {
+        return { enabled: false, start: '22:00', end: '07:00' }
+    }
+    return { enabled: quietHours.enabled, start: quietHours.start, end: quietHours.end }
+}
+
+function isWithinReminderQuietHours(start, end, now = new Date()) {
+    const toMinutes = (value) => {
+        const [rawHours, rawMinutes] = value.split(':')
+        if (rawHours === undefined || rawMinutes === undefined) return null
+        const hours = Number(rawHours)
+        const minutes = Number(rawMinutes)
+        if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null
+        if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null
+        return hours * 60 + minutes
+    }
+
+    const startMinutes = toMinutes(start)
+    const endMinutes = toMinutes(end)
+    if (startMinutes === null || endMinutes === null) return false
+    const currentMinutes = now.getHours() * 60 + now.getMinutes()
+    if (startMinutes === endMinutes) return true
+    if (startMinutes < endMinutes) {
+        return currentMinutes >= startMinutes && currentMinutes < endMinutes
+    }
+    return currentMinutes >= startMinutes || currentMinutes < endMinutes
+}
+
+async function replaceReminders(reminders, quietHours) {
     const db = await openReminderDB()
     return new Promise((resolve, reject) => {
-        const tx = db.transaction(REMINDER_STORE, 'readwrite')
+        const tx = db.transaction([REMINDER_STORE, REMINDER_CONSENT_STORE], 'readwrite')
         const store = tx.objectStore(REMINDER_STORE)
-        const clearReq = store.clear()
+        const consentStore = tx.objectStore(REMINDER_CONSENT_STORE)
+        const existingRequest = store.getAll()
+        const consentRequest = consentStore.get(REMINDER_CONSENT_ID)
+        let existingReminders
+        let existingConsent
+        const replaceWhenReady = () => {
+            if (existingReminders === undefined || existingConsent === undefined) return
+            const userOptedIn = existingConsent?.userOptedIn === true
+            const existingById = new Map(
+                existingReminders.map((reminder) => [reminder.id, reminder]),
+            )
+            const clearRequest = store.clear()
+            clearRequest.onsuccess = () => {
+                if (userOptedIn) {
+                    reminders.forEach((reminder) => {
+                        store.put({
+                            ...reminder,
+                            lastNotifiedAt:
+                                existingById.get(reminder.id)?.lastNotifiedAt ??
+                                reminder.lastNotifiedAt ??
+                                0,
+                        })
+                    })
+                }
+                consentStore.put({
+                    ...existingConsent,
+                    id: REMINDER_CONSENT_ID,
+                    userOptedIn,
+                    quietHours: normalizeReminderQuietHours(quietHours),
+                })
+            }
+        }
 
-        clearReq.onsuccess = () => {
-            reminders.forEach((reminder) => {
-                store.put({ ...reminder, lastNotifiedAt: reminder.lastNotifiedAt || 0 })
-            })
+        existingRequest.onsuccess = () => {
+            existingReminders = existingRequest.result || []
+            replaceWhenReady()
+        }
+        consentRequest.onsuccess = () => {
+            existingConsent = consentRequest.result || {}
+            replaceWhenReady()
         }
 
         tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+    })
+}
+
+async function setStoredReminderConsent(userOptedIn, decisionId) {
+    const db = await openReminderDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction([REMINDER_STORE, REMINDER_CONSENT_STORE], 'readwrite')
+        const store = tx.objectStore(REMINDER_STORE)
+        const consentStore = tx.objectStore(REMINDER_CONSENT_STORE)
+        const consentRequest = consentStore.get(REMINDER_CONSENT_ID)
+        let applied = false
+        consentRequest.onsuccess = () => {
+            const previous = consentRequest.result || {}
+            const hasPreviousDecision =
+                typeof previous.decisionId === 'string' && previous.decisionId.length > 0
+            if (
+                userOptedIn &&
+                (!decisionId || (hasPreviousDecision && previous.decisionId !== decisionId))
+            ) {
+                return
+            }
+            const saveConsent = () =>
+                consentStore.put({
+                    ...previous,
+                    id: REMINDER_CONSENT_ID,
+                    userOptedIn,
+                    ...(decisionId ? { decisionId } : {}),
+                    quietHours: normalizeReminderQuietHours(previous.quietHours),
+                })
+            if (userOptedIn) {
+                applied = true
+                saveConsent()
+            } else {
+                const clearRequest = store.clear()
+                clearRequest.onsuccess = () => {
+                    applied = true
+                    saveConsent()
+                }
+            }
+        }
+        tx.oncomplete = () => resolve(applied)
         tx.onerror = () => reject(tx.error)
     })
 }
@@ -708,6 +843,55 @@ async function getStoredReminders() {
         req.onsuccess = () => resolve(req.result || [])
         req.onerror = () => reject(req.error)
     })
+}
+
+async function getStoredReminderConsent() {
+    const db = await openReminderDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(REMINDER_CONSENT_STORE, 'readonly')
+        const request = tx.objectStore(REMINDER_CONSENT_STORE).get(REMINDER_CONSENT_ID)
+        request.onsuccess = () => resolve(request.result || { userOptedIn: false })
+        request.onerror = () => reject(request.error)
+    })
+}
+
+async function syncReminderDataAndBackgroundSync(reminders, quietHours) {
+    await replaceReminders(reminders, quietHours)
+    const consent = await getStoredReminderConsent()
+    if (consent.userOptedIn === true && reminders.length > 0) {
+        await reconcileReminderBackgroundSync(true)
+    }
+}
+
+async function setReminderConsentAndBackgroundSync(userOptedIn, decisionId) {
+    const applied = await setStoredReminderConsent(userOptedIn, decisionId)
+    if (!applied) return false
+    const reminders = userOptedIn ? await getStoredReminders() : []
+    await reconcileReminderBackgroundSync(userOptedIn && reminders.length > 0)
+    return true
+}
+
+async function reconcileReminderBackgroundSync(shouldRegister) {
+    const registration = self.registration
+    if (!registration) return
+
+    const periodicSync = registration.periodicSync
+    const backgroundSync = registration.sync
+    if (shouldRegister) {
+        if (typeof periodicSync?.register === 'function') {
+            await periodicSync.register('grow-reminders', { minInterval: 6 * 60 * 60 * 1000 })
+            return
+        }
+        if (typeof backgroundSync?.register === 'function') {
+            await backgroundSync.register('grow-reminders-sync')
+        }
+        return
+    }
+
+    await Promise.all([
+        periodicSync?.unregister?.('grow-reminders') ?? Promise.resolve(),
+        backgroundSync?.unregister?.('grow-reminders-sync') ?? Promise.resolve(),
+    ])
 }
 
 async function updateReminderNotificationTime(id, timestamp) {
@@ -728,6 +912,14 @@ async function updateReminderNotificationTime(id, timestamp) {
 }
 
 async function notifyDueReminders() {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    const consent = await getStoredReminderConsent()
+    if (consent.userOptedIn !== true) return
+    const quietHours = normalizeReminderQuietHours(consent.quietHours)
+    if (quietHours.enabled && isWithinReminderQuietHours(quietHours.start, quietHours.end)) {
+        return
+    }
+
     const reminders = await getStoredReminders()
     if (!reminders.length) return
 
@@ -753,6 +945,14 @@ async function notifyDueReminders() {
             await updateReminderNotificationTime(reminder.id, now)
         }),
     )
+}
+
+function queueReminderEvent(operation) {
+    const pending = reminderEventQueue.then(operation, operation)
+    reminderEventQueue = pending.catch((error) => {
+        console.debug('[SW] Reminder operation failed:', error)
+    })
+    return pending
 }
 
 /**
@@ -879,14 +1079,14 @@ self.addEventListener('sync', (event) => {
 
     if (event.tag === 'grow-reminders-sync') {
         console.debug('[SW] Sync event received for "grow-reminders-sync"')
-        event.waitUntil(notifyDueReminders())
+        event.waitUntil(queueReminderEvent(notifyDueReminders))
     }
 })
 
 self.addEventListener('periodicsync', (event) => {
     if (event.tag === 'grow-reminders') {
         console.debug('[SW] Periodic sync event for grow reminders')
-        event.waitUntil(notifyDueReminders())
+        event.waitUntil(queueReminderEvent(notifyDueReminders))
     }
 })
 

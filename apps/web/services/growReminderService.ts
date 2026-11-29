@@ -1,11 +1,36 @@
 import { Plant, PlantStage } from '@/types'
 import type { AppSettings } from '@/types'
 import { PLANT_STAGE_DETAILS } from '@/services/plantSimulationService'
+import { platform } from '@/services/platformService'
+import {
+    getNotificationPermissionState,
+    requestNotificationPermission,
+    sendNotification,
+} from '@/services/nativeBridgeService'
+import {
+    beginNotificationConsentDecision,
+    commitNotificationConsentDecision,
+    isNotificationConsentAllowed,
+    isCurrentNotificationConsentDecision,
+} from '@/services/notificationConsentFence'
 
 const REMINDER_COOLDOWN_MS = 4 * 60 * 60 * 1000
 const REMINDER_SNOOZE_KEY = 'cg.reminders.lastNotified'
+let workerSyncQueue: Promise<void> = Promise.resolve()
 
 export type GrowReminderType = 'vpd' | 'watering' | 'harvest' | 'ph'
+
+type ReminderQuietHours = AppSettings['notifications']['quietHours']
+
+type ReminderWorkerMessage =
+    | { type: 'UPDATE_REMINDERS'; payload: GrowReminder[]; quietHours: ReminderQuietHours }
+    | { type: 'SET_REMINDER_CONSENT'; userOptedIn: boolean; decisionId: string | null }
+
+const DEFAULT_REMINDER_QUIET_HOURS: ReminderQuietHours = {
+    enabled: false,
+    start: '22:00',
+    end: '07:00',
+}
 
 export interface GrowReminder {
     id: string
@@ -72,8 +97,11 @@ const isWithinQuietHours = (start: string, end: string, now = new Date()): boole
     return currentMinutes >= startMinutes || currentMinutes < endMinutes
 }
 
+const hasReminderConsent = (settings?: AppSettings): settings is AppSettings =>
+    settings?.notifications.enabled === true && settings.notifications.userOptedIn === true
+
 const isReminderEnabled = (reminder: GrowReminder, settings?: AppSettings): boolean => {
-    if (!settings?.notifications.enabled) return false
+    if (!hasReminderConsent(settings)) return false
 
     switch (reminder.type) {
         case 'vpd':
@@ -150,8 +178,21 @@ const notifyReminderBatch = async (
     batch: GrowReminderBatch,
     reminders: GrowReminder[],
     message: { title: string; body: string },
-): Promise<void> => {
+    mayNotify: () => boolean,
+): Promise<boolean> => {
+    if (platform.isTauri) {
+        return sendNotification(
+            {
+                title: message.title,
+                body: message.body,
+                tag: `grow-reminder-batch-${batch.id}`,
+            },
+            mayNotify,
+        )
+    }
+
     const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
+    if (!mayNotify()) return false
     if (registration) {
         await registration.showNotification(message.title, {
             body: message.body,
@@ -160,10 +201,11 @@ const notifyReminderBatch = async (
             tag: `grow-reminder-batch-${batch.id}`,
             data: { reminderIds: reminders.map((reminder) => reminder.id), plantId: batch.plantId },
         })
-        return
+        return true
     }
 
     new Notification(message.title, { body: message.body })
+    return true
 }
 
 class GrowReminderService {
@@ -260,6 +302,13 @@ class GrowReminderService {
         return plants.flatMap((plant) => this._getPlantReminders(plant, now))
     }
 
+    public filterEnabledReminders(
+        reminders: GrowReminder[],
+        settings: AppSettings,
+    ): GrowReminder[] {
+        return reminders.filter((reminder) => isReminderEnabled(reminder, settings))
+    }
+
     public buildReminderBatches(reminders: GrowReminder[]): GrowReminderBatch[] {
         const batches = new Map<string, GrowReminder[]>()
 
@@ -307,57 +356,104 @@ class GrowReminderService {
     }
 
     public async requestPermission(): Promise<NotificationPermission> {
-        if (!('Notification' in window)) {
-            return 'denied'
-        }
-
-        if (Notification.permission === 'granted') {
-            return 'granted'
-        }
-
-        return Notification.requestPermission()
+        if (await requestNotificationPermission()) return 'granted'
+        return (await getNotificationPermissionState()) === 'default' ? 'default' : 'denied'
     }
 
-    public async registerPeriodicSync(swRegistration?: ServiceWorkerRegistration): Promise<void> {
-        const registration =
-            swRegistration ||
-            (await navigator.serviceWorker.getRegistration().catch(() => undefined))
-        if (!registration) return
+    /** Refresh reminder data without allowing a stale tab to alter saved consent. */
+    public async syncRemindersToWorker(
+        reminders: GrowReminder[],
+        quietHours: ReminderQuietHours = DEFAULT_REMINDER_QUIET_HOURS,
+    ): Promise<void> {
+        if (platform.isTauri || !('serviceWorker' in navigator)) return
+        if (!isNotificationConsentAllowed(false)) return
 
-        const periodicSync = (
-            registration as ServiceWorkerRegistration & {
-                periodicSync?: {
-                    register: (tag: string, options: { minInterval: number }) => Promise<void>
-                }
+        await this.enqueueReminderWorkerMessage({
+            type: 'UPDATE_REMINDERS',
+            payload: reminders,
+            quietHours,
+        })
+    }
+
+    /** Called at explicit user-consent boundaries; routine state syncs use syncRemindersToWorker. */
+    public async setReminderWorkerConsent(
+        userOptedIn: boolean,
+        decisionId?: string | null,
+    ): Promise<boolean> {
+        const currentDecisionId = userOptedIn
+            ? (decisionId ?? null)
+            : (decisionId ?? beginNotificationConsentDecision())
+        if (!userOptedIn) {
+            if (currentDecisionId) {
+                if (!commitNotificationConsentDecision(currentDecisionId, false)) return false
             }
-        ).periodicSync
-
-        if (periodicSync) {
-            await periodicSync.register('grow-reminders', { minInterval: 6 * 60 * 60 * 1000 })
-            return
+        } else if (!currentDecisionId) {
+            return false
         }
 
-        if ('sync' in registration) {
-            const syncReg =
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- SW Background Sync API not typed
-                registration as ServiceWorkerRegistration & {
-                    sync: { register: (tag: string) => Promise<void> }
-                }
-            await syncReg.sync.register('grow-reminders-sync')
+        const message: ReminderWorkerMessage = {
+            type: 'SET_REMINDER_CONSENT',
+            userOptedIn,
+            decisionId: currentDecisionId,
         }
+        if (platform.isTauri || !('serviceWorker' in navigator)) {
+            return userOptedIn && currentDecisionId
+                ? commitNotificationConsentDecision(currentDecisionId, true)
+                : true
+        }
+
+        if (userOptedIn) {
+            if (!currentDecisionId) return false
+            return this.enqueueReminderWorkerMessage(
+                message,
+                () =>
+                    isCurrentNotificationConsentDecision(currentDecisionId) &&
+                    commitNotificationConsentDecision(currentDecisionId, true),
+            )
+        }
+
+        return this.enqueueReminderWorkerMessage(
+            message,
+            () => !currentDecisionId || isCurrentNotificationConsentDecision(currentDecisionId),
+        )
     }
 
-    public async syncRemindersToWorker(reminders: GrowReminder[]): Promise<void> {
-        if (!('serviceWorker' in navigator)) return
+    private async enqueueReminderWorkerMessage(
+        message: ReminderWorkerMessage,
+        shouldApply: () => boolean = () => true,
+    ): Promise<boolean> {
+        const operation = () => this.applyQueuedReminderMessage(message, shouldApply)
+        const pending = workerSyncQueue.then(operation, operation)
+        workerSyncQueue = pending.then(
+            () => undefined,
+            () => undefined,
+        )
+        return pending
+    }
+
+    private async resolveActiveReminderWorker(): Promise<ServiceWorker | null> {
+        const controller = navigator.serviceWorker.controller
+        if (controller) return controller
 
         const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
-        const controller = navigator.serviceWorker.controller
+        if (!registration) return null
+        if (registration.active) return registration.active
+        return this.getReadyReminderWorker()
+    }
 
-        if (controller) {
-            controller.postMessage({ type: 'UPDATE_REMINDERS', payload: reminders })
-        } else if (registration?.active) {
-            registration.active.postMessage({ type: 'UPDATE_REMINDERS', payload: reminders })
-        }
+    private async getReadyReminderWorker(): Promise<ServiceWorker | null> {
+        const registration = await navigator.serviceWorker.ready.catch(() => undefined)
+        return registration?.active ?? null
+    }
+
+    private async applyQueuedReminderMessage(
+        message: ReminderWorkerMessage,
+        shouldApply: () => boolean,
+    ): Promise<boolean> {
+        const worker = await this.resolveActiveReminderWorker()
+        if (!shouldApply()) return false
+        worker?.postMessage(message)
+        return true
     }
 
     public async triggerWorkerReminderCheck(): Promise<void> {
@@ -383,7 +479,13 @@ class GrowReminderService {
         settings?: AppSettings,
         targetPlantId?: string,
     ): Promise<void> {
-        if (Notification.permission !== 'granted') return
+        if ((await getNotificationPermissionState()) !== 'granted') return
+        const mayNotify = () =>
+            isNotificationConsentAllowed(
+                settings?.notifications.enabled === true &&
+                    settings.notifications.userOptedIn === true,
+            )
+        if (!mayNotify()) return
         if (
             settings?.notifications.quietHours.enabled &&
             isWithinQuietHours(
@@ -413,7 +515,8 @@ class GrowReminderService {
                 continue
             }
 
-            await notifyReminderBatch(batch, batchReminders, message)
+            const notified = await notifyReminderBatch(batch, batchReminders, message, mayNotify)
+            if (!notified) continue
 
             snoozedMap[batch.id] = now
         }

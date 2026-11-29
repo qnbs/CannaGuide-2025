@@ -183,11 +183,48 @@ function detectBreaches(plant: Plant): Breach[] {
 // AI call (fire-and-forget, non-blocking)
 // ---------------------------------------------------------------------------
 
+interface AdviceRequestContext {
+    growId: string
+    growName: string
+    mayNotify: () => boolean
+}
+
+const metricNotificationLabels: Record<AlertMetric, string> = {
+    temperature: 'Temperature',
+    humidity: 'Humidity',
+    vpd: 'VPD',
+    ph: 'pH',
+    ec: 'EC',
+    co2: 'CO2',
+    moisture: 'Moisture',
+}
+
+async function dispatchProactiveNotification(
+    plant: Plant,
+    metric: AlertMetric,
+    advice: string,
+    mayNotify: () => boolean,
+): Promise<void> {
+    try {
+        if (!mayNotify()) return
+        const { sendNotification } = await import('@/services/nativeBridgeService')
+        void sendNotification(
+            {
+                title: `${plant.name}: ${metricNotificationLabels[metric]} critical`,
+                body: advice.slice(0, 200),
+                tag: `coach_${plant.id}_${metric}`,
+            },
+            mayNotify,
+        )
+    } catch {
+        // Native notification is best-effort -- never block the alert flow
+    }
+}
+
 async function requestAiAdvice(
     plant: Plant,
     breach: Breach,
-    growId: string,
-    growName: string,
+    context: AdviceRequestContext,
 ): Promise<void> {
     if (pendingCalls >= MAX_CONCURRENT_CALLS) return
 
@@ -230,31 +267,13 @@ async function requestAiAdvice(
             isDismissed: false,
             plantId: plant.id,
             plantName: plant.name,
-            growId,
-            growName,
+            growId: context.growId,
+            growName: context.growName,
         })
 
         // Push native OS notification so the user is alerted even when the
         // app is minimised or in the background.
-        try {
-            const { sendNotification } = await import('@/services/nativeBridgeService')
-            const metricLabels: Record<AlertMetric, string> = {
-                temperature: 'Temperature',
-                humidity: 'Humidity',
-                vpd: 'VPD',
-                ph: 'pH',
-                ec: 'EC',
-                co2: 'CO2',
-                moisture: 'Moisture',
-            }
-            void sendNotification({
-                title: `${plant.name}: ${metricLabels[breach.metric]} critical`,
-                body: advice.slice(0, 200),
-                tag: `coach_${plant.id}_${breach.metric}`,
-            })
-        } catch {
-            // Native notification is best-effort -- never block the alert flow
-        }
+        await dispatchProactiveNotification(plant, breach.metric, advice, context.mayNotify)
 
         setCooldown(plant.id, breach.metric)
     } catch {
@@ -269,7 +288,7 @@ async function requestAiAdvice(
 // Store subscriber
 // ---------------------------------------------------------------------------
 
-function handleStateChange(state: RootState): void {
+function handleStateChange(state: RootState, mayNotify: () => boolean): void {
     const plants = Object.values(state.simulation.plants.entities)
     const growEntities = state.grows?.grows?.entities ?? {}
 
@@ -284,7 +303,7 @@ function handleStateChange(state: RootState): void {
         for (const breach of breaches) {
             if (!isCooldownActive(plant.id, breach.metric)) {
                 // Fire-and-forget -- non-blocking
-                void requestAiAdvice(plant, breach, growId, growName)
+                void requestAiAdvice(plant, breach, { growId, growName, mayNotify })
                 // Set cooldown immediately to prevent duplicate calls before
                 // the async AI request resolves.
                 setCooldown(plant.id, breach.metric)
@@ -313,7 +332,15 @@ export const proactiveCoachService = {
         unsubscribe = store.subscribe(() => {
             clearTimeout(timer)
             timer = window.setTimeout(() => {
-                handleStateChange(store.getState() as RootState)
+                const mayNotify = () => {
+                    const notifications = store.getState().settings?.settings?.notifications
+                    return (
+                        notifications?.enabled === true &&
+                        notifications.userOptedIn === true &&
+                        notifications.problemDetected === true
+                    )
+                }
+                handleStateChange(store.getState() as RootState, mayNotify)
             }, 2000)
         })
     },

@@ -635,8 +635,12 @@ export const settingsView = {
         enableAllDesc:
             'Interrupteur principal pour les alertes du navigateur et du service worker.',
         browserBlocked:
-            'Les notifications du navigateur sont bloquees. Veuillez autoriser les notifications dans les parametres de votre navigateur pour recevoir les alertes de culture.',
+            'Les notifications du navigateur sont bloqu\u00e9es. Veuillez autoriser les notifications dans les param\u00e8tres de votre navigateur pour recevoir les alertes de culture.',
         browserUnsupported: 'Ce navigateur ne prend pas en charge les notifications push.',
+        permissionNotGranted:
+            "L'autorisation des notifications n'a pas \u00e9t\u00e9 accord\u00e9e. Elles restent d\u00e9sactiv\u00e9es.",
+        permissionRequestFailed:
+            "Impossible de demander l'autorisation des notifications. Elles restent d\u00e9sactiv\u00e9es. Vous pouvez r\u00e9essayer.",
         stageChange: "Changement d'etape",
         problemDetected: 'Probleme detecte',
         harvestReady: 'Recolte prete',

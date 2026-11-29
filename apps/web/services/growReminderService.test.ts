@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PlantStage, type AppSettings, type Plant } from '@/types'
+import * as nativeBridgeService from '@/services/nativeBridgeService'
+
+const platform = vi.hoisted(() => ({ isTauri: false }))
+
+vi.mock('@/services/platformService', () => ({ platform }))
 
 // Mock plantSimulationService before import
 vi.mock('@/services/plantSimulationService', () => ({
@@ -7,18 +12,27 @@ vi.mock('@/services/plantSimulationService', () => ({
         [PlantStage.Seed]: { duration: 3, idealVitals: { vpd: { min: 0.4, max: 0.8 } } },
         [PlantStage.Germination]: { duration: 5, idealVitals: { vpd: { min: 0.4, max: 0.8 } } },
         [PlantStage.Seedling]: { duration: 14, idealVitals: { vpd: { min: 0.4, max: 0.8 } } },
-        [PlantStage.Vegetative]: { duration: 28, idealVitals: { vpd: { min: 0.8, max: 1.2 }, ph: { min: 5.8, max: 6.5 } } },
+        [PlantStage.Vegetative]: {
+            duration: 28,
+            idealVitals: { vpd: { min: 0.8, max: 1.2 }, ph: { min: 5.8, max: 6.5 } },
+        },
         [PlantStage.Flowering]: { duration: 56, idealVitals: { vpd: { min: 1.0, max: 1.5 } } },
         [PlantStage.Harvest]: { duration: Infinity, idealVitals: { vpd: { min: 0.8, max: 1.2 } } },
     },
 }))
 
-import { growReminderService } from '@/services/growReminderService'
+import { growReminderService, type GrowReminder } from '@/services/growReminderService'
+import {
+    beginNotificationConsentDecision,
+    commitNotificationConsentDecision,
+    getNotificationConsentState,
+} from '@/services/notificationConsentFence'
 
 const makeSettings = (overrides: Partial<AppSettings['notifications']> = {}): AppSettings =>
     ({
         notifications: {
             enabled: true,
+            userOptedIn: true,
             stageChange: true,
             problemDetected: true,
             harvestReady: true,
@@ -29,6 +43,11 @@ const makeSettings = (overrides: Partial<AppSettings['notifications']> = {}): Ap
             ...overrides,
         },
     }) as AppSettings
+
+const allowNotificationConsent = (): boolean => {
+    const decisionId = beginNotificationConsentDecision()
+    return commitNotificationConsentDecision(decisionId, true)
+}
 
 const makePlant = (overrides: Record<string, unknown> = {}): Plant =>
     ({
@@ -55,10 +74,41 @@ describe('GrowReminderService', () => {
     beforeEach(() => {
         localStorage.clear()
         vi.restoreAllMocks()
+        platform.isTauri = false
     })
 
     afterEach(() => {
         vi.unstubAllGlobals()
+    })
+
+    it('filters worker reminders by each opted-in event preference', () => {
+        const reminders = [
+            { id: 'vpd', type: 'vpd' },
+            { id: 'watering', type: 'watering' },
+            { id: 'harvest', type: 'harvest' },
+            { id: 'ph', type: 'ph' },
+        ].map((reminder) => ({
+            ...reminder,
+            plantId: 'plant-1',
+            plantName: 'Plant One',
+            title: reminder.id,
+            body: reminder.id,
+            severity: 'info' as const,
+            dueAt: 1,
+        })) as GrowReminder[]
+
+        const filtered = growReminderService.filterEnabledReminders(
+            reminders,
+            makeSettings({
+                problemDetected: false,
+                lowWaterWarning: false,
+                newTask: false,
+                harvestReady: true,
+                phDriftWarning: false,
+            }),
+        )
+
+        expect(filtered.map(({ id }) => id)).toEqual(['harvest'])
     })
 
     describe('buildReminders', () => {
@@ -241,43 +291,73 @@ describe('GrowReminderService', () => {
             await expect(growReminderService.requestPermission()).resolves.toBe('default')
             expect(requestPermission).toHaveBeenCalled()
         })
-    })
 
-    describe('registerPeriodicSync', () => {
-        it('registers periodic sync when supported', async () => {
-            const register = vi.fn().mockResolvedValue(undefined)
-            const registration = { periodicSync: { register } }
-            await growReminderService.registerPeriodicSync(
-                registration as unknown as ServiceWorkerRegistration,
-            )
-            expect(register).toHaveBeenCalledWith('grow-reminders', {
-                minInterval: 6 * 60 * 60 * 1000,
-            })
-        })
+        it('uses the platform-aware permission service for Tauri opt-in', async () => {
+            platform.isTauri = true
+            const requestPermission = vi
+                .spyOn(nativeBridgeService, 'requestNotificationPermission')
+                .mockResolvedValue(true)
 
-        it('falls back to background sync when periodic sync is unavailable', async () => {
-            const register = vi.fn().mockResolvedValue(undefined)
-            const registration = {
-                sync: { register },
-            }
-            await growReminderService.registerPeriodicSync(
-                registration as unknown as ServiceWorkerRegistration,
-            )
-            expect(register).toHaveBeenCalledWith('grow-reminders-sync')
-        })
+            await expect(growReminderService.requestPermission()).resolves.toBe('granted')
 
-        it('no-ops when no service worker registration exists', async () => {
-            vi.stubGlobal('navigator', {
-                serviceWorker: {
-                    getRegistration: vi.fn().mockResolvedValue(undefined),
-                },
-            })
-            await expect(growReminderService.registerPeriodicSync()).resolves.toBeUndefined()
+            expect(requestPermission).toHaveBeenCalledOnce()
         })
     })
 
     describe('service worker messaging', () => {
+        it('does not wait for an intentionally absent service worker in Tauri', async () => {
+            platform.isTauri = true
+            const getRegistration = vi.fn().mockResolvedValue(undefined)
+            const ready = vi.fn(() => new Promise<ServiceWorkerRegistration>(() => undefined))
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: null,
+                    getRegistration,
+                    get ready() {
+                        return ready()
+                    },
+                },
+            })
+            const decisionId = beginNotificationConsentDecision()
+
+            await expect(
+                growReminderService.setReminderWorkerConsent(true, decisionId),
+            ).resolves.toBe(true)
+            await growReminderService.syncRemindersToWorker([])
+
+            expect(getNotificationConsentState()).toEqual({
+                decisionId,
+                userOptedIn: true,
+            })
+            expect(getRegistration).not.toHaveBeenCalled()
+            expect(ready).not.toHaveBeenCalled()
+        })
+
+        it('does not wait for worker readiness when a browser has no registration', async () => {
+            expect(allowNotificationConsent()).toBe(true)
+            const getRegistration = vi.fn().mockResolvedValue(undefined)
+            const ready = vi.fn(() => new Promise<ServiceWorkerRegistration>(() => undefined))
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: null,
+                    getRegistration,
+                    get ready() {
+                        return ready()
+                    },
+                },
+            })
+            const decisionId = beginNotificationConsentDecision()
+
+            await expect(
+                growReminderService.setReminderWorkerConsent(true, decisionId),
+            ).resolves.toBe(true)
+
+            expect(getRegistration).toHaveBeenCalledOnce()
+            expect(ready).not.toHaveBeenCalled()
+        })
+
         it('syncRemindersToWorker posts to the active controller', async () => {
+            expect(allowNotificationConsent()).toBe(true)
             const postMessage = vi.fn()
             vi.stubGlobal('navigator', {
                 serviceWorker: {
@@ -299,14 +379,17 @@ describe('GrowReminderService', () => {
                 },
             ]
 
-            await growReminderService.syncRemindersToWorker(reminders)
+            const quietHours = { enabled: true, start: '22:00', end: '07:00' }
+            await growReminderService.syncRemindersToWorker(reminders, quietHours)
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'UPDATE_REMINDERS',
                 payload: reminders,
+                quietHours,
             })
         })
 
         it('syncRemindersToWorker posts to registration.active when controller is missing', async () => {
+            expect(allowNotificationConsent()).toBe(true)
             const postMessage = vi.fn()
             vi.stubGlobal('navigator', {
                 serviceWorker: {
@@ -321,7 +404,226 @@ describe('GrowReminderService', () => {
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'UPDATE_REMINDERS',
                 payload: [],
+                quietHours: { enabled: false, start: '22:00', end: '07:00' },
             })
+        })
+
+        it('does not re-arm background sync from a reminder-data refresh', async () => {
+            expect(allowNotificationConsent()).toBe(true)
+            const getRegistration = vi.fn().mockResolvedValue(undefined)
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: { postMessage: vi.fn() },
+                    getRegistration,
+                },
+            })
+            const reminder: GrowReminder = {
+                id: 'p1-watering',
+                plantId: 'p1',
+                plantName: 'Plant One',
+                type: 'watering',
+                title: 'Water',
+                body: 'Low moisture',
+                severity: 'warning',
+                dueAt: 1,
+            }
+
+            await growReminderService.syncRemindersToWorker([reminder])
+
+            expect(getRegistration).not.toHaveBeenCalled()
+        })
+
+        it('does not post a stale reminder snapshot after another tab withdraws consent', async () => {
+            const decisionId = beginNotificationConsentDecision()
+            expect(commitNotificationConsentDecision(decisionId, false)).toBe(true)
+            const postMessage = vi.fn()
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: { postMessage },
+                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                },
+            })
+
+            await growReminderService.syncRemindersToWorker([
+                {
+                    id: 'p1-watering',
+                    plantId: 'p1',
+                    plantName: 'Plant One',
+                    type: 'watering',
+                    title: 'Water',
+                    body: 'Low moisture',
+                    severity: 'warning',
+                    dueAt: 1,
+                },
+            ])
+
+            expect(postMessage).not.toHaveBeenCalled()
+        })
+
+        it('keeps worker consent separate from reminder data refreshes', async () => {
+            expect(allowNotificationConsent()).toBe(true)
+            let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
+            const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
+                resolveReady = resolve
+            })
+            const postMessage = vi.fn()
+            const registration = {
+                active: null,
+            } as unknown as ServiceWorkerRegistration
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: null,
+                    getRegistration: vi.fn().mockResolvedValue(registration),
+                    ready,
+                },
+            })
+
+            const reminders = [
+                {
+                    id: 'p1-watering',
+                    plantId: 'p1',
+                    plantName: 'Plant One',
+                    type: 'watering' as const,
+                    title: 'Water',
+                    body: 'Low moisture',
+                    severity: 'warning' as const,
+                    dueAt: 1,
+                },
+            ]
+            const pendingUpdate = growReminderService.syncRemindersToWorker(reminders)
+            await Promise.resolve()
+            const pendingOptOut = growReminderService.setReminderWorkerConsent(false)
+            resolveReady({ active: { postMessage } } as unknown as ServiceWorkerRegistration)
+            await Promise.all([pendingUpdate, pendingOptOut])
+
+            expect(postMessage).toHaveBeenCalledTimes(2)
+            expect(postMessage).toHaveBeenCalledWith({
+                type: 'UPDATE_REMINDERS',
+                payload: reminders,
+                quietHours: { enabled: false, start: '22:00', end: '07:00' },
+            })
+            expect(postMessage).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: 'SET_REMINDER_CONSENT',
+                    userOptedIn: false,
+                    decisionId: expect.any(String),
+                }),
+            )
+            expect(postMessage.mock.calls.map(([message]) => message.type)).toEqual([
+                'UPDATE_REMINDERS',
+                'SET_REMINDER_CONSENT',
+            ])
+        })
+
+        it('does not apply a queued opt-in after a newer opt-out', async () => {
+            expect(allowNotificationConsent()).toBe(true)
+            let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
+            const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
+                resolveReady = resolve
+            })
+            const postMessage = vi.fn()
+            const registration = {
+                active: null,
+            } as unknown as ServiceWorkerRegistration
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: null,
+                    getRegistration: vi.fn().mockResolvedValue(registration),
+                    ready,
+                },
+            })
+
+            const reminders = [
+                {
+                    id: 'p1-watering',
+                    plantId: 'p1',
+                    plantName: 'Plant One',
+                    type: 'watering' as const,
+                    title: 'Water',
+                    body: 'Low moisture',
+                    severity: 'warning' as const,
+                    dueAt: 1,
+                },
+            ]
+            const pendingUpdate = growReminderService.syncRemindersToWorker(reminders)
+            await Promise.resolve()
+            const decisionId = beginNotificationConsentDecision()
+            expect(decisionId).not.toBeNull()
+            const pendingOptIn = growReminderService.setReminderWorkerConsent(true, decisionId)
+            const pendingOptOut = growReminderService.setReminderWorkerConsent(false)
+            resolveReady({ active: { postMessage } } as unknown as ServiceWorkerRegistration)
+            await Promise.all([pendingUpdate, pendingOptIn, pendingOptOut])
+
+            expect(postMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ type: 'UPDATE_REMINDERS', payload: reminders }),
+            )
+            expect(postMessage).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: 'SET_REMINDER_CONSENT',
+                    userOptedIn: false,
+                    decisionId: expect.any(String),
+                }),
+            )
+            expect(postMessage).not.toHaveBeenCalledWith({
+                type: 'SET_REMINDER_CONSENT',
+                userOptedIn: true,
+                decisionId: expect.any(String),
+            })
+            expect(postMessage.mock.calls.map(([message]) => message)).toEqual([
+                expect.objectContaining({ type: 'UPDATE_REMINDERS', payload: reminders }),
+                expect.objectContaining({ type: 'SET_REMINDER_CONSENT', userOptedIn: false }),
+            ])
+        })
+
+        it('persists a current decision before asking the worker to enable consent', async () => {
+            const postMessage = vi.fn()
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: { postMessage },
+                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                },
+            })
+
+            const decisionId = beginNotificationConsentDecision()
+            await growReminderService.setReminderWorkerConsent(false, decisionId)
+            await growReminderService.setReminderWorkerConsent(true, decisionId)
+
+            expect(postMessage).toHaveBeenCalledTimes(2)
+            expect(postMessage).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: 'SET_REMINDER_CONSENT',
+                    userOptedIn: false,
+                    decisionId: expect.any(String),
+                }),
+            )
+            expect(postMessage).toHaveBeenLastCalledWith({
+                type: 'SET_REMINDER_CONSENT',
+                userOptedIn: true,
+                decisionId,
+            })
+        })
+
+        it('does not post an opt-in after a newer tab decision revoked it', async () => {
+            const postMessage = vi.fn()
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: { postMessage },
+                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                },
+            })
+            const staleEnable = beginNotificationConsentDecision()
+            const currentDisable = beginNotificationConsentDecision()
+
+            expect(commitNotificationConsentDecision(currentDisable, false)).toBe(true)
+            await expect(
+                growReminderService.setReminderWorkerConsent(true, staleEnable),
+            ).resolves.toBe(false)
+            expect(postMessage).not.toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: 'SET_REMINDER_CONSENT',
+                    userOptedIn: true,
+                }),
+            )
         })
 
         it('triggerWorkerReminderCheck posts a reminder-check request', async () => {
@@ -362,6 +664,65 @@ describe('GrowReminderService', () => {
             })
 
             await growReminderService.notifyDueReminders(reminders, makeSettings())
+            expect(showNotification).not.toHaveBeenCalled()
+        })
+
+        it('routes Tauri reminders through the native notification bridge', async () => {
+            allowNotificationConsent()
+            platform.isTauri = true
+            const notification = vi.fn()
+            Object.defineProperty(notification, 'permission', { value: 'denied' })
+            vi.stubGlobal('Notification', notification)
+            const getPermission = vi
+                .spyOn(nativeBridgeService, 'getNotificationPermissionState')
+                .mockResolvedValue('granted')
+            const sendNative = vi
+                .spyOn(nativeBridgeService, 'sendNotification')
+                .mockResolvedValue(true)
+
+            await growReminderService.notifyDueReminders(reminders, makeSettings())
+
+            expect(getPermission).toHaveBeenCalledOnce()
+            expect(sendNative).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: reminders[0]?.title,
+                    body: reminders[0]?.body,
+                }),
+                expect.any(Function),
+            )
+            expect(notification).not.toHaveBeenCalled()
+        })
+
+        it('requires explicit app opt-in even when browser permission is granted', async () => {
+            const showNotification = vi.fn()
+            vi.stubGlobal('Notification', { permission: 'granted' })
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    getRegistration: vi.fn().mockResolvedValue({ showNotification }),
+                },
+            })
+
+            await growReminderService.notifyDueReminders(
+                reminders,
+                makeSettings({ userOptedIn: false }),
+            )
+
+            expect(showNotification).not.toHaveBeenCalled()
+        })
+
+        it('blocks a stale tab snapshot after shared consent is revoked', async () => {
+            const showNotification = vi.fn()
+            vi.stubGlobal('Notification', { permission: 'granted' })
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    getRegistration: vi.fn().mockResolvedValue({ showNotification }),
+                },
+            })
+            const decisionId = beginNotificationConsentDecision()
+            expect(commitNotificationConsentDecision(decisionId, false)).toBe(true)
+
+            await growReminderService.notifyDueReminders(reminders, makeSettings())
+
             expect(showNotification).not.toHaveBeenCalled()
         })
 
@@ -558,7 +919,10 @@ describe('GrowReminderService', () => {
                 },
             })
 
-            await growReminderService.notifyDueReminders(reminders, makeSettings({ enabled: false }))
+            await growReminderService.notifyDueReminders(
+                reminders,
+                makeSettings({ enabled: false }),
+            )
             expect(showNotification).not.toHaveBeenCalled()
         })
 

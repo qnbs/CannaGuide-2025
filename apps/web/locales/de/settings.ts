@@ -623,6 +623,10 @@ export const settingsView = {
         browserBlocked:
             'Browser-Benachrichtigungen sind blockiert. Bitte erlaube Benachrichtigungen in deinen Browser-Einstellungen, um Grow-Warnungen zu erhalten.',
         browserUnsupported: 'Dieser Browser unterstuetzt keine Push-Benachrichtigungen.',
+        permissionNotGranted:
+            'Die Berechtigung fuer Benachrichtigungen wurde nicht erteilt. Benachrichtigungen bleiben ausgeschaltet.',
+        permissionRequestFailed:
+            'Die Berechtigung fuer Benachrichtigungen konnte nicht angefragt werden. Benachrichtigungen bleiben ausgeschaltet. Du kannst es erneut versuchen.',
         stageChange: 'Phasenwechsel',
         problemDetected: 'Problem erkannt',
         harvestReady: 'Ernte bereit',

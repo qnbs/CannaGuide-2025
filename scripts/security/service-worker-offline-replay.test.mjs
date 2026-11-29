@@ -125,7 +125,7 @@ function createSyncHarness({ records, clients }) {
         const DB_VERSION = 4
         const OFFLINE_ACTIONS_STORE = 'offline_actions'
         const REMINDER_DB_NAME = 'CannaGuideReminderDB'
-        const REMINDER_DB_VERSION = 1
+        const REMINDER_DB_VERSION = 2
         const REMINDER_STORE = 'grow_reminders'
         const REMINDER_COOLDOWN_MS = 14400000
         ${replayConstants[0]}
@@ -141,6 +141,289 @@ function createSyncHarness({ records, clients }) {
         syncData: context.syncData,
     }
 }
+
+const reminderHelpersStart = serviceWorkerSource.indexOf('function openReminderDB()')
+const reminderHelpersEnd = serviceWorkerSource.indexOf(
+    '/**\n * The core sync logic.',
+    reminderHelpersStart,
+)
+assert.ok(reminderHelpersStart >= 0 && reminderHelpersEnd > reminderHelpersStart)
+const reminderHelpersSource = serviceWorkerSource.slice(reminderHelpersStart, reminderHelpersEnd)
+
+function createReminderHarness(initialReminders = []) {
+    const reminders = new Map(initialReminders.map((reminder) => [reminder.id, { ...reminder }]))
+    const consent = new Map()
+    const notifications = []
+    const syncEvents = []
+    const stores = new Set(['grow_reminders', 'notification_consent'])
+    const database = {
+        objectStoreNames: { contains: (name) => stores.has(name) },
+        transaction: (_storeNames, _mode) => {
+            const transaction = {}
+            let pendingReads = 0
+            let hasWrite = false
+            const finishReadOnlyTransaction = () => {
+                if (!hasWrite && pendingReads === 0) {
+                    setImmediate(() => transaction.oncomplete?.())
+                }
+            }
+            transaction.objectStore = (name) => {
+                const records = name === 'notification_consent' ? consent : reminders
+                return {
+                    clear: () => {
+                        hasWrite = true
+                        const request = {}
+                        setImmediate(() => {
+                            records.clear()
+                            request.onsuccess?.()
+                        })
+                        return request
+                    },
+                    get: (id) => {
+                        pendingReads += 1
+                        const request = {}
+                        setImmediate(() => {
+                            request.result = records.get(id)
+                            request.onsuccess?.()
+                            pendingReads -= 1
+                            finishReadOnlyTransaction()
+                        })
+                        return request
+                    },
+                    getAll: () => {
+                        pendingReads += 1
+                        const request = {}
+                        setImmediate(() => {
+                            request.result = [...records.values()].map((value) => ({ ...value }))
+                            request.onsuccess?.()
+                            pendingReads -= 1
+                            finishReadOnlyTransaction()
+                        })
+                        return request
+                    },
+                    put: (value) => {
+                        hasWrite = true
+                        records.set(value.id, { ...value })
+                        setImmediate(() => transaction.oncomplete?.())
+                    },
+                }
+            }
+            return transaction
+        },
+    }
+    const fixedNow = Date.UTC(2026, 10, 29, 12, 0, 0)
+    const FixedDate = class extends Date {
+        constructor(...args) {
+            super(...(args.length ? args : [fixedNow]))
+        }
+
+        static now() {
+            return fixedNow
+        }
+    }
+    const context = {
+        indexedDB: {
+            open: () => {
+                const request = {}
+                setImmediate(() => {
+                    request.result = database
+                    request.onupgradeneeded?.()
+                    request.onsuccess?.()
+                })
+                return request
+            },
+        },
+        self: {
+            registration: {
+                showNotification: async (...args) => notifications.push(args),
+                periodicSync: {
+                    register: async (tag, options) => syncEvents.push(['register', tag, options]),
+                    unregister: async (tag) => syncEvents.push(['unregister', tag]),
+                },
+                sync: {
+                    register: async (tag) => syncEvents.push(['register-background', tag]),
+                    unregister: async (tag) => syncEvents.push(['unregister-background', tag]),
+                },
+            },
+        },
+        Notification: { permission: 'granted' },
+        Date: FixedDate,
+        Promise,
+        console: { debug: () => undefined },
+    }
+    const executable = `
+        const REMINDER_DB_NAME = 'CannaGuideReminderDB'
+        const REMINDER_DB_VERSION = 2
+        const REMINDER_STORE = 'grow_reminders'
+        const REMINDER_CONSENT_STORE = 'notification_consent'
+        const REMINDER_CONSENT_ID = 'grow-reminders'
+        const REMINDER_COOLDOWN_MS = 14400000
+        ${reminderHelpersSource}
+        globalThis.replaceReminders = replaceReminders
+        globalThis.setStoredReminderConsent = setStoredReminderConsent
+        globalThis.syncReminderDataAndBackgroundSync = syncReminderDataAndBackgroundSync
+        globalThis.setReminderConsentAndBackgroundSync = setReminderConsentAndBackgroundSync
+        globalThis.notifyDueReminders = notifyDueReminders
+    `
+    runInNewContext(executable, context)
+    return { consent, context, notifications, reminders, syncEvents }
+}
+
+const dueReminder = {
+    id: 'plant-1-watering',
+    plantId: 'plant-1',
+    title: 'Watering reminder',
+    body: 'Moisture is low.',
+    dueAt: 0,
+    lastNotifiedAt: 0,
+}
+
+const grantReminderConsent = async (harness, decisionId) => {
+    await harness.context.setStoredReminderConsent(false, decisionId)
+    return harness.context.setStoredReminderConsent(true, decisionId)
+}
+
+test('service worker does not show legacy reminders before app consent is recorded', async () => {
+    const harness = createReminderHarness([dueReminder])
+
+    await harness.context.notifyDueReminders()
+
+    assert.equal(harness.notifications.length, 0)
+})
+
+test('service worker clears reminders and suppresses triggers after opt-out', async () => {
+    const harness = createReminderHarness([dueReminder])
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.setStoredReminderConsent(false, 'disable-2')
+    await harness.context.replaceReminders([])
+
+    await harness.context.notifyDueReminders()
+
+    assert.equal(harness.reminders.size, 0)
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, false)
+    assert.equal(harness.notifications.length, 0)
+})
+
+test('stale reminder data cannot restore worker consent after an opt-out', async () => {
+    const harness = createReminderHarness()
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.setStoredReminderConsent(false, 'disable-2')
+
+    // A stale open tab can still send its old reminder snapshot after opt-out.
+    await harness.context.replaceReminders([dueReminder])
+
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, false)
+    assert.equal(harness.reminders.size, 0)
+})
+
+test('a stale or unversioned tab cannot re-enable worker consent', async () => {
+    const harness = createReminderHarness([dueReminder])
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.setReminderConsentAndBackgroundSync(false, 'disable-2')
+
+    const applied = await harness.context.setReminderConsentAndBackgroundSync(true, 'enable-1')
+
+    assert.equal(applied, false)
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, false)
+    assert.equal(harness.consent.get('grow-reminders')?.decisionId, 'disable-2')
+    assert.equal(await harness.context.setReminderConsentAndBackgroundSync(true, null), false)
+})
+
+test('accepts the first versioned opt-in when the worker has no stored consent decision', async () => {
+    const harness = createReminderHarness()
+
+    assert.equal(await harness.context.setReminderConsentAndBackgroundSync(true, null), false)
+    assert.equal(
+        await harness.context.setReminderConsentAndBackgroundSync(true, 'first-opt-in'),
+        true,
+    )
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, true)
+    assert.equal(harness.consent.get('grow-reminders')?.decisionId, 'first-opt-in')
+})
+
+test('stale reminder refresh cannot re-arm background sync after consent withdrawal', async () => {
+    const harness = createReminderHarness()
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.syncReminderDataAndBackgroundSync([dueReminder])
+    await harness.context.setReminderConsentAndBackgroundSync(false)
+    await harness.context.syncReminderDataAndBackgroundSync([dueReminder])
+
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, false)
+    assert.equal(harness.reminders.size, 0)
+    assert.deepEqual(
+        harness.syncEvents.map(([action, tag]) => [action, tag]),
+        [
+            ['register', 'grow-reminders'],
+            ['unregister', 'grow-reminders'],
+            ['unregister-background', 'grow-reminders-sync'],
+        ],
+    )
+})
+
+test('uses background sync when periodic sync is unavailable', async () => {
+    const harness = createReminderHarness([dueReminder])
+    harness.context.self.registration.periodicSync = undefined
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.replaceReminders([dueReminder])
+
+    await harness.context.setReminderConsentAndBackgroundSync(true, 'enable-1')
+
+    assert.deepEqual(harness.syncEvents, [['register-background', 'grow-reminders-sync']])
+})
+
+test('replacing reminder data preserves its worker-side cooldown', async () => {
+    const harness = createReminderHarness()
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.notifyDueReminders()
+    await harness.context.replaceReminders([{ ...dueReminder, lastNotifiedAt: 0 }])
+    await harness.context.notifyDueReminders()
+
+    assert.equal(harness.notifications.length, 1)
+})
+
+test('service worker enforces quiet hours on every background delivery', async () => {
+    const harness = createReminderHarness()
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.replaceReminders([dueReminder], {
+        enabled: true,
+        start: '00:00',
+        end: '23:59',
+    })
+
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 0)
+
+    await harness.context.replaceReminders([dueReminder], {
+        enabled: false,
+        start: '00:00',
+        end: '23:59',
+    })
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 1)
+})
+
+test('service worker only shows due reminders with explicit consent and browser permission', async () => {
+    const harness = createReminderHarness()
+    await grantReminderConsent(harness, 'enable-1')
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 1)
+
+    harness.context.Notification.permission = 'denied'
+    harness.reminders.set(dueReminder.id, {
+        ...dueReminder,
+        lastNotifiedAt: harness.context.Date.now() - 4 * 60 * 60 * 1000 - 1,
+    })
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 1)
+
+    harness.context.Notification.permission = 'granted'
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 2)
+})
 
 const queuedAction = {
     key: 27,

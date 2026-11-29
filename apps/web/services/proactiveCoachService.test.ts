@@ -20,6 +20,7 @@ vi.mock('@/utils/random', () => ({
 
 describe('proactiveCoachService', () => {
     beforeEach(() => {
+        sessionStorage.removeItem('cannaguide_coach_cooldown')
         useAlertsStore.getState().clearAlerts()
         vi.useFakeTimers()
     })
@@ -113,6 +114,56 @@ describe('proactiveCoachService', () => {
         await vi.advanceTimersByTimeAsync(2500)
 
         expect(useAlertsStore.getState().alerts).toHaveLength(0)
+        proactiveCoachService.dispose()
+    })
+
+    it('does not dispatch a proactive OS notification when the app master switch is off', async () => {
+        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+        const { sendNotification } = await import('@/services/nativeBridgeService')
+        vi.mocked(sendNotification).mockClear()
+
+        const mockStore = {
+            getState: () => ({
+                simulation: {
+                    plants: {
+                        entities: {
+                            p1: {
+                                id: 'p1',
+                                name: 'Hot Plant',
+                                environment: {
+                                    internalTemperature: 35,
+                                    internalHumidity: 55,
+                                    vpd: 1,
+                                },
+                                medium: { ph: 6.2, ec: 1.5 },
+                            },
+                        },
+                        ids: ['p1'],
+                    },
+                },
+                grows: { grows: { entities: {} } },
+                settings: {
+                    settings: {
+                        notifications: {
+                            enabled: false,
+                            userOptedIn: true,
+                            problemDetected: true,
+                        },
+                    },
+                },
+            }),
+            subscribe: vi.fn((cb: () => void) => {
+                cb()
+                return () => undefined
+            }),
+        }
+
+        proactiveCoachService.init(mockStore as never)
+        await vi.advanceTimersByTimeAsync(2500)
+
+        expect(freshAlertsStore.getState().alerts).toHaveLength(1)
+        expect(sendNotification).not.toHaveBeenCalled()
         proactiveCoachService.dispose()
     })
 

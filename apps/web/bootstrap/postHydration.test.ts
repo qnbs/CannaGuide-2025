@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { configureStore, combineReducers } from '@reduxjs/toolkit'
 import { runPostHydrationServices } from './postHydration'
 import { createAppStoreSync } from '@/stores/store'
+import { growReminderService } from '@/services/growReminderService'
 import { releaseWriteHold } from '@/services/desktopLifecycleService'
+import {
+    beginNotificationConsentDecision,
+    commitNotificationConsentDecision,
+    NOTIFICATION_CONSENT_STORAGE_KEY,
+} from '@/services/notificationConsentFence'
 import type { AppStore } from '@/stores/store'
 import settingsReducer, { setSetting } from '@/stores/slices/settingsSlice'
 import simulationReducer from '@/stores/slices/simulationSlice'
@@ -15,6 +21,7 @@ const mockLoadPersistedPassword = vi.fn().mockResolvedValue(undefined)
 const mockInitWorkers = vi.fn().mockResolvedValue(undefined)
 const mockProactiveInit = vi.fn()
 const mockRequestNotification = vi.fn()
+const mockGetNotificationPermissionState = vi.fn().mockResolvedValue('granted')
 const mockScheduleIdlePreload = vi.fn()
 const mockStartBackgroundPrecomputation = vi.fn()
 const mockSetAppReady = vi.fn()
@@ -61,6 +68,7 @@ vi.mock('@/services/proactiveCoachService', () => ({
 
 vi.mock('@/services/nativeBridgeService', () => ({
     requestNotificationPermission: () => mockRequestNotification(),
+    getNotificationPermissionState: () => mockGetNotificationPermissionState(),
 }))
 
 vi.mock('@/services/local-ai', () => ({
@@ -107,7 +115,12 @@ const createTestStore = (): AppStore =>
     }) as unknown as AppStore
 
 // A quit's write hold must not leak into the next test's quit or final save.
-afterEach(() => releaseWriteHold())
+afterEach(() => {
+    releaseWriteHold()
+    localStorage.removeItem(NOTIFICATION_CONSENT_STORAGE_KEY)
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+})
 
 describe('runPostHydrationServices', () => {
     beforeEach(() => {
@@ -119,6 +132,154 @@ describe('runPostHydrationServices', () => {
         platformMocks.invoke.mockReset()
         platformMocks.order.length = 0
         document.body.removeAttribute('data-app-ready')
+    })
+
+    it('syncs reminder data without mutating background worker consent', async () => {
+        const syncWorker = vi
+            .spyOn(growReminderService, 'syncRemindersToWorker')
+            .mockResolvedValue(undefined)
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(false)
+        vi.stubGlobal('Notification', { permission: 'granted' })
+        const store = createTestStore()
+        const quietHours = store.getState().settings.settings.notifications.quietHours
+
+        await runPostHydrationServices(store)
+        expect(syncWorker).toHaveBeenCalledWith([], quietHours)
+        expect(setWorkerConsent).not.toHaveBeenCalled()
+
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        expect(syncWorker).toHaveBeenLastCalledWith([], quietHours)
+
+        store.dispatch(setSetting({ path: 'notifications.quietHours.start', value: '23:00' }))
+        expect(syncWorker).toHaveBeenLastCalledWith([], expect.objectContaining({ start: '23:00' }))
+        const beforePreferenceChange = syncWorker.mock.calls.length
+        store.dispatch(setSetting({ path: 'notifications.problemDetected', value: false }))
+        expect(syncWorker).toHaveBeenCalledTimes(beforePreferenceChange + 1)
+
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+        expect(syncWorker).toHaveBeenLastCalledWith(
+            [],
+            store.getState().settings.settings.notifications.quietHours,
+        )
+        expect(setWorkerConsent).not.toHaveBeenCalled()
+
+        syncWorker.mockRestore()
+    })
+
+    it('replays current reminder consent when the service worker becomes ready later', async () => {
+        let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
+        const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
+            resolveReady = resolve
+        })
+        vi.stubGlobal('navigator', { serviceWorker: { ready } })
+        vi.stubGlobal('Notification', { permission: 'granted' })
+
+        const decisionId = beginNotificationConsentDecision()
+        expect(decisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(decisionId, true)).toBe(true)
+        const store = createTestStore()
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        const syncWorker = vi
+            .spyOn(growReminderService, 'syncRemindersToWorker')
+            .mockResolvedValue(undefined)
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(true)
+
+        await runPostHydrationServices(store)
+        expect(setWorkerConsent).not.toHaveBeenCalled()
+        const initialSyncCount = syncWorker.mock.calls.length
+
+        resolveReady({ active: {} } as ServiceWorkerRegistration)
+        await vi.waitFor(() => expect(setWorkerConsent).toHaveBeenCalledWith(true, decisionId))
+        await vi.waitFor(() => expect(syncWorker).toHaveBeenCalledTimes(initialSyncCount + 1))
+
+        expect(setWorkerConsent.mock.invocationCallOrder[0]).toBeLessThan(
+            syncWorker.mock.invocationCallOrder.at(-1) ?? Number.POSITIVE_INFINITY,
+        )
+    })
+
+    it('replays a withdrawn consent decision when the service worker becomes ready later', async () => {
+        let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
+        const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
+            resolveReady = resolve
+        })
+        vi.stubGlobal('navigator', { serviceWorker: { ready } })
+        vi.stubGlobal('Notification', { permission: 'granted' })
+
+        const initialDecisionId = beginNotificationConsentDecision()
+        expect(initialDecisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(initialDecisionId, true)).toBe(true)
+        const store = createTestStore()
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        vi.spyOn(growReminderService, 'syncRemindersToWorker').mockResolvedValue(undefined)
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(true)
+
+        await runPostHydrationServices(store)
+        expect(setWorkerConsent).not.toHaveBeenCalled()
+
+        const revokeDecisionId = beginNotificationConsentDecision()
+        expect(revokeDecisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(revokeDecisionId, false)).toBe(true)
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
+
+        resolveReady({ active: {} } as ServiceWorkerRegistration)
+        await vi.waitFor(() =>
+            expect(setWorkerConsent).toHaveBeenCalledWith(false, revokeDecisionId),
+        )
+        expect(setWorkerConsent).not.toHaveBeenCalledWith(true, initialDecisionId)
+        expect(mockGetNotificationPermissionState).not.toHaveBeenCalled()
+    })
+
+    it('does not replay an opt-in withdrawn while permission synchronization is pending', async () => {
+        let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
+        const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
+            resolveReady = resolve
+        })
+        let resolvePermission: (permission: NotificationPermission) => void = () => undefined
+        mockGetNotificationPermissionState.mockImplementationOnce(
+            () => new Promise<NotificationPermission>((resolve) => (resolvePermission = resolve)),
+        )
+        vi.stubGlobal('navigator', { serviceWorker: { ready } })
+        vi.stubGlobal('Notification', { permission: 'granted' })
+
+        const decisionId = beginNotificationConsentDecision()
+        expect(decisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(decisionId, true)).toBe(true)
+        const store = createTestStore()
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        const syncWorker = vi
+            .spyOn(growReminderService, 'syncRemindersToWorker')
+            .mockResolvedValue(undefined)
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(true)
+
+        await runPostHydrationServices(store)
+        resolveReady({ active: {} } as ServiceWorkerRegistration)
+        await vi.waitFor(() => expect(mockGetNotificationPermissionState).toHaveBeenCalledOnce())
+
+        const revokeDecisionId = beginNotificationConsentDecision()
+        expect(revokeDecisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(revokeDecisionId, false)).toBe(true)
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
+        const syncCountAfterRevocation = syncWorker.mock.calls.length
+
+        resolvePermission('granted')
+        await new Promise((resolve) => setTimeout(resolve, 0))
+
+        expect(setWorkerConsent).not.toHaveBeenCalledWith(true, decisionId)
+        expect(syncWorker).toHaveBeenCalledTimes(syncCountAfterRevocation)
     })
 
     it('initializes blocking services before parallel imports', async () => {
@@ -144,6 +305,7 @@ describe('runPostHydrationServices', () => {
         expect(mockSetAiMode).toHaveBeenCalled()
         expect(mockMqttInit).toHaveBeenCalledWith(store)
         expect(mockProactiveInit).toHaveBeenCalledWith(store)
+        expect(mockRequestNotification).not.toHaveBeenCalled()
         // The offline-model preload is opt-in (localAi.autoPreloadOnStartup,
         // default false), so boot must NOT start a multi-hundred-megabyte
         // download. See the dedicated cases below for both directions.

@@ -4,6 +4,38 @@ import { deepMergeSettings } from '@/services/migration/settingsMerge'
 import { defaultSettings } from '@/stores/slices/settingsSlice'
 
 describe('deepMergeSettings', () => {
+    it('does not inherit legacy default-on notifications without explicit opt-in', () => {
+        const merged = deepMergeSettings({
+            notifications: { enabled: true },
+        } as Partial<AppSettings>)
+
+        expect(merged.notifications.enabled).toBe(false)
+        expect((merged.notifications as unknown as { userOptedIn: boolean }).userOptedIn).toBe(
+            false,
+        )
+    })
+
+    it('uses the safe notification default for malformed persisted settings', () => {
+        const merged = deepMergeSettings(null as unknown as Partial<AppSettings>)
+
+        expect(merged.notifications.enabled).toBe(false)
+        expect((merged.notifications as unknown as { userOptedIn: boolean }).userOptedIn).toBe(
+            false,
+        )
+    })
+
+    it('recovers safely when persisted notifications are null', () => {
+        const merged = deepMergeSettings({
+            notifications: null,
+        } as unknown as Partial<AppSettings>)
+
+        expect(merged.notifications).toEqual({
+            ...defaultSettings.notifications,
+            enabled: false,
+            userOptedIn: false,
+        })
+    })
+
     it('merges nested general.language from persisted partial settings', () => {
         const merged = deepMergeSettings({
             general: { language: 'de' },
@@ -25,8 +57,8 @@ describe('deepMergeSettings', () => {
             simulation: { speedMultiplier: 99 },
         } as unknown as Partial<AppSettings>)
         expect(merged.simulation).toBeDefined()
-        expect(
-            Object.prototype.hasOwnProperty.call(merged.simulation, 'speedMultiplier'),
-        ).toBe(false)
+        expect(Object.prototype.hasOwnProperty.call(merged.simulation, 'speedMultiplier')).toBe(
+            false,
+        )
     })
 })

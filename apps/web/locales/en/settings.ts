@@ -605,6 +605,9 @@ export const settingsView = {
         browserBlocked:
             'Browser notifications are blocked. Please allow notifications in your browser settings to receive grow alerts.',
         browserUnsupported: 'This browser does not support push notifications.',
+        permissionNotGranted: 'Notification permission was not granted. Notifications remain off.',
+        permissionRequestFailed:
+            'Could not request notification permission. Notifications remain off. You can try again.',
         stageChange: 'Stage Change',
         problemDetected: 'Problem Detected',
         harvestReady: 'Harvest Ready',

@@ -375,6 +375,8 @@ export interface AppSettings {
     }
     notifications: {
         enabled: boolean
+        /** Set only after the user explicitly enables notifications in Settings. */
+        userOptedIn: boolean
         stageChange: boolean
         problemDetected: boolean
         harvestReady: boolean

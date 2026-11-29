@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     runExclusive: vi.fn(),
     commitRecoveryEpoch: vi.fn(),
     clearFailureMarkers: vi.fn(),
+    lockDepth: 0,
+    removalsOutsideExclusiveLock: [] as string[],
 }))
 
 vi.mock('@/bootstrap/persistenceCoordinator', () => ({
@@ -49,7 +51,12 @@ vi.mock('@/services/migration/persistedSnapshot', () => ({
 vi.mock('@/services/persistenceFailureMarker', () => ({
     clearAllSnapshotSaveFailures: mocks.clearFailureMarkers,
 }))
-vi.mock('@/constants', () => ({ REDUX_STATE_KEY: 'primary' }))
+vi.mock('@/constants', () => ({
+    REDUX_STATE_KEY: 'primary',
+    REDUX_STATE_BACKUP_KEY: 'backup',
+    REDUX_STATE_QUARANTINE_KEY: 'quarantine',
+    REDUX_STATE_ROLLBACK_KEY: 'rollback',
+}))
 
 describe('persistedStateService', () => {
     beforeEach(() => {
@@ -60,10 +67,20 @@ describe('persistedStateService', () => {
         })
         mocks.resumePersistence.mockReset()
         mocks.suspendPersistence.mockResolvedValue(mocks.resumePersistence)
-        mocks.runExclusive.mockImplementation(async (operation: () => Promise<unknown>) =>
-            operation(),
-        )
+        mocks.runExclusive.mockImplementation(async (operation: () => Promise<unknown>) => {
+            mocks.lockDepth += 1
+            try {
+                return await operation()
+            } finally {
+                mocks.lockDepth -= 1
+            }
+        })
         mocks.commitRecoveryEpoch.mockReturnValue(true)
+        mocks.lockDepth = 0
+        mocks.removalsOutsideExclusiveLock = []
+        mocks.removeItem.mockImplementation(async (key) => {
+            if (mocks.lockDepth === 0) mocks.removalsOutsideExclusiveLock.push(String(key))
+        })
     })
 
     it('validates and coordinates primary replacement', async () => {
@@ -245,6 +262,42 @@ describe('persistedStateService', () => {
 
         await expect(removePrimaryPersistedSnapshot()).resolves.toBe(true)
         expect(mocks.removeItem).toHaveBeenCalledWith('primary')
+    })
+
+    it('fences writers and removes every persisted snapshot under the recovery lock', async () => {
+        const { resetPersistedStateSafely } = await import('./persistedStateService')
+        mocks.commitRecoveryEpoch.mockImplementationOnce(() => {
+            expect(mocks.lockDepth).toBe(1)
+            return true
+        })
+
+        await expect(resetPersistedStateSafely()).resolves.toEqual({
+            success: true,
+            reloadRequired: true,
+        })
+
+        expect(mocks.removeItem.mock.calls.map(([key]) => key)).toEqual([
+            'primary',
+            'backup',
+            'quarantine',
+            'rollback',
+        ])
+        expect(mocks.removalsOutsideExclusiveLock).toEqual([])
+        expect(mocks.commitRecoveryEpoch).toHaveBeenCalledOnce()
+        expect(mocks.resumePersistence).not.toHaveBeenCalled()
+    })
+
+    it('preserves persisted copies when the exclusive recovery lock is unavailable', async () => {
+        const { resetPersistedStateSafely } = await import('./persistedStateService')
+        mocks.runExclusive.mockResolvedValueOnce(null)
+
+        await expect(resetPersistedStateSafely()).resolves.toEqual({
+            success: false,
+            reloadRequired: false,
+        })
+
+        expect(mocks.removeItem).not.toHaveBeenCalled()
+        expect(mocks.resumePersistence).toHaveBeenCalledOnce()
     })
 
     it('holds one coordinator operation across read-modify-write', async () => {

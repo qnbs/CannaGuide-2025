@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
     AI_HISTORY_CLEAR_PENDING_KEY,
     clearArchivedAiResponsesFromSnapshot,
+    clearAiHistoryClearForReset,
     clearPendingAiHistoryClear,
+    commitAiHistoryClearOptOutAfterSnapshot,
     getAiHistoryClearMarker,
     getAiHistoryClearPhase,
     getAiHistoryClearRequestRevision,
@@ -54,11 +56,13 @@ describe('AI history cleanup retry phases', () => {
         expect(getAiHistoryClearRequestRevision()).toBe('revision-before-exit')
     })
 
-    it('associates a later opt-out only with the request active when the user changes it', () => {
+    it('persists an opt-out association only after its request snapshot commits', () => {
         const firstRequest = markAiHistoryClearPending('revision-before-exit')
         if (firstRequest === null) throw new Error('Expected an active clear marker')
 
         expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+        expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(false)
+        expect(commitAiHistoryClearOptOutAfterSnapshot()).toBe(true)
         expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(true)
 
         const nextRequest = markAiHistoryClearPending('revision-before-next-exit')
@@ -71,8 +75,20 @@ describe('AI history cleanup retry phases', () => {
         const marker = markAiHistoryClearPending()
         if (marker === null) throw new Error('Expected an active clear marker')
         expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+        expect(commitAiHistoryClearOptOutAfterSnapshot()).toBe(true)
 
         expect(clearPendingAiHistoryClear(marker)).toBe(true)
+        expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(false)
+    })
+
+    it('clears retry metadata when the user resets all persisted data', () => {
+        markAiHistoryClearPending()
+        expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+        expect(commitAiHistoryClearOptOutAfterSnapshot()).toBe(true)
+
+        clearAiHistoryClearForReset()
+
+        expect(getAiHistoryClearMarker()).toBeNull()
         expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(false)
     })
 

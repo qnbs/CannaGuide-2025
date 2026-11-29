@@ -16,6 +16,7 @@ import {
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { clearArchives } from '@/stores/slices/archivesSlice'
 import {
+    commitAiHistoryClearOptOutAfterSnapshot,
     clearArchivedAiResponsesFromSnapshot,
     clearPendingAiHistoryClear,
     getAiHistoryClearMarker,
@@ -33,7 +34,7 @@ import {
     type PendingSnapshotSaveFailureMarker,
 } from '@/services/persistenceFailureMarker'
 import {
-    isPersistenceStopped,
+    isPersistenceUnavailable,
     runWithExclusiveRecoveryLock,
     schedulePersistenceWrite,
 } from './persistenceCoordinator'
@@ -105,13 +106,19 @@ const finishPendingAiHistoryClearAfterSave = async (
     }
 }
 
+const commitAiHistoryClearOptOutForSavedState = (state: RootState): void => {
+    if (state.settings.settings.privacy?.clearAiHistoryOnExit === false) {
+        commitAiHistoryClearOptOutAfterSnapshot()
+    }
+}
+
 const requestAiHistoryClearOnExit = (
     hydratedStore: AppStore,
     event: PageTransitionEvent,
     clearOnExit: boolean | undefined,
 ): void => {
     if (event.persisted) return
-    if (isPersistenceStopped()) return
+    if (isPersistenceUnavailable()) return
     if (!clearOnExit) return
 
     const pendingMarker = markAiHistoryClearPending(getRememberedSnapshotRevision())
@@ -176,6 +183,7 @@ export const setupPersistedStateSync = (
                     // have passed its last-write deadline, and then nothing may be committed.
                     if (isBlocked()) return false
                     await writeSnapshot(serializedState)
+                    commitAiHistoryClearOptOutForSavedState(state)
                     wroteArchiveFreeSnapshot = hasNoArchivedAiResponses(stateToSave.archives)
                     // Do this while still inside the scheduled write slot. A later
                     // save in another tab must not clear this tab's failed lineage.

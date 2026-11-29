@@ -7,6 +7,7 @@ export type AiHistoryClearPhase = 'active' | 'recovery' | null
 export type AiHistoryClearMarker = string
 
 let markerFallbackSequence = 0
+let pendingOptOutRequestId: string | null = null
 
 const createMarkerId = (): string => {
     try {
@@ -43,11 +44,14 @@ const parseMarker = (marker: string | null): ParsedMarker | null => {
     }
 }
 
-const serializeMarker = (
-    phase: '1' | '2',
-    requestId: string,
-    startingRevision: string | null,
-): string => `${phase}:${requestId}${startingRevision ? `:${startingRevision}` : ''}`
+type SerializedMarkerInput = {
+    phase: '1' | '2'
+    requestId: string
+    startingRevision: string | null
+}
+
+const serializeMarker = ({ phase, requestId, startingRevision }: SerializedMarkerInput): string =>
+    `${phase}:${requestId}${startingRevision ? `:${startingRevision}` : ''}`
 
 const ensureMarkerRequestId = (
     marker: string | null,
@@ -55,7 +59,11 @@ const ensureMarkerRequestId = (
 ): { requestId: string; marker: string } | null => {
     const requestId = parsed.requestId ?? createMarkerId()
     const markerPhase = parsed.phase === 'active' ? '1' : '2'
-    const requestMarker = serializeMarker(markerPhase, requestId, parsed.startingRevision)
+    const requestMarker = serializeMarker({
+        phase: markerPhase,
+        requestId,
+        startingRevision: parsed.startingRevision,
+    })
     if (marker === requestMarker) return { requestId, marker: requestMarker }
 
     localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, requestMarker)
@@ -105,11 +113,44 @@ export const markAiHistoryClearOptOutAfterRequest = (): boolean => {
         if (parsed === null) return false
         const request = ensureMarkerRequestId(marker, parsed)
         if (request === null) return false
-        localStorage.setItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY, request.requestId)
+        pendingOptOutRequestId = request.requestId
         return (
             localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === request.marker &&
-            localStorage.getItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY) === request.requestId
+            pendingOptOutRequestId === request.requestId
         )
+    } catch {
+        return false
+    }
+}
+
+const readMarkerForPendingOptOut = (): string | null => {
+    const requestId = pendingOptOutRequestId
+    if (requestId === null) return null
+    const marker = localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)
+    return parseMarker(marker)?.requestId === requestId ? marker : null
+}
+
+const persistPendingOptOut = (): boolean => {
+    const requestId = pendingOptOutRequestId
+    if (requestId === null) return false
+    const marker = readMarkerForPendingOptOut()
+    if (marker === null) {
+        pendingOptOutRequestId = null
+        return false
+    }
+    localStorage.setItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY, requestId)
+    const committed =
+        localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker &&
+        localStorage.getItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY) === requestId
+    if (committed) pendingOptOutRequestId = null
+    return committed
+}
+
+/** Persist an explicit opt-out only after the setting snapshot has committed. */
+export const commitAiHistoryClearOptOutAfterSnapshot = (): boolean => {
+    try {
+        if (typeof localStorage === 'undefined') return false
+        return persistPendingOptOut()
     } catch {
         return false
     }
@@ -138,7 +179,12 @@ export const markAiHistoryClearPending = (
 ): AiHistoryClearMarker | null => {
     try {
         if (typeof localStorage === 'undefined') return null
-        const marker = serializeMarker('1', createMarkerId(), startingRevision ?? null)
+        pendingOptOutRequestId = null
+        const marker = serializeMarker({
+            phase: '1',
+            requestId: createMarkerId(),
+            startingRevision: startingRevision ?? null,
+        })
         localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
         return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker ? marker : null
     } catch {
@@ -156,7 +202,11 @@ export const markAiHistoryRecoveryPending = (
         const parsed = parseMarker(expectedMarker)
         if (parsed?.phase !== 'active') return null
         const requestId = parsed.requestId ?? createMarkerId()
-        const recoveryMarker = serializeMarker('2', requestId, parsed.startingRevision)
+        const recoveryMarker = serializeMarker({
+            phase: '2',
+            requestId,
+            startingRevision: parsed.startingRevision,
+        })
         localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, recoveryMarker)
         return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === recoveryMarker
             ? recoveryMarker
@@ -178,9 +228,22 @@ export const clearPendingAiHistoryClear = (expectedMarker: AiHistoryClearMarker)
         localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
         if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) !== null) return false
         clearOptOutForRequest(parsed?.requestId ?? null)
+        if (pendingOptOutRequestId === parsed?.requestId) pendingOptOutRequestId = null
         return true
     } catch {
         return false
+    }
+}
+
+/** Remove this feature's local retry metadata during an explicit full-data reset. */
+export const clearAiHistoryClearForReset = (): void => {
+    pendingOptOutRequestId = null
+    try {
+        if (typeof localStorage === 'undefined') return
+        localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
+        localStorage.removeItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY)
+    } catch {
+        // A stale marker can only request cleanup; it cannot restore persisted data.
     }
 }
 

@@ -8,7 +8,13 @@ import {
 } from '@/constants'
 import { clearArchives, type ArchivesState } from '@/stores/slices/archivesSlice'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
-import { AI_HISTORY_CLEAR_PENDING_KEY, getAiHistoryClearPhase } from '@/services/aiHistoryRetention'
+import {
+    AI_HISTORY_CLEAR_PENDING_KEY,
+    getAiHistoryClearPhase,
+    isAiHistoryClearOptOutForCurrentRequest,
+    markAiHistoryClearOptOutAfterRequest,
+    markAiHistoryClearPending,
+} from '@/services/aiHistoryRetention'
 import { PlantStage } from '@/types'
 import { pendingLegacySecretPaths } from '@/services/settingsSecretStores'
 import {
@@ -28,7 +34,7 @@ const { persistedItems, storageSetItem, persistenceControl } = vi.hoisted(() => 
     const items = new Map<string, string>()
     return {
         persistedItems: items,
-        persistenceControl: { stopped: false },
+        persistenceControl: { stopped: false, suspended: false },
         storageSetItem: vi.fn(async (key: string, value: string) => {
             items.set(key, value)
         }),
@@ -40,10 +46,11 @@ const CANARY = 'sk_canary_0000000000000000000000000000'
 const RECOVERY_KEYS = [REDUX_STATE_BACKUP_KEY, REDUX_STATE_QUARANTINE_KEY, REDUX_STATE_ROLLBACK_KEY]
 
 vi.mock('./persistenceCoordinator', () => ({
-    isPersistenceStopped: () => persistenceControl.stopped,
+    isPersistenceUnavailable: () =>
+        persistenceControl.stopped || persistenceControl.suspended,
     schedulePersistenceWrite: vi.fn(
         async (write: (isBlocked: () => boolean) => Promise<unknown>) => {
-            if (persistenceControl.stopped) return false
+            if (persistenceControl.stopped || persistenceControl.suspended) return false
             return (await write(() => false)) !== false
         },
     ),
@@ -182,6 +189,7 @@ describe('persisted settings snapshot (#654)', () => {
         vi.clearAllMocks()
         persistedItems.clear()
         persistenceControl.stopped = false
+        persistenceControl.suspended = false
         localStorage.clear()
         sessionStorage.clear()
         delete runtimeTabContext.__cannaguidePersistenceFailureTabId
@@ -235,6 +243,7 @@ describe('AI archive cleanup on app exit (#678)', () => {
         vi.clearAllMocks()
         persistedItems.clear()
         persistenceControl.stopped = false
+        persistenceControl.suspended = false
         localStorage.clear()
         sessionStorage.clear()
         setUncheckedWritePermit(() => true)
@@ -293,6 +302,21 @@ describe('AI archive cleanup on app exit (#678)', () => {
         expect(persistedItems.get(REDUX_STATE_QUARANTINE_KEY)).toBe('{unrecognized recovery bytes')
     })
 
+    it('does not authorize an opt-out until its disabled-setting snapshot commits', async () => {
+        const marker = markAiHistoryClearPending('revision-before-opt-out')
+        if (marker === null) throw new Error('Expected an active clear marker')
+        expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+
+        vi.mocked(indexedDBStorage.setItem).mockRejectedValueOnce(new Error('storage unavailable'))
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const flush = setupPersistedStateSync(storeWithAiArchives(false))
+
+        await expect(flush()).resolves.toBe(false)
+
+        expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(false)
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
+    })
+
     it('does not clear active archives when the durable retry marker cannot be written', async () => {
         const store = storeWithAiArchives()
         const savedSetItem = Storage.prototype.setItem
@@ -344,6 +368,19 @@ describe('AI archive cleanup on app exit (#678)', () => {
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
         expect(staleStore.dispatch).not.toHaveBeenCalledWith(clearArchives())
         expect(persistedItems.get(REDUX_STATE_KEY)).toBe(replacementSnapshot)
+    })
+
+    it('does not request archive cleanup while a full reset suspends persistence', async () => {
+        persistenceControl.suspended = true
+        const store = storeWithAiArchives()
+        setupPersistedStateSync(store)
+
+        window.dispatchEvent(new Event('pagehide'))
+        await Promise.resolve()
+
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+        expect(store.dispatch).not.toHaveBeenCalledWith(clearArchives())
+        expect(indexedDBStorage.setItem).not.toHaveBeenCalled()
     })
 
     it.each([

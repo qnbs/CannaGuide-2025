@@ -9,11 +9,23 @@ import {
     getAiHistoryClearPhase,
     getAiHistoryClearRequestRevision,
     getAiHistoryClearWriterId,
+    hasNoArchivedAiResponses,
     isAiHistoryClearOptOutForCurrentRequest,
     markAiHistoryClearPending,
     markAiHistoryClearOptOutAfterRequest,
     markAiHistoryRecoveryPending,
 } from './aiHistoryRetention'
+
+describe('archive presence checks', () => {
+    it('treats empty per-plant Advisor lists as archive-free', () => {
+        expect(
+            hasNoArchivedAiResponses({
+                archivedMentorResponses: [],
+                archivedAdvisorResponses: { 'plant-1': [] },
+            }),
+        ).toBe(true)
+    })
+})
 
 describe('AI history cleanup retry phases', () => {
     beforeEach(() => localStorage.clear())

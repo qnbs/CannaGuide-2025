@@ -271,7 +271,9 @@ export const clearAiHistoryClearForReset = (): void => {
 export const hasNoArchivedAiResponses = (archives: RootState['archives'] | undefined): boolean =>
     archives === undefined ||
     (archives.archivedMentorResponses.length === 0 &&
-        Object.keys(archives.archivedAdvisorResponses).length === 0)
+        Object.values(archives.archivedAdvisorResponses).every(
+            (responses) => responses.length === 0,
+        ))
 
 type SanitizedSnapshot =
     { status: 'unrecognized' } | { status: 'clean' | 'sanitized'; serialized: string }

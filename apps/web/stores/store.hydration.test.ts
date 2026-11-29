@@ -424,6 +424,43 @@ describe('createAppStore with a persisted slice of another schema version', () =
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).not.toBeNull()
     })
 
+    it('retains cleanup when a newer archive-free snapshot has empty Advisor buckets', async () => {
+        const primary = JSON.parse(
+            snapshotWithArchivedMentorResponse({
+                clearAiHistoryOnExit: true,
+                archiveId: 'unused-mentor-entry',
+            }),
+        ) as Record<string, unknown>
+        primary.archives = {
+            archivedMentorResponses: [],
+            archivedAdvisorResponses: { 'plant-1': [] },
+        }
+        const serializedPrimary = JSON.stringify(primary)
+        const backup = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+        backup.archives = {
+            archivedMentorResponses: [{ id: 'mentor-private' }],
+            archivedAdvisorResponses: { 'plant-1': [{ id: 'advisor-private' }] },
+        }
+        const serializedBackup = JSON.stringify(backup)
+        const marker = '1:closing-tab-exit-request:revision-before-replacement:closing-tab'
+        setRevisionBoundClearFixture({
+            revision: 'replacement-after-exit-request',
+            primary: serializedPrimary,
+            backup: serializedBackup,
+            marker,
+        })
+        db.failSet.add(REDUX_STATE_BACKUP_KEY)
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives).toEqual({
+            archivedMentorResponses: [],
+            archivedAdvisorResponses: {},
+        })
+        expect(db.data.get(REDUX_STATE_BACKUP_KEY)).toBe(serializedBackup)
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
+    })
+
     it('preserves imported archives when a prior tab leaves an active exit marker', async () => {
         setRevisionBoundClearFixture({
             revision: 'replacement-imported-snapshot',

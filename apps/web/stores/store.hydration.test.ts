@@ -306,6 +306,26 @@ describe('createAppStore with a persisted slice of another schema version', () =
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
     })
 
+    it('defers cleanup when an active exit marker has no starting revision', async () => {
+        const marker = markAiHistoryClearPending(undefined, 'closing-tab')
+        if (marker === null) throw new Error('Expected an active clear marker')
+        db.data.set(
+            REDUX_STATE_KEY,
+            snapshotWithArchivedMentorResponse({
+                clearAiHistoryOnExit: true,
+                archiveId: 'mentor-from-newer-snapshot',
+            }),
+        )
+        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-from-newer-snapshot' },
+        ])
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
+    })
+
     it('preserves the new archives when the user opts out after an exit request', async () => {
         const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
         snapshot.settings = {

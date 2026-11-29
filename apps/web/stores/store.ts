@@ -300,7 +300,7 @@ const validateActiveAiHistoryClearRequest = async (
     if (phase !== 'active') return phase
     const marker = getAiHistoryClearMarker()
     const requestRevision = getAiHistoryClearRequestRevision()
-    if (marker === null || requestRevision === null) return phase
+    if (marker === null || requestRevision === null) return null
 
     const revisionState = await getActiveClearRevisionState(
         requestRevision,

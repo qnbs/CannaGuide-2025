@@ -637,6 +637,10 @@ export const settingsView = {
         browserBlocked:
             'Les notifications du navigateur sont bloquees. Veuillez autoriser les notifications dans les parametres de votre navigateur pour recevoir les alertes de culture.',
         browserUnsupported: 'Ce navigateur ne prend pas en charge les notifications push.',
+        permissionNotGranted:
+            "L'autorisation des notifications n'a pas ete accordee. Elles restent desactivees.",
+        permissionRequestFailed:
+            "Impossible de demander l'autorisation des notifications. Elles restent desactivees. Vous pouvez reessayer.",
         stageChange: "Changement d'etape",
         problemDetected: 'Probleme detecte',
         harvestReady: 'Recolte prete',

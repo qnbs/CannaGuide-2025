@@ -622,6 +622,10 @@ export const settingsView = {
         browserBlocked:
             'Browsermeldingen zijn geblokkeerd. Sta meldingen toe in je browserinstellingen om kweekmeldingen te ontvangen.',
         browserUnsupported: 'Deze browser ondersteunt geen pushmeldingen.',
+        permissionNotGranted:
+            'Meldingsmachtiging is niet verleend. Meldingen blijven uitgeschakeld.',
+        permissionRequestFailed:
+            'De meldingsmachtiging kon niet worden aangevraagd. Meldingen blijven uitgeschakeld. Je kunt het opnieuw proberen.',
         stageChange: 'Fasewijziging',
         problemDetected: 'Probleem gedetecteerd',
         harvestReady: 'Oogstklaar',

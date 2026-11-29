@@ -634,6 +634,10 @@ export const settingsView = {
         browserBlocked:
             'Las notificaciones del navegador estan bloqueadas. Permite las notificaciones en la configuracion de tu navegador para recibir alertas de cultivo.',
         browserUnsupported: 'Este navegador no soporta notificaciones push.',
+        permissionNotGranted:
+            'No se concedio el permiso para las notificaciones. Seguiran desactivadas.',
+        permissionRequestFailed:
+            'No se pudo solicitar el permiso para las notificaciones. Seguiran desactivadas. Puedes intentarlo de nuevo.',
         stageChange: 'Cambio de Etapa',
         problemDetected: 'Problema Detectado',
         harvestReady: 'Cosecha Lista',

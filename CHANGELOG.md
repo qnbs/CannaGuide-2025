@@ -16,6 +16,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Changed
 
+- **fix(privacy):** Browser notification permission is requested only from the explicit Settings opt-in; denied or revoked permission leaves the master switch off instead of prompting during startup or scheduled delivery ([#677](https://github.com/qnbs/CannaGuide-2025/issues/677)).
 - **fix(deps):** The web app now uses the stable React Compiler Babel plugin `1.0.0`, satisfying Vite React's peer requirement while keeping the compiler transform enabled ([#962](https://github.com/qnbs/CannaGuide-2025/issues/962)).
 - **test(settings):** The privacy-tab smoke test now waits for its lazy panel to resolve inside React `act` and verifies the accessible PIN switch, preventing a Suspense completion outside `act` from leaving the test on an empty fallback ([#959](https://github.com/qnbs/CannaGuide-2025/issues/959)).
 - **chore(deps):** Commit-message validation now installs the parser version required by its Git client while release changelog generation retains its separate compatible parser context ([#962](https://github.com/qnbs/CannaGuide-2025/issues/962)).

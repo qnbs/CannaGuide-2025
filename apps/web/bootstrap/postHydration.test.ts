@@ -144,6 +144,7 @@ describe('runPostHydrationServices', () => {
         expect(mockSetAiMode).toHaveBeenCalled()
         expect(mockMqttInit).toHaveBeenCalledWith(store)
         expect(mockProactiveInit).toHaveBeenCalledWith(store)
+        expect(mockRequestNotification).not.toHaveBeenCalled()
         // The offline-model preload is opt-in (localAi.autoPreloadOnStartup,
         // default false), so boot must NOT start a multi-hundred-megabyte
         // download. See the dedicated cases below for both directions.

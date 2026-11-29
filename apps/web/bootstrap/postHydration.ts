@@ -159,13 +159,11 @@ export const runPostHydrationServices = async (
         { mqttClientService },
         { useIotStore },
         { proactiveCoachService },
-        { requestNotificationPermission },
         { localAiPreloadService, startBackgroundPrecomputation },
     ] = await Promise.all([
         import('@/services/mqttClientService'),
         import('@/stores/useIotStore'),
         import('@/services/proactiveCoachService'),
-        import('@/services/nativeBridgeService'),
         import('@/services/local-ai'),
     ])
 
@@ -193,7 +191,6 @@ export const runPostHydrationServices = async (
     await initializeWorkerInfrastructure(hydratedStore)
 
     proactiveCoachService.init(hydratedStore)
-    void requestNotificationPermission()
 
     // Opt-in only. This used to run unconditionally on every boot and fetch the
     // `standard` tier -- nine ONNX models, hundreds of MB from the HuggingFace

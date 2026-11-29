@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/stores/store'
 import { selectActivePlants, selectSettings } from '@/stores/selectors'
 import { setSetting } from '@/stores/slices/settingsSlice'
 import { growReminderService } from '@/services/growReminderService'
+import { beginNotificationConsentDecision } from '@/services/notificationConsentFence'
 import { downloadICalFile } from '@/services/icalExportService'
 import { QRCodeSVG } from 'qrcode.react'
 
@@ -40,16 +41,22 @@ const useGrowReminderPermission = () => {
 
     const handleEnable = async () => {
         if (isEnabling) return
+        const decisionId = beginNotificationConsentDecision()
+        if (!decisionId) return
         const requestGeneration = ++permissionRequestGeneration.current
         setIsEnabling(true)
+        void growReminderService.setReminderWorkerConsent(false, decisionId)
         try {
             const nextPermission = await growReminderService.requestPermission()
             if (requestGeneration !== permissionRequestGeneration.current) return
             setPermission(nextPermission)
             if (nextPermission === 'granted') {
-                void growReminderService.setReminderWorkerConsent(true)
+                const applied = await growReminderService.setReminderWorkerConsent(true, decisionId)
+                if (!applied || requestGeneration !== permissionRequestGeneration.current) return
                 dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
                 dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+            } else {
+                await growReminderService.setReminderWorkerConsent(false, decisionId)
             }
         } finally {
             if (requestGeneration === permissionRequestGeneration.current) {

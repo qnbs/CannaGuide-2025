@@ -1,5 +1,6 @@
 import type { AppSettings, JournalEntry, Plant, Task } from '@/types'
 import { JournalEntryType } from '@/types'
+import { isNotificationConsentAllowed } from '@/services/notificationConsentFence'
 
 const isWithinQuietHours = (start: string, end: string, now = new Date()): boolean => {
     const [startHour = 0, startMinute = 0] = start.split(':').map(Number)
@@ -28,6 +29,7 @@ const showBrowserNotification = async (
     body: string,
     tag: string,
     plantId: string,
+    mayNotify: () => boolean,
 ): Promise<void> => {
     if (
         typeof window === 'undefined' ||
@@ -36,8 +38,10 @@ const showBrowserNotification = async (
     ) {
         return
     }
+    if (!mayNotify()) return
 
     const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
+    if (!mayNotify()) return
     if (registration) {
         await registration.showNotification(title, {
             body,
@@ -76,9 +80,14 @@ export const notifyPlantEvents = async (
     newProblemEntries: JournalEntry[],
     filteredTasks: Task[],
 ): Promise<void> => {
+    const mayNotify = () =>
+        isNotificationConsentAllowed(
+            settings.notifications.enabled && settings.notifications.userOptedIn === true,
+        )
     if (
         !settings.notifications.enabled ||
         settings.notifications.userOptedIn !== true ||
+        !mayNotify() ||
         areNotificationsMuted(settings)
     ) {
         return
@@ -91,6 +100,7 @@ export const notifyPlantEvents = async (
             stageChangeEntry.notes,
             `stage-change-${plant.id}`,
             plant.id,
+            mayNotify,
         )
     }
 
@@ -104,6 +114,7 @@ export const notifyPlantEvents = async (
             newProblemEntries[0].notes,
             `problem-${plant.id}`,
             plant.id,
+            mayNotify,
         )
     }
 
@@ -113,6 +124,7 @@ export const notifyPlantEvents = async (
             filteredTasks[0].title,
             `task-${plant.id}`,
             plant.id,
+            mayNotify,
         )
     }
 }

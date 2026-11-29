@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { platform } from '@/services/platformService'
+import { isNotificationConsentAllowed } from '@/services/notificationConsentFence'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -164,16 +165,27 @@ export async function sendNotification(
     // Consent is checked both before the async permission read and immediately
     // before dispatch so a newer Settings decision wins over stale work.
     try {
-        if (!mayNotify()) return
-        if ((await getNotificationPermissionState()) !== 'granted' || !mayNotify()) return
+        const consentAllowsNotification = () =>
+            mayNotify() && isNotificationConsentAllowed(mayNotify())
+        if (!consentAllowsNotification()) return
+        if (
+            (await getNotificationPermissionState()) !== 'granted' ||
+            !consentAllowsNotification()
+        ) {
+            return
+        }
 
         if (platform.isTauri) {
-            await tauriNotify(options, mayNotify)
+            await tauriNotify(options, consentAllowsNotification)
             return
         }
 
         // A timer, worker, or service event must never open a permission prompt.
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        if (
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted' &&
+            consentAllowsNotification()
+        ) {
             const notificationOptions: NotificationOptions = { body: options.body }
             if (options.tag !== undefined) {
                 notificationOptions.tag = options.tag

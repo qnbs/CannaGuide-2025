@@ -578,15 +578,25 @@ self.addEventListener('message', (event) => {
 
     if (event.data?.type === 'UPDATE_REMINDERS' && Array.isArray(event.data.payload)) {
         event.waitUntil(
-            queueReminderEvent(() => replaceReminders(event.data.payload, event.data.quietHours)),
+            queueReminderEvent(() =>
+                syncReminderDataAndBackgroundSync(event.data.payload, event.data.quietHours),
+            ),
         )
     }
 
     if (
         event.data?.type === 'SET_REMINDER_CONSENT' &&
-        typeof event.data.userOptedIn === 'boolean'
+        typeof event.data.userOptedIn === 'boolean' &&
+        (!event.data.userOptedIn || typeof event.data.decisionId === 'string')
     ) {
-        event.waitUntil(queueReminderEvent(() => setStoredReminderConsent(event.data.userOptedIn)))
+        event.waitUntil(
+            queueReminderEvent(() =>
+                setReminderConsentAndBackgroundSync(
+                    event.data.userOptedIn,
+                    event.data.decisionId ?? null,
+                ),
+            ),
+        )
     }
 
     if (event.data?.type === 'REQUEST_REMINDER_CHECK') {
@@ -782,30 +792,37 @@ async function replaceReminders(reminders, quietHours) {
     })
 }
 
-async function setStoredReminderConsent(userOptedIn) {
+async function setStoredReminderConsent(userOptedIn, decisionId) {
     const db = await openReminderDB()
     return new Promise((resolve, reject) => {
         const tx = db.transaction([REMINDER_STORE, REMINDER_CONSENT_STORE], 'readwrite')
         const store = tx.objectStore(REMINDER_STORE)
         const consentStore = tx.objectStore(REMINDER_CONSENT_STORE)
         const consentRequest = consentStore.get(REMINDER_CONSENT_ID)
+        let applied = false
         consentRequest.onsuccess = () => {
             const previous = consentRequest.result || {}
+            if (userOptedIn && previous.decisionId !== decisionId) return
             const saveConsent = () =>
                 consentStore.put({
                     ...previous,
                     id: REMINDER_CONSENT_ID,
                     userOptedIn,
+                    ...(decisionId ? { decisionId } : {}),
                     quietHours: normalizeReminderQuietHours(previous.quietHours),
                 })
             if (userOptedIn) {
+                applied = true
                 saveConsent()
             } else {
                 const clearRequest = store.clear()
-                clearRequest.onsuccess = saveConsent
+                clearRequest.onsuccess = () => {
+                    applied = true
+                    saveConsent()
+                }
             }
         }
-        tx.oncomplete = () => resolve()
+        tx.oncomplete = () => resolve(applied)
         tx.onerror = () => reject(tx.error)
     })
 }
@@ -829,6 +846,45 @@ async function getStoredReminderConsent() {
         request.onsuccess = () => resolve(request.result || { userOptedIn: false })
         request.onerror = () => reject(request.error)
     })
+}
+
+async function syncReminderDataAndBackgroundSync(reminders, quietHours) {
+    await replaceReminders(reminders, quietHours)
+    const consent = await getStoredReminderConsent()
+    if (consent.userOptedIn === true && reminders.length > 0) {
+        await reconcileReminderBackgroundSync(true)
+    }
+}
+
+async function setReminderConsentAndBackgroundSync(userOptedIn, decisionId) {
+    const applied = await setStoredReminderConsent(userOptedIn, decisionId)
+    if (!applied) return false
+    const reminders = userOptedIn ? await getStoredReminders() : []
+    await reconcileReminderBackgroundSync(userOptedIn && reminders.length > 0)
+    return true
+}
+
+async function reconcileReminderBackgroundSync(shouldRegister) {
+    const registration = self.registration
+    if (!registration) return
+
+    const periodicSync = registration.periodicSync
+    const backgroundSync = registration.sync
+    if (shouldRegister) {
+        if (typeof periodicSync?.register === 'function') {
+            await periodicSync.register('grow-reminders', { minInterval: 6 * 60 * 60 * 1000 })
+            return
+        }
+        if (typeof backgroundSync?.register === 'function') {
+            await backgroundSync.register('grow-reminders-sync')
+        }
+        return
+    }
+
+    await Promise.all([
+        periodicSync?.unregister?.('grow-reminders') ?? Promise.resolve(),
+        backgroundSync?.unregister?.('grow-reminders-sync') ?? Promise.resolve(),
+    ])
 }
 
 async function updateReminderNotificationTime(id, timestamp) {

@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NotificationsSettingsTab from './NotificationsSettingsTab'
 import settingsReducer, { setSetting } from '@/stores/slices/settingsSlice'
 import { growReminderService } from '@/services/growReminderService'
+import {
+    beginNotificationConsentDecision,
+    commitNotificationConsentDecision,
+} from '@/services/notificationConsentFence'
 
 const notificationMocks = vi.hoisted(() => ({
     getPermission: vi.fn(),
@@ -64,9 +68,24 @@ async function startPendingPermissionRequest() {
     return { resolveRequest, store }
 }
 
+async function disableNotificationsWhilePermissionRequestIsPending() {
+    const { resolveRequest, store } = await startPendingPermissionRequest()
+
+    act(() => {
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+    })
+    expect(enableSwitch()).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(enableSwitch())
+    expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+
+    return { resolveRequest, store }
+}
+
 const enableSwitch = () => screen.getByRole('switch', { name: 'Enable All Notifications' })
 
 beforeEach(() => {
+    localStorage.clear()
     notificationMocks.getPermission.mockResolvedValue('default')
     notificationMocks.requestPermission.mockReset()
     vi.stubGlobal('Notification', { permission: 'default' })
@@ -97,7 +116,7 @@ describe('NotificationsSettingsTab permission flow', () => {
     it('waits for permission before enabling notifications', async () => {
         const setWorkerConsent = vi
             .spyOn(growReminderService, 'setReminderWorkerConsent')
-            .mockResolvedValue(undefined)
+            .mockResolvedValue(true)
         let resolveRequest: (granted: boolean) => void = () => undefined
         notificationMocks.requestPermission.mockImplementation(
             () => new Promise<boolean>((resolve) => (resolveRequest = resolve)),
@@ -115,7 +134,40 @@ describe('NotificationsSettingsTab permission flow', () => {
         await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
         expect(store.getState().settings.settings.notifications.enabled).toBe(true)
         expect(store.getState().settings.settings.notifications.userOptedIn).toBe(true)
-        expect(setWorkerConsent).toHaveBeenCalledWith(true)
+        expect(setWorkerConsent).toHaveBeenCalledWith(true, expect.any(String))
+    })
+
+    it('persists worker consent when enabling with an existing browser grant', async () => {
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(true)
+        notificationMocks.getPermission.mockResolvedValue('granted')
+        const store = renderTab()
+
+        await waitFor(() => expect(notificationMocks.getPermission).toHaveBeenCalledOnce())
+        fireEvent.click(enableSwitch())
+
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
+        expect(store.getState().settings.settings.notifications.userOptedIn).toBe(true)
+        expect(setWorkerConsent).toHaveBeenCalledWith(true, expect.any(String))
+    })
+
+    it('does not apply a pending grant after a newer tab revokes notification consent', async () => {
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockImplementation(async (enabled, decisionId) => {
+                if (!enabled) return true
+                return commitNotificationConsentDecision(decisionId ?? null, true)
+            })
+        const { resolveRequest, store } = await startPendingPermissionRequest()
+        const newerTabDecision = beginNotificationConsentDecision()
+
+        expect(commitNotificationConsentDecision(newerTabDecision, false)).toBe(true)
+        resolveRequest(true)
+
+        await waitFor(() => expect(setWorkerConsent).toHaveBeenCalledWith(true, expect.any(String)))
+        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+        expect(store.getState().settings.settings.notifications.userOptedIn).toBe(false)
     })
 
     it('refreshes permission on supported permission changes and removes the listener', async () => {
@@ -254,15 +306,8 @@ describe('NotificationsSettingsTab permission flow', () => {
     })
 
     it('does not re-enable notifications when a pending grant resolves after a newer disable', async () => {
-        const { resolveRequest, store } = await startPendingPermissionRequest()
-
-        act(() => {
-            store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
-            store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
-        })
-        expect(enableSwitch()).toHaveAttribute('aria-checked', 'true')
-        fireEvent.click(enableSwitch())
-        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+        const { resolveRequest, store } =
+            await disableNotificationsWhilePermissionRequestIsPending()
 
         await act(async () => {
             resolveRequest(true)
@@ -272,14 +317,8 @@ describe('NotificationsSettingsTab permission flow', () => {
     })
 
     it('honors a new enable intent while the previous permission prompt is still pending', async () => {
-        const { resolveRequest, store } = await startPendingPermissionRequest()
-
-        act(() => {
-            store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
-            store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
-        })
-        fireEvent.click(enableSwitch())
-        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+        const { resolveRequest, store } =
+            await disableNotificationsWhilePermissionRequestIsPending()
 
         fireEvent.click(enableSwitch())
         expect(notificationMocks.requestPermission).toHaveBeenCalledOnce()

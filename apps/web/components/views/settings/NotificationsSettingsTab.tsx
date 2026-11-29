@@ -11,6 +11,7 @@ import {
 } from '@/services/nativeBridgeService'
 import { growReminderService } from '@/services/growReminderService'
 import { platform } from '@/services/platformService'
+import { beginNotificationConsentDecision } from '@/services/notificationConsentFence'
 import { Switch } from '@/components/common/Switch'
 import { FormSection } from '@/components/ui/form'
 import { Card } from '@/components/common/Card'
@@ -53,6 +54,7 @@ const NotificationsSettingsTab: React.FC = () => {
     const permissionDecisionGeneration = useRef(0)
     const permissionReadSequence = useRef(0)
     const queuedEnableGeneration = useRef<number | null>(null)
+    const queuedEnableConsentDecision = useRef<string | null>(null)
 
     const handleSetSetting = (path: string, value: unknown) => {
         dispatch(setSetting({ path: `notifications.${path}`, value }))
@@ -64,20 +66,26 @@ const NotificationsSettingsTab: React.FC = () => {
         if (!enabled) handleSetSetting('userOptedIn', false)
     }
 
-    const applyPermissionResult = (granted: boolean, permission: NotificationPermissionState) => {
+    const applyPermissionResult = async (
+        granted: boolean,
+        permission: NotificationPermissionState,
+        decisionId: string | null,
+    ) => {
         setBrowserPermission(permission)
         if (permission !== 'granted') {
-            void growReminderService.setReminderWorkerConsent(false)
+            const applied = await growReminderService.setReminderWorkerConsent(false, decisionId)
+            if (!applied) return
             setEnabledPreference(false)
             if (permission === 'default') setPermissionFeedback('notGranted')
             else if (permission === 'unknown') setPermissionFeedback('failed')
             return
         }
-        void growReminderService.setReminderWorkerConsent(granted)
+        const applied = await growReminderService.setReminderWorkerConsent(granted, decisionId)
+        if (!applied) return
         setEnabledPreference(granted)
     }
 
-    const requestAndApplyPermission = async (requestGeneration: number) => {
+    const requestAndApplyPermission = async (requestGeneration: number, decisionId: string) => {
         permissionRequestInFlight.current = true
         setPermissionFeedback(null)
         try {
@@ -88,6 +96,10 @@ const NotificationsSettingsTab: React.FC = () => {
                 requestGeneration === permissionDecisionGeneration.current ||
                 queuedEnableGeneration.current === permissionDecisionGeneration.current
             if (!hasCurrentIntent) return
+            const currentDecisionId =
+                queuedEnableGeneration.current === permissionDecisionGeneration.current
+                    ? queuedEnableConsentDecision.current
+                    : decisionId
 
             if (readSequence !== permissionReadSequence.current) {
                 if (queuedEnableGeneration.current !== permissionDecisionGeneration.current) return
@@ -101,17 +113,29 @@ const NotificationsSettingsTab: React.FC = () => {
                     return
                 }
                 queuedEnableGeneration.current = null
-                applyPermissionResult(granted, currentPermission)
+                queuedEnableConsentDecision.current = null
+                await applyPermissionResult(granted, currentPermission, currentDecisionId)
                 return
             }
             queuedEnableGeneration.current = null
-            applyPermissionResult(granted, permission)
+            queuedEnableConsentDecision.current = null
+            await applyPermissionResult(granted, permission, currentDecisionId)
         } catch {
             const hasCurrentIntent =
                 requestGeneration === permissionDecisionGeneration.current ||
                 queuedEnableGeneration.current === permissionDecisionGeneration.current
             if (!hasCurrentIntent) return
+            const currentDecisionId =
+                queuedEnableGeneration.current === permissionDecisionGeneration.current
+                    ? queuedEnableConsentDecision.current
+                    : decisionId
             queuedEnableGeneration.current = null
+            queuedEnableConsentDecision.current = null
+            const applied = await growReminderService.setReminderWorkerConsent(
+                false,
+                currentDecisionId,
+            )
+            if (!applied) return
             setEnabledPreference(false)
             setPermissionFeedback('failed')
         } finally {
@@ -122,28 +146,37 @@ const NotificationsSettingsTab: React.FC = () => {
     const handleEnableToggle = (value: boolean) => {
         if (!value) {
             queuedEnableGeneration.current = null
+            queuedEnableConsentDecision.current = null
             permissionDecisionGeneration.current += 1
             permissionReadSequence.current += 1
-            void growReminderService.setReminderWorkerConsent(false)
+            const decisionId = beginNotificationConsentDecision()
+            void growReminderService.setReminderWorkerConsent(false, decisionId)
             setPermissionFeedback(null)
             setEnabledPreference(false)
             return
         }
 
+        if (browserPermission === 'denied' || browserPermission === 'unsupported') return
+        const decisionId = beginNotificationConsentDecision()
+        if (!decisionId) {
+            setPermissionFeedback('failed')
+            return
+        }
+        void growReminderService.setReminderWorkerConsent(false, decisionId)
         if (permissionRequestInFlight.current) {
             queuedEnableGeneration.current = ++permissionDecisionGeneration.current
+            queuedEnableConsentDecision.current = decisionId
             setPermissionFeedback(null)
             return
         }
         if (browserPermission === 'granted') {
             setPermissionFeedback(null)
-            setEnabledPreference(true)
+            void applyPermissionResult(true, 'granted', decisionId)
             return
         }
-        if (browserPermission === 'denied' || browserPermission === 'unsupported') return
 
         permissionReadSequence.current += 1
-        void requestAndApplyPermission(permissionDecisionGeneration.current)
+        void requestAndApplyPermission(permissionDecisionGeneration.current, decisionId)
     }
 
     useEffect(() => {
@@ -202,6 +235,7 @@ const NotificationsSettingsTab: React.FC = () => {
         return () => {
             active = false
             queuedEnableGeneration.current = null
+            queuedEnableConsentDecision.current = null
             permissionDecisionGeneration.current += 1
             permissionReadSequence.current += 1
             permissionStatus?.removeEventListener('change', refreshVisiblePermission)

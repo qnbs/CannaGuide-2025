@@ -132,7 +132,7 @@ describe('runPostHydrationServices', () => {
             .mockResolvedValue(undefined)
         const setWorkerConsent = vi
             .spyOn(growReminderService, 'setReminderWorkerConsent')
-            .mockResolvedValue(undefined)
+            .mockResolvedValue(false)
         vi.stubGlobal('Notification', { permission: 'granted' })
         const store = createTestStore()
         const quietHours = store.getState().settings.settings.notifications.quietHours

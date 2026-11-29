@@ -8,6 +8,13 @@ import { strainService } from '@/services/strainService'
 import { initializeSimulation } from '@/stores/slices/simulationSlice'
 import { ttsService } from '@/services/ttsService'
 import { growReminderService } from '@/services/growReminderService'
+import { setSetting } from '@/stores/slices/settingsSlice'
+import { getNotificationPermissionState } from '@/services/nativeBridgeService'
+import {
+    getNotificationConsentState,
+    NOTIFICATION_CONSENT_STORAGE_KEY,
+    seedNotificationConsentState,
+} from '@/services/notificationConsentFence'
 import type { FlushPersistedState } from './persistence'
 
 /**
@@ -104,6 +111,7 @@ const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
     let previousPlants: RootState['simulation']['plants']['entities'] | undefined
     let previousNotifications: RootState['settings']['settings']['notifications'] | undefined
     let previousPermission: boolean | undefined
+    let sharedConsentInitialized = false
 
     const sync = (): void => {
         const state = hydratedStore.getState() as RootState
@@ -111,6 +119,12 @@ const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
             typeof Notification !== 'undefined' && Notification.permission === 'granted'
         const notifications = state.settings.settings.notifications
         const plants = state.simulation.plants.entities
+        if (!sharedConsentInitialized) {
+            seedNotificationConsentState(
+                notifications.enabled === true && notifications.userOptedIn === true,
+            )
+            sharedConsentInitialized = true
+        }
         if (
             plants === previousPlants &&
             notifications === previousNotifications &&
@@ -142,6 +156,30 @@ const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
 
     sync()
     hydratedStore.subscribe(sync)
+
+    window.addEventListener('storage', (event) => {
+        if (event.key !== NOTIFICATION_CONSENT_STORAGE_KEY) return
+        const consent = getNotificationConsentState()
+        if (!consent) return
+
+        if (!consent.userOptedIn) {
+            hydratedStore.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+            hydratedStore.dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
+            return
+        }
+
+        void getNotificationPermissionState().then((permission) => {
+            if (getNotificationConsentState()?.decisionId !== consent.decisionId) return
+            const enabled = permission === 'granted'
+            if (!enabled) {
+                void growReminderService.setReminderWorkerConsent(false, consent.decisionId)
+            }
+            hydratedStore.dispatch(setSetting({ path: 'notifications.enabled', value: enabled }))
+            hydratedStore.dispatch(
+                setSetting({ path: 'notifications.userOptedIn', value: enabled }),
+            )
+        })
+    })
 }
 
 export const runPostHydrationServices = async (

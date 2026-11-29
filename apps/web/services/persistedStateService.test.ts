@@ -277,14 +277,32 @@ describe('persistedStateService', () => {
         })
 
         expect(mocks.removeItem.mock.calls.map(([key]) => key)).toEqual([
-            'primary',
             'backup',
             'quarantine',
             'rollback',
+            'primary',
         ])
         expect(mocks.removalsOutsideExclusiveLock).toEqual([])
         expect(mocks.commitRecoveryEpoch).toHaveBeenCalledOnce()
         expect(mocks.resumePersistence).not.toHaveBeenCalled()
+    })
+
+    it('keeps the primary snapshot when removing a recovery copy fails', async () => {
+        const { resetPersistedStateSafely } = await import('./persistedStateService')
+        const failure = new Error('backup removal failed')
+        mocks.removeItem.mockImplementation(async (key) => {
+            if (mocks.lockDepth === 0) mocks.removalsOutsideExclusiveLock.push(String(key))
+            if (key === 'backup') throw failure
+        })
+
+        await expect(resetPersistedStateSafely()).resolves.toEqual({
+            success: false,
+            reloadRequired: true,
+            error: failure,
+        })
+
+        expect(mocks.removeItem).toHaveBeenCalledExactlyOnceWith('backup')
+        expect(mocks.removeItem).not.toHaveBeenCalledWith('primary')
     })
 
     it('preserves persisted copies when the exclusive recovery lock is unavailable', async () => {

@@ -180,7 +180,6 @@ const removePersistedSnapshotsUnderRecoveryLock = async (): Promise<SafePersiste
     if (!commitRecoveryEpoch()) return { success: false, reloadRequired: false }
 
     try {
-        await replaceSnapshot(null)
         for (const key of [
             REDUX_STATE_BACKUP_KEY,
             REDUX_STATE_QUARANTINE_KEY,
@@ -188,6 +187,8 @@ const removePersistedSnapshotsUnderRecoveryLock = async (): Promise<SafePersiste
         ]) {
             await indexedDBStorage.removeItem(key)
         }
+        // Leave the current snapshot in place if removing a recovery copy fails.
+        await replaceSnapshot(null)
         return { success: true, reloadRequired: true }
     } catch (error) {
         return { success: false, reloadRequired: true, error }
@@ -200,9 +201,7 @@ export const resetPersistedStateSafely = async (): Promise<SafePersistedResetRes
     if (!resumePersistence) return { success: false, reloadRequired: false }
 
     try {
-        const result = await runWithExclusiveRecoveryLock(
-            removePersistedSnapshotsUnderRecoveryLock,
-        )
+        const result = await runWithExclusiveRecoveryLock(removePersistedSnapshotsUnderRecoveryLock)
         if (result === null) {
             resumePersistence()
             return { success: false, reloadRequired: false }

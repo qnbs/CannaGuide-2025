@@ -108,6 +108,7 @@ import { createAppStore, getStartupHydration } from './store'
 import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
 import {
     AI_HISTORY_CLEAR_PENDING_KEY,
+    commitAiHistoryClearOptOutAfterSnapshot,
     markAiHistoryClearOptOutAfterRequest,
 } from '@/services/aiHistoryRetention'
 
@@ -242,13 +243,18 @@ describe('createAppStore with a persisted slice of another schema version', () =
                 ],
                 archivedAdvisorResponses: {},
             }
-            db.data.set(REDUX_STATE_KEY, JSON.stringify(snapshot))
+            const serializedSnapshot = JSON.stringify(snapshot)
             db.data.set(REDUX_STATE_REVISION_KEY, 'revision-after-request')
+            if (!laterOptOut) db.data.set(REDUX_STATE_KEY, serializedSnapshot)
             localStorage.setItem(
                 AI_HISTORY_CLEAR_PENDING_KEY,
                 '1:request-1:revision-before-request',
             )
-            if (laterOptOut) expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+            if (laterOptOut) {
+                expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+                db.data.set(REDUX_STATE_KEY, serializedSnapshot)
+                expect(commitAiHistoryClearOptOutAfterSnapshot()).toBe(true)
+            }
 
             const store = await createAppStore()
 

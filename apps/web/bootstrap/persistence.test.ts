@@ -317,6 +317,29 @@ describe('AI archive cleanup on app exit (#678)', () => {
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
     })
 
+    it('retires a failed startup marker after a later opt-out snapshot saves new archives', async () => {
+        const marker = markAiHistoryClearPending('revision-before-opt-out')
+        if (marker === null) throw new Error('Expected an active clear marker')
+        expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+        const store = storeWithAiArchives(false)
+        vi.mocked(indexedDBStorage.setItem).mockRejectedValueOnce(
+            new Error('transient snapshot failure'),
+        )
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const flush = setupPersistedStateSync(store)
+
+        await expect(flush()).resolves.toBe(false)
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
+        expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(false)
+
+        await expect(flush()).resolves.toBe(true)
+
+        expect(JSON.parse(savedSnapshot()).archives.archivedMentorResponses[0]?.id).toBe(
+            'mentor-1',
+        )
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
     it('does not clear active archives when the durable retry marker cannot be written', async () => {
         const store = storeWithAiArchives()
         const savedSetItem = Storage.prototype.setItem
@@ -384,11 +407,17 @@ describe('AI archive cleanup on app exit (#678)', () => {
     })
 
     it.each([
-        { description: 'recovery-only cleanup', marker: '2' },
-        { description: 'an opted-out active cleanup', marker: '1' },
-    ])('preserves new archives while finishing $description', async ({ marker }) => {
+        { description: 'recovery-only cleanup', optOutAfterRequest: false },
+        { description: 'an active request with a saved opt-out', optOutAfterRequest: true },
+    ])('preserves new archives while finishing $description', async ({ optOutAfterRequest }) => {
         const store = storeWithAiArchives(false)
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
+        if (optOutAfterRequest) {
+            const marker = markAiHistoryClearPending('revision-before-opt-out')
+            if (marker === null) throw new Error('Expected an active clear marker')
+            expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+        } else {
+            localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '2')
+        }
         persistedItems.set(
             REDUX_STATE_BACKUP_KEY,
             JSON.stringify({
@@ -409,6 +438,19 @@ describe('AI archive cleanup on app exit (#678)', () => {
             archivedAdvisorResponses: {},
         })
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
+    it('keeps active cleanup pending when the setting was disabled before its request', async () => {
+        const store = storeWithAiArchives(false)
+        const marker = markAiHistoryClearPending('revision-after-prior-opt-out')
+        if (marker === null) throw new Error('Expected an active clear marker')
+        const flush = setupPersistedStateSync(store)
+
+        await expect(flush()).resolves.toBe(true)
+
+        expect(JSON.parse(savedSnapshot()).archives.archivedMentorResponses[0]?.id).toBe('mentor-1')
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
+        expect(isAiHistoryClearOptOutForCurrentRequest()).toBe(false)
     })
 
     it('does not reuse startup cleanup allowance after new archives are added', async () => {

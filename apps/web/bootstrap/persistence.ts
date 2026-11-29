@@ -22,6 +22,7 @@ import {
     getAiHistoryClearMarker,
     getAiHistoryClearPhase,
     hasNoArchivedAiResponses,
+    isAiHistoryClearOptOutForCurrentRequest,
     markAiHistoryClearPending,
     markAiHistoryRecoveryPending,
 } from '@/services/aiHistoryRetention'
@@ -90,13 +91,14 @@ const finishPendingAiHistoryClear = async (expectedMarker: string): Promise<bool
 
 const finishPendingAiHistoryClearAfterSave = async (
     wroteArchiveFreeSnapshot: boolean,
-    clearOnExit: boolean | undefined,
 ): Promise<void> => {
     const pendingMarker = getAiHistoryClearMarker()
     if (pendingMarker === null) return
 
     const activeSnapshotIsSafe =
-        getAiHistoryClearPhase() !== 'active' || wroteArchiveFreeSnapshot || clearOnExit === false
+        getAiHistoryClearPhase() !== 'active' ||
+        wroteArchiveFreeSnapshot ||
+        isAiHistoryClearOptOutForCurrentRequest()
     if (!activeSnapshotIsSafe) return
 
     try {
@@ -200,10 +202,7 @@ export const setupPersistedStateSync = (
             if (saved) {
                 latestSuccessfulSaveAttempt = saveAttempt
                 failing = false
-                await finishPendingAiHistoryClearAfterSave(
-                    wroteArchiveFreeSnapshot,
-                    hydratedStore.getState().settings.settings.privacy?.clearAiHistoryOnExit,
-                )
+                await finishPendingAiHistoryClearAfterSave(wroteArchiveFreeSnapshot)
             }
             return saved
         } catch (e) {

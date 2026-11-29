@@ -13,6 +13,7 @@ import {
     REDUX_STATE_BACKUP_KEY,
     REDUX_STATE_QUARANTINE_KEY,
     REDUX_STATE_ROLLBACK_KEY,
+    REDUX_STATE_KEY,
 } from '@/constants'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { clearArchives } from '@/stores/slices/archivesSlice'
@@ -21,8 +22,7 @@ import {
     clearArchivedAiResponsesFromSnapshot,
     clearPendingAiHistoryClear,
     getAiHistoryClearMarker,
-    getAiHistoryClearPhase,
-    hasNoArchivedAiResponses,
+    getAiHistoryClearPhaseForMarker,
     isAiHistoryClearOptOutForCurrentRequest,
     markAiHistoryClearPending,
     markAiHistoryRecoveryPending,
@@ -76,37 +76,43 @@ const sanitizeRecoveryCopies = async (): Promise<boolean> => {
 }
 
 const promotePendingAiHistoryClear = (expectedMarker: string): string | null =>
-    getAiHistoryClearPhase() === 'active'
+    getAiHistoryClearPhaseForMarker(expectedMarker) === 'active'
         ? markAiHistoryRecoveryPending(expectedMarker)
         : expectedMarker
 
 const finishPendingAiHistoryClear = async (expectedMarker: string): Promise<boolean> => {
-    if (getAiHistoryClearMarker() !== expectedMarker) return false
-    const recoveryMarker = promotePendingAiHistoryClear(expectedMarker)
-    if (recoveryMarker === null) return false
-
-    const finished = await runWithExclusiveRecoveryLock(sanitizeRecoveryCopies)
-    if (finished !== true) return false
-    return clearPendingAiHistoryClear(recoveryMarker)
-}
-
-const finishPendingAiHistoryClearAfterSave = async (
-    wroteArchiveFreeSnapshot: boolean,
-): Promise<void> => {
-    const pendingMarker = getAiHistoryClearMarker()
-    if (pendingMarker === null) return
-
-    const activeSnapshotIsSafe =
-        getAiHistoryClearPhase() !== 'active' ||
-        wroteArchiveFreeSnapshot ||
-        isAiHistoryClearOptOutForCurrentRequest()
-    if (!activeSnapshotIsSafe) return
-
     try {
-        await finishPendingAiHistoryClear(pendingMarker)
+        return (
+            (await runWithExclusiveRecoveryLock(async () => {
+                if (getAiHistoryClearMarker() !== expectedMarker) return false
+
+                if (
+                    getAiHistoryClearPhaseForMarker(expectedMarker) === 'active' &&
+                    !isAiHistoryClearOptOutForCurrentRequest(expectedMarker)
+                ) {
+                    const primary = await indexedDBStorage.getItem(REDUX_STATE_KEY)
+                    if (primary === null) return false
+                    if (clearArchivedAiResponsesFromSnapshot(primary).status !== 'clean') {
+                        return false
+                    }
+                }
+
+                const recoveryMarker = promotePendingAiHistoryClear(expectedMarker)
+                if (recoveryMarker === null) return false
+                if (!(await sanitizeRecoveryCopies())) return false
+                return clearPendingAiHistoryClear(recoveryMarker)
+            })) === true
+        )
     } catch {
         // Keep the marker so startup retries without exposing archived replies.
+        return false
     }
+}
+
+const finishPendingAiHistoryClearAfterSave = async (): Promise<void> => {
+    const pendingMarker = getAiHistoryClearMarker()
+    if (pendingMarker === null) return
+    await finishPendingAiHistoryClear(pendingMarker)
 }
 
 const commitAiHistoryClearOptOutForSavedState = (state: RootState): void => {
@@ -169,7 +175,6 @@ export const setupPersistedStateSync = (
     const saveState = async () => {
         const saveAttempt = ++saveAttemptSequence
         let writeCallbackStarted = false
-        let wroteArchiveFreeSnapshot = false
         try {
             const saved = await schedulePersistenceWrite(async (isBlocked) => {
                 writeCallbackStarted = true
@@ -190,7 +195,6 @@ export const setupPersistedStateSync = (
                     if (isBlocked()) return false
                     await writeSnapshot(serializedState)
                     commitAiHistoryClearOptOutForSavedState(state)
-                    wroteArchiveFreeSnapshot = hasNoArchivedAiResponses(stateToSave.archives)
                     // Do this while still inside the scheduled write slot. A later
                     // save in another tab must not clear this tab's failed lineage.
                     clearSnapshotSaveFailureForTab(failureMarkerTabId, observedFailureMarkers)
@@ -206,7 +210,7 @@ export const setupPersistedStateSync = (
             if (saved) {
                 latestSuccessfulSaveAttempt = saveAttempt
                 failing = false
-                await finishPendingAiHistoryClearAfterSave(wroteArchiveFreeSnapshot)
+                await finishPendingAiHistoryClearAfterSave()
             }
             return saved
         } catch (e) {

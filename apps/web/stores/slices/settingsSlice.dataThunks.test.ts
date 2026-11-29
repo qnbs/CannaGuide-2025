@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { exportAllData, resetAllData, resetSliceData } from '@/stores/slices/settingsSlice'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { stopPersistenceForOwnershipLoss } from '@/bootstrap/persistenceCoordinator'
-import {
-    updatePrimaryPersistedSnapshot,
-} from '@/services/persistedStateService'
+import { aiProviderService } from '@/services/aiProviderService'
+import { updatePrimaryPersistedSnapshot } from '@/services/persistedStateService'
 import { porcupineKeyService } from '@/services/porcupineKeyService'
 
 const { clearFailureMarkers, resetPersistedState } = vi.hoisted(() => ({
@@ -93,6 +92,19 @@ describe('resetAllData (#711 review)', () => {
         expect(clearFailureMarkers).not.toHaveBeenCalled()
         expect(stopPersistenceForOwnershipLoss).not.toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('reloads after a successful persisted reset when provider-key cleanup fails', async () => {
+        vi.mocked(aiProviderService.clearAllProviderApiKeys).mockRejectedValueOnce(
+            new Error('temporary key-store failure'),
+        )
+
+        const result = await runReset()
+
+        expect(result.meta.requestStatus).toBe('rejected')
+        expect(stopPersistenceForOwnershipLoss).toHaveBeenCalledOnce()
+        expect(clearFailureMarkers).toHaveBeenCalledOnce()
+        expect(reload).toHaveBeenCalledOnce()
     })
 })
 

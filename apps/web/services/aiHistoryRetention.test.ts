@@ -62,6 +62,27 @@ describe('AI history cleanup retry phases', () => {
         expect(getAiHistoryClearPhase()).toBe('active')
     })
 
+    it('keeps a request created while an earlier request is being retired', () => {
+        const olderMarker = markAiHistoryClearPending('older-revision')
+        if (olderMarker === null) throw new Error('Expected an active clear marker')
+        let newerMarker: string | null = null
+        const removeItem = Storage.prototype.removeItem
+        const interleavedRemoval = vi
+            .spyOn(Storage.prototype, 'removeItem')
+            .mockImplementation(function (this: Storage, key: string) {
+                if (key === AI_HISTORY_CLEAR_PENDING_KEY && newerMarker === null) {
+                    newerMarker = markAiHistoryClearPending('newer-revision')
+                }
+                removeItem.call(this, key)
+            })
+
+        expect(clearPendingAiHistoryClear(olderMarker)).toBe(true)
+
+        expect(newerMarker).not.toBeNull()
+        expect(getAiHistoryClearMarker()).toBe(newerMarker)
+        interleavedRemoval.mockRestore()
+    })
+
     it('preserves the observed snapshot revision when active cleanup becomes recovery-only', () => {
         const activeMarker = markAiHistoryClearPending('revision-before-exit')
         if (activeMarker === null) throw new Error('Expected an active clear marker')
@@ -169,6 +190,24 @@ describe('clear archived AI responses from a saved snapshot', () => {
                 JSON.stringify({ version: 5, archives: { archivedMentorResponses: 'unknown' } }),
             ),
         ).toEqual({ status: 'unrecognized' })
+    })
+
+    it('sanitizes a recognized versionless legacy snapshot', () => {
+        const result = clearArchivedAiResponsesFromSnapshot(
+            JSON.stringify({
+                archives: {
+                    archivedMentorResponses: [{ id: 'mentor-private' }],
+                    archivedAdvisorResponses: { 'plant-1': [{ id: 'advisor-private' }] },
+                },
+            }),
+        )
+
+        expect(result.status).toBe('sanitized')
+        if (result.status !== 'sanitized') return
+        expect(JSON.parse(result.serialized).archives).toEqual({
+            archivedMentorResponses: [],
+            archivedAdvisorResponses: {},
+        })
     })
 
     it('clears known Mentor replies when migration repairs a malformed Advisor collection', () => {

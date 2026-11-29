@@ -2,6 +2,8 @@ import type { RootState } from '@/stores/store'
 
 export const AI_HISTORY_CLEAR_PENDING_KEY = 'cg.ai.clear-on-exit.pending'
 const AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY = 'cg.ai.clear-on-exit.optout-request'
+const PENDING_REQUEST_PREFIX = `${AI_HISTORY_CLEAR_PENDING_KEY}.request.`
+const OPTOUT_REQUEST_PREFIX = `${AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY}.request.`
 
 export type AiHistoryClearPhase = 'active' | 'recovery' | null
 export type AiHistoryClearMarker = string
@@ -61,6 +63,21 @@ const serializeMarker = ({
 }: SerializedMarkerInput): string =>
     `${phase}:${requestId}${startingRevision || writerId ? `:${startingRevision ?? ''}` : ''}${writerId ? `:${writerId}` : ''}`
 
+const pendingRequestKey = (requestId: string): string => `${PENDING_REQUEST_PREFIX}${requestId}`
+const optOutRequestKey = (requestId: string): string => `${OPTOUT_REQUEST_PREFIX}${requestId}`
+
+const findStoredMarker = (marker: string): { key: string; requestId: string } | null => {
+    const parsed = parseMarker(marker)
+    if (parsed?.requestId === null || parsed?.requestId === undefined) return null
+    const requestId = parsed.requestId
+    const requestKey = pendingRequestKey(requestId)
+    if (localStorage.getItem(requestKey) === marker) return { key: requestKey, requestId }
+    if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker) {
+        return { key: AI_HISTORY_CLEAR_PENDING_KEY, requestId }
+    }
+    return null
+}
+
 const ensureMarkerRequestId = (
     marker: string | null,
     parsed: ParsedMarker,
@@ -73,17 +90,31 @@ const ensureMarkerRequestId = (
         startingRevision: parsed.startingRevision,
         writerId: parsed.writerId,
     })
-    if (marker === requestMarker) return { requestId, marker: requestMarker }
+    const requestKey = pendingRequestKey(requestId)
+    const stored = localStorage.getItem(requestKey)
+    if (stored !== null && parseMarker(stored)?.requestId === requestId) {
+        return { requestId, marker: stored }
+    }
 
-    localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, requestMarker)
-    return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === requestMarker
-        ? { requestId, marker: requestMarker }
-        : null
+    if (marker !== localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)) return null
+    localStorage.setItem(requestKey, requestMarker)
+    if (localStorage.getItem(requestKey) !== requestMarker) return null
+    try {
+        if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker) {
+            localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, requestMarker)
+        }
+    } catch {
+        // The request-specific record remains authoritative when the alias fails.
+    }
+    return { requestId, marker: requestMarker }
 }
 
 const clearOptOutForRequest = (requestId: string | null): void => {
     if (requestId === null) return
     try {
+        if (localStorage.getItem(optOutRequestKey(requestId)) === requestId) {
+            localStorage.removeItem(optOutRequestKey(requestId))
+        }
         if (localStorage.getItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY) === requestId) {
             localStorage.removeItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY)
         }
@@ -98,14 +129,34 @@ const phaseForMarker = (marker: string | null): AiHistoryClearPhase =>
 export const getAiHistoryClearMarker = (): AiHistoryClearMarker | null => {
     try {
         if (typeof localStorage === 'undefined') return null
+        const requestMarkers: string[] = []
+        for (let index = 0; index < localStorage.length; index += 1) {
+            const key = localStorage.key(index)
+            if (key?.startsWith(PENDING_REQUEST_PREFIX) !== true) continue
+            const requestMarker = localStorage.getItem(key)
+            if (requestMarker !== null && phaseForMarker(requestMarker) !== null) {
+                requestMarkers.push(requestMarker)
+            }
+        }
+
         const marker = localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)
         // The old bare `1` was also written on visibilitychange. It cannot prove
         // that an exit occurred, so retire it without authorizing archive deletion.
         if (marker === '1') {
             localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
-            return null
+        } else {
+            const parsed = parseMarker(marker)
+            if (parsed !== null) {
+                const existing = parsed.requestId
+                    ? localStorage.getItem(pendingRequestKey(parsed.requestId))
+                    : null
+                if (existing === null || phaseForMarker(existing) === null) {
+                    const normalized = ensureMarkerRequestId(marker, parsed)
+                    if (normalized !== null) requestMarkers.push(normalized.marker)
+                }
+            }
         }
-        return phaseForMarker(marker) === null ? null : marker
+        return requestMarkers.at(-1) ?? null
     } catch {
         return null
     }
@@ -116,17 +167,22 @@ export const getAiHistoryClearPhase = (): AiHistoryClearPhase => {
     return phaseForMarker(getAiHistoryClearMarker())
 }
 
-export const getAiHistoryClearRequestRevision = (): string | null =>
-    parseMarker(getAiHistoryClearMarker())?.startingRevision ?? null
+export const getAiHistoryClearPhaseForMarker = (
+    marker: AiHistoryClearMarker | null,
+): AiHistoryClearPhase => phaseForMarker(marker)
 
-export const getAiHistoryClearWriterId = (): string | null =>
-    parseMarker(getAiHistoryClearMarker())?.writerId ?? null
+export const getAiHistoryClearRequestRevision = (
+    marker = getAiHistoryClearMarker(),
+): string | null => parseMarker(marker)?.startingRevision ?? null
+
+export const getAiHistoryClearWriterId = (marker = getAiHistoryClearMarker()): string | null =>
+    parseMarker(marker)?.writerId ?? null
 
 /** Associates an explicit opt-out with the clear request currently being handled. */
 export const markAiHistoryClearOptOutAfterRequest = (): boolean => {
     try {
         if (typeof localStorage === 'undefined') return false
-        const marker = localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)
+        const marker = getAiHistoryClearMarker()
         const parsed = parseMarker(marker)
         if (parsed === null) return false
         const request = ensureMarkerRequestId(marker, parsed)
@@ -144,7 +200,9 @@ export const markAiHistoryClearOptOutAfterRequest = (): boolean => {
 const readMarkerForPendingOptOut = (): string | null => {
     const requestId = pendingOptOutRequestId
     if (requestId === null) return null
-    const marker = localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)
+    const marker =
+        localStorage.getItem(pendingRequestKey(requestId)) ??
+        localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)
     return parseMarker(marker)?.requestId === requestId ? marker : null
 }
 
@@ -156,10 +214,10 @@ const persistPendingOptOut = (): boolean => {
         pendingOptOutRequestId = null
         return false
     }
-    localStorage.setItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY, requestId)
+    localStorage.setItem(optOutRequestKey(requestId), requestId)
     const committed =
-        localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker &&
-        localStorage.getItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY) === requestId
+        localStorage.getItem(pendingRequestKey(requestId)) === marker &&
+        localStorage.getItem(optOutRequestKey(requestId)) === requestId
     if (committed) pendingOptOutRequestId = null
     return committed
 }
@@ -174,14 +232,17 @@ export const commitAiHistoryClearOptOutAfterSnapshot = (): boolean => {
     }
 }
 
-export const isAiHistoryClearOptOutForCurrentRequest = (): boolean => {
+export const isAiHistoryClearOptOutForCurrentRequest = (
+    marker = getAiHistoryClearMarker(),
+): boolean => {
     try {
         if (typeof localStorage === 'undefined') return false
-        const parsed = parseMarker(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY))
+        const parsed = parseMarker(marker)
         const requestId = parsed?.requestId ?? null
         return (
             requestId !== null &&
-            localStorage.getItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY) === requestId
+            (localStorage.getItem(optOutRequestKey(requestId)) === requestId ||
+                localStorage.getItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY) === requestId)
         )
     } catch {
         return false
@@ -205,8 +266,16 @@ export const markAiHistoryClearPending = (
             startingRevision: startingRevision ?? null,
             writerId: writerId ?? null,
         })
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
-        return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker ? marker : null
+        const requestId = parseMarker(marker)?.requestId
+        if (requestId === undefined || requestId === null) return null
+        localStorage.setItem(pendingRequestKey(requestId), marker)
+        if (localStorage.getItem(pendingRequestKey(requestId)) !== marker) return null
+        try {
+            localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
+        } catch {
+            // The request-specific record is sufficient for startup recovery.
+        }
+        return marker
     } catch {
         return null
     }
@@ -218,9 +287,15 @@ export const markAiHistoryRecoveryPending = (
 ): AiHistoryClearMarker | null => {
     try {
         if (typeof localStorage === 'undefined') return null
-        if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) !== expectedMarker) return null
+        let storedRequest = findStoredMarker(expectedMarker)
         const parsed = parseMarker(expectedMarker)
         if (parsed?.phase !== 'active') return null
+        if (storedRequest === null) {
+            const normalized = ensureMarkerRequestId(expectedMarker, parsed)
+            if (normalized === null) return null
+            storedRequest = findStoredMarker(normalized.marker)
+        }
+        if (storedRequest === null) return null
         const requestId = parsed.requestId ?? createMarkerId()
         const recoveryMarker = serializeMarker({
             phase: '2',
@@ -228,10 +303,16 @@ export const markAiHistoryRecoveryPending = (
             startingRevision: parsed.startingRevision,
             writerId: parsed.writerId,
         })
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, recoveryMarker)
-        return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === recoveryMarker
-            ? recoveryMarker
-            : null
+        localStorage.setItem(storedRequest.key, recoveryMarker)
+        if (localStorage.getItem(storedRequest.key) !== recoveryMarker) return null
+        try {
+            if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === expectedMarker) {
+                localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, recoveryMarker)
+            }
+        } catch {
+            // The request-specific record remains authoritative when the alias fails.
+        }
+        return recoveryMarker
     } catch {
         return null
     }
@@ -239,15 +320,20 @@ export const markAiHistoryRecoveryPending = (
 
 export const clearPendingAiHistoryClear = (expectedMarker: AiHistoryClearMarker): boolean => {
     try {
-        if (
-            typeof localStorage === 'undefined' ||
-            localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) !== expectedMarker
-        ) {
-            return false
-        }
+        if (typeof localStorage === 'undefined') return false
+        if (getAiHistoryClearMarker() !== expectedMarker) return false
+        const storedRequest = findStoredMarker(expectedMarker)
+        if (storedRequest === null) return false
         const parsed = parseMarker(expectedMarker)
-        localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
-        if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) !== null) return false
+        localStorage.removeItem(storedRequest.key)
+        if (localStorage.getItem(storedRequest.key) !== null) return false
+        try {
+            if (localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === expectedMarker) {
+                localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
+            }
+        } catch {
+            // The request-specific record was removed; the alias is not authoritative.
+        }
         clearOptOutForRequest(parsed?.requestId ?? null)
         if (pendingOptOutRequestId === parsed?.requestId) pendingOptOutRequestId = null
         return true
@@ -261,7 +347,16 @@ export const clearAiHistoryClearForReset = (): void => {
     pendingOptOutRequestId = null
     try {
         if (typeof localStorage === 'undefined') return
-        localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
+        for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+            const key = localStorage.key(index)
+            if (
+                key === AI_HISTORY_CLEAR_PENDING_KEY ||
+                key?.startsWith(PENDING_REQUEST_PREFIX) === true ||
+                key?.startsWith(OPTOUT_REQUEST_PREFIX) === true
+            ) {
+                localStorage.removeItem(key)
+            }
+        }
         localStorage.removeItem(AI_HISTORY_CLEAR_OPTOUT_REQUEST_KEY)
     } catch {
         // A stale marker can only request cleanup; it cannot restore persisted data.
@@ -285,7 +380,10 @@ type Snapshot = Record<string, unknown>
 const parseSnapshot = (serialized: string): Snapshot | null => {
     try {
         const parsed: unknown = JSON.parse(serialized)
-        return isRecord(parsed) && typeof parsed.version === 'number' ? parsed : null
+        return isRecord(parsed) &&
+            (!Object.hasOwn(parsed, 'version') || typeof parsed.version === 'number')
+            ? parsed
+            : null
     } catch {
         return null
     }
@@ -295,7 +393,9 @@ const hasClearedArchiveFields = (archives: Record<string, unknown>): boolean =>
     Array.isArray(archives.archivedMentorResponses) &&
     archives.archivedMentorResponses.length === 0 &&
     isRecord(archives.archivedAdvisorResponses) &&
-    Object.keys(archives.archivedAdvisorResponses).length === 0
+    Object.values(archives.archivedAdvisorResponses).every(
+        (responses) => Array.isArray(responses) && responses.length === 0,
+    )
 
 const hasRecognizableArchiveField = (archives: Record<string, unknown>): boolean =>
     Array.isArray(archives.archivedMentorResponses) || isRecord(archives.archivedAdvisorResponses)
@@ -314,6 +414,9 @@ const sanitizeSnapshot = (snapshot: Snapshot, archives: Record<string, unknown>)
 export const clearArchivedAiResponsesFromSnapshot = (serialized: string): SanitizedSnapshot => {
     const snapshot = parseSnapshot(serialized)
     if (snapshot === null) return { status: 'unrecognized' }
+    if (!Object.hasOwn(snapshot, 'version') && !isRecord(snapshot.archives)) {
+        return { status: 'unrecognized' }
+    }
     if (!Object.hasOwn(snapshot, 'archives')) return { status: 'clean', serialized }
 
     const archives = snapshot.archives

@@ -40,7 +40,7 @@ import {
     clearPendingAiHistoryClear,
     clearArchivedAiResponsesFromSnapshot,
     getAiHistoryClearMarker,
-    getAiHistoryClearPhase,
+    getAiHistoryClearPhaseForMarker,
     getAiHistoryClearRequestRevision,
     getAiHistoryClearWriterId,
     isAiHistoryClearOptOutForCurrentRequest,
@@ -220,6 +220,11 @@ type HydratedStartupSnapshot = {
     phase: AiHistoryClearPhase
 }
 
+type AiHistoryClearRequest = {
+    phase: AiHistoryClearPhase
+    marker: string | null
+}
+
 const hasPersistedOptOut = (state: Partial<RootState>): boolean =>
     state.settings?.settings?.privacy?.clearAiHistoryOnExit === false
 
@@ -232,29 +237,30 @@ const isPersistedOptOutAfterActiveRequest = (
     migrated: Partial<RootState>,
     phase: AiHistoryClearPhase,
     source: StartupSnapshotSource,
+    marker: string | null,
 ): boolean =>
     phase === 'active' &&
     isPrimaryPersistedOptOut(migrated, source) &&
     // Only an explicit opt-out action while this request was pending proves order.
     // A different IndexedDB revision may have been written before pagehide by another tab.
-    isAiHistoryClearOptOutForCurrentRequest()
+    isAiHistoryClearOptOutForCurrentRequest(marker)
 
-const promoteActiveRequestToRecovery = (): boolean => {
-    const marker = getAiHistoryClearMarker()
-    return marker !== null && markAiHistoryRecoveryPending(marker) !== null
+const promoteActiveRequestToRecovery = (marker: string | null): string | null => {
+    return marker === null ? null : markAiHistoryRecoveryPending(marker)
 }
 
 const hydrateStartupSnapshot = (
     persistedString: string,
     phase: AiHistoryClearPhase,
     source: StartupSnapshotSource,
+    marker: string | null,
 ): HydratedStartupSnapshot => {
     const migrated = parseAndMigratePersistedSnapshot(persistedString) as Partial<RootState> & {
         ui?: Partial<UIState>
     }
     let effectivePhase = phase
-    if (isPersistedOptOutAfterActiveRequest(migrated, effectivePhase, source)) {
-        if (promoteActiveRequestToRecovery()) effectivePhase = 'recovery'
+    if (isPersistedOptOutAfterActiveRequest(migrated, effectivePhase, source, marker)) {
+        if (promoteActiveRequestToRecovery(marker) !== null) effectivePhase = 'recovery'
     }
     const uiState = migrated.ui ? { ...initialUIState, ...migrated.ui } : undefined
     delete (migrated as Record<string, unknown>).ui
@@ -282,11 +288,6 @@ const getActiveClearRevisionState = async (
     }
 }
 
-const snapshotStillHonorsActiveClear = (migrated: Partial<RootState>): boolean =>
-    isPersistedOptOutAfterActiveRequest(migrated, 'active', 'primary') ||
-    (migrated.settings?.settings?.privacy?.clearAiHistoryOnExit === true &&
-        hasNoArchivedAiResponses(migrated.archives))
-
 /**
  * An exit marker only applies to the snapshot revision the closing tab saw.
  * Without Web Locks, a newer tab can save after that tab loaded and before its
@@ -295,35 +296,42 @@ const snapshotStillHonorsActiveClear = (migrated: Partial<RootState>): boolean =
  */
 const validateActiveAiHistoryClearRequest = async (
     persistedString: string,
-    phase: AiHistoryClearPhase,
-): Promise<AiHistoryClearPhase> => {
-    if (phase !== 'active') return phase
-    const marker = getAiHistoryClearMarker()
-    const requestRevision = getAiHistoryClearRequestRevision()
-    if (marker === null || requestRevision === null) return null
+    request: AiHistoryClearRequest,
+): Promise<AiHistoryClearRequest> => {
+    const { phase, marker } = request
+    if (phase !== 'active') return request
+    const requestRevision = getAiHistoryClearRequestRevision(marker)
+    if (marker === null || requestRevision === null) return { phase: null, marker }
 
     const revisionState = await getActiveClearRevisionState(
         requestRevision,
-        getAiHistoryClearWriterId(),
+        getAiHistoryClearWriterId(marker),
     )
-    if (revisionState === 'unchanged' || revisionState === 'same-writer-advance') return phase
+    if (revisionState === 'unchanged' || revisionState === 'same-writer-advance') return request
     if (revisionState === 'unverified') {
         // Without a stable revision read, defer cleanup but retain its retry request.
-        return null
+        return { phase: null, marker }
     }
 
     let migrated: Partial<RootState>
     try {
         migrated = parseAndMigratePersistedSnapshot(persistedString) as Partial<RootState>
-    } catch {
-        clearPendingAiHistoryClear(marker)
-        return null
+    } catch (error) {
+        if (isNewerSnapshotError(error)) throw error
+        // A stale marker cannot authorize cleanup when the newer snapshot is unreadable.
+        return { phase: null, marker }
     }
-    if (snapshotStillHonorsActiveClear(migrated)) return phase
+    if (
+        isPersistedOptOutAfterActiveRequest(migrated, 'active', 'primary', marker) ||
+        (migrated.settings?.settings?.privacy?.clearAiHistoryOnExit === true &&
+            hasNoArchivedAiResponses(migrated.archives))
+    ) {
+        return request
+    }
 
     // A newer tab owns this snapshot; retire the old tab's shared marker.
     clearPendingAiHistoryClear(marker)
-    return null
+    return { phase: null, marker: null }
 }
 
 type StartupLoadResult = {
@@ -333,28 +341,33 @@ type StartupLoadResult = {
 
 const prepareBackupForRecovery = (
     backupString: string,
-    previousPhase: AiHistoryClearPhase,
+    request: AiHistoryClearRequest,
 ): string | null => {
-    const cleanupPhase = getAiHistoryClearPhase() ?? previousPhase
-    if (cleanupPhase === null) return backupString
+    if (request.phase === null || request.marker === null) return backupString
     const sanitized = clearArchivedAiResponsesFromSnapshot(backupString)
     return sanitized.status === 'unrecognized' ? null : sanitized.serialized
 }
 
 const loadBackupState = async (
-    phase: AiHistoryClearPhase,
+    request: AiHistoryClearRequest,
 ): Promise<HydratedStartupSnapshot | undefined> => {
     try {
         const backupString = await indexedDBStorage.getItem(REDUX_STATE_BACKUP_KEY)
         if (!backupString) return undefined
 
-        const backupForRecovery = prepareBackupForRecovery(backupString, phase)
+        const backupForRecovery = prepareBackupForRecovery(backupString, request)
         if (backupForRecovery === null) return undefined
-        const cleanupPhase = getAiHistoryClearPhase() ?? phase
+
+        if (backupForRecovery !== backupString) {
+            await indexedDBStorage.setItem(REDUX_STATE_BACKUP_KEY, backupForRecovery)
+            if ((await indexedDBStorage.getItem(REDUX_STATE_BACKUP_KEY)) !== backupForRecovery) {
+                return undefined
+            }
+        }
 
         console.debug('[Store] Attempting recovery from pre-migration backup snapshot.')
         if (!(await tryRepairPrimaryPersistedSnapshot(backupForRecovery))) return undefined
-        return hydrateStartupSnapshot(backupForRecovery, cleanupPhase, 'backup')
+        return hydrateStartupSnapshot(backupForRecovery, request.phase, 'backup', request.marker)
     } catch (backupError) {
         // Newer backups stop startup; unreadable backups leave primary quarantine next.
         if (isNewerSnapshotError(backupError)) throw backupError
@@ -365,15 +378,20 @@ const loadBackupState = async (
 
 const recoverFromUnreadablePrimary = async (
     persistedString: string | null | undefined,
-    phase: AiHistoryClearPhase,
+    request: AiHistoryClearRequest,
 ): Promise<StartupLoadResult> => {
     startupHydration = 'fresh'
-    const recovered = await loadBackupState(phase)
+    if (request.marker !== null && request.phase === null) {
+        throw new Error(
+            'Cannot restore a backup while an AI archive cleanup request is unverified.',
+        )
+    }
+    const recovered = await loadBackupState(request)
     if (recovered) {
         startupHydration = 'backup'
         return { preloadedState: recovered.state, persistedUiState: recovered.uiState }
     }
-    if (phase !== null || getAiHistoryClearPhase() !== null) {
+    if (request.phase !== null || request.marker !== null) {
         throw new Error(
             'Cannot discard the unreadable primary while saved AI archive cleanup is pending and no safe backup is available.',
         )
@@ -384,7 +402,11 @@ const recoverFromUnreadablePrimary = async (
 }
 
 const loadStartupState = async (): Promise<StartupLoadResult> => {
-    let phase = getAiHistoryClearPhase()
+    const marker = getAiHistoryClearMarker()
+    let request: AiHistoryClearRequest = {
+        phase: getAiHistoryClearPhaseForMarker(marker),
+        marker,
+    }
     // Read before the snapshot so a concurrent save makes this page's first write stale.
     await rememberStoredRevision()
 
@@ -393,13 +415,18 @@ const loadStartupState = async (): Promise<StartupLoadResult> => {
         persistedString = await indexedDBStorage.getItem(REDUX_STATE_KEY)
         if (!persistedString) return { preloadedState: undefined, persistedUiState: undefined }
 
-        phase = await validateActiveAiHistoryClearRequest(persistedString, phase)
+        request = await validateActiveAiHistoryClearRequest(persistedString, request)
 
         console.debug('[Store] Hydrating state from IndexedDB.')
-        const hydrated = hydrateStartupSnapshot(persistedString, phase, 'primary')
-        phase = hydrated.phase
+        const hydrated = hydrateStartupSnapshot(
+            persistedString,
+            request.phase,
+            'primary',
+            request.marker,
+        )
+        request = { ...request, phase: hydrated.phase }
         startupHydration = 'snapshot'
-        await refreshStartupBackupAfterAiHistoryClear(persistedString, phase)
+        await refreshStartupBackupAfterAiHistoryClear(persistedString, request.phase)
         return { preloadedState: hydrated.state, persistedUiState: hydrated.uiState }
     } catch (error) {
         if (isNewerSnapshotError(error)) throw error
@@ -409,7 +436,7 @@ const loadStartupState = async (): Promise<StartupLoadResult> => {
                 "-backup'.",
             error,
         )
-        return recoverFromUnreadablePrimary(persistedString, phase)
+        return recoverFromUnreadablePrimary(persistedString, request)
     }
 }
 

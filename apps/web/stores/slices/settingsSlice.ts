@@ -2,10 +2,7 @@ import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit'
 import { AppSettings, View } from '@/types'
 import { indexedDBStorage } from '../indexedDBStorage'
 import { RootState } from '../store'
-import {
-    GEMINI_API_KEY_STORAGE_KEY,
-    VersionedSliceName,
-} from '@/constants'
+import { GEMINI_API_KEY_STORAGE_KEY, VersionedSliceName } from '@/constants'
 import { clearAiHistoryClearForReset } from '@/services/aiHistoryRetention'
 import { aiProviderService } from '@/services/aiProviderService'
 import { cloudTtsKeyService } from '@/services/cloudTtsKeyService'
@@ -264,15 +261,25 @@ export const resetAllData = createAsyncThunk<void>('settings/resetAllData', asyn
         throw new Error('State reset was blocked by safe recovery.')
     }
     clearAiHistoryClearForReset()
-    await indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY)
-    await aiProviderService.clearAllProviderApiKeys()
-    await cloudTtsKeyService.clearApiKey()
-    await porcupineKeyService.clearApiKey()
-    // Without this the pagehide save of the reload could write the old state back.
-    await stopPersistenceForOwnershipLoss()
+    const cleanupResults = await Promise.allSettled([
+        indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY),
+        aiProviderService.clearAllProviderApiKeys(),
+        cloudTtsKeyService.clearApiKey(),
+        porcupineKeyService.clearApiKey(),
+    ])
+    let cleanupError = cleanupResults.find(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )?.reason
+    try {
+        // The persisted reset already committed; keep the old page from saving over it.
+        await stopPersistenceForOwnershipLoss()
+    } catch (error) {
+        cleanupError ??= error
+    }
     clearAllSnapshotSaveFailures()
-    // The page reload will effectively reset the store to its initial state
+    // Reload even on cleanup failure so the old in-memory state cannot resume saving.
     window.location.reload()
+    if (cleanupError !== undefined) throw cleanupError
 })
 
 /**

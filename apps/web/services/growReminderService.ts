@@ -1,6 +1,7 @@
 import { Plant, PlantStage } from '@/types'
 import type { AppSettings } from '@/types'
 import { PLANT_STAGE_DETAILS } from '@/services/plantSimulationService'
+import { platform } from '@/services/platformService'
 import {
     beginNotificationConsentDecision,
     commitNotificationConsentDecision,
@@ -355,7 +356,8 @@ class GrowReminderService {
         reminders: GrowReminder[],
         quietHours: ReminderQuietHours = DEFAULT_REMINDER_QUIET_HOURS,
     ): Promise<void> {
-        if (!('serviceWorker' in navigator)) return
+        if (platform.isTauri || !('serviceWorker' in navigator)) return
+        if (!isNotificationConsentAllowed(false)) return
 
         await this.enqueueReminderWorkerMessage({
             type: 'UPDATE_REMINDERS',
@@ -385,7 +387,7 @@ class GrowReminderService {
             userOptedIn,
             decisionId: currentDecisionId,
         }
-        if (!('serviceWorker' in navigator)) {
+        if (platform.isTauri || !('serviceWorker' in navigator)) {
             return userOptedIn && currentDecisionId
                 ? commitNotificationConsentDecision(currentDecisionId, true)
                 : true

@@ -58,19 +58,21 @@ This project follows the [Contributor Covenant Code of Conduct](https://www.cont
 
 ### Tech Stack
 
-| Category | Technology                          |
-| :------- | :---------------------------------- |
-| Frontend | React 19 + TypeScript               |
-| State    | Redux Toolkit + RTK Query           |
-| AI       | Google Gemini API (`@google/genai`) |
-| Build    | Vite 8 + vite-plugin-pwa            |
-| Styling  | Tailwind CSS                        |
-| Testing  | Vitest + Playwright                 |
-| i18n     | i18next + react-i18next             |
+| Category | Technology                                                                    |
+| :------- | :---------------------------------------------------------------------------- |
+| Frontend | React 19, stable React Compiler, native TypeScript 7 CLI, TypeScript 6 JS API |
+| State    | Redux Toolkit for persisted state, Zustand for UI state                       |
+| AI       | Optional on-device inference or configured cloud providers                    |
+| Build    | Vite 8 + vite-plugin-pwa                                                      |
+| Styling  | Tailwind CSS                                                                  |
+| Testing  | Vitest + Playwright                                                           |
+| i18n     | i18next + react-i18next                                                       |
 
 ### Environment
 
-No environment variables are required for local development. AI features require a Gemini API key configured in **Settings → General & UI → AI Security** within the running app.
+No environment variables are required for core local development. Configure a provider key in the app only if you need to exercise a cloud AI path. See the [AI architecture](docs/ARCHITECTURE.md#ai-service-architecture) for local and cloud routing.
+
+For a new Git worktree, run the frozen install from that worktree before using its hooks. The package store can be reused. An existing `node_modules` tree can hold absolute paths for a different worktree and cause pnpm to attempt another install. Use a worktree-local installation and keep the hook's dependency stamp intact.
 
 ---
 

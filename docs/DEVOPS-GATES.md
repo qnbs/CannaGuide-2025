@@ -2,11 +2,13 @@
 
 Inventory of automated gates in CannaGuide 2025 — what runs where, and how to reproduce locally.
 
-Last updated: 2026-07-01
-
----
-
 ## Merge gate (required)
+
+The ruleset for `main` requires **CI Status**, **CodeQL**, signed commits, resolved
+review threads and squash merges. Check the [live branch rules](https://github.com/qnbs/CannaGuide-2025/rules)
+before merging. The independent review requirement is documented separately in
+[PR Review Loop](PR-REVIEW-LOOP.md). Advisory checks and bot status messages do not
+substitute for either the ruleset or qualified reviews.
 
 GitHub Actions job **`CI Status`** depends on how the `changes` job classifies the diff (see `.github/workflows/ci.yml`). For a **code** change it passes only when `build`, `test`, `verify`, `security` and `e2e` (Chromium, 2 shards) all succeed. For a **docs-only** change (every path matches `DOCS_ONLY`) those jobs are skipped and the check passes on that classification; `ci-docs.yml` runs the light docs gates. Independently of that, `rust` must succeed when `apps/desktop/**` changed, and the **Agent Policy** job (`scripts/security/check-agent-policy.mjs` plus `scripts/security/*.test.mjs`) must succeed when agent instructions or gate documentation changed (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.github/CI-AUDIT.md`, `.github/workflows/README.md`, this file, `docs/PR-REVIEW-LOOP.md`, `docs/release-process.md`, `SECURITY.md`, `CONTRIBUTING.md`, `graphify-out/**`) -- those paths are executed by agents, so they are never merged on the docs-only path alone. E2E was advisory until 2026-08-04: it was absent from the gate's `needs:`, so the required check reached SUCCESS while the browser shards were still running -- observed three times on PR #474 alone. `e2e-cross-browser` (Firefox/WebKit) remains advisory.
 

@@ -55,10 +55,20 @@ Production builds are deployed automatically via `.github/workflows/deploy.yml` 
 Stale GitHub **deployment** records are pruned automatically:
 
 - **After every deploy:** `deploy.yml` and `deploy-cloudflare.yml` run [`.github/actions/prune-deployments`](../.github/actions/prune-deployments) (keeps the newest **3 per environment**; deactivates active deployments before delete).
-- **Nightly safety net:** [`.github/workflows/cleanup-deployments.yml`](../.github/workflows/cleanup-deployments.yml) (45 min timeout; re-run `workflow_dispatch` if backlog is large).
+- **Disabled workflow:** [`cleanup-deployments.yml`](../.github/workflows/cleanup-deployments.yml) is disabled in GitHub. Its scheduled and manual retention paths are unavailable while disabled.
 - **Local / maintainer:** `node scripts/github/prune-deployments.mjs --keep=3` (requires `gh auth` with `repo` scope).
 
-The same workflow also retains **Vercel** and **Cloudflare Pages** deployments. That path is separate from the GitHub Deployments API: it runs on the nightly schedule, on a manual dispatch from `main`, and after CI succeeds for a push to `main`. Pull requests do not run it. It classifies from live pull-request state and deletes individual deployment ids. It keeps the active production deployment and the two previous known-good production deployments. Cloudflare's latest deployment for a branch is left in place. `CLOUDFLARE_API_TOKEN` and `VERCEL_TOKEN` are not passed to the classification step, and the delete path does not use Wrangler `--force`. A missing host token skips that host and deletes nothing. On Vercel, a merged, closed or stale branch's latest preview is no longer protected by its automatic branch alias (`canna-guide-2025-web-git-<branch>-qnbs-projects.vercel.app`); any other alias, the production hosts and open pull requests still protect. Before each Vercel delete the job re-reads the deployment's current aliases (`/v2/deployments/{id}/aliases`), not the build-time `alias` list of the deployment record. Dry-run: dispatch the workflow with `dry_run` set; it then also runs `check-vercel`, which reports per queued id whether that live gate would delete or refuse, without deleting.
+The disabled workflow includes a separate retention path for **Vercel** and
+**Cloudflare Pages** deployments. Its configured triggers are a nightly schedule,
+a manual dispatch from `main`, and successful CI for a push to `main`. The
+workflow classifies individual deployment IDs from live PR state and protects
+active production, the two previous known-good production deployments and
+Cloudflare's latest deployment per branch. On Vercel, production hosts, open PRs
+and custom aliases protect deployments. The automatic branch alias alone does
+not protect the latest preview for a merged, closed or stale branch. The delete
+job rereads live aliases before acting. A missing token skips the host.
+If the owner authorizes reactivation, use `dry_run` to inspect the candidates
+and the Vercel delete gate without deleting deployments.
 
 **Branches:** Fully merged and squash/rebase-merged PR branches are pruned post-deploy and weekly via [`.github/workflows/cleanup-branches.yml`](../.github/workflows/cleanup-branches.yml). Closed but unmerged branches are preserved.
 
@@ -140,7 +150,19 @@ Some PRs show a failing check **Workers Builds: cannaguide-2025** from the Cloud
 
 Desktop is a separate Tauri v2 wrapper around the shared web frontend. It runs no service worker: the bundle is local and updates come from the signed updater, and a worker left by an older build is removed ([#931](https://github.com/qnbs/CannaGuide-2025/issues/931)). Platform-specific code uses `platformService.ts` (`isTauri`, `isPwa`, `isBrowser`) and native plugins. Source availability and a configured build matrix do not establish current installer availability or platform qualification.
 
-**Delivery evidence checked 2026-10-24:**
+The [latest published desktop release](https://github.com/qnbs/CannaGuide-2025/releases/latest)
+is v1.12.2. GitHub lists Windows x64 EXE/MSI, macOS Apple silicon and Intel DMG,
+Linux amd64 AppImage and DEB, signed updater bundles and `latest.json`. The web
+hosts follow `main` independently. Use the build commit in `version.json` to
+identify the deployed source. The version string can stay the same between releases.
+
+The published v1.12.2 AppImage has an embedded launcher mode defect. [PR #961](https://github.com/qnbs/CannaGuide-2025/pull/961)
+fixes packaging before signing on `main`. The release still contains the affected AppImage,
+and both AppImage updater entries point to it. The Linux DEB entry points to its own asset.
+Track a replacement release and ordinary FUSE startup
+qualification in [#955](https://github.com/qnbs/CannaGuide-2025/issues/955).
+
+**Historical delivery evidence checked 2026-10-24:**
 
 | Release                                                                                                                                           | Observed GitHub Release assets                                         | Qualification boundary                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -151,13 +173,13 @@ Desktop is a separate Tauri v2 wrapper around the shared web frontend. It runs n
 The v1.10.0 [desktop run 37703950695](https://github.com/qnbs/CannaGuide-2025/actions/runs/37703950695) ended with `startup_failure`, zero jobs and zero artifacts. Its source was `c49560d9d3d36c9a84f71e3095a8e3a3eea3534a`. Both that workflow and the current workflow pass local `actionlint`; the observed metadata does not identify the startup rejection. No Rust/compiler/packager failure was observed. GitHub admission/annotation evidence is still needed before choosing a startup fix. The Web Release Publish workflow is separate from this desktop workflow.
 
 **Source:** `apps/desktop/` (package `@cannaguide/desktop`)
-**CI:** `.github/workflows/desktop-build.yml` -- matrix build for Linux / macOS / Windows, triggered on tag push `v*`
+**CI:** [Desktop Build](../.github/workflows/desktop-build.yml) qualifies Linux, macOS and Windows. [Release Publish](../.github/workflows/release-publish.yml) handles GitHub Release assets.
 **Config:** `apps/desktop/src-tauri/tauri.conf.json` -- `frontendDist: ../../web/dist`, resolved from `src-tauri`, embeds `apps/web/dist`.
 **IPC commands:** `get_app_version`, `export_data`, `import_data`
 
 The Tauri hooks call `apps/desktop/scripts/frontend.mjs` for development and bundling. It sets `BUILD_BASE_PATH=/` only for the child web process, preserving the default GitHub Pages subpath for ordinary web builds. The build hook builds once, then verifies that `index.html` has a module entry and its referenced script, stylesheet, modulepreload, manifest and icon files are local, nonempty and inside the embedded directory. This cheap check covers generated entry references, not every dynamic import, worker or native startup path. A check-only invocation from `apps/desktop` is `node scripts/frontend.mjs check`; it requires an existing desktop-target frontend build and never creates one.
 
-`desktop-build.yml` uploads `desktop-${target}` Actions artifacts with a **14-day TTL**, and fails if all upload globs are empty. It does not publish GitHub Release assets. Per-target installer completeness, native startup, OS signing/notarization, updater signatures and installation smoke tests remain separate gates; a nonempty upload is not proof of any of them. The current `0.1.0` desktop manifest/config versions have not been aligned to the Web `1.10.0` version: channel/version policy needs an explicit owner decision.
+`desktop-build.yml` uploads `desktop-${target}` Actions artifacts with a **14-day TTL**, and fails if all upload globs are empty. It does not publish GitHub Release assets. Per-target installer completeness, native startup, OS signing/notarization, updater signatures and installation smoke tests require their own evidence. Follow [the release process](release-process.md) for version parity across manifests and verification of published assets.
 
 ### Modular Capabilities (ADR-0012)
 

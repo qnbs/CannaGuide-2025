@@ -1,24 +1,36 @@
 # 🗺 CannaGuide 2025 — Roadmap
 
-> This roadmap outlines the planned evolution of CannaGuide 2025. Items are organized by release version and priority. Track progress via [GitHub Projects](https://github.com/qnbs/CannaGuide-2025/projects) and linked issues.
+> The release overview and current delivery status are maintained here. The milestone sections below are historical planning records. Their status labels and dates describe those milestones, and current behavior is documented in the [README](README.md), [Changelog](CHANGELOG.md) and linked issues.
 
 ---
 
 ## Release Overview
 
-| Version  | Target     | Status      | Theme                                                                              |
-| -------- | ---------- | ----------- | ---------------------------------------------------------------------------------- |
-| **v1.0** | 2025-07-07 | ✅ Released | Foundation -- Full-featured cultivation PWA                                        |
-| **v1.1** | 2026-03-20 | ✅ Released | DevOps & Quality -- Error tracking, testing, deployment                            |
-| **v1.2** | 2026-03-29 | ✅ Released | Community & Automation -- Languages, scheduling, marketplace                       |
-| **v1.3** | 2026-04-01 | ✅ Released | Analytics & Visualization -- IoT, 3D, dashboards                                   |
-| **v1.4** | 2026-04-06 | ✅ Released | Discovery & Knowledge Scale -- Feeds, media, expanded corpus                       |
-| **v1.5** | 2026-04-08 | ✅ Released | Sync & Multi-Grow -- CRDT offline sync, multi-grow, AI cost tracking, CI hardening |
-| **v1.6** | 2026-04-10 | ✅ Released | Engineering audit, i18n completeness, documentation sync                           |
-| **v1.7** | 2026-04-11 | ✅ Released | Voice & Accessibility -- Voice Pro, Preset Setups, Enhanced PDF, a11y              |
-| **v1.8** | 2026-04-14 | ✅ Released | HydroMonitor, Predictive Analytics, Glassmorphism, Worker Pool W-06                |
-| **v1.9** | 2026-07-01 | ✅ Released | Audit & Hardening -- documentation truth, gate hardening, i18n & a11y              |
-| **v2.0** | 2026-Q3    | 📋 Planned  | Digital Twin Platform -- AR/VR overlays + advanced sandbox                         |
+| Version                                                                 | Target      | Status      | Theme                                                                              |
+| ----------------------------------------------------------------------- | ----------- | ----------- | ---------------------------------------------------------------------------------- |
+| **v1.0**                                                                | 2025-07-07  | ✅ Released | Foundation -- Full-featured cultivation PWA                                        |
+| **v1.1**                                                                | 2026-03-20  | ✅ Released | DevOps & Quality -- Error tracking, testing, deployment                            |
+| **v1.2**                                                                | 2026-03-29  | ✅ Released | Community & Automation -- Languages, scheduling, marketplace                       |
+| **v1.3**                                                                | 2026-04-01  | ✅ Released | Analytics & Visualization -- IoT, 3D, dashboards                                   |
+| **v1.4**                                                                | 2026-04-06  | ✅ Released | Discovery & Knowledge Scale -- Feeds, media, expanded corpus                       |
+| **v1.5**                                                                | 2026-04-08  | ✅ Released | Sync & Multi-Grow -- CRDT offline sync, multi-grow, AI cost tracking, CI hardening |
+| **v1.6**                                                                | 2026-04-10  | ✅ Released | Engineering audit, i18n completeness, documentation sync                           |
+| **v1.7**                                                                | 2026-04-11  | ✅ Released | Voice & Accessibility -- Voice Pro, Preset Setups, Enhanced PDF, a11y              |
+| **v1.8**                                                                | 2026-04-14  | ✅ Released | HydroMonitor, Predictive Analytics, Glassmorphism, Worker Pool W-06                |
+| **v1.9**                                                                | 2026-07-01  | ✅ Released | Audit & Hardening -- documentation truth, gate hardening, i18n & a11y              |
+| [v1.10.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.10.0) | 2026-10-07  | Released    | Web/PWA release with semantic color tokens and accessibility fixes                 |
+| [v1.11.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.11.0) | 2026-10-27  | Released    | Web/PWA release                                                                    |
+| [v1.12.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.0) | 2026-11-18  | Released    | First multi-platform desktop installers; startup failed, repaired in v1.12.1       |
+| [v1.12.1](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.1) | 2026-11-18  | Released    | Desktop startup, single instance, quit and update recovery                         |
+| [v1.12.2](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.2) | 2026-11-25  | Released    | Current desktop release; see [the AppImage notice](README.md#desktop-app)          |
+| **v2.0**                                                                | Unscheduled | Planned     | Digital Twin Platform -- AR/VR overlays and advanced sandbox                       |
+
+### Current delivery status
+
+- Notifications require explicit opt-in in the integrated source and on web deployments serving [#970](https://github.com/qnbs/CannaGuide-2025/pull/970). Published desktop assets predate this change.
+- The Linux AppImage packaging correction is on `main` ([#961](https://github.com/qnbs/CannaGuide-2025/pull/961)). The affected v1.12.2 asset still ships through the Linux updater. A corrected public release and verification of ordinary FUSE startup remain open under [#955](https://github.com/qnbs/CannaGuide-2025/issues/955).
+- The AI history on exit implementations in [#969](https://github.com/qnbs/CannaGuide-2025/pull/969) and [#971](https://github.com/qnbs/CannaGuide-2025/pull/971) are closed without merge. [#678](https://github.com/qnbs/CannaGuide-2025/issues/678) remains open.
+- [MQTT connectivity](https://github.com/qnbs/CannaGuide-2025/issues/887) remains deferred. Cloud sync remains disabled in the product.
 
 ---
 
@@ -34,10 +46,10 @@ Released: **2025-07-07**
 | RAG-powered grow log journal search                            | AI           | ✅     |
 | Local AI fallback (heuristic-based)                            | AI           | ✅     |
 | Photo diagnosis with EXIF/GPS stripping                        | AI           | ✅     |
-| Full DSGVO/GDPR compliance (Age Gate, Consent, Privacy Policy) | Legal        | ✅     |
-| WCAG 2.1 AA accessibility                                      | A11y         | ✅     |
+| Age gate, consent screens and privacy policy                   | Legal        | ✅     |
+| Accessibility work targeting WCAG 2.1 AA                       | A11y         | ✅     |
 | 307 tests (Vitest + Playwright E2E)                            | Quality      | ✅     |
-| PWA with 100% offline capability                               | PWA          | ✅     |
+| PWA with offline app shell and local data                      | PWA          | ✅     |
 | ESP32 sensor integration via WebBluetooth                      | IoT          | ✅     |
 | Breeding Lab with Punnett Square genetics                      | Core         | ✅     |
 | EN/DE internationalization (13 namespaces)                     | i18n         | ✅     |
@@ -55,36 +67,36 @@ Released: **2025-07-07**
 
 Released: **2026-03-20**
 
-| Feature                                                  | Category      | Status | Issue   |
-| -------------------------------------------------------- | ------------- | ------ | ------- |
-| Sentry error tracking integration                        | Observability | ✅     | —       |
-| Playwright Component Tests infrastructure                | Testing       | ✅     | —       |
-| Netlify deployment with automatic PR previews            | Deployment    | --     | Paused  |
-| Capacitor mobile build CI workflow                       | CI/CD         | ❌     | Removed |
-| PWA auto-update notification with changelog              | PWA           | ✅     | —       |
-| Docker-Compose ESP32-Mock sensor simulation              | DevOps        | ❌     | Removed |
-| Enhanced CONTRIBUTING.md with issue templates            | Docs          | ✅     | —       |
-| ROADMAP.md with GitHub Projects integration              | Docs          | ✅     | —       |
-| Updated copilot-instructions.md                          | Docs          | ✅     | —       |
-| Tauri v2 binary IPC (image + sensor processing)          | Desktop       | ❌     | Removed |
-| Tauri capability-based security (minimal permissions)    | Security      | ❌     | Removed |
-| CSP hardening: remove `unsafe-inline` from script-src    | Security      | ✅     | —       |
-| Local-only mode guard on all network services            | Security      | ✅     | —       |
-| Security audit: semgrep (0 findings), gitleaks (0 leaks) | Security      | ✅     | —       |
-| 529 tests across 58 files (Vitest)                       | Testing       | ✅     | —       |
-| DevContainer with IoT mock auto-start + health-check     | DevOps        | ✅     | —       |
-| Docker-Compose validation in E2E CI                      | CI/CD         | ❌     | Removed |
-| Turbo monorepo with `packages/iot-mocks`                 | Architecture  | ✅     | —       |
-| AI Eco mode with adaptive routing for mobile/low-end     | AI            | ✅     | —       |
-| Time-series storage + predictive analytics               | AI            | ✅     | —       |
-| Plugin architecture for nutrient/hardware/grow profiles  | Architecture  | ✅     | —       |
-| Bluetooth sensor value clamping (plausibility checks)    | IoT           | ✅     | —       |
-| Client-side image generation (SD-Turbo + ONNX)           | AI            | ✅     | —       |
-| GPU resource mutex (WebLLM ↔ image gen)                  | Architecture  | ✅     | —       |
-| WebLLM diagnostics cascade (6-step availability check)   | AI            | ✅     | —       |
-| Token streaming for Mentor chat (typing effect)          | AI            | ✅     | —       |
-| Performance degradation detection (tok/s monitoring)     | AI            | ✅     | —       |
-| 574 tests across 62 files (Vitest)                       | Testing       | ✅     | —       |
+| Feature                                                  | Category      | Status | Issue                                      |
+| -------------------------------------------------------- | ------------- | ------ | ------------------------------------------ |
+| Sentry error tracking integration                        | Observability | ✅     | —                                          |
+| Playwright Component Tests infrastructure                | Testing       | ✅     | —                                          |
+| Netlify deployment with automatic PR previews            | Deployment    | --     | Paused                                     |
+| Capacitor mobile build CI workflow                       | CI/CD         | ❌     | Removed                                    |
+| PWA auto-update notification with changelog              | PWA           | ✅     | —                                          |
+| Docker-Compose ESP32-Mock sensor simulation              | DevOps        | ❌     | Removed                                    |
+| Enhanced CONTRIBUTING.md with issue templates            | Docs          | ✅     | —                                          |
+| ROADMAP.md with GitHub Projects integration              | Docs          | ✅     | —                                          |
+| Updated copilot-instructions.md                          | Docs          | ✅     | —                                          |
+| Tauri v2 binary IPC (image + sensor processing)          | Desktop       | ❌     | Removed                                    |
+| Tauri capability-based security (minimal permissions)    | Security      | ❌     | Removed                                    |
+| CSP hardening: remove `unsafe-inline` from script-src    | Security      | ✅     | —                                          |
+| Initial Local-Only Mode guards                           | Security      | ✅     | [Current boundaries](README.md#what-it-is) |
+| Security audit: semgrep (0 findings), gitleaks (0 leaks) | Security      | ✅     | —                                          |
+| 529 tests across 58 files (Vitest)                       | Testing       | ✅     | —                                          |
+| DevContainer with IoT mock auto-start + health-check     | DevOps        | ✅     | —                                          |
+| Docker-Compose validation in E2E CI                      | CI/CD         | ❌     | Removed                                    |
+| Turbo monorepo with `packages/iot-mocks`                 | Architecture  | ✅     | —                                          |
+| AI Eco mode with adaptive routing for mobile/low-end     | AI            | ✅     | —                                          |
+| Time-series storage + predictive analytics               | AI            | ✅     | —                                          |
+| Plugin architecture for nutrient/hardware/grow profiles  | Architecture  | ✅     | —                                          |
+| Bluetooth sensor value clamping (plausibility checks)    | IoT           | ✅     | —                                          |
+| Client-side image generation (SD-Turbo + ONNX)           | AI            | ✅     | —                                          |
+| GPU resource mutex (WebLLM ↔ image gen)                  | Architecture  | ✅     | —                                          |
+| WebLLM diagnostics cascade (6-step availability check)   | AI            | ✅     | —                                          |
+| Token streaming for Mentor chat (typing effect)          | AI            | ✅     | —                                          |
+| Performance degradation detection (tok/s monitoring)     | AI            | ✅     | —                                          |
+| 574 tests across 62 files (Vitest)                       | Testing       | ✅     | —                                          |
 
 ---
 
@@ -245,7 +257,7 @@ Released: **2026-04-14** (v1.8.1), **2026-04-20** (v1.8.2)
 
 ## v1.9.x — Audit & Hardening (v1.9.0 released 2026-07-01)
 
-v1.9.0 released **2026-07-01**; further v1.9.x hardening ongoing.
+v1.9.0 was released on **2026-07-01**. The table records the hardening work tracked for that release series.
 
 | Feature                                                            | Category      | Priority | Status                                    |
 | ------------------------------------------------------------------ | ------------- | -------- | ----------------------------------------- |
@@ -266,7 +278,7 @@ v1.9.0 released **2026-07-01**; further v1.9.x hardening ongoing.
 
 ## v2.0 — Platform 📋
 
-Target: **2026-Q3**
+Status: **Planned. No release date is committed.** The previous 2026-Q3 target passed.
 
 | Feature                                                       | Category      | Priority   | Issue    |
 | ------------------------------------------------------------- | ------------- | ---------- | -------- |

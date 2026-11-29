@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GrowReminderPanel } from './GrowReminderPanel'
-import settingsReducer from '@/stores/slices/settingsSlice'
+import settingsReducer, { setSetting } from '@/stores/slices/settingsSlice'
 import simulationReducer from '@/stores/slices/simulationSlice'
 import {
     beginNotificationConsentDecision,
@@ -21,6 +21,16 @@ const reminderMocks = vi.hoisted(() => ({
     ),
     requestPermission: vi.fn<() => Promise<NotificationPermission>>(),
     getBatchTriggerUrl: vi.fn(() => 'https://example.test/reminders'),
+}))
+
+const permissionMocks = vi.hoisted(() => ({
+    platform: { isTauri: false },
+    getNotificationPermissionState: vi.fn<() => Promise<'granted'>>(),
+}))
+
+vi.mock('@/services/platformService', () => ({ platform: permissionMocks.platform }))
+vi.mock('@/services/nativeBridgeService', () => ({
+    getNotificationPermissionState: permissionMocks.getNotificationPermissionState,
 }))
 
 vi.mock('@/services/growReminderService', () => ({
@@ -52,12 +62,54 @@ beforeEach(() => {
     reminderMocks.buildReminders.mockReturnValue([])
     reminderMocks.buildReminderBatches.mockReturnValue([])
     reminderMocks.requestPermission.mockResolvedValue('granted')
+    permissionMocks.platform.isTauri = false
+    permissionMocks.getNotificationPermissionState.mockResolvedValue('granted')
     vi.stubGlobal('Notification', { permission: 'default' })
 })
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('GrowReminderPanel notification consent', () => {
+    it.each([true, false])(
+        'reads a native grant on mount without changing app opt-in (%s) or prompting',
+        async (optedIn) => {
+            permissionMocks.platform.isTauri = true
+            vi.stubGlobal('Notification', { permission: 'denied' })
+            const store = createStore()
+            store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: optedIn }))
+            store.dispatch(setSetting({ path: 'notifications.enabled', value: optedIn }))
+
+            await act(async () => renderPanel(store))
+
+            expect(permissionMocks.getNotificationPermissionState).toHaveBeenCalledOnce()
+            const checkNow = screen.getByRole('button', { name: /check now/i })
+            if (optedIn) {
+                expect(checkNow).toBeEnabled()
+            } else {
+                expect(checkNow).toBeDisabled()
+            }
+            expect(store.getState().settings.settings.notifications).toMatchObject({
+                enabled: optedIn,
+                userOptedIn: optedIn,
+            })
+            expect(reminderMocks.requestPermission).not.toHaveBeenCalled()
+            expect(reminderMocks.setReminderWorkerConsent).not.toHaveBeenCalled()
+        },
+    )
+
+    it('uses the existing browser grant on mount without a native permission read', () => {
+        const store = createStore()
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        vi.stubGlobal('Notification', { permission: 'granted' })
+
+        renderPanel(store)
+
+        expect(screen.getByRole('button', { name: /check now/i })).toBeEnabled()
+        expect(permissionMocks.getNotificationPermissionState).not.toHaveBeenCalled()
+        expect(reminderMocks.requestPermission).not.toHaveBeenCalled()
+    })
+
     it('saves explicit opt-in before enabling grow reminders', async () => {
         const { store } = renderPanel()
         fireEvent.click(screen.getByRole('button', { name: /enable notifications/i }))

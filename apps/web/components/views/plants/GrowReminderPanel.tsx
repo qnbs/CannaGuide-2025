@@ -7,7 +7,12 @@ import { useAppDispatch, useAppSelector } from '@/stores/store'
 import { selectActivePlants, selectSettings } from '@/stores/selectors'
 import { setSetting } from '@/stores/slices/settingsSlice'
 import { growReminderService } from '@/services/growReminderService'
+import {
+    getNotificationPermissionState,
+    type NotificationPermissionState,
+} from '@/services/nativeBridgeService'
 import { beginNotificationConsentDecision } from '@/services/notificationConsentFence'
+import { platform } from '@/services/platformService'
 import { downloadICalFile } from '@/services/icalExportService'
 import { QRCodeSVG } from 'qrcode.react'
 
@@ -16,7 +21,7 @@ const browserWindow = typeof window === 'undefined' ? null : window
 type NotificationPreferences = ReturnType<typeof selectSettings>['notifications']
 
 const canSendGrowReminders = (
-    permission: NotificationPermission,
+    permission: NotificationPermissionState,
     notifications: NotificationPreferences,
 ): boolean => {
     if (permission !== 'granted') return false
@@ -26,18 +31,26 @@ const canSendGrowReminders = (
 
 const useGrowReminderPermission = () => {
     const dispatch = useAppDispatch()
-    const [permission, setPermission] = useState<NotificationPermission>(() =>
-        'Notification' in globalThis ? Notification.permission : 'denied',
+    const [permission, setPermission] = useState<NotificationPermissionState>(() =>
+        !platform.isTauri && 'Notification' in globalThis ? Notification.permission : 'denied',
     )
     const [isEnabling, setIsEnabling] = useState(false)
     const permissionRequestGeneration = useRef(0)
 
-    useEffect(
-        () => () => {
+    useEffect(() => {
+        if (platform.isTauri) {
+            const generation = permissionRequestGeneration.current
+            void getNotificationPermissionState().then((nativePermission) => {
+                if (generation === permissionRequestGeneration.current) {
+                    setPermission(nativePermission)
+                }
+            })
+        }
+
+        return () => {
             permissionRequestGeneration.current += 1
-        },
-        [],
-    )
+        }
+    }, [])
 
     const handleEnable = async () => {
         if (isEnabling) return

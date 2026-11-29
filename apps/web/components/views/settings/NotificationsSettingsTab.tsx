@@ -74,6 +74,7 @@ const NotificationsSettingsTab: React.FC = () => {
         if (permission !== 'granted') {
             setEnabledPreference(false)
             if (permission === 'default') setPermissionFeedback('notGranted')
+            else if (permission === 'unknown') setPermissionFeedback('failed')
             return
         }
         setEnabledPreference(granted)
@@ -131,6 +132,7 @@ const NotificationsSettingsTab: React.FC = () => {
         let active = true
         let permissionStatus: PermissionStatus | null = null
         const reconcilePermission = async () => {
+            if (permissionRequestInFlight.current) return
             const readSequence = ++permissionReadSequence.current
             const permission = await getNotificationPermissionState()
             if (

@@ -20,6 +20,7 @@ vi.mock('@/utils/random', () => ({
 
 describe('proactiveCoachService', () => {
     beforeEach(() => {
+        sessionStorage.removeItem('cannaguide_coach_cooldown')
         useAlertsStore.getState().clearAlerts()
         vi.useFakeTimers()
     })
@@ -118,6 +119,7 @@ describe('proactiveCoachService', () => {
 
     it('does not dispatch a proactive OS notification when the app master switch is off', async () => {
         const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
         const { sendNotification } = await import('@/services/nativeBridgeService')
         vi.mocked(sendNotification).mockClear()
 
@@ -160,6 +162,7 @@ describe('proactiveCoachService', () => {
         proactiveCoachService.init(mockStore as never)
         await vi.advanceTimersByTimeAsync(2500)
 
+        expect(freshAlertsStore.getState().alerts).toHaveLength(1)
         expect(sendNotification).not.toHaveBeenCalled()
         proactiveCoachService.dispose()
     })

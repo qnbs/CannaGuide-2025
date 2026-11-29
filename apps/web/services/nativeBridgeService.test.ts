@@ -20,7 +20,34 @@ function installNotification(permission: NotificationPermission) {
     return { FakeNotification, sent }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+async function loadTauriNotificationBridge(mocks: {
+    isPermissionGranted: () => Promise<boolean>
+    requestPermission: () => Promise<unknown>
+    sendNotification?: (notification: unknown) => unknown
+}) {
+    const tauriSend = mocks.sendNotification ?? vi.fn()
+    vi.doMock('@/services/platformService', () => ({
+        platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
+    }))
+    vi.doMock('@tauri-apps/plugin-notification', () => ({
+        ...mocks,
+        sendNotification: tauriSend,
+    }))
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    vi.resetModules()
+
+    return {
+        bridge: await import('@/services/nativeBridgeService'),
+        tauriSend,
+    }
+}
+
+afterEach(() => {
+    vi.doUnmock('@/services/platformService')
+    vi.doUnmock('@tauri-apps/plugin-notification')
+    vi.resetModules()
+    vi.unstubAllGlobals()
+})
 
 describe('nativeBridgeService', () => {
     it('returns "web" when not in Tauri or PWA context', () => {
@@ -104,18 +131,11 @@ describe('nativeBridgeService', () => {
         const tauriSend = vi.fn()
         const isPermissionGranted = vi.fn(async () => false)
         const requestPermission = vi.fn()
-        vi.doMock('@/services/platformService', () => ({
-            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
-        }))
-        vi.doMock('@tauri-apps/plugin-notification', () => ({
+        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
             isPermissionGranted,
             requestPermission,
             sendNotification: tauriSend,
-        }))
-        vi.stubGlobal('__TAURI_INTERNALS__', {})
-        vi.resetModules()
-
-        const tauriBridge = await import('@/services/nativeBridgeService')
+        })
         await tauriBridge.sendNotification(
             { title: 'Garden reminder', body: 'Check the plant' },
             () => true,
@@ -124,10 +144,6 @@ describe('nativeBridgeService', () => {
         expect(isPermissionGranted).toHaveBeenCalledOnce()
         expect(requestPermission).not.toHaveBeenCalled()
         expect(tauriSend).not.toHaveBeenCalled()
-
-        vi.doUnmock('@/services/platformService')
-        vi.doUnmock('@tauri-apps/plugin-notification')
-        vi.resetModules()
     })
 
     it('rechecks user consent after loading the Tauri notification plugin', async () => {
@@ -138,51 +154,28 @@ describe('nativeBridgeService', () => {
             .mockReturnValueOnce(true)
             .mockReturnValueOnce(true)
             .mockReturnValue(false)
-        vi.doMock('@/services/platformService', () => ({
-            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
-        }))
-        vi.doMock('@tauri-apps/plugin-notification', () => ({
+        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
             isPermissionGranted,
             requestPermission: vi.fn(),
             sendNotification: tauriSend,
-        }))
-        vi.stubGlobal('__TAURI_INTERNALS__', {})
-        vi.resetModules()
-
-        const tauriBridge = await import('@/services/nativeBridgeService')
+        })
         await tauriBridge.sendNotification(
             { title: 'Garden reminder', body: 'Check the plant' },
             mayNotify,
         )
 
         expect(tauriSend).not.toHaveBeenCalled()
-
-        vi.doUnmock('@/services/platformService')
-        vi.doUnmock('@tauri-apps/plugin-notification')
-        vi.resetModules()
     })
 
     it('reports an unconfirmed Tauri permission as unknown without prompting', async () => {
         const isPermissionGranted = vi.fn(async () => false)
         const requestPermission = vi.fn()
-        vi.doMock('@/services/platformService', () => ({
-            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
-        }))
-        vi.doMock('@tauri-apps/plugin-notification', () => ({
+        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
             isPermissionGranted,
             requestPermission,
-            sendNotification: vi.fn(),
-        }))
-        vi.stubGlobal('__TAURI_INTERNALS__', {})
-        vi.resetModules()
-
-        const tauriBridge = await import('@/services/nativeBridgeService')
+        })
         await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
         expect(requestPermission).not.toHaveBeenCalled()
-
-        vi.doUnmock('@/services/platformService')
-        vi.doUnmock('@tauri-apps/plugin-notification')
-        vi.resetModules()
     })
 
     it('remembers a Tauri denial returned by an explicit permission request', async () => {
@@ -192,50 +185,34 @@ describe('nativeBridgeService', () => {
             .mockResolvedValueOnce(false)
             .mockResolvedValueOnce(true)
         const requestPermission = vi.fn(async () => 'denied')
-        vi.doMock('@/services/platformService', () => ({
-            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
-        }))
-        vi.doMock('@tauri-apps/plugin-notification', () => ({
+        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
             isPermissionGranted,
             requestPermission,
-            sendNotification: vi.fn(),
-        }))
-        vi.stubGlobal('__TAURI_INTERNALS__', {})
-        vi.resetModules()
-
-        const tauriBridge = await import('@/services/nativeBridgeService')
+        })
         await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
         await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('denied')
         await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('granted')
-
-        vi.doUnmock('@/services/platformService')
-        vi.doUnmock('@tauri-apps/plugin-notification')
-        vi.resetModules()
     })
 
-    it('preserves an unsupported result when the Tauri permission request fails', async () => {
-        const isPermissionGranted = vi.fn(async () => false)
-        const requestPermission = vi.fn(async () => {
-            throw new Error('permission service unavailable')
-        })
-        vi.doMock('@/services/platformService', () => ({
-            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
-        }))
-        vi.doMock('@tauri-apps/plugin-notification', () => ({
+    it('allows retry after a transient Tauri permission request failure', async () => {
+        const isPermissionGranted = vi
+            .fn<() => Promise<boolean>>()
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(true)
+        const requestPermission = vi
+            .fn<() => Promise<'granted' | 'denied'>>()
+            .mockRejectedValueOnce(new Error('permission service unavailable'))
+            .mockResolvedValueOnce('granted')
+        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
             isPermissionGranted,
             requestPermission,
-            sendNotification: vi.fn(),
-        }))
-        vi.stubGlobal('__TAURI_INTERNALS__', {})
-        vi.resetModules()
-
-        const tauriBridge = await import('@/services/nativeBridgeService')
+        })
         await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
-        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unsupported')
-        expect(isPermissionGranted).toHaveBeenCalledTimes(2)
-
-        vi.doUnmock('@/services/platformService')
-        vi.doUnmock('@tauri-apps/plugin-notification')
-        vi.resetModules()
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
+        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(true)
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('granted')
+        expect(requestPermission).toHaveBeenCalledTimes(2)
     })
 })

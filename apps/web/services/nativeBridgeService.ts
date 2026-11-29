@@ -76,7 +76,7 @@ async function tauriRequestNotificationPermission(): Promise<boolean> {
         return perm
     } catch {
         console.debug('[NativeBridge] Tauri notification permission failed')
-        lastTauriPermissionDecision = 'unsupported'
+        lastTauriPermissionDecision = 'unknown'
         return false
     }
 }

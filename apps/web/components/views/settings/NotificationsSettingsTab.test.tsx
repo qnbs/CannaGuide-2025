@@ -95,6 +95,52 @@ describe('NotificationsSettingsTab permission flow', () => {
         expect(store.getState().settings.settings.notifications.userOptedIn).toBe(true)
     })
 
+    it('does not let focus reconciliation invalidate an in-flight permission grant', async () => {
+        const pendingReads: Array<(permission: string) => void> = []
+        notificationMocks.getPermission.mockImplementation(
+            () => new Promise((resolve) => pendingReads.push(resolve)),
+        )
+        notificationMocks.requestPermission.mockResolvedValue(true)
+        const store = renderTab()
+
+        await waitFor(() => expect(pendingReads).toHaveLength(1))
+        await act(async () => pendingReads[0]?.('default'))
+        fireEvent.click(enableSwitch())
+        await waitFor(() => {
+            expect(notificationMocks.requestPermission).toHaveBeenCalledOnce()
+            expect(pendingReads).toHaveLength(2)
+        })
+
+        await act(async () => window.dispatchEvent(new Event('focus')))
+        const readsAfterFocus = pendingReads.length
+        await act(async () => {
+            for (const resolve of pendingReads.slice(1)) resolve('granted')
+        })
+
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
+        expect(readsAfterFocus).toBe(2)
+        expect(store.getState().settings.settings.notifications.enabled).toBe(true)
+    })
+
+    it('reports transient permission failures and allows an explicit retry', async () => {
+        notificationMocks.requestPermission.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+        notificationMocks.getPermission
+            .mockResolvedValueOnce('default')
+            .mockResolvedValueOnce('unknown')
+            .mockResolvedValue('granted')
+        const store = renderTab()
+
+        fireEvent.click(enableSwitch())
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Could not request notification permission',
+        )
+        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+
+        fireEvent.click(enableSwitch())
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
+        expect(notificationMocks.requestPermission).toHaveBeenCalledTimes(2)
+    })
+
     it('keeps the setting disabled when permission is denied', async () => {
         notificationMocks.requestPermission.mockResolvedValue(false)
         notificationMocks.getPermission.mockResolvedValueOnce('default').mockResolvedValue('denied')

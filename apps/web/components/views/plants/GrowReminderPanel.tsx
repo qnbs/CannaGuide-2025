@@ -47,6 +47,7 @@ const useGrowReminderPermission = () => {
             if (requestGeneration !== permissionRequestGeneration.current) return
             setPermission(nextPermission)
             if (nextPermission === 'granted') {
+                void growReminderService.setReminderWorkerConsent(true)
                 dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
                 dispatch(setSetting({ path: 'notifications.enabled', value: true }))
             }

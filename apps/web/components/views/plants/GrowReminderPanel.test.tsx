@@ -12,6 +12,7 @@ const reminderMocks = vi.hoisted(() => ({
     notifyDueReminders: vi.fn(async () => undefined),
     triggerWorkerReminderCheck: vi.fn(async () => undefined),
     syncRemindersToWorker: vi.fn(async () => undefined),
+    setReminderWorkerConsent: vi.fn(async () => undefined),
     requestPermission: vi.fn<() => Promise<NotificationPermission>>(),
     registerPeriodicSync: vi.fn(async () => undefined),
     getBatchTriggerUrl: vi.fn(() => 'https://example.test/reminders'),
@@ -63,6 +64,7 @@ describe('GrowReminderPanel notification consent', () => {
         })
 
         expect(reminderMocks.requestPermission).toHaveBeenCalledOnce()
+        expect(reminderMocks.setReminderWorkerConsent).toHaveBeenCalledWith(true)
         expect(reminderMocks.registerPeriodicSync).not.toHaveBeenCalled()
         expect(reminderMocks.syncRemindersToWorker).not.toHaveBeenCalled()
     })
@@ -83,5 +85,6 @@ describe('GrowReminderPanel notification consent', () => {
             userOptedIn: false,
         })
         expect(reminderMocks.registerPeriodicSync).not.toHaveBeenCalled()
+        expect(reminderMocks.setReminderWorkerConsent).not.toHaveBeenCalled()
     })
 })

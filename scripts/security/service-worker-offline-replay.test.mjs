@@ -167,7 +167,6 @@ function createReminderHarness(initialReminders = []) {
                         setImmediate(() => {
                             records.clear()
                             request.onsuccess?.()
-                            transaction.oncomplete?.()
                         })
                         return request
                     },
@@ -196,6 +195,16 @@ function createReminderHarness(initialReminders = []) {
             return transaction
         },
     }
+    const fixedNow = Date.UTC(2026, 10, 29, 12, 0, 0)
+    const FixedDate = class extends Date {
+        constructor(...args) {
+            super(...(args.length ? args : [fixedNow]))
+        }
+
+        static now() {
+            return fixedNow
+        }
+    }
     const context = {
         indexedDB: {
             open: () => {
@@ -214,7 +223,7 @@ function createReminderHarness(initialReminders = []) {
             },
         },
         Notification: { permission: 'granted' },
-        Date,
+        Date: FixedDate,
         Promise,
         console: { debug: () => undefined },
     }
@@ -227,6 +236,7 @@ function createReminderHarness(initialReminders = []) {
         const REMINDER_COOLDOWN_MS = 14400000
         ${reminderHelpersSource}
         globalThis.replaceReminders = replaceReminders
+        globalThis.setStoredReminderConsent = setStoredReminderConsent
         globalThis.notifyDueReminders = notifyDueReminders
     `
     runInNewContext(executable, context)
@@ -252,8 +262,10 @@ test('service worker does not show legacy reminders before app consent is record
 
 test('service worker clears reminders and suppresses triggers after opt-out', async () => {
     const harness = createReminderHarness([dueReminder])
-    await harness.context.replaceReminders([dueReminder], true)
-    await harness.context.replaceReminders([], false)
+    await harness.context.setStoredReminderConsent(true)
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.setStoredReminderConsent(false)
+    await harness.context.replaceReminders([])
 
     await harness.context.notifyDueReminders()
 
@@ -262,15 +274,69 @@ test('service worker clears reminders and suppresses triggers after opt-out', as
     assert.equal(harness.notifications.length, 0)
 })
 
+test('stale reminder data cannot restore worker consent after an opt-out', async () => {
+    const harness = createReminderHarness()
+    await harness.context.setStoredReminderConsent(true)
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.setStoredReminderConsent(false)
+
+    // A stale open tab can still send its old reminder snapshot after opt-out.
+    await harness.context.replaceReminders([dueReminder])
+
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, false)
+    assert.equal(harness.reminders.size, 0)
+})
+
+test('replacing reminder data preserves its worker-side cooldown', async () => {
+    const harness = createReminderHarness()
+    await harness.context.setStoredReminderConsent(true)
+    await harness.context.replaceReminders([dueReminder])
+    await harness.context.notifyDueReminders()
+    await harness.context.replaceReminders([{ ...dueReminder, lastNotifiedAt: 0 }])
+    await harness.context.notifyDueReminders()
+
+    assert.equal(harness.notifications.length, 1)
+})
+
+test('service worker enforces quiet hours on every background delivery', async () => {
+    const harness = createReminderHarness()
+    await harness.context.setStoredReminderConsent(true)
+    await harness.context.replaceReminders([dueReminder], {
+        enabled: true,
+        start: '00:00',
+        end: '23:59',
+    })
+
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 0)
+
+    await harness.context.replaceReminders([dueReminder], {
+        enabled: false,
+        start: '00:00',
+        end: '23:59',
+    })
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 1)
+})
+
 test('service worker only shows due reminders with explicit consent and browser permission', async () => {
     const harness = createReminderHarness()
-    await harness.context.replaceReminders([dueReminder], true)
+    await harness.context.setStoredReminderConsent(true)
+    await harness.context.replaceReminders([dueReminder])
     await harness.context.notifyDueReminders()
     assert.equal(harness.notifications.length, 1)
 
     harness.context.Notification.permission = 'denied'
+    harness.reminders.set(dueReminder.id, {
+        ...dueReminder,
+        lastNotifiedAt: Date.now() - 4 * 60 * 60 * 1000 - 1,
+    })
     await harness.context.notifyDueReminders()
     assert.equal(harness.notifications.length, 1)
+
+    harness.context.Notification.permission = 'granted'
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 2)
 })
 
 const queuedAction = {

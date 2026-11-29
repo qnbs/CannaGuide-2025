@@ -7,13 +7,16 @@ vi.mock('@/services/plantSimulationService', () => ({
         [PlantStage.Seed]: { duration: 3, idealVitals: { vpd: { min: 0.4, max: 0.8 } } },
         [PlantStage.Germination]: { duration: 5, idealVitals: { vpd: { min: 0.4, max: 0.8 } } },
         [PlantStage.Seedling]: { duration: 14, idealVitals: { vpd: { min: 0.4, max: 0.8 } } },
-        [PlantStage.Vegetative]: { duration: 28, idealVitals: { vpd: { min: 0.8, max: 1.2 }, ph: { min: 5.8, max: 6.5 } } },
+        [PlantStage.Vegetative]: {
+            duration: 28,
+            idealVitals: { vpd: { min: 0.8, max: 1.2 }, ph: { min: 5.8, max: 6.5 } },
+        },
         [PlantStage.Flowering]: { duration: 56, idealVitals: { vpd: { min: 1.0, max: 1.5 } } },
         [PlantStage.Harvest]: { duration: Infinity, idealVitals: { vpd: { min: 0.8, max: 1.2 } } },
     },
 }))
 
-import { growReminderService } from '@/services/growReminderService'
+import { growReminderService, type GrowReminder } from '@/services/growReminderService'
 
 const makeSettings = (overrides: Partial<AppSettings['notifications']> = {}): AppSettings =>
     ({
@@ -60,6 +63,36 @@ describe('GrowReminderService', () => {
 
     afterEach(() => {
         vi.unstubAllGlobals()
+    })
+
+    it('filters worker reminders by each opted-in event preference', () => {
+        const reminders = [
+            { id: 'vpd', type: 'vpd' },
+            { id: 'watering', type: 'watering' },
+            { id: 'harvest', type: 'harvest' },
+            { id: 'ph', type: 'ph' },
+        ].map((reminder) => ({
+            ...reminder,
+            plantId: 'plant-1',
+            plantName: 'Plant One',
+            title: reminder.id,
+            body: reminder.id,
+            severity: 'info' as const,
+            dueAt: 1,
+        })) as GrowReminder[]
+
+        const filtered = growReminderService.filterEnabledReminders(
+            reminders,
+            makeSettings({
+                problemDetected: false,
+                lowWaterWarning: false,
+                newTask: false,
+                harvestReady: true,
+                phDriftWarning: false,
+            }),
+        )
+
+        expect(filtered.map(({ id }) => id)).toEqual(['harvest'])
     })
 
     describe('buildReminders', () => {
@@ -319,11 +352,12 @@ describe('GrowReminderService', () => {
                 },
             ]
 
-            await growReminderService.syncRemindersToWorker(reminders, 'opted-in')
+            const quietHours = { enabled: true, start: '22:00', end: '07:00' }
+            await growReminderService.syncRemindersToWorker(reminders, quietHours)
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'UPDATE_REMINDERS',
                 payload: reminders,
-                userOptedIn: true,
+                quietHours,
             })
         })
 
@@ -342,11 +376,11 @@ describe('GrowReminderService', () => {
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'UPDATE_REMINDERS',
                 payload: [],
-                userOptedIn: false,
+                quietHours: { enabled: false, start: '22:00', end: '07:00' },
             })
         })
 
-        it('does not post a stale opt-in after a newer opt-out while registration resolves', async () => {
+        it('keeps worker consent separate from reminder data refreshes', async () => {
             let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
             const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
                 resolveReady = resolve
@@ -354,50 +388,69 @@ describe('GrowReminderService', () => {
             const postMessage = vi.fn()
             const registration = {
                 active: { postMessage },
-                periodicSync: { register: vi.fn(), unregister: vi.fn().mockResolvedValue(undefined) },
             } as unknown as ServiceWorkerRegistration
             vi.stubGlobal('navigator', {
                 serviceWorker: {
-                    controller: null,
-                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                    controller: { postMessage },
+                    getRegistration: vi.fn().mockResolvedValue(registration),
                     ready,
                 },
             })
-            const registerSync = vi
-                .spyOn(growReminderService, 'registerPeriodicSync')
-                .mockResolvedValue(undefined)
             const unregisterSync = vi
                 .spyOn(growReminderService, 'unregisterPeriodicSync')
                 .mockResolvedValue(undefined)
 
-            const staleOptIn = growReminderService.syncRemindersToWorker(
-                [
-                    {
-                        id: 'p1-watering',
-                        plantId: 'p1',
-                        plantName: 'Plant One',
-                        type: 'watering',
-                        title: 'Water',
-                        body: 'Low moisture',
-                        severity: 'warning',
-                        dueAt: 1,
-                    },
-                ],
-                'opted-in',
-            )
+            const reminders = [
+                {
+                    id: 'p1-watering',
+                    plantId: 'p1',
+                    plantName: 'Plant One',
+                    type: 'watering' as const,
+                    title: 'Water',
+                    body: 'Low moisture',
+                    severity: 'warning' as const,
+                    dueAt: 1,
+                },
+            ]
+            const pendingUpdate = growReminderService.syncRemindersToWorker(reminders)
             await Promise.resolve()
-            const newerOptOut = growReminderService.syncRemindersToWorker([], 'opted-out')
+            const pendingOptOut = growReminderService.setReminderWorkerConsent(false)
             resolveReady(registration)
-            await Promise.all([staleOptIn, newerOptOut])
+            await Promise.all([pendingUpdate, pendingOptOut])
+
+            expect(postMessage).toHaveBeenCalledTimes(2)
+            expect(postMessage).toHaveBeenCalledWith({
+                type: 'UPDATE_REMINDERS',
+                payload: reminders,
+                quietHours: { enabled: false, start: '22:00', end: '07:00' },
+            })
+            expect(postMessage).toHaveBeenCalledWith({
+                type: 'SET_REMINDER_CONSENT',
+                userOptedIn: false,
+            })
+            expect(postMessage.mock.calls.map(([message]) => message.type)).toEqual([
+                'UPDATE_REMINDERS',
+                'SET_REMINDER_CONSENT',
+            ])
+            expect(unregisterSync).toHaveBeenCalledOnce()
+        })
+
+        it('posts an explicit worker consent change only through the consent method', async () => {
+            const postMessage = vi.fn()
+            vi.stubGlobal('navigator', {
+                serviceWorker: {
+                    controller: { postMessage },
+                    getRegistration: vi.fn().mockResolvedValue(undefined),
+                },
+            })
+
+            await growReminderService.setReminderWorkerConsent(true)
 
             expect(postMessage).toHaveBeenCalledOnce()
             expect(postMessage).toHaveBeenCalledWith({
-                type: 'UPDATE_REMINDERS',
-                payload: [],
-                userOptedIn: false,
+                type: 'SET_REMINDER_CONSENT',
+                userOptedIn: true,
             })
-            expect(registerSync).not.toHaveBeenCalled()
-            expect(unregisterSync).toHaveBeenCalledOnce()
         })
 
         it('triggerWorkerReminderCheck posts a reminder-check request', async () => {
@@ -651,7 +704,10 @@ describe('GrowReminderService', () => {
                 },
             })
 
-            await growReminderService.notifyDueReminders(reminders, makeSettings({ enabled: false }))
+            await growReminderService.notifyDueReminders(
+                reminders,
+                makeSettings({ enabled: false }),
+            )
             expect(showNotification).not.toHaveBeenCalled()
         })
 

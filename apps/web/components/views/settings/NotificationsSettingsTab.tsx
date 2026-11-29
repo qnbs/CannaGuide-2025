@@ -9,6 +9,7 @@ import {
     requestNotificationPermission,
     type NotificationPermissionState,
 } from '@/services/nativeBridgeService'
+import { growReminderService } from '@/services/growReminderService'
 import { platform } from '@/services/platformService'
 import { Switch } from '@/components/common/Switch'
 import { FormSection } from '@/components/ui/form'
@@ -66,11 +67,13 @@ const NotificationsSettingsTab: React.FC = () => {
     const applyPermissionResult = (granted: boolean, permission: NotificationPermissionState) => {
         setBrowserPermission(permission)
         if (permission !== 'granted') {
+            void growReminderService.setReminderWorkerConsent(false)
             setEnabledPreference(false)
             if (permission === 'default') setPermissionFeedback('notGranted')
             else if (permission === 'unknown') setPermissionFeedback('failed')
             return
         }
+        void growReminderService.setReminderWorkerConsent(granted)
         setEnabledPreference(granted)
     }
 
@@ -84,7 +87,21 @@ const NotificationsSettingsTab: React.FC = () => {
             const hasCurrentIntent =
                 requestGeneration === permissionDecisionGeneration.current ||
                 queuedEnableGeneration.current === permissionDecisionGeneration.current
-            if (!hasCurrentIntent || readSequence !== permissionReadSequence.current) {
+            if (!hasCurrentIntent) return
+
+            if (readSequence !== permissionReadSequence.current) {
+                if (queuedEnableGeneration.current !== permissionDecisionGeneration.current) return
+
+                const retryReadSequence = ++permissionReadSequence.current
+                const currentPermission = await getNotificationPermissionState()
+                if (
+                    retryReadSequence !== permissionReadSequence.current ||
+                    queuedEnableGeneration.current !== permissionDecisionGeneration.current
+                ) {
+                    return
+                }
+                queuedEnableGeneration.current = null
+                applyPermissionResult(granted, currentPermission)
                 return
             }
             queuedEnableGeneration.current = null
@@ -107,6 +124,7 @@ const NotificationsSettingsTab: React.FC = () => {
             queuedEnableGeneration.current = null
             permissionDecisionGeneration.current += 1
             permissionReadSequence.current += 1
+            void growReminderService.setReminderWorkerConsent(false)
             setPermissionFeedback(null)
             setEnabledPreference(false)
             return
@@ -153,6 +171,7 @@ const NotificationsSettingsTab: React.FC = () => {
                     permission,
                 )
             ) {
+                void growReminderService.setReminderWorkerConsent(false)
                 dispatch(setSetting({ path: 'notifications.enabled', value: false }))
                 dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
             }

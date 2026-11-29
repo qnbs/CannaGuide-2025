@@ -178,6 +178,33 @@ describe('nativeBridgeService', () => {
         expect(requestPermission).not.toHaveBeenCalled()
     })
 
+    it('keeps Tauri permission retryable after transient reads and requests', async () => {
+        const isPermissionGranted = vi
+            .fn<() => Promise<boolean>>()
+            .mockRejectedValueOnce(new Error('temporary plugin failure'))
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(true)
+        const requestPermission = vi
+            .fn<() => Promise<'granted' | 'denied'>>()
+            .mockRejectedValueOnce(new Error('permission service unavailable'))
+            .mockResolvedValueOnce('granted')
+        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
+            isPermissionGranted,
+            requestPermission,
+        })
+
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
+        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
+        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(true)
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('granted')
+        expect(requestPermission).toHaveBeenCalledTimes(2)
+    })
+
     it('remembers a Tauri denial returned by an explicit permission request', async () => {
         const isPermissionGranted = vi
             .fn<() => Promise<boolean>>()
@@ -192,27 +219,5 @@ describe('nativeBridgeService', () => {
         await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
         await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('denied')
         await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('granted')
-    })
-
-    it('allows retry after a transient Tauri permission request failure', async () => {
-        const isPermissionGranted = vi
-            .fn<() => Promise<boolean>>()
-            .mockResolvedValueOnce(false)
-            .mockResolvedValueOnce(false)
-            .mockResolvedValueOnce(false)
-            .mockResolvedValueOnce(true)
-        const requestPermission = vi
-            .fn<() => Promise<'granted' | 'denied'>>()
-            .mockRejectedValueOnce(new Error('permission service unavailable'))
-            .mockResolvedValueOnce('granted')
-        const { bridge: tauriBridge } = await loadTauriNotificationBridge({
-            isPermissionGranted,
-            requestPermission,
-        })
-        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
-        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
-        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(true)
-        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('granted')
-        expect(requestPermission).toHaveBeenCalledTimes(2)
     })
 })

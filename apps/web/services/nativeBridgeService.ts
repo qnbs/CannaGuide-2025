@@ -19,7 +19,6 @@ let lastTauriPermissionDecision: NotificationPermissionState = 'unknown'
 const PRESERVED_TAURI_PERMISSION_DECISIONS = new Set<NotificationPermissionState>([
     'denied',
     'default',
-    'unsupported',
 ])
 
 export interface NativeNotificationOptions {
@@ -116,8 +115,15 @@ export async function requestNotificationPermission(): Promise<boolean> {
 
 /** Read permission state without prompting, for reconciling the saved setting. */
 async function getTauriNotificationPermissionState(): Promise<NotificationPermissionState> {
+    let mod: typeof import('@tauri-apps/plugin-notification')
     try {
-        const mod = await import('@tauri-apps/plugin-notification')
+        mod = await import('@tauri-apps/plugin-notification')
+    } catch {
+        lastTauriPermissionDecision = 'unsupported'
+        return 'unsupported'
+    }
+
+    try {
         if (await mod.isPermissionGranted()) {
             lastTauriPermissionDecision = 'granted'
             return 'granted'
@@ -127,8 +133,8 @@ async function getTauriNotificationPermissionState(): Promise<NotificationPermis
         }
         return 'unknown'
     } catch {
-        lastTauriPermissionDecision = 'unsupported'
-        return 'unsupported'
+        lastTauriPermissionDecision = 'unknown'
+        return 'unknown'
     }
 }
 

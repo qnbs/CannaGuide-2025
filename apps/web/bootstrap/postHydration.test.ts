@@ -126,22 +126,37 @@ describe('runPostHydrationServices', () => {
         document.body.removeAttribute('data-app-ready')
     })
 
-    it('clears worker reminders by default and syncs them only after explicit consent', async () => {
+    it('syncs reminder data without mutating background worker consent', async () => {
         const syncWorker = vi
             .spyOn(growReminderService, 'syncRemindersToWorker')
             .mockResolvedValue(undefined)
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(undefined)
         vi.stubGlobal('Notification', { permission: 'granted' })
         const store = createTestStore()
+        const quietHours = store.getState().settings.settings.notifications.quietHours
 
         await runPostHydrationServices(store)
-        expect(syncWorker).toHaveBeenCalledWith([], 'opted-out')
+        expect(syncWorker).toHaveBeenCalledWith([], quietHours)
+        expect(setWorkerConsent).not.toHaveBeenCalled()
 
         store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
         store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
-        expect(syncWorker).toHaveBeenLastCalledWith([], 'opted-in')
+        expect(syncWorker).toHaveBeenLastCalledWith([], quietHours)
+
+        store.dispatch(setSetting({ path: 'notifications.quietHours.start', value: '23:00' }))
+        expect(syncWorker).toHaveBeenLastCalledWith([], expect.objectContaining({ start: '23:00' }))
+        const beforePreferenceChange = syncWorker.mock.calls.length
+        store.dispatch(setSetting({ path: 'notifications.problemDetected', value: false }))
+        expect(syncWorker).toHaveBeenCalledTimes(beforePreferenceChange + 1)
 
         store.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
-        expect(syncWorker).toHaveBeenLastCalledWith([], 'opted-out')
+        expect(syncWorker).toHaveBeenLastCalledWith(
+            [],
+            store.getState().settings.settings.notifications.quietHours,
+        )
+        expect(setWorkerConsent).not.toHaveBeenCalled()
 
         syncWorker.mockRestore()
     })

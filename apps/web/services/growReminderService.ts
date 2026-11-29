@@ -4,16 +4,20 @@ import { PLANT_STAGE_DETAILS } from '@/services/plantSimulationService'
 
 const REMINDER_COOLDOWN_MS = 4 * 60 * 60 * 1000
 const REMINDER_SNOOZE_KEY = 'cg.reminders.lastNotified'
-let workerSyncGeneration = 0
 let workerSyncQueue: Promise<void> = Promise.resolve()
 
 export type GrowReminderType = 'vpd' | 'watering' | 'harvest' | 'ph'
-export type ReminderConsent = 'opted-in' | 'opted-out'
 
-type ReminderWorkerMessage = {
-    type: 'UPDATE_REMINDERS'
-    payload: GrowReminder[]
-    userOptedIn: boolean
+type ReminderQuietHours = AppSettings['notifications']['quietHours']
+
+type ReminderWorkerMessage =
+    | { type: 'UPDATE_REMINDERS'; payload: GrowReminder[]; quietHours: ReminderQuietHours }
+    | { type: 'SET_REMINDER_CONSENT'; userOptedIn: boolean }
+
+const DEFAULT_REMINDER_QUIET_HOURS: ReminderQuietHours = {
+    enabled: false,
+    start: '22:00',
+    end: '07:00',
 }
 
 export interface GrowReminder {
@@ -289,6 +293,13 @@ class GrowReminderService {
         return plants.flatMap((plant) => this._getPlantReminders(plant, now))
     }
 
+    public filterEnabledReminders(
+        reminders: GrowReminder[],
+        settings: AppSettings,
+    ): GrowReminder[] {
+        return reminders.filter((reminder) => isReminderEnabled(reminder, settings))
+    }
+
     public buildReminderBatches(reminders: GrowReminder[]): GrowReminderBatch[] {
         const batches = new Map<string, GrowReminder[]>()
 
@@ -385,69 +396,70 @@ class GrowReminderService {
         await unregisterReminderSyncs(registration)
     }
 
+    /** Refresh reminder data without allowing a stale tab to alter saved consent. */
     public async syncRemindersToWorker(
         reminders: GrowReminder[],
-        consent: ReminderConsent = 'opted-out',
+        quietHours: ReminderQuietHours = DEFAULT_REMINDER_QUIET_HOURS,
     ): Promise<void> {
         if (!('serviceWorker' in navigator)) return
 
-        const generation = ++workerSyncGeneration
-        const userOptedIn = consent === 'opted-in'
-        const message: ReminderWorkerMessage = {
+        await this.enqueueReminderWorkerMessage({
             type: 'UPDATE_REMINDERS',
-            payload: userOptedIn ? reminders : [],
-            userOptedIn,
-        }
-        if (!userOptedIn) navigator.serviceWorker.controller?.postMessage(message)
+            payload: reminders,
+            quietHours,
+        })
 
-        const operation = () => this.applyQueuedReminderState(message, generation)
+        if (reminders.length > 0) await this.registerPeriodicSync()
+    }
+
+    /** Called at explicit user-consent boundaries; routine state syncs use syncRemindersToWorker. */
+    public async setReminderWorkerConsent(userOptedIn: boolean): Promise<void> {
+        if (!('serviceWorker' in navigator)) return
+
+        const message: ReminderWorkerMessage = { type: 'SET_REMINDER_CONSENT', userOptedIn }
+        if (userOptedIn) {
+            await this.enqueueReminderWorkerMessage(message)
+            return
+        }
+
+        const worker = await this.resolveActiveReminderWorker()
+        worker?.postMessage(message)
+        try {
+            await this.unregisterPeriodicSync()
+        } catch (error) {
+            console.debug('[GrowReminder] Could not unregister background reminder sync:', error)
+        }
+    }
+
+    private async enqueueReminderWorkerMessage(message: ReminderWorkerMessage): Promise<void> {
+        const operation = () => this.applyQueuedReminderMessage(message)
         const pending = workerSyncQueue.then(operation, operation)
         workerSyncQueue = pending.catch(() => undefined)
         await pending
     }
 
-    private isCurrentWorkerSync(generation: number): boolean {
-        return generation === workerSyncGeneration
-    }
-
-    private async resolveActiveReminderWorker(
-        generation: number,
-    ): Promise<ServiceWorker | null> {
+    private async resolveActiveReminderWorker(): Promise<ServiceWorker | null> {
         const controller = navigator.serviceWorker.controller
         if (controller) return controller
 
-        const registeredWorker = await this.getCurrentRegisteredReminderWorker(generation)
+        const registeredWorker = await this.getCurrentRegisteredReminderWorker()
         if (registeredWorker) return registeredWorker
-        return this.getReadyReminderWorker(generation)
+        return this.getReadyReminderWorker()
     }
 
-    private async getCurrentRegisteredReminderWorker(
-        generation: number,
-    ): Promise<ServiceWorker | null> {
+    private async getCurrentRegisteredReminderWorker(): Promise<ServiceWorker | null> {
         const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
-        if (!this.isCurrentWorkerSync(generation)) return null
         return registration?.active ?? null
     }
 
-    private async getReadyReminderWorker(generation: number): Promise<ServiceWorker | null> {
+    private async getReadyReminderWorker(): Promise<ServiceWorker | null> {
         const registration = await navigator.serviceWorker.ready.catch(() => undefined)
-        return this.isCurrentWorkerSync(generation) ? (registration?.active ?? null) : null
+        return registration?.active ?? null
     }
 
-    private async applyQueuedReminderState(
-        message: ReminderWorkerMessage,
-        generation: number,
-    ): Promise<void> {
-        if (!this.isCurrentWorkerSync(generation)) return
-        const worker = await this.resolveActiveReminderWorker(generation)
-        if (worker && this.isCurrentWorkerSync(generation)) worker.postMessage(message)
-        if (!this.isCurrentWorkerSync(generation)) return
-
-        if (message.userOptedIn && message.payload.length > 0) {
-            await this.registerPeriodicSync()
-        } else {
-            await this.unregisterPeriodicSync()
-        }
+    private async applyQueuedReminderMessage(message: ReminderWorkerMessage): Promise<void> {
+        const worker = await this.resolveActiveReminderWorker()
+        worker?.postMessage(message)
     }
 
     public async triggerWorkerReminderCheck(): Promise<void> {

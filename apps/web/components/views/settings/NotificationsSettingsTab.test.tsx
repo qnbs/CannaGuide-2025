@@ -4,6 +4,7 @@ import { Provider } from 'react-redux'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NotificationsSettingsTab from './NotificationsSettingsTab'
 import settingsReducer, { setSetting } from '@/stores/slices/settingsSlice'
+import { growReminderService } from '@/services/growReminderService'
 
 const notificationMocks = vi.hoisted(() => ({
     getPermission: vi.fn(),
@@ -45,6 +46,24 @@ function renderTab(enabled = false, userOptedIn = enabled) {
     return store
 }
 
+function createPendingPermissionRequest() {
+    let resolveRequest: (granted: boolean) => void = () => undefined
+    notificationMocks.requestPermission.mockImplementation(
+        () => new Promise<boolean>((resolve) => (resolveRequest = resolve)),
+    )
+    return (granted: boolean) => resolveRequest(granted)
+}
+
+async function startPendingPermissionRequest() {
+    const resolveRequest = createPendingPermissionRequest()
+    notificationMocks.getPermission.mockResolvedValueOnce('default').mockResolvedValue('granted')
+    const store = renderTab()
+
+    fireEvent.click(enableSwitch())
+    await waitFor(() => expect(notificationMocks.requestPermission).toHaveBeenCalledOnce())
+    return { resolveRequest, store }
+}
+
 const enableSwitch = () => screen.getByRole('switch', { name: 'Enable All Notifications' })
 
 beforeEach(() => {
@@ -76,6 +95,9 @@ describe('NotificationsSettingsTab permission flow', () => {
     })
 
     it('waits for permission before enabling notifications', async () => {
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(undefined)
         let resolveRequest: (granted: boolean) => void = () => undefined
         notificationMocks.requestPermission.mockImplementation(
             () => new Promise<boolean>((resolve) => (resolveRequest = resolve)),
@@ -93,6 +115,39 @@ describe('NotificationsSettingsTab permission flow', () => {
         await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
         expect(store.getState().settings.settings.notifications.enabled).toBe(true)
         expect(store.getState().settings.settings.notifications.userOptedIn).toBe(true)
+        expect(setWorkerConsent).toHaveBeenCalledWith(true)
+    })
+
+    it('refreshes permission on supported permission changes and removes the listener', async () => {
+        let permission: 'default' | 'granted' | 'denied' = 'granted'
+        notificationMocks.getPermission.mockImplementation(async () => permission)
+        const permissionListeners: EventListener[] = []
+        const status = {
+            addEventListener: vi.fn((_type: string, listener: EventListener) => {
+                permissionListeners.push(listener)
+            }),
+            removeEventListener: vi.fn(),
+        }
+        Object.defineProperty(navigator, 'permissions', {
+            configurable: true,
+            value: { query: vi.fn().mockResolvedValue(status) },
+        })
+        const store = makeStore(true, true)
+        const view = render(
+            <Provider store={store}>
+                <NotificationsSettingsTab />
+            </Provider>,
+        )
+
+        await waitFor(() => expect(status.addEventListener).toHaveBeenCalled())
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
+        permission = 'denied'
+        await act(async () => permissionListeners[0]?.(new Event('change')))
+
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'false'))
+        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+        view.unmount()
+        expect(status.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function))
     })
 
     it('does not let focus reconciliation invalidate an in-flight permission grant', async () => {
@@ -199,17 +254,7 @@ describe('NotificationsSettingsTab permission flow', () => {
     })
 
     it('does not re-enable notifications when a pending grant resolves after a newer disable', async () => {
-        let resolveRequest: (granted: boolean) => void = () => undefined
-        notificationMocks.requestPermission.mockImplementation(
-            () => new Promise<boolean>((resolve) => (resolveRequest = resolve)),
-        )
-        notificationMocks.getPermission
-            .mockResolvedValueOnce('default')
-            .mockResolvedValue('granted')
-        const store = renderTab()
-
-        fireEvent.click(enableSwitch())
-        await waitFor(() => expect(notificationMocks.requestPermission).toHaveBeenCalledOnce())
+        const { resolveRequest, store } = await startPendingPermissionRequest()
 
         act(() => {
             store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
@@ -227,17 +272,7 @@ describe('NotificationsSettingsTab permission flow', () => {
     })
 
     it('honors a new enable intent while the previous permission prompt is still pending', async () => {
-        let resolveRequest: (granted: boolean) => void = () => undefined
-        notificationMocks.requestPermission.mockImplementation(
-            () => new Promise<boolean>((resolve) => (resolveRequest = resolve)),
-        )
-        notificationMocks.getPermission
-            .mockResolvedValueOnce('default')
-            .mockResolvedValue('granted')
-        const store = renderTab()
-
-        fireEvent.click(enableSwitch())
-        await waitFor(() => expect(notificationMocks.requestPermission).toHaveBeenCalledOnce())
+        const { resolveRequest, store } = await startPendingPermissionRequest()
 
         act(() => {
             store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
@@ -254,6 +289,43 @@ describe('NotificationsSettingsTab permission flow', () => {
             await Promise.resolve()
         })
 
+        expect(store.getState().settings.settings.notifications).toMatchObject({
+            enabled: true,
+            userOptedIn: true,
+        })
+        expect(notificationMocks.requestPermission).toHaveBeenCalledOnce()
+    })
+
+    it('rechecks permission when a newer enable invalidates the pending permission read', async () => {
+        const pendingReads: Array<(permission: string) => void> = []
+        notificationMocks.getPermission.mockImplementation(
+            () => new Promise((resolve) => pendingReads.push(resolve)),
+        )
+        notificationMocks.requestPermission.mockResolvedValue(true)
+        const store = renderTab()
+
+        await waitFor(() => expect(pendingReads).toHaveLength(1))
+        await act(async () => pendingReads[0]?.('default'))
+
+        fireEvent.click(enableSwitch())
+        await waitFor(() => {
+            expect(notificationMocks.requestPermission).toHaveBeenCalledOnce()
+            expect(pendingReads).toHaveLength(2)
+        })
+
+        act(() => {
+            store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+            store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        })
+        fireEvent.click(enableSwitch())
+        fireEvent.click(enableSwitch())
+        await waitFor(() => expect(notificationMocks.requestPermission).toHaveBeenCalledOnce())
+
+        await act(async () => pendingReads[1]?.('granted'))
+        await waitFor(() => expect(pendingReads).toHaveLength(3))
+        await act(async () => pendingReads[2]?.('granted'))
+
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
         expect(store.getState().settings.settings.notifications).toMatchObject({
             enabled: true,
             userOptedIn: true,
@@ -346,5 +418,20 @@ describe('NotificationsSettingsTab permission flow', () => {
         await waitFor(() =>
             expect(store.getState().settings.settings.notifications.enabled).toBe(false),
         )
+    })
+
+    it('keeps focus refresh as a fallback when the Permissions API is unavailable', async () => {
+        Object.defineProperty(navigator, 'permissions', { configurable: true, value: undefined })
+        notificationMocks.getPermission
+            .mockResolvedValueOnce('granted')
+            .mockResolvedValueOnce('denied')
+        const store = renderTab(true, true)
+
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'true'))
+        await act(async () => window.dispatchEvent(new Event('focus')))
+
+        await waitFor(() => expect(enableSwitch()).toHaveAttribute('aria-checked', 'false'))
+        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+        expect(notificationMocks.getPermission).toHaveBeenCalled()
     })
 })

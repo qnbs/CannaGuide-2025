@@ -27,20 +27,19 @@ type ParsedMarker = {
     phase: Exclude<AiHistoryClearPhase, null>
     requestId: string | null
     startingRevision: string | null
+    writerId: string | null
 }
 
 const parseMarker = (marker: string | null): ParsedMarker | null => {
-    if (marker === '1') return { phase: 'active', requestId: null, startingRevision: null }
-    if (marker === '2') return { phase: 'recovery', requestId: null, startingRevision: null }
-    const match = /^(1|2):([a-zA-Z0-9-]+)(?::([a-zA-Z0-9-]+))?$/.exec(marker ?? '')
+    const match = /^(1|2)(?::([a-zA-Z0-9-]+)(?::([a-zA-Z0-9-]*)(?::([a-zA-Z0-9-]+))?)?)?$/.exec(
+        marker ?? '',
+    )
     if (match === null) return null
-    const markerPhase = match[1]
-    const requestId = match[2]
-    if ((markerPhase !== '1' && markerPhase !== '2') || requestId === undefined) return null
     return {
-        phase: markerPhase === '1' ? 'active' : 'recovery',
-        requestId,
-        startingRevision: match[3] ?? null,
+        phase: match[1] === '1' ? 'active' : 'recovery',
+        requestId: match[2] ?? null,
+        startingRevision: match[3] || null,
+        writerId: match[4] ?? null,
     }
 }
 
@@ -48,10 +47,16 @@ type SerializedMarkerInput = {
     phase: '1' | '2'
     requestId: string
     startingRevision: string | null
+    writerId: string | null
 }
 
-const serializeMarker = ({ phase, requestId, startingRevision }: SerializedMarkerInput): string =>
-    `${phase}:${requestId}${startingRevision ? `:${startingRevision}` : ''}`
+const serializeMarker = ({
+    phase,
+    requestId,
+    startingRevision,
+    writerId,
+}: SerializedMarkerInput): string =>
+    `${phase}:${requestId}${startingRevision || writerId ? `:${startingRevision ?? ''}` : ''}${writerId ? `:${writerId}` : ''}`
 
 const ensureMarkerRequestId = (
     marker: string | null,
@@ -63,6 +68,7 @@ const ensureMarkerRequestId = (
         phase: markerPhase,
         requestId,
         startingRevision: parsed.startingRevision,
+        writerId: parsed.writerId,
     })
     if (marker === requestMarker) return { requestId, marker: requestMarker }
 
@@ -103,6 +109,9 @@ export const getAiHistoryClearPhase = (): AiHistoryClearPhase => {
 
 export const getAiHistoryClearRequestRevision = (): string | null =>
     parseMarker(getAiHistoryClearMarker())?.startingRevision ?? null
+
+export const getAiHistoryClearWriterId = (): string | null =>
+    parseMarker(getAiHistoryClearMarker())?.writerId ?? null
 
 /** Associates an explicit opt-out with the clear request currently being handled. */
 export const markAiHistoryClearOptOutAfterRequest = (): boolean => {
@@ -176,6 +185,7 @@ export const hasPendingAiHistoryClear = (): boolean => {
 
 export const markAiHistoryClearPending = (
     startingRevision?: string,
+    writerId?: string,
 ): AiHistoryClearMarker | null => {
     try {
         if (typeof localStorage === 'undefined') return null
@@ -184,6 +194,7 @@ export const markAiHistoryClearPending = (
             phase: '1',
             requestId: createMarkerId(),
             startingRevision: startingRevision ?? null,
+            writerId: writerId ?? null,
         })
         localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
         return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === marker ? marker : null
@@ -206,6 +217,7 @@ export const markAiHistoryRecoveryPending = (
             phase: '2',
             requestId,
             startingRevision: parsed.startingRevision,
+            writerId: parsed.writerId,
         })
         localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, recoveryMarker)
         return localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY) === recoveryMarker

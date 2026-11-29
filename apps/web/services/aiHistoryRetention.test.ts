@@ -8,6 +8,7 @@ import {
     getAiHistoryClearMarker,
     getAiHistoryClearPhase,
     getAiHistoryClearRequestRevision,
+    getAiHistoryClearWriterId,
     isAiHistoryClearOptOutForCurrentRequest,
     markAiHistoryClearPending,
     markAiHistoryClearOptOutAfterRequest,
@@ -54,6 +55,15 @@ describe('AI history cleanup retry phases', () => {
 
         expect(recoveryMarker).toMatch(/^2:/)
         expect(getAiHistoryClearRequestRevision()).toBe('revision-before-exit')
+    })
+
+    it('preserves the tab writer identity across active and recovery marker phases', () => {
+        const activeMarker = markAiHistoryClearPending('revision-before-exit', 'closing-tab')
+        if (activeMarker === null) throw new Error('Expected an active clear marker')
+        expect(getAiHistoryClearWriterId()).toBe('closing-tab')
+
+        expect(markAiHistoryRecoveryPending(activeMarker)).not.toBeNull()
+        expect(getAiHistoryClearWriterId()).toBe('closing-tab')
     })
 
     it('persists an opt-out association only after its request snapshot commits', () => {

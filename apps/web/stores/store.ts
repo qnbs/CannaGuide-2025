@@ -31,6 +31,7 @@ import { voiceOrchestratorService } from '@/services/voiceOrchestratorService'
 import { indexedDBStorage } from './indexedDBStorage'
 import {
     getRememberedSnapshotRevision,
+    isSnapshotRevisionFromWriter,
     rememberStoredRevision,
     setItemIfSnapshotUnchanged,
 } from './snapshotRevision'
@@ -41,6 +42,7 @@ import {
     getAiHistoryClearMarker,
     getAiHistoryClearPhase,
     getAiHistoryClearRequestRevision,
+    getAiHistoryClearWriterId,
     isAiHistoryClearOptOutForCurrentRequest,
     markAiHistoryRecoveryPending,
     hasNoArchivedAiResponses,
@@ -265,11 +267,16 @@ const hydrateStartupSnapshot = (
 
 const getActiveClearRevisionState = async (
     requestRevision: string,
-): Promise<'unchanged' | 'superseded' | 'unverified'> => {
+    writerId: string | null,
+): Promise<'unchanged' | 'same-writer-advance' | 'superseded' | 'unverified'> => {
     try {
         const storedRevision = await indexedDBStorage.getItem(REDUX_STATE_REVISION_KEY)
+        if (storedRevision === requestRevision) return 'unchanged'
+        if (isSnapshotRevisionFromWriter(storedRevision, writerId)) {
+            return 'same-writer-advance'
+        }
         if (storedRevision !== getRememberedSnapshotRevision()) return 'unverified'
-        return storedRevision === requestRevision ? 'unchanged' : 'superseded'
+        return 'superseded'
     } catch {
         return 'unverified'
     }
@@ -295,8 +302,11 @@ const validateActiveAiHistoryClearRequest = async (
     const requestRevision = getAiHistoryClearRequestRevision()
     if (marker === null || requestRevision === null) return phase
 
-    const revisionState = await getActiveClearRevisionState(requestRevision)
-    if (revisionState === 'unchanged') return phase
+    const revisionState = await getActiveClearRevisionState(
+        requestRevision,
+        getAiHistoryClearWriterId(),
+    )
+    if (revisionState === 'unchanged' || revisionState === 'same-writer-advance') return phase
     if (revisionState === 'unverified') {
         // Without a stable revision read, this marker cannot authorize cleanup.
         clearPendingAiHistoryClear(marker)

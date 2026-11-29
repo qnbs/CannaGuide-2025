@@ -41,6 +41,24 @@ describe('snapshot revision (GH #669)', () => {
         await expect(tab.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('second')
     })
 
+    it('tags each save with a stable writer identity unique to its tab', async () => {
+        const first = await openTab()
+        const second = await openTab()
+        const firstWriter = first.revision.getSnapshotRevisionWriterId()
+        const secondWriter = second.revision.getSnapshotRevisionWriterId()
+        await first.revision.rememberStoredRevision()
+
+        await first.revision.writeSnapshot('from the first tab')
+        const revision = await first.storage.getItem(REDUX_STATE_REVISION_KEY)
+
+        expect(firstWriter).not.toBe(secondWriter)
+        expect(revision).not.toBeNull()
+        expect(first.revision.isSnapshotRevisionFromWriter(revision ?? '', firstWriter)).toBe(true)
+        expect(second.revision.isSnapshotRevisionFromWriter(revision ?? '', secondWriter)).toBe(
+            false,
+        )
+    })
+
     it('refuses a tab that loaded the state before another tab saved', async () => {
         const first = await openTab()
         const second = await openTab()

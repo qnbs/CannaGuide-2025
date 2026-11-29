@@ -1,6 +1,7 @@
 import type { AppStore, RootState } from '@/stores/store'
 import {
     getRememberedSnapshotRevision,
+    getSnapshotRevisionWriterId,
     StaleSnapshotError,
     writeSnapshot,
 } from '@/stores/snapshotRevision'
@@ -123,7 +124,10 @@ const requestAiHistoryClearOnExit = (
     if (isPersistenceUnavailable()) return
     if (!clearOnExit) return
 
-    const pendingMarker = markAiHistoryClearPending(getRememberedSnapshotRevision())
+    const pendingMarker = markAiHistoryClearPending(
+        getRememberedSnapshotRevision(),
+        getSnapshotRevisionWriterId(),
+    )
     if (pendingMarker === null) return
     hydratedStore.dispatch(clearArchives())
 }

@@ -322,6 +322,28 @@ describe('createAppStore with a persisted slice of another schema version', () =
         expect(unreadablePrimary).not.toBe(serializedBackup)
     })
 
+    it('keeps an exit marker when this tab committed an in-flight pre-clear snapshot', async () => {
+        const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+        snapshot.settings = {
+            version: APP_VERSION,
+            settings: { privacy: { clearAiHistoryOnExit: true } },
+        }
+        snapshot.archives = {
+            archivedMentorResponses: [{ id: 'mentor-from-in-flight-save' }],
+            archivedAdvisorResponses: {},
+        }
+        setRevisionBoundClearFixture({
+            revision: 'closing-tab-saved-in-flight',
+            primary: JSON.stringify(snapshot),
+            marker: '1:closing-tab-exit-request:revision-before-pagehide:closing-tab',
+        })
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([])
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).not.toBeNull()
+    })
+
     it('clears archives when recovery falls back to an unsanitized backup', async () => {
         const backup = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
         backup.archives = {

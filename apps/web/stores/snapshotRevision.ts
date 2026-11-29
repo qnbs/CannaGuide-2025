@@ -64,10 +64,30 @@ export const isRevisionChecked = (): boolean => knownRevision !== undefined
 /** Revision observed before loading the current snapshot, if the check is available. */
 export const getRememberedSnapshotRevision = (): string | undefined => knownRevision
 
-const newRevision = (): string =>
+const newRevisionToken = (): string =>
     Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
         byte.toString(16).padStart(2, '0'),
     ).join('')
+
+// A stable page identity lets startup distinguish this page's already-running
+// save from a newer snapshot committed by another tab after pagehide.
+let snapshotRevisionWriterId: string | undefined
+
+export const getSnapshotRevisionWriterId = (): string => {
+    snapshotRevisionWriterId ??= newRevisionToken()
+    return snapshotRevisionWriterId
+}
+
+export const isSnapshotRevisionFromWriter = (
+    revision: string | null,
+    writerId: string | null,
+): boolean => {
+    if (revision === null) return false
+    if (writerId === null) return false
+    return revision.startsWith(`${writerId}-`)
+}
+
+const newRevision = (): string => `${getSnapshotRevisionWriterId()}-${newRevisionToken()}`
 
 /**
  * Remembers the stored revision. Call it before the snapshot is read: if another

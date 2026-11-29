@@ -63,7 +63,8 @@ describe('GrowReminderPanel notification consent', () => {
         })
 
         expect(reminderMocks.requestPermission).toHaveBeenCalledOnce()
-        expect(reminderMocks.registerPeriodicSync).toHaveBeenCalledOnce()
+        expect(reminderMocks.registerPeriodicSync).not.toHaveBeenCalled()
+        expect(reminderMocks.syncRemindersToWorker).not.toHaveBeenCalled()
     })
 
     it('does not apply a permission result after the panel unmounts', async () => {

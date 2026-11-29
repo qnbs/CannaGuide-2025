@@ -4,8 +4,17 @@ import { PLANT_STAGE_DETAILS } from '@/services/plantSimulationService'
 
 const REMINDER_COOLDOWN_MS = 4 * 60 * 60 * 1000
 const REMINDER_SNOOZE_KEY = 'cg.reminders.lastNotified'
+let workerSyncGeneration = 0
+let workerSyncQueue: Promise<void> = Promise.resolve()
 
 export type GrowReminderType = 'vpd' | 'watering' | 'harvest' | 'ph'
+export type ReminderConsent = 'opted-in' | 'opted-out'
+
+type ReminderWorkerMessage = {
+    type: 'UPDATE_REMINDERS'
+    payload: GrowReminder[]
+    userOptedIn: boolean
+}
 
 export interface GrowReminder {
     id: string
@@ -72,8 +81,11 @@ const isWithinQuietHours = (start: string, end: string, now = new Date()): boole
     return currentMinutes >= startMinutes || currentMinutes < endMinutes
 }
 
+const hasReminderConsent = (settings?: AppSettings): settings is AppSettings =>
+    settings?.notifications.enabled === true && settings.notifications.userOptedIn === true
+
 const isReminderEnabled = (reminder: GrowReminder, settings?: AppSettings): boolean => {
-    if (!settings?.notifications.enabled) return false
+    if (!hasReminderConsent(settings)) return false
 
     switch (reminder.type) {
         case 'vpd':
@@ -114,6 +126,23 @@ const getEnabledBatchReminders = (
     batch: GrowReminderBatch,
     settings?: AppSettings,
 ): GrowReminder[] => batch.reminders.filter((reminder) => isReminderEnabled(reminder, settings))
+
+const unregisterReminderSyncs = async (registration: ServiceWorkerRegistration): Promise<void> => {
+    const periodicSync = (
+        registration as ServiceWorkerRegistration & {
+            periodicSync?: { unregister?: (tag: string) => Promise<void> }
+        }
+    ).periodicSync
+    const backgroundSync = (
+        registration as ServiceWorkerRegistration & {
+            sync?: { unregister?: (tag: string) => Promise<void> }
+        }
+    ).sync
+    await Promise.all([
+        periodicSync?.unregister?.('grow-reminders') ?? Promise.resolve(),
+        backgroundSync?.unregister?.('grow-reminders-sync') ?? Promise.resolve(),
+    ])
+}
 
 const isBatchCoolingDown = (
     batchId: string,
@@ -347,16 +376,77 @@ class GrowReminderService {
         }
     }
 
-    public async syncRemindersToWorker(reminders: GrowReminder[]): Promise<void> {
+    public async unregisterPeriodicSync(swRegistration?: ServiceWorkerRegistration): Promise<void> {
+        if (!('serviceWorker' in navigator)) return
+        const registration =
+            swRegistration ||
+            (await navigator.serviceWorker.getRegistration().catch(() => undefined))
+        if (!registration) return
+        await unregisterReminderSyncs(registration)
+    }
+
+    public async syncRemindersToWorker(
+        reminders: GrowReminder[],
+        consent: ReminderConsent = 'opted-out',
+    ): Promise<void> {
         if (!('serviceWorker' in navigator)) return
 
-        const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
-        const controller = navigator.serviceWorker.controller
+        const generation = ++workerSyncGeneration
+        const userOptedIn = consent === 'opted-in'
+        const message: ReminderWorkerMessage = {
+            type: 'UPDATE_REMINDERS',
+            payload: userOptedIn ? reminders : [],
+            userOptedIn,
+        }
+        if (!userOptedIn) navigator.serviceWorker.controller?.postMessage(message)
 
-        if (controller) {
-            controller.postMessage({ type: 'UPDATE_REMINDERS', payload: reminders })
-        } else if (registration?.active) {
-            registration.active.postMessage({ type: 'UPDATE_REMINDERS', payload: reminders })
+        const operation = () => this.applyQueuedReminderState(message, generation)
+        const pending = workerSyncQueue.then(operation, operation)
+        workerSyncQueue = pending.catch(() => undefined)
+        await pending
+    }
+
+    private isCurrentWorkerSync(generation: number): boolean {
+        return generation === workerSyncGeneration
+    }
+
+    private async resolveActiveReminderWorker(
+        generation: number,
+    ): Promise<ServiceWorker | null> {
+        const controller = navigator.serviceWorker.controller
+        if (controller) return controller
+
+        const registeredWorker = await this.getCurrentRegisteredReminderWorker(generation)
+        if (registeredWorker) return registeredWorker
+        return this.getReadyReminderWorker(generation)
+    }
+
+    private async getCurrentRegisteredReminderWorker(
+        generation: number,
+    ): Promise<ServiceWorker | null> {
+        const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
+        if (!this.isCurrentWorkerSync(generation)) return null
+        return registration?.active ?? null
+    }
+
+    private async getReadyReminderWorker(generation: number): Promise<ServiceWorker | null> {
+        const registration = await navigator.serviceWorker.ready.catch(() => undefined)
+        return this.isCurrentWorkerSync(generation) ? (registration?.active ?? null) : null
+    }
+
+    private async applyQueuedReminderState(
+        message: ReminderWorkerMessage,
+        generation: number,
+    ): Promise<void> {
+        if (!this.isCurrentWorkerSync(generation)) return
+        const worker = await this.resolveActiveReminderWorker(generation)
+        if (worker && this.isCurrentWorkerSync(generation)) worker.postMessage(message)
+        if (!this.isCurrentWorkerSync(generation)) return
+
+        if (message.userOptedIn && message.payload.length > 0) {
+            await this.registerPeriodicSync()
+        } else {
+            await this.unregisterPeriodicSync()
         }
     }
 

@@ -49,7 +49,6 @@ const useGrowReminderPermission = () => {
             if (nextPermission === 'granted') {
                 dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
                 dispatch(setSetting({ path: 'notifications.enabled', value: true }))
-                await growReminderService.registerPeriodicSync()
             }
         } finally {
             if (requestGeneration === permissionRequestGeneration.current) {
@@ -95,10 +94,6 @@ const GrowReminderPanelComponent: React.FC = () => {
         browserWindow.history.replaceState({}, document.title, url.toString())
         setBatchTriggerPlantId(null)
     }, [batchTriggerPlantId, permission, reminders, settings])
-
-    useEffect(() => {
-        void growReminderService.syncRemindersToWorker(reminders)
-    }, [reminders])
 
     useEffect(() => {
         if (canSendGrowReminders(permission, settings.notifications) && reminders.length > 0) {

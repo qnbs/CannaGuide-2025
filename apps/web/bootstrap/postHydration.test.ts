@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { configureStore, combineReducers } from '@reduxjs/toolkit'
 import { runPostHydrationServices } from './postHydration'
 import { createAppStoreSync } from '@/stores/store'
+import { growReminderService } from '@/services/growReminderService'
 import { releaseWriteHold } from '@/services/desktopLifecycleService'
 import type { AppStore } from '@/stores/store'
 import settingsReducer, { setSetting } from '@/stores/slices/settingsSlice'
@@ -107,7 +108,11 @@ const createTestStore = (): AppStore =>
     }) as unknown as AppStore
 
 // A quit's write hold must not leak into the next test's quit or final save.
-afterEach(() => releaseWriteHold())
+afterEach(() => {
+    releaseWriteHold()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+})
 
 describe('runPostHydrationServices', () => {
     beforeEach(() => {
@@ -119,6 +124,26 @@ describe('runPostHydrationServices', () => {
         platformMocks.invoke.mockReset()
         platformMocks.order.length = 0
         document.body.removeAttribute('data-app-ready')
+    })
+
+    it('clears worker reminders by default and syncs them only after explicit consent', async () => {
+        const syncWorker = vi
+            .spyOn(growReminderService, 'syncRemindersToWorker')
+            .mockResolvedValue(undefined)
+        vi.stubGlobal('Notification', { permission: 'granted' })
+        const store = createTestStore()
+
+        await runPostHydrationServices(store)
+        expect(syncWorker).toHaveBeenCalledWith([], 'opted-out')
+
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        expect(syncWorker).toHaveBeenLastCalledWith([], 'opted-in')
+
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+        expect(syncWorker).toHaveBeenLastCalledWith([], 'opted-out')
+
+        syncWorker.mockRestore()
     })
 
     it('initializes blocking services before parallel imports', async () => {

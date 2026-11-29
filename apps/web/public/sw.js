@@ -152,9 +152,12 @@ function requestReplayReadiness(client, queueId) {
 // Note: This app is client-only (no backend). Background sync asks one open client to
 // replay each queued action locally and waits for persisted-state acknowledgement.
 const REMINDER_DB_NAME = 'CannaGuideReminderDB'
-const REMINDER_DB_VERSION = 1
+const REMINDER_DB_VERSION = 2
 const REMINDER_STORE = 'grow_reminders'
+const REMINDER_CONSENT_STORE = 'notification_consent'
+const REMINDER_CONSENT_ID = 'grow-reminders'
 const REMINDER_COOLDOWN_MS = 4 * 60 * 60 * 1000
+let reminderEventQueue = Promise.resolve()
 
 const offlineFallback = new Response(
     `
@@ -574,11 +577,16 @@ self.addEventListener('message', (event) => {
     }
 
     if (event.data?.type === 'UPDATE_REMINDERS' && Array.isArray(event.data.payload)) {
-        event.waitUntil(replaceReminders(event.data.payload))
+        const userOptedIn = event.data.userOptedIn === true
+        event.waitUntil(
+            queueReminderEvent(() =>
+                replaceReminders(userOptedIn ? event.data.payload : [], userOptedIn),
+            ),
+        )
     }
 
     if (event.data?.type === 'REQUEST_REMINDER_CHECK') {
-        event.waitUntil(notifyDueReminders())
+        event.waitUntil(queueReminderEvent(notifyDueReminders))
     }
 })
 
@@ -676,22 +684,29 @@ function openReminderDB() {
             if (!db.objectStoreNames.contains(REMINDER_STORE)) {
                 db.createObjectStore(REMINDER_STORE, { keyPath: 'id' })
             }
+            if (!db.objectStoreNames.contains(REMINDER_CONSENT_STORE)) {
+                db.createObjectStore(REMINDER_CONSENT_STORE, { keyPath: 'id' })
+            }
         }
         request.onsuccess = () => resolve(request.result)
     })
 }
 
-async function replaceReminders(reminders) {
+async function replaceReminders(reminders, userOptedIn = false) {
     const db = await openReminderDB()
     return new Promise((resolve, reject) => {
-        const tx = db.transaction(REMINDER_STORE, 'readwrite')
+        const tx = db.transaction([REMINDER_STORE, REMINDER_CONSENT_STORE], 'readwrite')
         const store = tx.objectStore(REMINDER_STORE)
+        const consentStore = tx.objectStore(REMINDER_CONSENT_STORE)
         const clearReq = store.clear()
 
         clearReq.onsuccess = () => {
-            reminders.forEach((reminder) => {
-                store.put({ ...reminder, lastNotifiedAt: reminder.lastNotifiedAt || 0 })
-            })
+            if (userOptedIn) {
+                reminders.forEach((reminder) => {
+                    store.put({ ...reminder, lastNotifiedAt: reminder.lastNotifiedAt || 0 })
+                })
+            }
+            consentStore.put({ id: REMINDER_CONSENT_ID, userOptedIn })
         }
 
         tx.oncomplete = () => resolve()
@@ -707,6 +722,16 @@ async function getStoredReminders() {
         const req = store.getAll()
         req.onsuccess = () => resolve(req.result || [])
         req.onerror = () => reject(req.error)
+    })
+}
+
+async function hasStoredReminderConsent() {
+    const db = await openReminderDB()
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(REMINDER_CONSENT_STORE, 'readonly')
+        const request = tx.objectStore(REMINDER_CONSENT_STORE).get(REMINDER_CONSENT_ID)
+        request.onsuccess = () => resolve(request.result?.userOptedIn === true)
+        request.onerror = () => reject(request.error)
     })
 }
 
@@ -728,6 +753,9 @@ async function updateReminderNotificationTime(id, timestamp) {
 }
 
 async function notifyDueReminders() {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    if (!(await hasStoredReminderConsent())) return
+
     const reminders = await getStoredReminders()
     if (!reminders.length) return
 
@@ -753,6 +781,14 @@ async function notifyDueReminders() {
             await updateReminderNotificationTime(reminder.id, now)
         }),
     )
+}
+
+function queueReminderEvent(operation) {
+    const pending = reminderEventQueue.then(operation, operation)
+    reminderEventQueue = pending.catch((error) => {
+        console.debug('[SW] Reminder operation failed:', error)
+    })
+    return pending
 }
 
 /**
@@ -879,14 +915,14 @@ self.addEventListener('sync', (event) => {
 
     if (event.tag === 'grow-reminders-sync') {
         console.debug('[SW] Sync event received for "grow-reminders-sync"')
-        event.waitUntil(notifyDueReminders())
+        event.waitUntil(queueReminderEvent(notifyDueReminders))
     }
 })
 
 self.addEventListener('periodicsync', (event) => {
     if (event.tag === 'grow-reminders') {
         console.debug('[SW] Periodic sync event for grow reminders')
-        event.waitUntil(notifyDueReminders())
+        event.waitUntil(queueReminderEvent(notifyDueReminders))
     }
 })
 

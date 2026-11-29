@@ -226,6 +226,41 @@ describe('NotificationsSettingsTab permission flow', () => {
         expect(store.getState().settings.settings.notifications.enabled).toBe(false)
     })
 
+    it('honors a new enable intent while the previous permission prompt is still pending', async () => {
+        let resolveRequest: (granted: boolean) => void = () => undefined
+        notificationMocks.requestPermission.mockImplementation(
+            () => new Promise<boolean>((resolve) => (resolveRequest = resolve)),
+        )
+        notificationMocks.getPermission
+            .mockResolvedValueOnce('default')
+            .mockResolvedValue('granted')
+        const store = renderTab()
+
+        fireEvent.click(enableSwitch())
+        await waitFor(() => expect(notificationMocks.requestPermission).toHaveBeenCalledOnce())
+
+        act(() => {
+            store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+            store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        })
+        fireEvent.click(enableSwitch())
+        expect(store.getState().settings.settings.notifications.enabled).toBe(false)
+
+        fireEvent.click(enableSwitch())
+        expect(notificationMocks.requestPermission).toHaveBeenCalledOnce()
+
+        await act(async () => {
+            resolveRequest(true)
+            await Promise.resolve()
+        })
+
+        expect(store.getState().settings.settings.notifications).toMatchObject({
+            enabled: true,
+            userOptedIn: true,
+        })
+        expect(notificationMocks.requestPermission).toHaveBeenCalledOnce()
+    })
+
     it('does not apply a permission result after the Settings component unmounts', async () => {
         let resolveRequest: (granted: boolean) => void = () => undefined
         notificationMocks.requestPermission.mockImplementation(

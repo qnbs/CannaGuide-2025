@@ -125,7 +125,7 @@ function createSyncHarness({ records, clients }) {
         const DB_VERSION = 4
         const OFFLINE_ACTIONS_STORE = 'offline_actions'
         const REMINDER_DB_NAME = 'CannaGuideReminderDB'
-        const REMINDER_DB_VERSION = 1
+        const REMINDER_DB_VERSION = 2
         const REMINDER_STORE = 'grow_reminders'
         const REMINDER_COOLDOWN_MS = 14400000
         ${replayConstants[0]}
@@ -141,6 +141,137 @@ function createSyncHarness({ records, clients }) {
         syncData: context.syncData,
     }
 }
+
+const reminderHelpersStart = serviceWorkerSource.indexOf('function openReminderDB()')
+const reminderHelpersEnd = serviceWorkerSource.indexOf(
+    '/**\n * The core sync logic.',
+    reminderHelpersStart,
+)
+assert.ok(reminderHelpersStart >= 0 && reminderHelpersEnd > reminderHelpersStart)
+const reminderHelpersSource = serviceWorkerSource.slice(reminderHelpersStart, reminderHelpersEnd)
+
+function createReminderHarness(initialReminders = []) {
+    const reminders = new Map(initialReminders.map((reminder) => [reminder.id, { ...reminder }]))
+    const consent = new Map()
+    const notifications = []
+    const stores = new Set(['grow_reminders', 'notification_consent'])
+    const database = {
+        objectStoreNames: { contains: (name) => stores.has(name) },
+        transaction: (_storeNames, _mode) => {
+            const transaction = {}
+            transaction.objectStore = (name) => {
+                const records = name === 'notification_consent' ? consent : reminders
+                return {
+                    clear: () => {
+                        const request = {}
+                        setImmediate(() => {
+                            records.clear()
+                            request.onsuccess?.()
+                            transaction.oncomplete?.()
+                        })
+                        return request
+                    },
+                    get: (id) => {
+                        const request = {}
+                        setImmediate(() => {
+                            request.result = records.get(id)
+                            request.onsuccess?.()
+                        })
+                        return request
+                    },
+                    getAll: () => {
+                        const request = {}
+                        setImmediate(() => {
+                            request.result = [...records.values()].map((value) => ({ ...value }))
+                            request.onsuccess?.()
+                        })
+                        return request
+                    },
+                    put: (value) => {
+                        records.set(value.id, { ...value })
+                        setImmediate(() => transaction.oncomplete?.())
+                    },
+                }
+            }
+            return transaction
+        },
+    }
+    const context = {
+        indexedDB: {
+            open: () => {
+                const request = {}
+                setImmediate(() => {
+                    request.result = database
+                    request.onupgradeneeded?.()
+                    request.onsuccess?.()
+                })
+                return request
+            },
+        },
+        self: {
+            registration: {
+                showNotification: async (...args) => notifications.push(args),
+            },
+        },
+        Notification: { permission: 'granted' },
+        Date,
+        Promise,
+        console: { debug: () => undefined },
+    }
+    const executable = `
+        const REMINDER_DB_NAME = 'CannaGuideReminderDB'
+        const REMINDER_DB_VERSION = 2
+        const REMINDER_STORE = 'grow_reminders'
+        const REMINDER_CONSENT_STORE = 'notification_consent'
+        const REMINDER_CONSENT_ID = 'grow-reminders'
+        const REMINDER_COOLDOWN_MS = 14400000
+        ${reminderHelpersSource}
+        globalThis.replaceReminders = replaceReminders
+        globalThis.notifyDueReminders = notifyDueReminders
+    `
+    runInNewContext(executable, context)
+    return { consent, context, notifications, reminders }
+}
+
+const dueReminder = {
+    id: 'plant-1-watering',
+    plantId: 'plant-1',
+    title: 'Watering reminder',
+    body: 'Moisture is low.',
+    dueAt: 0,
+    lastNotifiedAt: 0,
+}
+
+test('service worker does not show legacy reminders before app consent is recorded', async () => {
+    const harness = createReminderHarness([dueReminder])
+
+    await harness.context.notifyDueReminders()
+
+    assert.equal(harness.notifications.length, 0)
+})
+
+test('service worker clears reminders and suppresses triggers after opt-out', async () => {
+    const harness = createReminderHarness([dueReminder])
+    await harness.context.replaceReminders([dueReminder], true)
+    await harness.context.replaceReminders([], false)
+
+    await harness.context.notifyDueReminders()
+
+    assert.equal(harness.reminders.size, 0)
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, false)
+    assert.equal(harness.notifications.length, 0)
+})
+
+test('service worker only shows due reminders with explicit consent and browser permission', async () => {
+    const harness = createReminderHarness()
+    await harness.context.replaceReminders([dueReminder], true)
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 1)
+
+    harness.context.Notification.permission = 'denied'
+    await harness.context.notifyDueReminders()
+    assert.equal(harness.notifications.length, 1)
+})
 
 const queuedAction = {
     key: 27,

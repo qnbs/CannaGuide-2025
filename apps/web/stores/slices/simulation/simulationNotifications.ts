@@ -76,7 +76,11 @@ export const notifyPlantEvents = async (
     newProblemEntries: JournalEntry[],
     filteredTasks: Task[],
 ): Promise<void> => {
-    if (!settings.notifications.enabled || areNotificationsMuted(settings)) {
+    if (
+        !settings.notifications.enabled ||
+        settings.notifications.userOptedIn !== true ||
+        areNotificationsMuted(settings)
+    ) {
         return
     }
 

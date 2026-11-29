@@ -4,12 +4,6 @@ import { runInNewContext } from 'node:vm'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/services/growReminderService', () => ({
-    growReminderService: {
-        registerPeriodicSync: vi.fn().mockResolvedValue(undefined),
-    },
-}))
-
 type Listener = (event: Event) => void
 
 class FakeWorker extends EventTarget {

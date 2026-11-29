@@ -33,13 +33,6 @@ const isCurrentPermissionRead = (
     currentSequence: number,
 ): boolean => active && !permissionRequestInFlight && readSequence === currentSequence
 
-const isCurrentPermissionRequest = (
-    requestGeneration: number,
-    currentGeneration: number,
-    readSequence: number,
-    currentSequence: number,
-): boolean => requestGeneration === currentGeneration && readSequence === currentSequence
-
 const NotificationsSettingsTab: React.FC = () => {
     const { t } = useTranslation()
     const dispatch = useAppDispatch()
@@ -58,6 +51,7 @@ const NotificationsSettingsTab: React.FC = () => {
     const permissionRequestInFlight = useRef(false)
     const permissionDecisionGeneration = useRef(0)
     const permissionReadSequence = useRef(0)
+    const queuedEnableGeneration = useRef<number | null>(null)
 
     const handleSetSetting = (path: string, value: unknown) => {
         dispatch(setSetting({ path: `notifications.${path}`, value }))
@@ -87,19 +81,20 @@ const NotificationsSettingsTab: React.FC = () => {
             const granted = await requestNotificationPermission()
             const readSequence = ++permissionReadSequence.current
             const permission = await getNotificationPermissionState()
-            if (
-                !isCurrentPermissionRequest(
-                    requestGeneration,
-                    permissionDecisionGeneration.current,
-                    readSequence,
-                    permissionReadSequence.current,
-                )
-            ) {
+            const hasCurrentIntent =
+                requestGeneration === permissionDecisionGeneration.current ||
+                queuedEnableGeneration.current === permissionDecisionGeneration.current
+            if (!hasCurrentIntent || readSequence !== permissionReadSequence.current) {
                 return
             }
+            queuedEnableGeneration.current = null
             applyPermissionResult(granted, permission)
         } catch {
-            if (requestGeneration !== permissionDecisionGeneration.current) return
+            const hasCurrentIntent =
+                requestGeneration === permissionDecisionGeneration.current ||
+                queuedEnableGeneration.current === permissionDecisionGeneration.current
+            if (!hasCurrentIntent) return
+            queuedEnableGeneration.current = null
             setEnabledPreference(false)
             setPermissionFeedback('failed')
         } finally {
@@ -109,6 +104,7 @@ const NotificationsSettingsTab: React.FC = () => {
 
     const handleEnableToggle = (value: boolean) => {
         if (!value) {
+            queuedEnableGeneration.current = null
             permissionDecisionGeneration.current += 1
             permissionReadSequence.current += 1
             setPermissionFeedback(null)
@@ -116,7 +112,11 @@ const NotificationsSettingsTab: React.FC = () => {
             return
         }
 
-        if (permissionRequestInFlight.current) return
+        if (permissionRequestInFlight.current) {
+            queuedEnableGeneration.current = ++permissionDecisionGeneration.current
+            setPermissionFeedback(null)
+            return
+        }
         if (browserPermission === 'granted') {
             setPermissionFeedback(null)
             setEnabledPreference(true)
@@ -182,6 +182,7 @@ const NotificationsSettingsTab: React.FC = () => {
         document.addEventListener('visibilitychange', refreshVisiblePermission)
         return () => {
             active = false
+            queuedEnableGeneration.current = null
             permissionDecisionGeneration.current += 1
             permissionReadSequence.current += 1
             permissionStatus?.removeEventListener('change', refreshVisiblePermission)

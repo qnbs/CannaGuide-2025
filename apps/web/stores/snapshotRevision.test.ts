@@ -199,6 +199,18 @@ describe('snapshot revision (GH #669)', () => {
         await expect(importing.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('imported')
     })
 
+    it('does not attribute a deliberate replacement to the replacing tab', async () => {
+        const importing = await openTab()
+        const writerId = importing.revision.getSnapshotRevisionWriterId()
+        await importing.revision.rememberStoredRevision()
+
+        await importing.revision.replaceSnapshot('imported')
+        const revision = await importing.storage.getItem(REDUX_STATE_REVISION_KEY)
+
+        expect(revision).not.toBeNull()
+        expect(importing.revision.isSnapshotRevisionFromWriter(revision, writerId)).toBe(false)
+    })
+
     it('refuses the replacing tab too, so its pagehide save cannot undo the replacement', async () => {
         const tab = await openTab()
         await tab.revision.rememberStoredRevision()

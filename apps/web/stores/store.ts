@@ -308,8 +308,7 @@ const validateActiveAiHistoryClearRequest = async (
     )
     if (revisionState === 'unchanged' || revisionState === 'same-writer-advance') return phase
     if (revisionState === 'unverified') {
-        // Without a stable revision read, this marker cannot authorize cleanup.
-        clearPendingAiHistoryClear(marker)
+        // Without a stable revision read, defer cleanup but retain its retry request.
         return null
     }
 

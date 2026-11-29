@@ -31,7 +31,10 @@ type ParsedMarker = {
 }
 
 const parseMarker = (marker: string | null): ParsedMarker | null => {
-    const match = /^(1|2)(?::([a-zA-Z0-9-]+)(?::([a-zA-Z0-9-]*)(?::([a-zA-Z0-9-]+))?)?)?$/.exec(
+    if (marker === '2') {
+        return { phase: 'recovery', requestId: null, startingRevision: null, writerId: null }
+    }
+    const match = /^(1|2):([a-zA-Z0-9-]+)(?::([a-zA-Z0-9-]*)(?::([a-zA-Z0-9-]+))?)?$/.exec(
         marker ?? '',
     )
     if (match === null) return null
@@ -96,6 +99,12 @@ export const getAiHistoryClearMarker = (): AiHistoryClearMarker | null => {
     try {
         if (typeof localStorage === 'undefined') return null
         const marker = localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)
+        // The old bare `1` was also written on visibilitychange. It cannot prove
+        // that an exit occurred, so retire it without authorizing archive deletion.
+        if (marker === '1') {
+            localStorage.removeItem(AI_HISTORY_CLEAR_PENDING_KEY)
+            return null
+        }
         return phaseForMarker(marker) === null ? null : marker
     } catch {
         return null

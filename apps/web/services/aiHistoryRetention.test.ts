@@ -18,16 +18,19 @@ import {
 describe('AI history cleanup retry phases', () => {
     beforeEach(() => localStorage.clear())
 
-    it('reads the legacy marker as active-snapshot cleanup', () => {
+    it('does not treat an ambiguous legacy marker as permission to delete archives', () => {
         localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
 
-        expect(getAiHistoryClearPhase()).toBe('active')
+        expect(getAiHistoryClearPhase()).toBeNull()
+        expect(getAiHistoryClearMarker()).toBeNull()
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
     })
 
     it('records recovery-only cleanup without requesting active archive deletion', () => {
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
+        const activeMarker = markAiHistoryClearPending()
+        if (activeMarker === null) throw new Error('Expected an active clear marker')
 
-        const recoveryMarker = markAiHistoryRecoveryPending('1')
+        const recoveryMarker = markAiHistoryRecoveryPending(activeMarker)
 
         expect(recoveryMarker).toMatch(/^2:/)
         expect(getAiHistoryClearPhase()).toBe('recovery')

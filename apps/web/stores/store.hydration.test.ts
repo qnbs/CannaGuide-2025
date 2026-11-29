@@ -109,6 +109,7 @@ import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
 import {
     AI_HISTORY_CLEAR_PENDING_KEY,
     commitAiHistoryClearOptOutAfterSnapshot,
+    markAiHistoryClearPending,
     markAiHistoryClearOptOutAfterRequest,
 } from '@/services/aiHistoryRetention'
 
@@ -175,6 +176,27 @@ const setRevisionBoundClearFixture = (fixture: RevisionBoundClearFixture): void 
     localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, fixture.marker)
 }
 
+type ArchiveSnapshotFixture = {
+    clearAiHistoryOnExit: boolean
+    archiveId: string
+}
+
+const snapshotWithArchivedMentorResponse = ({
+    clearAiHistoryOnExit,
+    archiveId,
+}: ArchiveSnapshotFixture): string => {
+    const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+    snapshot.settings = {
+        version: APP_VERSION,
+        settings: { privacy: { clearAiHistoryOnExit } },
+    }
+    snapshot.archives = {
+        archivedMentorResponses: [{ id: archiveId }],
+        archivedAdvisorResponses: {},
+    }
+    return JSON.stringify(snapshot)
+}
+
 describe('createAppStore with a persisted slice of another schema version', () => {
     beforeEach(() => {
         db.data.clear()
@@ -196,8 +218,11 @@ describe('createAppStore with a persisted slice of another schema version', () =
                 'plant-1': [{ id: 'advisor-1', title: 'Private saved reply' }],
             },
         }
+        const exitRevision = 'revision-before-interrupted-close'
         db.data.set(REDUX_STATE_KEY, JSON.stringify(snapshot))
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
+        db.data.set(REDUX_STATE_REVISION_KEY, exitRevision)
+        const marker = markAiHistoryClearPending(exitRevision, 'closing-tab')
+        if (marker === null) throw new Error('Expected an active clear marker')
 
         const store = await createAppStore()
 
@@ -211,7 +236,7 @@ describe('createAppStore with a persisted slice of another schema version', () =
             archivedMentorResponses: [],
             archivedAdvisorResponses: {},
         })
-        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe('1')
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
     })
 
     it('honors an active exit request when the saved setting change was not written', async () => {
@@ -224,8 +249,11 @@ describe('createAppStore with a persisted slice of another schema version', () =
             archivedMentorResponses: [{ id: 'mentor-private' }],
             archivedAdvisorResponses: { 'plant-1': [{ id: 'advisor-private' }] },
         }
+        const exitRevision = 'revision-before-interrupted-opt-in'
         db.data.set(REDUX_STATE_KEY, JSON.stringify(snapshot))
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
+        db.data.set(REDUX_STATE_REVISION_KEY, exitRevision)
+        const marker = markAiHistoryClearPending(exitRevision, 'closing-tab')
+        if (marker === null) throw new Error('Expected an active clear marker')
 
         const store = await createAppStore()
 
@@ -237,7 +265,45 @@ describe('createAppStore with a persisted slice of another schema version', () =
             archivedMentorResponses: [],
             archivedAdvisorResponses: {},
         })
-        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe('1')
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
+    })
+
+    it('preserves archives for an ambiguous legacy marker from a hidden tab', async () => {
+        db.data.set(
+            REDUX_STATE_KEY,
+            snapshotWithArchivedMentorResponse({
+                clearAiHistoryOnExit: true,
+                archiveId: 'mentor-after-hidden-tab',
+            }),
+        )
+        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-after-hidden-tab' },
+        ])
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
+    it('retains an active cleanup marker when the snapshot revision cannot be verified', async () => {
+        const marker = '1:uncertain-clear:revision-before-close:closing-tab'
+        db.data.set(
+            REDUX_STATE_KEY,
+            snapshotWithArchivedMentorResponse({
+                clearAiHistoryOnExit: true,
+                archiveId: 'mentor-pending-verification',
+            }),
+        )
+        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, marker)
+        db.failGet.add(REDUX_STATE_REVISION_KEY)
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-pending-verification' },
+        ])
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(marker)
     })
 
     it('preserves the new archives when the user opts out after an exit request', async () => {
@@ -323,18 +389,12 @@ describe('createAppStore with a persisted slice of another schema version', () =
     })
 
     it('keeps an exit marker when this tab committed an in-flight pre-clear snapshot', async () => {
-        const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
-        snapshot.settings = {
-            version: APP_VERSION,
-            settings: { privacy: { clearAiHistoryOnExit: true } },
-        }
-        snapshot.archives = {
-            archivedMentorResponses: [{ id: 'mentor-from-in-flight-save' }],
-            archivedAdvisorResponses: {},
-        }
         setRevisionBoundClearFixture({
             revision: 'closing-tab-saved-in-flight',
-            primary: JSON.stringify(snapshot),
+            primary: snapshotWithArchivedMentorResponse({
+                clearAiHistoryOnExit: true,
+                archiveId: 'mentor-from-in-flight-save',
+            }),
             marker: '1:closing-tab-exit-request:revision-before-pagehide:closing-tab',
         })
 
@@ -342,6 +402,25 @@ describe('createAppStore with a persisted slice of another schema version', () =
 
         expect(store.getState().archives.archivedMentorResponses).toEqual([])
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).not.toBeNull()
+    })
+
+    it('preserves imported archives when a prior tab leaves an active exit marker', async () => {
+        setRevisionBoundClearFixture({
+            revision: 'replacement-imported-snapshot',
+            primary: snapshotWithArchivedMentorResponse({
+                clearAiHistoryOnExit: false,
+                archiveId: 'mentor-from-import',
+            }),
+            marker: '1:closing-tab-exit-request:revision-before-import:closing-tab',
+        })
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-from-import' },
+        ])
+        expect(db.data.get(REDUX_STATE_KEY)).toContain('mentor-from-import')
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
     })
 
     it('clears archives when recovery falls back to an unsanitized backup', async () => {

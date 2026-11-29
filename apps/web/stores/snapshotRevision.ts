@@ -89,6 +89,9 @@ export const isSnapshotRevisionFromWriter = (
 
 const newRevision = (): string => `${getSnapshotRevisionWriterId()}-${newRevisionToken()}`
 
+// Deliberate replacements fence pagehide markers created from the replaced state.
+const newReplacementRevision = (): string => `replacement-${newRevisionToken()}`
+
 /**
  * Remembers the stored revision. Call it before the snapshot is read: if another
  * tab saves in between, this tab holds an older token than the snapshot it
@@ -191,7 +194,7 @@ export const replaceSnapshot = async (
     serializedState: string | null,
     continueSaving = false,
 ): Promise<void> => {
-    const next = newRevision()
+    const next = newReplacementRevision()
     const wasCurrent = await indexedDBStorage.replaceItemRotatingRevision(
         REDUX_STATE_KEY,
         serializedState,
@@ -209,7 +212,7 @@ export const replaceSnapshot = async (
  * unconditionally and starts checking.
  */
 const replaceRotatingIfCurrent = async (serializedState: string | null): Promise<boolean> => {
-    const next = newRevision()
+    const next = newReplacementRevision()
     const applied = await indexedDBStorage.replaceItemRotatingRevision(
         REDUX_STATE_KEY,
         serializedState,
@@ -278,7 +281,7 @@ export const updateSnapshot = async (
         updated,
         REDUX_STATE_REVISION_KEY,
         expected,
-        newRevision(),
+        newReplacementRevision(),
     )
     if (!applied) {
         onStaleSnapshot?.()

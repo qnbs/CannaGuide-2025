@@ -456,7 +456,8 @@ describe('AI archive cleanup on app exit (#678)', () => {
     it('does not reuse startup cleanup allowance after new archives are added', async () => {
         const store = storeWithAiArchives()
         store.dispatch(clearArchives())
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
+        const marker = markAiHistoryClearPending()
+        if (marker === null) throw new Error('Expected an active clear marker')
         const flush = setupPersistedStateSync(store)
         store.replaceArchives({
             archivedMentorResponses: [
@@ -554,7 +555,8 @@ describe('AI archive cleanup on app exit (#678)', () => {
     it('retains the retry marker when the primary snapshot write fails', async () => {
         const store = storeWithAiArchives()
         store.dispatch(clearArchives())
-        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1')
+        const marker = markAiHistoryClearPending()
+        if (marker === null) throw new Error('Expected an active clear marker')
         const flush = setupPersistedStateSync(store)
         vi.mocked(indexedDBStorage.setItem).mockRejectedValueOnce(new Error('write failed'))
         vi.spyOn(console, 'error').mockImplementation(() => undefined)

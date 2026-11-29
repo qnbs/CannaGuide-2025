@@ -203,6 +203,42 @@ describe('runPostHydrationServices', () => {
         )
     })
 
+    it('replays a withdrawn consent decision when the service worker becomes ready later', async () => {
+        let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
+        const ready = new Promise<ServiceWorkerRegistration>((resolve) => {
+            resolveReady = resolve
+        })
+        vi.stubGlobal('navigator', { serviceWorker: { ready } })
+        vi.stubGlobal('Notification', { permission: 'granted' })
+
+        const initialDecisionId = beginNotificationConsentDecision()
+        expect(initialDecisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(initialDecisionId, true)).toBe(true)
+        const store = createTestStore()
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+        vi.spyOn(growReminderService, 'syncRemindersToWorker').mockResolvedValue(undefined)
+        const setWorkerConsent = vi
+            .spyOn(growReminderService, 'setReminderWorkerConsent')
+            .mockResolvedValue(true)
+
+        await runPostHydrationServices(store)
+        expect(setWorkerConsent).not.toHaveBeenCalled()
+
+        const revokeDecisionId = beginNotificationConsentDecision()
+        expect(revokeDecisionId).not.toBeNull()
+        expect(commitNotificationConsentDecision(revokeDecisionId, false)).toBe(true)
+        store.dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+        store.dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
+
+        resolveReady({ active: {} } as ServiceWorkerRegistration)
+        await vi.waitFor(() =>
+            expect(setWorkerConsent).toHaveBeenCalledWith(false, revokeDecisionId),
+        )
+        expect(setWorkerConsent).not.toHaveBeenCalledWith(true, initialDecisionId)
+        expect(mockGetNotificationPermissionState).not.toHaveBeenCalled()
+    })
+
     it('does not replay an opt-in withdrawn while permission synchronization is pending', async () => {
         let resolveReady: (registration: ServiceWorkerRegistration) => void = () => undefined
         const ready = new Promise<ServiceWorkerRegistration>((resolve) => {

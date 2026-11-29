@@ -110,12 +110,29 @@ export const IOT_START_WAIT_MS = 5000
 
 const replayReminderConsentWhenWorkerReady = async (): Promise<boolean> => {
     const consent = getNotificationConsentState()
-    if (!consent?.userOptedIn) return false
-    if ((await getNotificationPermissionState()) !== 'granted') return false
-    const currentConsent = getNotificationConsentState()
-    if (!currentConsent?.userOptedIn || currentConsent.decisionId !== consent.decisionId)
+    if (!consent) return false
+    if (!consent.userOptedIn) {
+        await growReminderService.setReminderWorkerConsent(false, consent.decisionId)
         return false
-    return growReminderService.setReminderWorkerConsent(true, consent.decisionId)
+    }
+
+    const permissionGranted = (await getNotificationPermissionState()) === 'granted'
+    const currentConsent = getNotificationConsentState()
+    if (!currentConsent) return false
+    if (!currentConsent.userOptedIn) {
+        await growReminderService.setReminderWorkerConsent(false, currentConsent.decisionId)
+        return false
+    }
+
+    if (!permissionGranted) {
+        await growReminderService.setReminderWorkerConsent(false, currentConsent.decisionId)
+        return false
+    }
+
+    return growReminderService.setReminderWorkerConsent(
+        true,
+        currentConsent.decisionId,
+    )
 }
 
 const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {

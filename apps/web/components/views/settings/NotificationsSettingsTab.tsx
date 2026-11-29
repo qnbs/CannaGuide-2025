@@ -26,6 +26,20 @@ const shouldDisableSavedNotifications = (
     return permission !== 'granted'
 }
 
+const isCurrentPermissionRead = (
+    active: boolean,
+    permissionRequestInFlight: boolean,
+    readSequence: number,
+    currentSequence: number,
+): boolean => active && !permissionRequestInFlight && readSequence === currentSequence
+
+const isCurrentPermissionRequest = (
+    requestGeneration: number,
+    currentGeneration: number,
+    readSequence: number,
+    currentSequence: number,
+): boolean => requestGeneration === currentGeneration && readSequence === currentSequence
+
 const NotificationsSettingsTab: React.FC = () => {
     const { t } = useTranslation()
     const dispatch = useAppDispatch()
@@ -43,6 +57,7 @@ const NotificationsSettingsTab: React.FC = () => {
     )
     const permissionRequestInFlight = useRef(false)
     const permissionDecisionGeneration = useRef(0)
+    const permissionReadSequence = useRef(0)
 
     const handleSetSetting = (path: string, value: unknown) => {
         dispatch(setSetting({ path: `notifications.${path}`, value }))
@@ -69,8 +84,18 @@ const NotificationsSettingsTab: React.FC = () => {
         setPermissionFeedback(null)
         try {
             const granted = await requestNotificationPermission()
+            const readSequence = ++permissionReadSequence.current
             const permission = await getNotificationPermissionState()
-            if (requestGeneration !== permissionDecisionGeneration.current) return
+            if (
+                !isCurrentPermissionRequest(
+                    requestGeneration,
+                    permissionDecisionGeneration.current,
+                    readSequence,
+                    permissionReadSequence.current,
+                )
+            ) {
+                return
+            }
             applyPermissionResult(granted, permission)
         } catch {
             if (requestGeneration !== permissionDecisionGeneration.current) return
@@ -84,6 +109,7 @@ const NotificationsSettingsTab: React.FC = () => {
     const handleEnableToggle = (value: boolean) => {
         if (!value) {
             permissionDecisionGeneration.current += 1
+            permissionReadSequence.current += 1
             setPermissionFeedback(null)
             setEnabledPreference(false)
             return
@@ -97,6 +123,7 @@ const NotificationsSettingsTab: React.FC = () => {
         }
         if (browserPermission === 'denied' || browserPermission === 'unsupported') return
 
+        permissionReadSequence.current += 1
         void requestAndApplyPermission(permissionDecisionGeneration.current)
     }
 
@@ -104,8 +131,18 @@ const NotificationsSettingsTab: React.FC = () => {
         let active = true
         let permissionStatus: PermissionStatus | null = null
         const reconcilePermission = async () => {
+            const readSequence = ++permissionReadSequence.current
             const permission = await getNotificationPermissionState()
-            if (!active || permissionRequestInFlight.current) return
+            if (
+                !isCurrentPermissionRead(
+                    active,
+                    permissionRequestInFlight.current,
+                    readSequence,
+                    permissionReadSequence.current,
+                )
+            ) {
+                return
+            }
             setBrowserPermission(permission)
             if (
                 shouldDisableSavedNotifications(
@@ -144,6 +181,7 @@ const NotificationsSettingsTab: React.FC = () => {
         return () => {
             active = false
             permissionDecisionGeneration.current += 1
+            permissionReadSequence.current += 1
             permissionStatus?.removeEventListener('change', refreshVisiblePermission)
             window.removeEventListener('focus', refreshVisiblePermission)
             document.removeEventListener('visibilitychange', refreshVisiblePermission)

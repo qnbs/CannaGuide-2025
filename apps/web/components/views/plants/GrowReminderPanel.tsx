@@ -1,29 +1,75 @@
-import React, { memo, useEffect, useMemo, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/common/Button'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
-import { useAppSelector } from '@/stores/store'
+import { useAppDispatch, useAppSelector } from '@/stores/store'
 import { selectActivePlants, selectSettings } from '@/stores/selectors'
+import { setSetting } from '@/stores/slices/settingsSlice'
 import { growReminderService } from '@/services/growReminderService'
 import { downloadICalFile } from '@/services/icalExportService'
 import { QRCodeSVG } from 'qrcode.react'
 
 const browserWindow = typeof window === 'undefined' ? null : window
 
-const GrowReminderPanelComponent: React.FC = () => {
-    const { t } = useTranslation()
-    const activePlants = useAppSelector(selectActivePlants)
-    const settings = useAppSelector(selectSettings)
+type NotificationPreferences = ReturnType<typeof selectSettings>['notifications']
+
+const canSendGrowReminders = (
+    permission: NotificationPermission,
+    notifications: NotificationPreferences,
+): boolean => {
+    if (permission !== 'granted') return false
+    if (!notifications.enabled) return false
+    return notifications.userOptedIn
+}
+
+const useGrowReminderPermission = () => {
+    const dispatch = useAppDispatch()
     const [permission, setPermission] = useState<NotificationPermission>(() =>
         'Notification' in globalThis ? Notification.permission : 'denied',
     )
     const [isEnabling, setIsEnabling] = useState(false)
+    const permissionRequestGeneration = useRef(0)
+
+    useEffect(
+        () => () => {
+            permissionRequestGeneration.current += 1
+        },
+        [],
+    )
+
+    const handleEnable = async () => {
+        if (isEnabling) return
+        const requestGeneration = ++permissionRequestGeneration.current
+        setIsEnabling(true)
+        try {
+            const nextPermission = await growReminderService.requestPermission()
+            if (requestGeneration !== permissionRequestGeneration.current) return
+            setPermission(nextPermission)
+            if (nextPermission === 'granted') {
+                dispatch(setSetting({ path: 'notifications.userOptedIn', value: true }))
+                dispatch(setSetting({ path: 'notifications.enabled', value: true }))
+                await growReminderService.registerPeriodicSync()
+            }
+        } finally {
+            if (requestGeneration === permissionRequestGeneration.current) {
+                setIsEnabling(false)
+            }
+        }
+    }
+
+    return { permission, isEnabling, handleEnable }
+}
+
+const GrowReminderPanelComponent: React.FC = () => {
+    const { t } = useTranslation()
+    const activePlants = useAppSelector(selectActivePlants)
+    const settings = useAppSelector(selectSettings)
+    const { permission, isEnabling, handleEnable } = useGrowReminderPermission()
     const [batchTriggerPlantId, setBatchTriggerPlantId] = useState<string | null>(() => {
         if (!browserWindow) return null
         return new URLSearchParams(browserWindow.location.search).get('reminderBatch')
     })
-
     const reminders = useMemo(
         () => growReminderService.buildReminders(activePlants),
         [activePlants],
@@ -31,7 +77,9 @@ const GrowReminderPanelComponent: React.FC = () => {
     const batches = useMemo(() => growReminderService.buildReminderBatches(reminders), [reminders])
 
     useEffect(() => {
-        if (!batchTriggerPlantId || permission !== 'granted') return
+        if (!batchTriggerPlantId || !canSendGrowReminders(permission, settings.notifications)) {
+            return
+        }
 
         void growReminderService.notifyDueReminders(reminders, settings, batchTriggerPlantId)
         void growReminderService.triggerWorkerReminderCheck()
@@ -53,24 +101,10 @@ const GrowReminderPanelComponent: React.FC = () => {
     }, [reminders])
 
     useEffect(() => {
-        if (permission === 'granted' && reminders.length > 0) {
+        if (canSendGrowReminders(permission, settings.notifications) && reminders.length > 0) {
             void growReminderService.notifyDueReminders(reminders, settings)
         }
     }, [permission, reminders, settings])
-
-    const handleEnable = async () => {
-        setIsEnabling(true)
-        try {
-            const nextPermission = await growReminderService.requestPermission()
-            setPermission(nextPermission)
-            if (nextPermission === 'granted') {
-                await growReminderService.registerPeriodicSync()
-                await growReminderService.notifyDueReminders(reminders, settings)
-            }
-        } finally {
-            setIsEnabling(false)
-        }
-    }
 
     const handleCheckNow = async () => {
         await growReminderService.notifyDueReminders(reminders, settings)
@@ -102,12 +136,16 @@ const GrowReminderPanelComponent: React.FC = () => {
                 <Button
                     onClick={handleEnable}
                     disabled={isEnabling}
-                    variant={permission === 'granted' ? 'secondary' : 'primary'}
+                    variant={
+                        canSendGrowReminders(permission, settings.notifications)
+                            ? 'secondary'
+                            : 'primary'
+                    }
                     className="w-full min-w-0"
                 >
                     <PhosphorIcons.Bell className="w-5 h-5 mr-2 shrink-0" />
                     <span className="truncate">
-                        {permission === 'granted'
+                        {canSendGrowReminders(permission, settings.notifications)
                             ? t('plantsView.growReminderPanel.enabledBtn')
                             : t('plantsView.growReminderPanel.enableBtn')}
                     </span>
@@ -116,7 +154,7 @@ const GrowReminderPanelComponent: React.FC = () => {
                     onClick={handleCheckNow}
                     variant="secondary"
                     className="w-full min-w-0"
-                    disabled={permission !== 'granted'}
+                    disabled={!canSendGrowReminders(permission, settings.notifications)}
                 >
                     <PhosphorIcons.Lightning className="w-5 h-5 mr-2 shrink-0" />
                     <span className="truncate">

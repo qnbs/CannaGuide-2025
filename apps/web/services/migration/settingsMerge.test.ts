@@ -24,6 +24,18 @@ describe('deepMergeSettings', () => {
         )
     })
 
+    it('recovers safely when persisted notifications are null', () => {
+        const merged = deepMergeSettings({
+            notifications: null,
+        } as unknown as Partial<AppSettings>)
+
+        expect(merged.notifications).toEqual({
+            ...defaultSettings.notifications,
+            enabled: false,
+            userOptedIn: false,
+        })
+    })
+
     it('merges nested general.language from persisted partial settings', () => {
         const merged = deepMergeSettings({
             general: { language: 'de' },

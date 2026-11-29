@@ -16,6 +16,11 @@ export type NativePlatform = 'tauri' | 'pwa' | 'web'
 export type NotificationPermissionState = NotificationPermission | 'unknown' | 'unsupported'
 
 let lastTauriPermissionDecision: NotificationPermissionState = 'unknown'
+const PRESERVED_TAURI_PERMISSION_DECISIONS = new Set<NotificationPermissionState>([
+    'denied',
+    'default',
+    'unsupported',
+])
 
 export interface NativeNotificationOptions {
     title: string
@@ -117,7 +122,7 @@ async function getTauriNotificationPermissionState(): Promise<NotificationPermis
             lastTauriPermissionDecision = 'granted'
             return 'granted'
         }
-        if (lastTauriPermissionDecision === 'denied' || lastTauriPermissionDecision === 'default') {
+        if (PRESERVED_TAURI_PERMISSION_DECISIONS.has(lastTauriPermissionDecision)) {
             return lastTauriPermissionDecision
         }
         return 'unknown'

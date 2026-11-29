@@ -108,6 +108,33 @@ describe('NotificationsSettingsTab permission flow', () => {
         expect(store.getState().settings.settings.notifications.userOptedIn).toBe(false)
     })
 
+    it('ignores an older permission read after a newer reconciliation starts', async () => {
+        const pendingReads: Array<(permission: string) => void> = []
+        notificationMocks.getPermission.mockImplementation(
+            () => new Promise((resolve) => pendingReads.push(resolve)),
+        )
+        const store = renderTab(true, true)
+
+        await waitFor(() => expect(pendingReads).toHaveLength(1))
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'))
+        })
+        await waitFor(() => expect(pendingReads).toHaveLength(2))
+
+        await act(async () => {
+            pendingReads[0]?.('denied')
+        })
+
+        expect(store.getState().settings.settings.notifications.enabled).toBe(true)
+        expect(store.getState().settings.settings.notifications.userOptedIn).toBe(true)
+
+        await act(async () => {
+            pendingReads[1]?.('granted')
+        })
+        expect(store.getState().settings.settings.notifications.enabled).toBe(true)
+        expect(store.getState().settings.settings.notifications.userOptedIn).toBe(true)
+    })
+
     it('turns off a saved preference when the browser permission is no longer granted', async () => {
         notificationMocks.getPermission.mockResolvedValue('denied')
         const store = renderTab(true)

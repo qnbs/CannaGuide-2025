@@ -212,4 +212,30 @@ describe('nativeBridgeService', () => {
         vi.doUnmock('@tauri-apps/plugin-notification')
         vi.resetModules()
     })
+
+    it('preserves an unsupported result when the Tauri permission request fails', async () => {
+        const isPermissionGranted = vi.fn(async () => false)
+        const requestPermission = vi.fn(async () => {
+            throw new Error('permission service unavailable')
+        })
+        vi.doMock('@/services/platformService', () => ({
+            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
+        }))
+        vi.doMock('@tauri-apps/plugin-notification', () => ({
+            isPermissionGranted,
+            requestPermission,
+            sendNotification: vi.fn(),
+        }))
+        vi.stubGlobal('__TAURI_INTERNALS__', {})
+        vi.resetModules()
+
+        const tauriBridge = await import('@/services/nativeBridgeService')
+        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unsupported')
+        expect(isPermissionGranted).toHaveBeenCalledTimes(2)
+
+        vi.doUnmock('@/services/platformService')
+        vi.doUnmock('@tauri-apps/plugin-notification')
+        vi.resetModules()
+    })
 })

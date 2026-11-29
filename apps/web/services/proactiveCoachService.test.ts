@@ -145,7 +145,7 @@ describe('proactiveCoachService', () => {
                     settings: {
                         notifications: {
                             enabled: false,
-                            userOptedIn: false,
+                            userOptedIn: true,
                             problemDetected: true,
                         },
                     },

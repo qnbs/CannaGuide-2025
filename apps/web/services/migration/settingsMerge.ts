@@ -7,9 +7,12 @@ const isObject = (item: unknown): item is Record<string, unknown> =>
     !!item && typeof item === 'object' && !Array.isArray(item)
 
 const disableNotificationsWithoutOptIn = (output: Record<string, unknown>): void => {
-    const notifications = output.notifications as Record<string, unknown>
+    const notifications = isObject(output.notifications)
+        ? output.notifications
+        : structuredClone(defaultSettings.notifications)
     notifications.enabled = false
     notifications.userOptedIn = false
+    output.notifications = notifications
 }
 
 const applyNotificationOptIn = (

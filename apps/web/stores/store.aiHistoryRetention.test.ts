@@ -108,6 +108,7 @@ import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
 import {
     AI_HISTORY_CLEAR_PENDING_KEY,
     commitAiHistoryClearOptOutAfterSnapshot,
+    getAiHistoryClearMarker,
     getAiHistoryClearPhase,
     markAiHistoryClearPending,
     markAiHistoryClearOptOutAfterRequest,
@@ -450,6 +451,34 @@ describe('createAppStore with a persisted slice of another schema version', () =
         expect(db.data.get(REDUX_STATE_KEY)).toBe(serializedSnapshot)
         expect(db.data.get(REDUX_STATE_BACKUP_KEY)).toBe(serializedSnapshot)
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
+    it('validates other pending clear requests after retiring a stale request', async () => {
+        const currentMarker = markAiHistoryClearPending('current-revision', 'current-tab')
+        const staleMarker = markAiHistoryClearPending('older-revision', 'stale-tab')
+        if (currentMarker === null || staleMarker === null) {
+            throw new Error('Expected both pending clear requests')
+        }
+        const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+        snapshot.settings = {
+            version: APP_VERSION,
+            settings: { privacy: { clearAiHistoryOnExit: true } },
+        }
+        snapshot.archives = {
+            archivedMentorResponses: [{ id: 'mentor-pending-clear' }],
+            archivedAdvisorResponses: {},
+        }
+        db.data.set(REDUX_STATE_REVISION_KEY, 'current-revision')
+        db.data.set(REDUX_STATE_KEY, JSON.stringify(snapshot))
+        expect(getAiHistoryClearMarker()).toBe(staleMarker)
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives).toEqual({
+            archivedMentorResponses: [],
+            archivedAdvisorResponses: {},
+        })
+        expect(getAiHistoryClearMarker()).toBe(currentMarker)
     })
 
     it('preserves recovery copies when a stale marker cannot be verified against a corrupt primary', async () => {

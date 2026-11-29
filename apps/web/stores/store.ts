@@ -298,40 +298,51 @@ const validateActiveAiHistoryClearRequest = async (
     persistedString: string,
     request: AiHistoryClearRequest,
 ): Promise<AiHistoryClearRequest> => {
-    const { phase, marker } = request
-    if (phase !== 'active') return request
-    const requestRevision = getAiHistoryClearRequestRevision(marker)
-    if (marker === null || requestRevision === null) return { phase: null, marker }
+    let candidate = request
+    while (candidate.phase === 'active' && candidate.marker !== null) {
+        const { marker } = candidate
+        const requestRevision = getAiHistoryClearRequestRevision(marker)
+        if (requestRevision === null) return { phase: null, marker }
 
-    const revisionState = await getActiveClearRevisionState(
-        requestRevision,
-        getAiHistoryClearWriterId(marker),
-    )
-    if (revisionState === 'unchanged' || revisionState === 'same-writer-advance') return request
-    if (revisionState === 'unverified') {
-        // Without a stable revision read, defer cleanup but retain its retry request.
-        return { phase: null, marker }
-    }
+        const revisionState = await getActiveClearRevisionState(
+            requestRevision,
+            getAiHistoryClearWriterId(marker),
+        )
+        if (revisionState === 'unchanged' || revisionState === 'same-writer-advance') {
+            return candidate
+        }
+        if (revisionState === 'unverified') {
+            // Without a stable revision read, defer cleanup but retain its retry request.
+            return { phase: null, marker }
+        }
 
-    let migrated: Partial<RootState>
-    try {
-        migrated = parseAndMigratePersistedSnapshot(persistedString) as Partial<RootState>
-    } catch (error) {
-        if (isNewerSnapshotError(error)) throw error
-        // A stale marker cannot authorize cleanup when the newer snapshot is unreadable.
-        return { phase: null, marker }
-    }
-    if (
-        isPersistedOptOutAfterActiveRequest(migrated, 'active', 'primary', marker) ||
-        (migrated.settings?.settings?.privacy?.clearAiHistoryOnExit === true &&
-            hasNoArchivedAiResponses(migrated.archives))
-    ) {
-        return request
-    }
+        let migrated: Partial<RootState>
+        try {
+            migrated = parseAndMigratePersistedSnapshot(persistedString) as Partial<RootState>
+        } catch (error) {
+            if (isNewerSnapshotError(error)) throw error
+            // A stale marker cannot authorize cleanup when the newer snapshot is unreadable.
+            return { phase: null, marker }
+        }
+        if (
+            isPersistedOptOutAfterActiveRequest(migrated, 'active', 'primary', marker) ||
+            (migrated.settings?.settings?.privacy?.clearAiHistoryOnExit === true &&
+                hasNoArchivedAiResponses(migrated.archives))
+        ) {
+            return candidate
+        }
 
-    // A newer tab owns this snapshot; retire the old tab's shared marker.
-    clearPendingAiHistoryClear(marker)
-    return { phase: null, marker: null }
+        // Another tab owns this snapshot. Retire only this stale request, then
+        // validate any remaining request before allowing archives to hydrate.
+        clearPendingAiHistoryClear(marker)
+        const nextMarker = getAiHistoryClearMarker()
+        if (nextMarker === marker) return { phase: null, marker }
+        candidate = {
+            phase: getAiHistoryClearPhaseForMarker(nextMarker),
+            marker: nextMarker,
+        }
+    }
+    return candidate
 }
 
 type StartupLoadResult = {

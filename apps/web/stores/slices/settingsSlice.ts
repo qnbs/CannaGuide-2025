@@ -144,7 +144,8 @@ export const defaultSettings: AppSettings = {
     },
 
     notifications: {
-        enabled: true,
+        enabled: false,
+        userOptedIn: false,
         stageChange: true,
         problemDetected: true,
         harvestReady: true,

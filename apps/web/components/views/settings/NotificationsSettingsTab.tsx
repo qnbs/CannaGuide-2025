@@ -16,6 +16,16 @@ import { Card } from '@/components/common/Card'
 import { Input } from '@/components/ui/input'
 import { SettingsRow } from './SettingsShared'
 
+const shouldDisableSavedNotifications = (
+    enabled: boolean,
+    userOptedIn: boolean,
+    permission: NotificationPermissionState,
+): boolean => {
+    if (!enabled) return false
+    if (!userOptedIn) return true
+    return permission !== 'granted'
+}
+
 const NotificationsSettingsTab: React.FC = () => {
     const { t } = useTranslation()
     const dispatch = useAppDispatch()
@@ -23,7 +33,7 @@ const NotificationsSettingsTab: React.FC = () => {
 
     const [browserPermission, setBrowserPermission] = useState<NotificationPermissionState>(() =>
         platform.isTauri
-            ? 'default'
+            ? 'unknown'
             : typeof Notification !== 'undefined'
               ? Notification.permission
               : 'unsupported',
@@ -32,69 +42,113 @@ const NotificationsSettingsTab: React.FC = () => {
         null,
     )
     const permissionRequestInFlight = useRef(false)
+    const permissionDecisionGeneration = useRef(0)
 
     const handleSetSetting = (path: string, value: unknown) => {
         dispatch(setSetting({ path: `notifications.${path}`, value }))
     }
 
-    const handleEnableToggle = async (value: boolean) => {
-        if (!value) {
-            setPermissionFeedback(null)
-            handleSetSetting('enabled', false)
+    const setEnabledPreference = (enabled: boolean) => {
+        if (enabled) handleSetSetting('userOptedIn', true)
+        handleSetSetting('enabled', enabled)
+        if (!enabled) handleSetSetting('userOptedIn', false)
+    }
+
+    const applyPermissionResult = (granted: boolean, permission: NotificationPermissionState) => {
+        setBrowserPermission(permission)
+        if (permission !== 'granted') {
+            setEnabledPreference(false)
+            if (permission === 'default') setPermissionFeedback('notGranted')
             return
         }
+        setEnabledPreference(granted)
+    }
 
-        if (permissionRequestInFlight.current) return
-        if (browserPermission === 'granted') {
-            setPermissionFeedback(null)
-            handleSetSetting('enabled', true)
-            return
-        }
-        if (browserPermission === 'denied' || browserPermission === 'unsupported') return
-
+    const requestAndApplyPermission = async (requestGeneration: number) => {
         permissionRequestInFlight.current = true
         setPermissionFeedback(null)
         try {
             const granted = await requestNotificationPermission()
             const permission = await getNotificationPermissionState()
-            setBrowserPermission(permission)
-            if (granted && permission === 'granted') {
-                handleSetSetting('enabled', true)
-            } else {
-                handleSetSetting('enabled', false)
-                if (permission === 'default') setPermissionFeedback('notGranted')
-            }
+            if (requestGeneration !== permissionDecisionGeneration.current) return
+            applyPermissionResult(granted, permission)
         } catch {
-            handleSetSetting('enabled', false)
+            if (requestGeneration !== permissionDecisionGeneration.current) return
+            setEnabledPreference(false)
             setPermissionFeedback('failed')
         } finally {
             permissionRequestInFlight.current = false
         }
     }
 
+    const handleEnableToggle = (value: boolean) => {
+        if (!value) {
+            permissionDecisionGeneration.current += 1
+            setPermissionFeedback(null)
+            setEnabledPreference(false)
+            return
+        }
+
+        if (permissionRequestInFlight.current) return
+        if (browserPermission === 'granted') {
+            setPermissionFeedback(null)
+            setEnabledPreference(true)
+            return
+        }
+        if (browserPermission === 'denied' || browserPermission === 'unsupported') return
+
+        void requestAndApplyPermission(permissionDecisionGeneration.current)
+    }
+
     useEffect(() => {
         let active = true
+        let permissionStatus: PermissionStatus | null = null
         const reconcilePermission = async () => {
             const permission = await getNotificationPermissionState()
             if (!active || permissionRequestInFlight.current) return
             setBrowserPermission(permission)
-            if (permission !== 'granted' && notifications.enabled) {
+            if (
+                shouldDisableSavedNotifications(
+                    notifications.enabled,
+                    notifications.userOptedIn,
+                    permission,
+                )
+            ) {
                 dispatch(setSetting({ path: 'notifications.enabled', value: false }))
+                dispatch(setSetting({ path: 'notifications.userOptedIn', value: false }))
             }
         }
         const refreshVisiblePermission = () => {
             if (document.visibilityState === 'visible') void reconcilePermission()
         }
+        const subscribeToPermissionChanges = async () => {
+            if (typeof navigator === 'undefined' || !navigator.permissions?.query) return
+            try {
+                const status = await navigator.permissions.query({
+                    name: 'notifications' as PermissionName,
+                })
+                if (!active) return
+                if (typeof status.addEventListener !== 'function') return
+                if (typeof status.removeEventListener !== 'function') return
+                permissionStatus = status
+                status.addEventListener('change', refreshVisiblePermission)
+            } catch {
+                // Focus and visibility changes remain the portable fallback.
+            }
+        }
 
         void reconcilePermission()
+        void subscribeToPermissionChanges()
         window.addEventListener('focus', refreshVisiblePermission)
         document.addEventListener('visibilitychange', refreshVisiblePermission)
         return () => {
             active = false
+            permissionDecisionGeneration.current += 1
+            permissionStatus?.removeEventListener('change', refreshVisiblePermission)
             window.removeEventListener('focus', refreshVisiblePermission)
             document.removeEventListener('visibilitychange', refreshVisiblePermission)
         }
-    }, [dispatch, notifications.enabled])
+    }, [dispatch, notifications.enabled, notifications.userOptedIn])
 
     const browserBlocked = browserPermission === 'denied'
     const browserUnsupported = browserPermission === 'unsupported'
@@ -105,7 +159,7 @@ const NotificationsSettingsTab: React.FC = () => {
                 <div
                     role="status"
                     aria-live="polite"
-                    className="rounded-lg bg-amber-900/30 border border-amber-700/50 p-3 text-sm text-amber-300"
+                    className="rounded-lg border border-warning/40 bg-bg-component p-3 text-sm text-warning"
                 >
                     {t('settingsView.notifications.browserBlocked')}
                 </div>
@@ -123,7 +177,7 @@ const NotificationsSettingsTab: React.FC = () => {
                 <div
                     role={permissionFeedback === 'failed' ? 'alert' : 'status'}
                     aria-live={permissionFeedback === 'failed' ? 'assertive' : 'polite'}
-                    className="rounded-lg bg-amber-900/30 border border-amber-700/50 p-3 text-sm text-amber-300"
+                    className="rounded-lg border border-warning/40 bg-bg-component p-3 text-sm text-warning"
                 >
                     {permissionFeedback === 'failed'
                         ? t('settingsView.notifications.permissionRequestFailed')

@@ -632,12 +632,12 @@ export const settingsView = {
         enableAllDesc:
             'Interruptor principal para alertas de cultivo del navegador y service worker.',
         browserBlocked:
-            'Las notificaciones del navegador estan bloqueadas. Permite las notificaciones en la configuracion de tu navegador para recibir alertas de cultivo.',
+            'Las notificaciones del navegador est\u00e1n bloqueadas. Permite las notificaciones en la configuraci\u00f3n de tu navegador para recibir alertas de cultivo.',
         browserUnsupported: 'Este navegador no soporta notificaciones push.',
         permissionNotGranted:
-            'No se concedio el permiso para las notificaciones. Seguiran desactivadas.',
+            'No se concedi\u00f3 el permiso para las notificaciones. Seguir\u00e1n desactivadas.',
         permissionRequestFailed:
-            'No se pudo solicitar el permiso para las notificaciones. Seguiran desactivadas. Puedes intentarlo de nuevo.',
+            'No se pudo solicitar el permiso para las notificaciones. Seguir\u00e1n desactivadas. Int\u00e9ntalo de nuevo.',
         stageChange: 'Cambio de Etapa',
         problemDetected: 'Problema Detectado',
         harvestReady: 'Cosecha Lista',

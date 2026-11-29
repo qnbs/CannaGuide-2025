@@ -13,7 +13,9 @@ import { platform } from '@/services/platformService'
 // ---------------------------------------------------------------------------
 
 export type NativePlatform = 'tauri' | 'pwa' | 'web'
-export type NotificationPermissionState = NotificationPermission | 'unsupported'
+export type NotificationPermissionState = NotificationPermission | 'unknown' | 'unsupported'
+
+let lastTauriPermissionDecision: NotificationPermissionState = 'unknown'
 
 export interface NativeNotificationOptions {
     title: string
@@ -36,9 +38,19 @@ export function detectPlatform(): NativePlatform {
 // Tauri lazy imports (tree-shaken on web builds)
 // ---------------------------------------------------------------------------
 
-async function tauriNotify(options: NativeNotificationOptions): Promise<void> {
+async function tauriNotify(
+    options: NativeNotificationOptions,
+    mayNotify: () => boolean,
+): Promise<void> {
     try {
         const mod = await import('@tauri-apps/plugin-notification')
+        if (!mayNotify()) return
+        if (!(await mod.isPermissionGranted())) {
+            lastTauriPermissionDecision = 'unknown'
+            return
+        }
+        lastTauriPermissionDecision = 'granted'
+        if (!mayNotify()) return
         await mod.sendNotification({ title: options.title, body: options.body })
     } catch {
         console.debug('[NativeBridge] Tauri notification dispatch failed')
@@ -51,11 +63,15 @@ async function tauriRequestNotificationPermission(): Promise<boolean> {
         let perm = await mod.isPermissionGranted()
         if (!perm) {
             const result = await mod.requestPermission()
+            lastTauriPermissionDecision = result
             perm = result === 'granted'
+        } else {
+            lastTauriPermissionDecision = 'granted'
         }
         return perm
     } catch {
         console.debug('[NativeBridge] Tauri notification permission failed')
+        lastTauriPermissionDecision = 'unsupported'
         return false
     }
 }
@@ -94,15 +110,25 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 /** Read permission state without prompting, for reconciling the saved setting. */
-export async function getNotificationPermissionState(): Promise<NotificationPermissionState> {
-    if (platform.isTauri) {
-        try {
-            const mod = await import('@tauri-apps/plugin-notification')
-            return (await mod.isPermissionGranted()) ? 'granted' : 'default'
-        } catch {
-            return 'unsupported'
+async function getTauriNotificationPermissionState(): Promise<NotificationPermissionState> {
+    try {
+        const mod = await import('@tauri-apps/plugin-notification')
+        if (await mod.isPermissionGranted()) {
+            lastTauriPermissionDecision = 'granted'
+            return 'granted'
         }
+        if (lastTauriPermissionDecision === 'denied' || lastTauriPermissionDecision === 'default') {
+            return lastTauriPermissionDecision
+        }
+        return 'unknown'
+    } catch {
+        lastTauriPermissionDecision = 'unsupported'
+        return 'unsupported'
     }
+}
+
+export async function getNotificationPermissionState(): Promise<NotificationPermissionState> {
+    if (platform.isTauri) return getTauriNotificationPermissionState()
 
     try {
         return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
@@ -120,16 +146,22 @@ export async function getNotificationPermissionState(): Promise<NotificationPerm
  * browser Notification API on web/PWA.  Gracefully degrades to a no-op
  * when permissions are denied or the platform does not support notifications.
  */
-export async function sendNotification(options: NativeNotificationOptions): Promise<void> {
-    // Tauri Desktop path
-    if (platform.isTauri) {
-        await tauriNotify(options)
-        return
-    }
-
-    // Dispatch only with an already-granted permission. A timer, worker, or
-    // service event is not a user gesture and must never open a permission prompt.
+export async function sendNotification(
+    options: NativeNotificationOptions,
+    mayNotify: () => boolean,
+): Promise<void> {
+    // Consent is checked both before the async permission read and immediately
+    // before dispatch so a newer Settings decision wins over stale work.
     try {
+        if (!mayNotify()) return
+        if ((await getNotificationPermissionState()) !== 'granted' || !mayNotify()) return
+
+        if (platform.isTauri) {
+            await tauriNotify(options, mayNotify)
+            return
+        }
+
+        // A timer, worker, or service event must never open a permission prompt.
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             const notificationOptions: NotificationOptions = { body: options.body }
             if (options.tag !== undefined) {

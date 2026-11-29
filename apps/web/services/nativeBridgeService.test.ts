@@ -30,7 +30,7 @@ describe('nativeBridgeService', () => {
     it('does not request permission while dispatching a browser notification', async () => {
         const { FakeNotification, sent } = installNotification('default')
 
-        await sendNotification({ title: 'Garden reminder', body: 'Check the plant' })
+        await sendNotification({ title: 'Garden reminder', body: 'Check the plant' }, () => true)
 
         expect(FakeNotification.requestPermission).not.toHaveBeenCalled()
         expect(sent).not.toHaveBeenCalled()
@@ -39,7 +39,10 @@ describe('nativeBridgeService', () => {
     it('dispatches a browser notification only after permission is already granted', async () => {
         const { FakeNotification, sent } = installNotification('granted')
 
-        await sendNotification({ title: 'Garden reminder', body: 'Check the plant', tag: 'plant' })
+        await sendNotification(
+            { title: 'Garden reminder', body: 'Check the plant', tag: 'plant' },
+            () => true,
+        )
 
         expect(FakeNotification.requestPermission).not.toHaveBeenCalled()
         expect(sent).toHaveBeenCalledWith('Garden reminder', {
@@ -71,5 +74,142 @@ describe('nativeBridgeService', () => {
 
         await expect(requestNotificationPermission()).resolves.toBe(false)
         expect(FakeNotification.requestPermission).not.toHaveBeenCalled()
+    })
+
+    it('does not dispatch when the app-level notification choice is off', async () => {
+        const { FakeNotification, sent } = installNotification('granted')
+
+        await sendNotification({ title: 'Garden reminder', body: 'Check the plant' }, () => false)
+
+        expect(FakeNotification.requestPermission).not.toHaveBeenCalled()
+        expect(sent).not.toHaveBeenCalled()
+    })
+
+    it('rechecks consent after the asynchronous permission read', async () => {
+        const { FakeNotification, sent } = installNotification('granted')
+        let allowed = true
+        const pending = sendNotification(
+            { title: 'Garden reminder', body: 'Check the plant' },
+            () => allowed,
+        )
+        allowed = false
+
+        await pending
+
+        expect(FakeNotification.requestPermission).not.toHaveBeenCalled()
+        expect(sent).not.toHaveBeenCalled()
+    })
+
+    it('does not dispatch through Tauri without existing permission', async () => {
+        const tauriSend = vi.fn()
+        const isPermissionGranted = vi.fn(async () => false)
+        const requestPermission = vi.fn()
+        vi.doMock('@/services/platformService', () => ({
+            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
+        }))
+        vi.doMock('@tauri-apps/plugin-notification', () => ({
+            isPermissionGranted,
+            requestPermission,
+            sendNotification: tauriSend,
+        }))
+        vi.stubGlobal('__TAURI_INTERNALS__', {})
+        vi.resetModules()
+
+        const tauriBridge = await import('@/services/nativeBridgeService')
+        await tauriBridge.sendNotification(
+            { title: 'Garden reminder', body: 'Check the plant' },
+            () => true,
+        )
+
+        expect(isPermissionGranted).toHaveBeenCalledOnce()
+        expect(requestPermission).not.toHaveBeenCalled()
+        expect(tauriSend).not.toHaveBeenCalled()
+
+        vi.doUnmock('@/services/platformService')
+        vi.doUnmock('@tauri-apps/plugin-notification')
+        vi.resetModules()
+    })
+
+    it('rechecks user consent after loading the Tauri notification plugin', async () => {
+        const tauriSend = vi.fn()
+        const isPermissionGranted = vi.fn(async () => true)
+        const mayNotify = vi
+            .fn()
+            .mockReturnValueOnce(true)
+            .mockReturnValueOnce(true)
+            .mockReturnValue(false)
+        vi.doMock('@/services/platformService', () => ({
+            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
+        }))
+        vi.doMock('@tauri-apps/plugin-notification', () => ({
+            isPermissionGranted,
+            requestPermission: vi.fn(),
+            sendNotification: tauriSend,
+        }))
+        vi.stubGlobal('__TAURI_INTERNALS__', {})
+        vi.resetModules()
+
+        const tauriBridge = await import('@/services/nativeBridgeService')
+        await tauriBridge.sendNotification(
+            { title: 'Garden reminder', body: 'Check the plant' },
+            mayNotify,
+        )
+
+        expect(tauriSend).not.toHaveBeenCalled()
+
+        vi.doUnmock('@/services/platformService')
+        vi.doUnmock('@tauri-apps/plugin-notification')
+        vi.resetModules()
+    })
+
+    it('reports an unconfirmed Tauri permission as unknown without prompting', async () => {
+        const isPermissionGranted = vi.fn(async () => false)
+        const requestPermission = vi.fn()
+        vi.doMock('@/services/platformService', () => ({
+            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
+        }))
+        vi.doMock('@tauri-apps/plugin-notification', () => ({
+            isPermissionGranted,
+            requestPermission,
+            sendNotification: vi.fn(),
+        }))
+        vi.stubGlobal('__TAURI_INTERNALS__', {})
+        vi.resetModules()
+
+        const tauriBridge = await import('@/services/nativeBridgeService')
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('unknown')
+        expect(requestPermission).not.toHaveBeenCalled()
+
+        vi.doUnmock('@/services/platformService')
+        vi.doUnmock('@tauri-apps/plugin-notification')
+        vi.resetModules()
+    })
+
+    it('remembers a Tauri denial returned by an explicit permission request', async () => {
+        const isPermissionGranted = vi
+            .fn<() => Promise<boolean>>()
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(true)
+        const requestPermission = vi.fn(async () => 'denied')
+        vi.doMock('@/services/platformService', () => ({
+            platform: { isTauri: true, isPwa: false, isBrowser: false, os: 'unknown' },
+        }))
+        vi.doMock('@tauri-apps/plugin-notification', () => ({
+            isPermissionGranted,
+            requestPermission,
+            sendNotification: vi.fn(),
+        }))
+        vi.stubGlobal('__TAURI_INTERNALS__', {})
+        vi.resetModules()
+
+        const tauriBridge = await import('@/services/nativeBridgeService')
+        await expect(tauriBridge.requestNotificationPermission()).resolves.toBe(false)
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('denied')
+        await expect(tauriBridge.getNotificationPermissionState()).resolves.toBe('granted')
+
+        vi.doUnmock('@/services/platformService')
+        vi.doUnmock('@tauri-apps/plugin-notification')
+        vi.resetModules()
     })
 })

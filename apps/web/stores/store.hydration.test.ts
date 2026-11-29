@@ -161,6 +161,20 @@ const unreadableSnapshot = (): string =>
         userStrains: [{ id: 'mine-1', name: 'My Cross' }],
     })
 
+type RevisionBoundClearFixture = {
+    revision: string
+    primary: string
+    marker: string
+    backup?: string
+}
+
+const setRevisionBoundClearFixture = (fixture: RevisionBoundClearFixture): void => {
+    db.data.set(REDUX_STATE_REVISION_KEY, fixture.revision)
+    db.data.set(REDUX_STATE_KEY, fixture.primary)
+    if (fixture.backup !== undefined) db.data.set(REDUX_STATE_BACKUP_KEY, fixture.backup)
+    localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, fixture.marker)
+}
+
 describe('createAppStore with a persisted slice of another schema version', () => {
     beforeEach(() => {
         db.data.clear()
@@ -226,48 +240,87 @@ describe('createAppStore with a persisted slice of another schema version', () =
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe('1')
     })
 
-    it.each([
-        { description: 'the other tab opted out before this exit request', laterOptOut: false },
-        { description: 'the user opted out after this exit request', laterOptOut: true },
-    ])(
-        'orders the persisted opt-out against the exit request when $description',
-        async ({ laterOptOut }) => {
-            const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
-            snapshot.settings = {
-                version: APP_VERSION,
-                settings: { privacy: { clearAiHistoryOnExit: false } },
-            }
-            snapshot.archives = {
-                archivedMentorResponses: [
-                    { id: laterOptOut ? 'mentor-after-opt-out' : 'mentor-before-exit-request' },
-                ],
-                archivedAdvisorResponses: {},
-            }
-            const serializedSnapshot = JSON.stringify(snapshot)
-            db.data.set(REDUX_STATE_REVISION_KEY, 'revision-after-request')
-            if (!laterOptOut) db.data.set(REDUX_STATE_KEY, serializedSnapshot)
-            localStorage.setItem(
-                AI_HISTORY_CLEAR_PENDING_KEY,
-                '1:request-1:revision-before-request',
-            )
-            if (laterOptOut) {
-                expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
-                db.data.set(REDUX_STATE_KEY, serializedSnapshot)
-                expect(commitAiHistoryClearOptOutAfterSnapshot()).toBe(true)
-            }
+    it('preserves the new archives when the user opts out after an exit request', async () => {
+        const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+        snapshot.settings = {
+            version: APP_VERSION,
+            settings: { privacy: { clearAiHistoryOnExit: false } },
+        }
+        snapshot.archives = {
+            archivedMentorResponses: [{ id: 'mentor-after-opt-out' }],
+            archivedAdvisorResponses: {},
+        }
+        const serializedSnapshot = JSON.stringify(snapshot)
+        db.data.set(REDUX_STATE_REVISION_KEY, 'revision-after-request')
+        localStorage.setItem(AI_HISTORY_CLEAR_PENDING_KEY, '1:request-1:revision-before-request')
+        expect(markAiHistoryClearOptOutAfterRequest()).toBe(true)
+        db.data.set(REDUX_STATE_KEY, serializedSnapshot)
+        expect(commitAiHistoryClearOptOutAfterSnapshot()).toBe(true)
 
-            const store = await createAppStore()
+        const store = await createAppStore()
 
-            expect(store.getState().archives.archivedMentorResponses).toEqual(
-                laterOptOut ? [{ id: 'mentor-after-opt-out' }] : [],
-            )
-            expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(
-                laterOptOut
-                    ? '2:request-1:revision-before-request'
-                    : '1:request-1:revision-before-request',
-            )
-        },
-    )
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-after-opt-out' },
+        ])
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBe(
+            '2:request-1:revision-before-request',
+        )
+    })
+
+    it('ignores an active exit marker whose snapshot revision was superseded by another tab', async () => {
+        const snapshot = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+        snapshot.settings = {
+            version: APP_VERSION,
+            settings: { privacy: { clearAiHistoryOnExit: false } },
+        }
+        snapshot.archives = {
+            archivedMentorResponses: [{ id: 'mentor-saved-by-newer-tab' }],
+            archivedAdvisorResponses: {},
+        }
+        const serializedSnapshot = JSON.stringify(snapshot)
+        setRevisionBoundClearFixture({
+            revision: 'revision-saved-by-newer-tab',
+            primary: serializedSnapshot,
+            marker: '1:stale-exit-request:revision-before-newer-tab',
+        })
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-saved-by-newer-tab' },
+        ])
+        expect(db.data.get(REDUX_STATE_KEY)).toBe(serializedSnapshot)
+        expect(db.data.get(REDUX_STATE_BACKUP_KEY)).toBe(serializedSnapshot)
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
+    it('preserves newer archives recovered from backup after discarding a stale exit marker', async () => {
+        const unreadablePrimary = '{"broken":'
+        const backup = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>
+        backup.archives = {
+            archivedMentorResponses: [{ id: 'mentor-newer-recovery-copy' }],
+            archivedAdvisorResponses: {},
+        }
+        const serializedBackup = JSON.stringify(backup)
+        setRevisionBoundClearFixture({
+            revision: 'revision-saved-by-newer-tab',
+            primary: unreadablePrimary,
+            backup: serializedBackup,
+            marker: '1:stale-exit-request:revision-before-newer-tab',
+        })
+
+        const store = await createAppStore()
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([
+            { id: 'mentor-newer-recovery-copy' },
+        ])
+        expect(
+            JSON.parse(db.data.get(REDUX_STATE_KEY) ?? '{}').archives.archivedMentorResponses,
+        ).toEqual([{ id: 'mentor-newer-recovery-copy' }])
+        expect(db.data.get(REDUX_STATE_BACKUP_KEY)).toBe(serializedBackup)
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+        expect(unreadablePrimary).not.toBe(serializedBackup)
+    })
 
     it('clears archives when recovery falls back to an unsanitized backup', async () => {
         const backup = JSON.parse(olderSnapshotWithPlant()) as Record<string, unknown>

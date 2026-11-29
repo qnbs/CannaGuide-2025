@@ -29,14 +29,21 @@ import {
 } from './listenerMiddleware'
 import { voiceOrchestratorService } from '@/services/voiceOrchestratorService'
 import { indexedDBStorage } from './indexedDBStorage'
-import { rememberStoredRevision, setItemIfSnapshotUnchanged } from './snapshotRevision'
+import {
+    getRememberedSnapshotRevision,
+    rememberStoredRevision,
+    setItemIfSnapshotUnchanged,
+} from './snapshotRevision'
 import { parseAndMigratePersistedSnapshot } from '@/services/migration/persistedSnapshot'
 import {
+    clearPendingAiHistoryClear,
     clearArchivedAiResponsesFromSnapshot,
     getAiHistoryClearMarker,
     getAiHistoryClearPhase,
+    getAiHistoryClearRequestRevision,
     isAiHistoryClearOptOutForCurrentRequest,
     markAiHistoryRecoveryPending,
+    hasNoArchivedAiResponses,
 } from '@/services/aiHistoryRetention'
 import type { AiHistoryClearPhase } from '@/services/aiHistoryRetention'
 import {
@@ -44,7 +51,7 @@ import {
     isNewerThanThisBuild,
     isSnapshotNewerThan,
 } from '@/services/migration/newerSnapshot'
-import { REDUX_STATE_BACKUP_KEY, REDUX_STATE_KEY } from '@/constants'
+import { REDUX_STATE_BACKUP_KEY, REDUX_STATE_KEY, REDUX_STATE_REVISION_KEY } from '@/constants'
 import { getUISnapshot, initialUIState } from './useUIStore'
 import { initUIStateBridgeFull } from '../services/uiStateBridge'
 import type { UIState } from './useUIStore'
@@ -256,6 +263,60 @@ const hydrateStartupSnapshot = (
     }
 }
 
+const getActiveClearRevisionState = async (
+    requestRevision: string,
+): Promise<'unchanged' | 'superseded' | 'unverified'> => {
+    try {
+        const storedRevision = await indexedDBStorage.getItem(REDUX_STATE_REVISION_KEY)
+        if (storedRevision !== getRememberedSnapshotRevision()) return 'unverified'
+        return storedRevision === requestRevision ? 'unchanged' : 'superseded'
+    } catch {
+        return 'unverified'
+    }
+}
+
+const snapshotStillHonorsActiveClear = (migrated: Partial<RootState>): boolean =>
+    isPersistedOptOutAfterActiveRequest(migrated, 'active', 'primary') ||
+    (migrated.settings?.settings?.privacy?.clearAiHistoryOnExit === true &&
+        hasNoArchivedAiResponses(migrated.archives))
+
+/**
+ * An exit marker only applies to the snapshot revision the closing tab saw.
+ * Without Web Locks, a newer tab can save after that tab loaded and before its
+ * pagehide event; the older tab's later save is refused, but its local marker
+ * would otherwise clear the newer snapshot at the next startup.
+ */
+const validateActiveAiHistoryClearRequest = async (
+    persistedString: string,
+    phase: AiHistoryClearPhase,
+): Promise<AiHistoryClearPhase> => {
+    if (phase !== 'active') return phase
+    const marker = getAiHistoryClearMarker()
+    const requestRevision = getAiHistoryClearRequestRevision()
+    if (marker === null || requestRevision === null) return phase
+
+    const revisionState = await getActiveClearRevisionState(requestRevision)
+    if (revisionState === 'unchanged') return phase
+    if (revisionState === 'unverified') {
+        // Without a stable revision read, this marker cannot authorize cleanup.
+        clearPendingAiHistoryClear(marker)
+        return null
+    }
+
+    let migrated: Partial<RootState>
+    try {
+        migrated = parseAndMigratePersistedSnapshot(persistedString) as Partial<RootState>
+    } catch {
+        clearPendingAiHistoryClear(marker)
+        return null
+    }
+    if (snapshotStillHonorsActiveClear(migrated)) return phase
+
+    // A newer tab owns this snapshot; retire the old tab's shared marker.
+    clearPendingAiHistoryClear(marker)
+    return null
+}
+
 type StartupLoadResult = {
     preloadedState: Partial<RootState> | undefined
     persistedUiState: Partial<UIState> | undefined
@@ -322,6 +383,8 @@ const loadStartupState = async (): Promise<StartupLoadResult> => {
     try {
         persistedString = await indexedDBStorage.getItem(REDUX_STATE_KEY)
         if (!persistedString) return { preloadedState: undefined, persistedUiState: undefined }
+
+        phase = await validateActiveAiHistoryClearRequest(persistedString, phase)
 
         console.debug('[Store] Hydrating state from IndexedDB.')
         const hydrated = hydrateStartupSnapshot(persistedString, phase, 'primary')

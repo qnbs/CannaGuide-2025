@@ -7,6 +7,7 @@ const db = vi.hoisted(() => {
         data,
         reads: [] as string[],
         beforeRead: new Map<string, () => void>(),
+        beforeRevisionWrite: undefined as (() => Promise<void>) | undefined,
         failGet: new Set<string>(),
         failSet,
         writeFails: (...names: string[]) => names.some((name) => failSet.has(name)),
@@ -54,20 +55,21 @@ vi.mock('@/stores/indexedDBStorage', () => ({
             db.data.set(revisionName, next)
             return Promise.resolve(wasCurrent)
         },
-        setItemIfRevision: (
+        setItemIfRevision: async (
             name: string,
             value: string,
             revisionName: string,
             expected: string | null,
             next: string,
         ) => {
+            await db.beforeRevisionWrite?.()
             if (db.writeFails(name, revisionName)) {
-                return Promise.reject(new Error('QuotaExceededError'))
+                throw new Error('QuotaExceededError')
             }
-            if (!db.isCurrent(revisionName, expected)) return Promise.resolve(false)
+            if (!db.isCurrent(revisionName, expected)) return false
             db.put(name, value)
             db.data.set(revisionName, next)
-            return Promise.resolve(true)
+            return true
         },
     },
 }))
@@ -95,6 +97,7 @@ vi.mock('@/services/dbService', async (importOriginal) => {
 })
 
 import { setupPersistedStateSync } from '@/bootstrap/persistence'
+import { whenPersistenceIdle } from '@/bootstrap/persistenceCoordinator'
 import {
     APP_VERSION,
     REDUX_STATE_BACKUP_KEY,
@@ -202,6 +205,7 @@ describe('createAppStore with a persisted slice of another schema version', () =
         db.data.clear()
         db.reads.length = 0
         db.beforeRead.clear()
+        db.beforeRevisionWrite = undefined
         db.failGet.clear()
         db.failSet.clear()
         localStorage.clear()
@@ -477,6 +481,53 @@ describe('createAppStore with a persisted slice of another schema version', () =
             { id: 'mentor-from-import' },
         ])
         expect(db.data.get(REDUX_STATE_KEY)).toContain('mentor-from-import')
+        expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
+    })
+
+    it('fences a stale pagehide autosave after an import and preserves the saved opt-out', async () => {
+        const oldSnapshot = snapshotWithArchivedMentorResponse({
+            clearAiHistoryOnExit: true,
+            archiveId: 'mentor-before-import',
+        })
+        const importedSnapshot = snapshotWithArchivedMentorResponse({
+            clearAiHistoryOnExit: false,
+            archiveId: 'mentor-imported-after-opt-out',
+        })
+        db.data.set(REDUX_STATE_KEY, oldSnapshot)
+        db.data.set(REDUX_STATE_REVISION_KEY, 'revision-before-import')
+        db.data.set(REDUX_STATE_BACKUP_KEY, oldSnapshot)
+
+        const staleStore = await createAppStore()
+        let resumePreparation: () => void = () => undefined
+        const preparationGate = new Promise<void>((resolve) => {
+            resumePreparation = resolve
+        })
+        let revisionWriteStarted = false
+        db.beforeRevisionWrite = async () => {
+            revisionWriteStarted = true
+            await preparationGate
+        }
+        const flushStaleStore = setupPersistedStateSync(staleStore)
+        const inFlightAutosave = flushStaleStore()
+        await vi.waitFor(() =>
+            expect(revisionWriteStarted).toBe(true),
+        )
+
+        // Model another tab's atomic import while this page is preparing its old snapshot.
+        db.data.set(REDUX_STATE_KEY, importedSnapshot)
+        db.data.set(REDUX_STATE_REVISION_KEY, 'replacement-imported-snapshot')
+        window.dispatchEvent(new Event('pagehide'))
+        resumePreparation()
+
+        await expect(inFlightAutosave).resolves.toBe(false)
+        await whenPersistenceIdle()
+        expect(db.data.get(REDUX_STATE_KEY)).toBe(importedSnapshot)
+
+        const reloadedStore = await createAppStore()
+        expect(reloadedStore.getState().archives.archivedMentorResponses).toEqual([
+            expect.objectContaining({ id: 'mentor-imported-after-opt-out' }),
+        ])
+        expect(reloadedStore.getState().settings.settings.privacy?.clearAiHistoryOnExit).toBe(false)
         expect(localStorage.getItem(AI_HISTORY_CLEAR_PENDING_KEY)).toBeNull()
     })
 

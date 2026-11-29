@@ -802,7 +802,14 @@ async function setStoredReminderConsent(userOptedIn, decisionId) {
         let applied = false
         consentRequest.onsuccess = () => {
             const previous = consentRequest.result || {}
-            if (userOptedIn && previous.decisionId !== decisionId) return
+            const hasPreviousDecision =
+                typeof previous.decisionId === 'string' && previous.decisionId.length > 0
+            if (
+                userOptedIn &&
+                (!decisionId || (hasPreviousDecision && previous.decisionId !== decisionId))
+            ) {
+                return
+            }
             const saveConsent = () =>
                 consentStore.put({
                     ...previous,

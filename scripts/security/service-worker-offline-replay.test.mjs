@@ -331,6 +331,18 @@ test('a stale or unversioned tab cannot re-enable worker consent', async () => {
     assert.equal(await harness.context.setReminderConsentAndBackgroundSync(true, null), false)
 })
 
+test('accepts the first versioned opt-in when the worker has no stored consent decision', async () => {
+    const harness = createReminderHarness()
+
+    assert.equal(await harness.context.setReminderConsentAndBackgroundSync(true, null), false)
+    assert.equal(
+        await harness.context.setReminderConsentAndBackgroundSync(true, 'first-opt-in'),
+        true,
+    )
+    assert.equal(harness.consent.get('grow-reminders')?.userOptedIn, true)
+    assert.equal(harness.consent.get('grow-reminders')?.decisionId, 'first-opt-in')
+})
+
 test('stale reminder refresh cannot re-arm background sync after consent withdrawal', async () => {
     const harness = createReminderHarness()
     await grantReminderConsent(harness, 'enable-1')

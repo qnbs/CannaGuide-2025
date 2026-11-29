@@ -198,3 +198,10 @@ export const stopPersistenceForOwnershipLoss = async (): Promise<void> => {
     persistenceStopped = true
     await activeWrite
 }
+
+/** Shared exit listeners must not mutate state after this page loses the writer role. */
+export const isPersistenceStopped = (): boolean => persistenceStopped
+
+/** True while lifecycle fencing prevents this page from making persistence changes. */
+export const isPersistenceUnavailable = (): boolean =>
+    persistenceSuspended || persistenceStopped || recoveryEpochChanged()

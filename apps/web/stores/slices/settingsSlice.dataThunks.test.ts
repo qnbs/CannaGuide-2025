@@ -3,12 +3,14 @@ import { exportAllData, resetAllData, resetSliceData } from '@/stores/slices/set
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { stopPersistenceForOwnershipLoss } from '@/bootstrap/persistenceCoordinator'
 import {
-    removePrimaryPersistedSnapshot,
     updatePrimaryPersistedSnapshot,
 } from '@/services/persistedStateService'
 import { porcupineKeyService } from '@/services/porcupineKeyService'
 
-const clearFailureMarkers = vi.hoisted(() => vi.fn())
+const { clearFailureMarkers, resetPersistedState } = vi.hoisted(() => ({
+    clearFailureMarkers: vi.fn(),
+    resetPersistedState: vi.fn(async () => ({ success: true, reloadRequired: true })),
+}))
 
 vi.mock('@/stores/indexedDBStorage', () => ({
     indexedDBStorage: { removeItem: vi.fn(async () => undefined) },
@@ -21,6 +23,7 @@ vi.mock('@/services/persistenceFailureMarker', () => ({
 }))
 vi.mock('@/services/persistedStateService', () => ({
     removePrimaryPersistedSnapshot: vi.fn(async () => true),
+    resetPersistedStateSafely: resetPersistedState,
     updatePrimaryPersistedSnapshot: vi.fn(),
 }))
 vi.mock('@/services/aiProviderService', () => ({
@@ -45,18 +48,12 @@ describe('resetAllData (#711 review)', () => {
         })
     })
 
-    it('deletes the startup backup, the rollback and the quarantine with the snapshot', async () => {
+    it('resets persisted copies before removing provider secrets and reloading', async () => {
         const result = await runReset()
         expect(result.meta.requestStatus).toBe('fulfilled')
+        expect(resetPersistedState).toHaveBeenCalledOnce()
         const removed = vi.mocked(indexedDBStorage.removeItem).mock.calls.map(([key]) => key)
-        expect(removed).toEqual(
-            expect.arrayContaining([
-                'cannaguide-redux-storage-backup',
-                'cannaguide-redux-storage-recovery-rollback',
-                'cannaguide-redux-storage-quarantine',
-                'geminiApiKey',
-            ]),
-        )
+        expect(removed).toEqual(['geminiApiKey'])
         expect(porcupineKeyService.clearApiKey).toHaveBeenCalled()
         expect(stopPersistenceForOwnershipLoss).toHaveBeenCalledOnce()
         expect(clearFailureMarkers).toHaveBeenCalledOnce()
@@ -89,7 +86,7 @@ describe('resetAllData (#711 review)', () => {
     })
 
     it('keeps every copy when safe recovery blocks the reset', async () => {
-        vi.mocked(removePrimaryPersistedSnapshot).mockResolvedValueOnce(false)
+        resetPersistedState.mockResolvedValueOnce({ success: false, reloadRequired: false })
         const result = await runReset()
         expect(result.meta.requestStatus).toBe('rejected')
         expect(indexedDBStorage.removeItem).not.toHaveBeenCalled()

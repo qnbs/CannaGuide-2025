@@ -61,10 +61,36 @@ export const setUncheckedWritePermit = (permit: (() => boolean) | undefined): vo
 /** Whether this page saves with the revision check (it could read or store a revision). */
 export const isRevisionChecked = (): boolean => knownRevision !== undefined
 
-const newRevision = (): string =>
+/** Revision observed before loading the current snapshot, if the check is available. */
+export const getRememberedSnapshotRevision = (): string | undefined => knownRevision
+
+const newRevisionToken = (): string =>
     Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
         byte.toString(16).padStart(2, '0'),
     ).join('')
+
+// A stable page identity lets startup distinguish this page's already-running
+// save from a newer snapshot committed by another tab after pagehide.
+let snapshotRevisionWriterId: string | undefined
+
+export const getSnapshotRevisionWriterId = (): string => {
+    snapshotRevisionWriterId ??= newRevisionToken()
+    return snapshotRevisionWriterId
+}
+
+export const isSnapshotRevisionFromWriter = (
+    revision: string | null,
+    writerId: string | null,
+): boolean => {
+    if (revision === null) return false
+    if (writerId === null) return false
+    return revision.startsWith(`${writerId}-`)
+}
+
+const newRevision = (): string => `${getSnapshotRevisionWriterId()}-${newRevisionToken()}`
+
+// Deliberate replacements fence pagehide markers created from the replaced state.
+const newReplacementRevision = (): string => `replacement-${newRevisionToken()}`
 
 /**
  * Remembers the stored revision. Call it before the snapshot is read: if another
@@ -168,7 +194,7 @@ export const replaceSnapshot = async (
     serializedState: string | null,
     continueSaving = false,
 ): Promise<void> => {
-    const next = newRevision()
+    const next = newReplacementRevision()
     const wasCurrent = await indexedDBStorage.replaceItemRotatingRevision(
         REDUX_STATE_KEY,
         serializedState,
@@ -186,7 +212,7 @@ export const replaceSnapshot = async (
  * unconditionally and starts checking.
  */
 const replaceRotatingIfCurrent = async (serializedState: string | null): Promise<boolean> => {
-    const next = newRevision()
+    const next = newReplacementRevision()
     const applied = await indexedDBStorage.replaceItemRotatingRevision(
         REDUX_STATE_KEY,
         serializedState,
@@ -255,7 +281,7 @@ export const updateSnapshot = async (
         updated,
         REDUX_STATE_REVISION_KEY,
         expected,
-        newRevision(),
+        newReplacementRevision(),
     )
     if (!applied) {
         onStaleSnapshot?.()

@@ -7,9 +7,21 @@ import {
 import { migratePersistedSnapshot } from '@/services/migration/persistedSnapshot'
 import { isNewerSnapshotError } from '@/services/migration/newerSnapshot'
 import { repairSnapshot, replaceSnapshot, updateSnapshot } from '@/stores/snapshotRevision'
+import {
+    REDUX_STATE_BACKUP_KEY,
+    REDUX_STATE_QUARANTINE_KEY,
+    REDUX_STATE_ROLLBACK_KEY,
+} from '@/constants'
+import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { clearAllSnapshotSaveFailures } from './persistenceFailureMarker'
 
 export interface RecoverySnapshotReplacementResult {
+    success: boolean
+    reloadRequired: boolean
+    error?: unknown
+}
+
+export interface SafePersistedResetResult {
     success: boolean
     reloadRequired: boolean
     error?: unknown
@@ -27,6 +39,12 @@ export interface RecoverySnapshotReplacementResult {
 export interface DependentStoreWrite {
     apply: () => Promise<void>
     revert: () => Promise<void>
+}
+
+interface RecoveryOperationState {
+    dependentApplied: boolean
+    primaryReplaced: boolean
+    recoveryEpochCommitted: boolean
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -62,40 +80,15 @@ export const replacePrimaryPersistedSnapshotForRecovery = async (
         return { success: false, reloadRequired: false }
     }
 
-    let recoveryEpochCommitted = false
+    const operationState: RecoveryOperationState = {
+        dependentApplied: false,
+        primaryReplaced: false,
+        recoveryEpochCommitted: false,
+    }
     try {
-        const result = await runWithExclusiveRecoveryLock(async () => {
-            let dependentApplied = false
-            let primaryReplaced = false
-            try {
-                await dependentWrite?.apply()
-                dependentApplied = true
-                await replaceSnapshot(migratedSnapshot)
-                primaryReplaced = true
-                if (!commitRecoveryEpoch()) {
-                    throw new Error('Could not commit the cross-tab restore fence.')
-                }
-                recoveryEpochCommitted = true
-                clearAllSnapshotSaveFailures()
-                return { success: true, reloadRequired: true }
-            } catch (error) {
-                if (primaryReplaced) {
-                    // The restored snapshot is live and references the dependent data.
-                    recoveryEpochCommitted = commitRecoveryEpoch()
-                } else if (dependentApplied && dependentWrite) {
-                    try {
-                        await dependentWrite.revert()
-                    } catch (revertError) {
-                        console.debug('[Store] Could not revert restore data:', revertError)
-                    }
-                }
-                return {
-                    success: false,
-                    reloadRequired: primaryReplaced || recoveryEpochCommitted,
-                    error,
-                }
-            }
-        })
+        const result = await runWithExclusiveRecoveryLock(() =>
+            applyRecoverySnapshotReplacement(migratedSnapshot, dependentWrite, operationState),
+        )
 
         if (result === null) {
             resumePersistence()
@@ -104,8 +97,57 @@ export const replacePrimaryPersistedSnapshotForRecovery = async (
         if (!result.reloadRequired) resumePersistence()
         return result
     } catch (error) {
-        if (!recoveryEpochCommitted) resumePersistence()
-        return { success: false, reloadRequired: recoveryEpochCommitted, error }
+        if (!operationState.recoveryEpochCommitted) resumePersistence()
+        return {
+            success: false,
+            reloadRequired: operationState.recoveryEpochCommitted,
+            error,
+        }
+    }
+}
+
+const rollbackDependentWrite = async (
+    dependentApplied: boolean,
+    dependentWrite: DependentStoreWrite | undefined,
+): Promise<void> => {
+    if (!dependentApplied || !dependentWrite) return
+    try {
+        await dependentWrite.revert()
+    } catch (revertError) {
+        console.debug('[Store] Could not revert restore data:', revertError)
+    }
+}
+
+const applyRecoverySnapshotReplacement = async (
+    snapshot: string,
+    dependentWrite: DependentStoreWrite | undefined,
+    state: RecoveryOperationState,
+): Promise<RecoverySnapshotReplacementResult> => {
+    try {
+        if (dependentWrite) {
+            await dependentWrite.apply()
+            state.dependentApplied = true
+        }
+        await replaceSnapshot(snapshot)
+        state.primaryReplaced = true
+        if (!commitRecoveryEpoch()) {
+            throw new Error('Could not commit the cross-tab restore fence.')
+        }
+        state.recoveryEpochCommitted = true
+        clearAllSnapshotSaveFailures()
+        return { success: true, reloadRequired: true }
+    } catch (error) {
+        if (state.primaryReplaced) {
+            // The restored snapshot is live and references the dependent data.
+            state.recoveryEpochCommitted = commitRecoveryEpoch()
+        } else {
+            await rollbackDependentWrite(state.dependentApplied, dependentWrite)
+        }
+        return {
+            success: false,
+            reloadRequired: state.primaryReplaced || state.recoveryEpochCommitted,
+            error,
+        }
     }
 }
 
@@ -134,6 +176,45 @@ export const removePrimaryPersistedSnapshot = async (): Promise<boolean> => {
     return removed
 }
 
+const removePersistedSnapshotsUnderRecoveryLock = async (): Promise<SafePersistedResetResult> => {
+    if (!commitRecoveryEpoch()) return { success: false, reloadRequired: false }
+
+    try {
+        await replaceSnapshot(null)
+        for (const key of [
+            REDUX_STATE_BACKUP_KEY,
+            REDUX_STATE_QUARANTINE_KEY,
+            REDUX_STATE_ROLLBACK_KEY,
+        ]) {
+            await indexedDBStorage.removeItem(key)
+        }
+        return { success: true, reloadRequired: true }
+    } catch (error) {
+        return { success: false, reloadRequired: true, error }
+    }
+}
+
+/** Remove every snapshot copy while excluding writers and archive cleanup recovery. */
+export const resetPersistedStateSafely = async (): Promise<SafePersistedResetResult> => {
+    const resumePersistence = await suspendPersistenceForRecovery()
+    if (!resumePersistence) return { success: false, reloadRequired: false }
+
+    try {
+        const result = await runWithExclusiveRecoveryLock(
+            removePersistedSnapshotsUnderRecoveryLock,
+        )
+        if (result === null) {
+            resumePersistence()
+            return { success: false, reloadRequired: false }
+        }
+        if (!result.reloadRequired) resumePersistence()
+        return result
+    } catch (error) {
+        resumePersistence()
+        return { success: false, reloadRequired: false, error }
+    }
+}
+
 /**
  * Read-modify-write the primary snapshot while holding the shared persistence lock.
  * A save by another tab between the read and the write makes it throw
@@ -143,19 +224,24 @@ export const updatePrimaryPersistedSnapshot = async (
     update: (state: Record<string, unknown>) => void,
 ): Promise<boolean> => {
     const updated = await schedulePersistenceWrite(async () => {
-        await updateSnapshot((snapshot) => {
-            if (!snapshot) return null
-
-            const state: unknown = JSON.parse(snapshot)
-            if (!isRecord(state)) {
-                throw new TypeError('Persisted state must be an object.')
-            }
-            // Apply the narrow repair to the raw top-level snapshot first. This lets
-            // a caller remove the corrupt slice that would otherwise make canonical
-            // migration fail before the repair callback could run.
-            update(state)
-            return migratePersistedSnapshot(JSON.stringify(state))
-        })
+        await updateSnapshot((snapshot) => updateSnapshotState(snapshot, update))
     })
     return updated
+}
+
+const updateSnapshotState = (
+    snapshot: string | null,
+    update: (state: Record<string, unknown>) => void,
+): string | null => {
+    if (!snapshot) return null
+
+    const state: unknown = JSON.parse(snapshot)
+    if (!isRecord(state)) {
+        throw new TypeError('Persisted state must be an object.')
+    }
+    // Apply the narrow repair to the raw top-level snapshot first. This lets
+    // a caller remove the corrupt slice that would otherwise make canonical
+    // migration fail before the repair callback could run.
+    update(state)
+    return migratePersistedSnapshot(JSON.stringify(state))
 }

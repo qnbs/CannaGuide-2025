@@ -41,6 +41,24 @@ describe('snapshot revision (GH #669)', () => {
         await expect(tab.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('second')
     })
 
+    it('tags each save with a stable writer identity unique to its tab', async () => {
+        const first = await openTab()
+        const second = await openTab()
+        const firstWriter = first.revision.getSnapshotRevisionWriterId()
+        const secondWriter = second.revision.getSnapshotRevisionWriterId()
+        await first.revision.rememberStoredRevision()
+
+        await first.revision.writeSnapshot('from the first tab')
+        const revision = await first.storage.getItem(REDUX_STATE_REVISION_KEY)
+
+        expect(firstWriter).not.toBe(secondWriter)
+        expect(revision).not.toBeNull()
+        expect(first.revision.isSnapshotRevisionFromWriter(revision ?? '', firstWriter)).toBe(true)
+        expect(second.revision.isSnapshotRevisionFromWriter(revision ?? '', secondWriter)).toBe(
+            false,
+        )
+    })
+
     it('refuses a tab that loaded the state before another tab saved', async () => {
         const first = await openTab()
         const second = await openTab()
@@ -179,6 +197,18 @@ describe('snapshot revision (GH #669)', () => {
             other.revision.writeSnapshot('old state of the other tab'),
         ).rejects.toMatchObject({ name: 'StaleSnapshotError' })
         await expect(importing.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('imported')
+    })
+
+    it('does not attribute a deliberate replacement to the replacing tab', async () => {
+        const importing = await openTab()
+        const writerId = importing.revision.getSnapshotRevisionWriterId()
+        await importing.revision.rememberStoredRevision()
+
+        await importing.revision.replaceSnapshot('imported')
+        const revision = await importing.storage.getItem(REDUX_STATE_REVISION_KEY)
+
+        expect(revision).not.toBeNull()
+        expect(importing.revision.isSnapshotRevisionFromWriter(revision, writerId)).toBe(false)
     })
 
     it('refuses the replacing tab too, so its pagehide save cannot undo the replacement', async () => {

@@ -4,17 +4,15 @@ import { indexedDBStorage } from '../indexedDBStorage'
 import { RootState } from '../store'
 import {
     GEMINI_API_KEY_STORAGE_KEY,
-    REDUX_STATE_BACKUP_KEY,
-    REDUX_STATE_QUARANTINE_KEY,
-    REDUX_STATE_ROLLBACK_KEY,
     VersionedSliceName,
 } from '@/constants'
+import { clearAiHistoryClearForReset } from '@/services/aiHistoryRetention'
 import { aiProviderService } from '@/services/aiProviderService'
 import { cloudTtsKeyService } from '@/services/cloudTtsKeyService'
 import { porcupineKeyService } from '@/services/porcupineKeyService'
 import { stopPersistenceForOwnershipLoss } from '@/bootstrap/persistenceCoordinator'
 import {
-    removePrimaryPersistedSnapshot,
+    resetPersistedStateSafely,
     updatePrimaryPersistedSnapshot,
 } from '@/services/persistedStateService'
 import { clearAllSnapshotSaveFailures } from '@/services/persistenceFailureMarker'
@@ -260,15 +258,12 @@ export const exportAllData = createAsyncThunk<void, void, { state: RootState }>(
 )
 
 export const resetAllData = createAsyncThunk<void>('settings/resetAllData', async () => {
-    const stateRemoved = await removePrimaryPersistedSnapshot()
-    if (!stateRemoved) throw new Error('State reset was blocked by safe recovery.')
-    // The startup and recovery copies hold the same data -- including a legacy
-    // plaintext key still waiting to migrate -- so they go too (#711 review).
-    // So does the quarantined copy of a snapshot that could not be hydrated (#666):
-    // "reset all data" must not leave the user's old data behind.
-    await indexedDBStorage.removeItem(REDUX_STATE_BACKUP_KEY)
-    await indexedDBStorage.removeItem(REDUX_STATE_ROLLBACK_KEY)
-    await indexedDBStorage.removeItem(REDUX_STATE_QUARANTINE_KEY)
+    const reset = await resetPersistedStateSafely()
+    if (!reset.success) {
+        if (reset.reloadRequired) window.location.reload()
+        throw new Error('State reset was blocked by safe recovery.')
+    }
+    clearAiHistoryClearForReset()
     await indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY)
     await aiProviderService.clearAllProviderApiKeys()
     await cloudTtsKeyService.clearApiKey()

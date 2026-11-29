@@ -46,19 +46,21 @@ export function detectPlatform(): NativePlatform {
 async function tauriNotify(
     options: NativeNotificationOptions,
     mayNotify: () => boolean,
-): Promise<void> {
+): Promise<boolean> {
     try {
         const mod = await import('@tauri-apps/plugin-notification')
-        if (!mayNotify()) return
+        if (!mayNotify()) return false
         if (!(await mod.isPermissionGranted())) {
             lastTauriPermissionDecision = 'unknown'
-            return
+            return false
         }
         lastTauriPermissionDecision = 'granted'
-        if (!mayNotify()) return
+        if (!mayNotify()) return false
         await mod.sendNotification({ title: options.title, body: options.body })
+        return true
     } catch {
         console.debug('[NativeBridge] Tauri notification dispatch failed')
+        return false
     }
 }
 
@@ -161,23 +163,22 @@ export async function getNotificationPermissionState(): Promise<NotificationPerm
 export async function sendNotification(
     options: NativeNotificationOptions,
     mayNotify: () => boolean,
-): Promise<void> {
+): Promise<boolean> {
     // Consent is checked both before the async permission read and immediately
     // before dispatch so a newer Settings decision wins over stale work.
     try {
         const consentAllowsNotification = () =>
             mayNotify() && isNotificationConsentAllowed(mayNotify())
-        if (!consentAllowsNotification()) return
+        if (!consentAllowsNotification()) return false
         if (
             (await getNotificationPermissionState()) !== 'granted' ||
             !consentAllowsNotification()
         ) {
-            return
+            return false
         }
 
         if (platform.isTauri) {
-            await tauriNotify(options, consentAllowsNotification)
-            return
+            return tauriNotify(options, consentAllowsNotification)
         }
 
         // A timer, worker, or service event must never open a permission prompt.
@@ -191,9 +192,12 @@ export async function sendNotification(
                 notificationOptions.tag = options.tag
             }
             new Notification(options.title, notificationOptions)
+            return true
         }
+        return false
     } catch {
         console.debug('[NativeBridge] Notification dispatch failed')
+        return false
     }
 }
 

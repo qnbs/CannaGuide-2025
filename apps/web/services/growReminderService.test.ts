@@ -667,6 +667,32 @@ describe('GrowReminderService', () => {
             expect(showNotification).not.toHaveBeenCalled()
         })
 
+        it('routes Tauri reminders through the native notification bridge', async () => {
+            allowNotificationConsent()
+            platform.isTauri = true
+            const notification = vi.fn()
+            Object.defineProperty(notification, 'permission', { value: 'denied' })
+            vi.stubGlobal('Notification', notification)
+            const getPermission = vi
+                .spyOn(nativeBridgeService, 'getNotificationPermissionState')
+                .mockResolvedValue('granted')
+            const sendNative = vi
+                .spyOn(nativeBridgeService, 'sendNotification')
+                .mockResolvedValue(true)
+
+            await growReminderService.notifyDueReminders(reminders, makeSettings())
+
+            expect(getPermission).toHaveBeenCalledOnce()
+            expect(sendNative).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: reminders[0]?.title,
+                    body: reminders[0]?.body,
+                }),
+                expect.any(Function),
+            )
+            expect(notification).not.toHaveBeenCalled()
+        })
+
         it('requires explicit app opt-in even when browser permission is granted', async () => {
             const showNotification = vi.fn()
             vi.stubGlobal('Notification', { permission: 'granted' })

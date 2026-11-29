@@ -5,6 +5,7 @@ import { platform } from '@/services/platformService'
 import {
     getNotificationPermissionState,
     requestNotificationPermission,
+    sendNotification,
 } from '@/services/nativeBridgeService'
 import {
     beginNotificationConsentDecision,
@@ -179,6 +180,17 @@ const notifyReminderBatch = async (
     message: { title: string; body: string },
     mayNotify: () => boolean,
 ): Promise<boolean> => {
+    if (platform.isTauri) {
+        return sendNotification(
+            {
+                title: message.title,
+                body: message.body,
+                tag: `grow-reminder-batch-${batch.id}`,
+            },
+            mayNotify,
+        )
+    }
+
     const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
     if (!mayNotify()) return false
     if (registration) {
@@ -467,7 +479,7 @@ class GrowReminderService {
         settings?: AppSettings,
         targetPlantId?: string,
     ): Promise<void> {
-        if (Notification.permission !== 'granted') return
+        if ((await getNotificationPermissionState()) !== 'granted') return
         const mayNotify = () =>
             isNotificationConsentAllowed(
                 settings?.notifications.enabled === true &&

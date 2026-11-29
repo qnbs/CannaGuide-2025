@@ -9,6 +9,7 @@ import { initializeSimulation } from '@/stores/slices/simulationSlice'
 import { ttsService } from '@/services/ttsService'
 import { growReminderService } from '@/services/growReminderService'
 import { setSetting } from '@/stores/slices/settingsSlice'
+import { platform } from '@/services/platformService'
 import { getNotificationPermissionState } from '@/services/nativeBridgeService'
 import {
     getNotificationConsentState,
@@ -107,6 +108,16 @@ const setUpDesktopLifecycle = async (
 /** How long the start waits for the saved MQTT login before the IoT client goes on. */
 export const IOT_START_WAIT_MS = 5000
 
+const replayReminderConsentWhenWorkerReady = async (): Promise<boolean> => {
+    const consent = getNotificationConsentState()
+    if (!consent?.userOptedIn) return false
+    if ((await getNotificationPermissionState()) !== 'granted') return false
+    const currentConsent = getNotificationConsentState()
+    if (!currentConsent?.userOptedIn || currentConsent.decisionId !== consent.decisionId)
+        return false
+    return growReminderService.setReminderWorkerConsent(true, consent.decisionId)
+}
+
 const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
     let previousPlants: RootState['simulation']['plants']['entities'] | undefined
     let previousNotifications: RootState['settings']['settings']['notifications'] | undefined
@@ -156,6 +167,20 @@ const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
 
     sync()
     hydratedStore.subscribe(sync)
+
+    if (!platform.isTauri && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        void navigator.serviceWorker.ready
+            .then(async () => {
+                if (!(await replayReminderConsentWhenWorkerReady())) return
+                previousPlants = undefined
+                previousNotifications = undefined
+                previousPermission = undefined
+                sync()
+            })
+            .catch((error: unknown) => {
+                console.debug('[SW] Could not replay reminder consent:', error)
+            })
+    }
 
     window.addEventListener('storage', (event) => {
         if (event.key !== NOTIFICATION_CONSENT_STORAGE_KEY) return

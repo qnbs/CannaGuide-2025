@@ -41,16 +41,11 @@
 
 CannaGuide 2025 runs **client-side**: there is no CannaGuide backend and no account. Your grows, plants, journals and settings live in your browser's or desktop app's local storage (IndexedDB).
 
-The app uses the network only for these:
+The web app downloads its files and updates from its host. Optional cloud AI and ElevenLabs voice requests go directly to the selected provider. On-device features may fetch model files or runtimes. The desktop app checks for updates when online and outside Local-Only Mode. Browser speech recognition can send audio to the browser vendor. Experimental sensor integrations can contact a configured broker; see the [IoT delivery limitations](https://github.com/qnbs/CannaGuide-2025/issues/887).
 
-- cloud AI requests, sent directly to the provider you choose with your own key;
-- cloud text-to-speech (ElevenLabs), only when you turn it on and store your own key;
-- the one-time download of on-device models;
-- the desktop update check.
+**Local-Only Mode** blocks cloud AI, ElevenLabs, browser speech recognition and desktop update checks. Transformers.js loads from cache in this mode. WebLLM, image generation and some ONNX runtimes still have download paths tracked in [#700](https://github.com/qnbs/CannaGuide-2025/issues/700). Use your device's network controls if you need to ensure it stays offline.
 
-**Local-Only mode** turns off the cloud AI and text-to-speech requests and the update check, and loads Transformers.js models from the browser cache only. It does **not yet** cover every on-device model download: the remaining download paths are being closed in [#700](https://github.com/qnbs/CannaGuide-2025/issues/700).
-
-- **Web app (PWA):** installable from the browser, and works offline after the first visit.
+- **Web app (PWA):** installable from the browser, and supports core offline use once the app files have been cached.
 - **Desktop app:** a [Tauri 2](https://v2.tauri.app/) shell for Windows, macOS (Apple silicon and Intel) and Linux, with signed in-app updates.
 - **AI is optional:**
     - Cloud models with **your own API key** (BYOK).
@@ -66,13 +61,13 @@ Five languages (English, German, Spanish, French, Dutch) and nine visual themes.
 | Area                          | What you get                                                                                                                                                                                                                                                      |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Grows and plants**          | Several grows with lifecycle stages from seed to curing, journals with photo timelines, metrics charts, EC/pH and hydro logs, problem tracking, QR plant tags and PDF grow reports. The app enforces a limit of **3 active plants** (see [legal limits](#legal)). |
-| **Simulation**                | A VPD-based environment and growth model run off the main thread, plus what-if scenarios and an optional ESP32/MQTT sensor dashboard.                                                                                                                             |
+| **Simulation**                | A VPD-based environment and growth model run off the main thread, plus what-if scenarios. MQTT sensor connectivity is tracked separately in [#887](https://github.com/qnbs/CannaGuide-2025/issues/887).                                                           |
 | **Strain library**            | **776 strains** with search and filters (type, effects, THC/CBD, terpenes), terpene and cannabinoid profiles, a genealogy explorer and breeding predictions.                                                                                                      |
 | **AI assistance**             | A grow mentor with retrieval from your own journals, leaf diagnosis from photos, equipment recommendations and grow summaries. Every AI surface carries a disclaimer.                                                                                             |
 | **Knowledge**                 | A searchable lexicon, a disease and deficiency atlas, guided learning paths and a calculator hub (VPD, nutrients, pH/EC).                                                                                                                                         |
 | **Equipment and calculators** | A setup configurator and calculators for ventilation, lighting (PPFD/DLI), nutrients, pot size, CO₂ and humidity.                                                                                                                                                 |
 | **Accessibility and voice**   | Keyboard and screen-reader support, three colour-blind modes, optional voice commands and text-to-speech.                                                                                                                                                         |
-| **Data control**              | JSON export and import, a Local-Only mode, and clearing of AI history.                                                                                                                                                                                            |
+| **Data control**              | JSON snapshots, ZIP backups, and Local-Only Mode.                                                                                                                                                                                                                 |
 
 ---
 
@@ -80,20 +75,24 @@ Five languages (English, German, Spanish, French, Dutch) and nine visual themes.
 
 ### Web app (PWA)
 
-Open **[qnbs.github.io/CannaGuide-2025](https://qnbs.github.io/CannaGuide-2025/)** and use your browser's _Install_ option to add it like an app. After the first load it works offline.
+Open **[qnbs.github.io/CannaGuide-2025](https://qnbs.github.io/CannaGuide-2025/)**. If your browser offers _Install_, use it to add the PWA. Load the app online before going offline. Core tracking and calculations can run from the cached app; cloud features and uncached model files need connectivity. Use the same browser profile and host to reopen your saved data.
+
+Before changing browsers, hosts or desktop installers, export a ZIP archive from **Settings > Data > ZIP Backup** and keep it somewhere private. The ZIP includes stored photos and archived journal entries. **Backup & Restore** also offers a JSON snapshot, which omits those separately stored records. A JSON restore replaces the destination's current app data, so back up the destination first if you want to keep it.
 
 ### Desktop app
 
 Download the installer for your platform from the **[latest release](https://github.com/qnbs/CannaGuide-2025/releases/latest)**:
 
-| Platform | File                                                                                        | First launch                                                                                             |
-| -------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Windows  | `…_x64-setup.exe` (recommended) or `…_x64_en-US.msi`                                        | SmartScreen warns about an unknown publisher: _More info → Run anyway_.                                  |
-| macOS    | `…_aarch64.dmg` (Apple silicon) or `…_x64.dmg` (Intel)                                      | The app is not notarized. If macOS blocks it, open _System Settings → Privacy & Security → Open Anyway_. |
-| Linux    | `…_amd64.AppImage` (make it executable) or `…_amd64.deb` (`sudo apt install ./…_amd64.deb`) | No extra step.                                                                                           |
+| Platform | File                                                   | First launch                                                                                                                                                                    |
+| -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | `…_x64-setup.exe` (recommended) or `…_x64_en-US.msi`   | SmartScreen warns about an unknown publisher: _More info → Run anyway_.                                                                                                         |
+| macOS    | `…_aarch64.dmg` (Apple silicon) or `…_x64.dmg` (Intel) | The app is not notarized. If macOS blocks it, open _System Settings → Privacy & Security → Open Anyway_.                                                                        |
+| Linux    | `…_amd64.AppImage` or `…_amd64.deb`                    | See the AppImage notice below. On compatible Debian-based systems, install the release DEB from its download folder with `sudo apt install ./CannaGuide-2025_1.12.2_amd64.deb`. |
 
-- **Updates:** from v1.12.1 on, the app updates itself (_Settings → About_). Updates are minisign-signed and verified before install. Before the restart, the app saves your data and waits up to 10 seconds for that save to finish. A save that takes longer is tracked in [#883](https://github.com/qnbs/CannaGuide-2025/issues/883). It never checks for updates in Local-Only mode or offline.
-- **Coming from v1.12.0?** Those desktop builds exit at startup, so they cannot update themselves. Install v1.12.1 manually over them. Your data folder stays the same.
+- **Updates:** from v1.12.1 on, use **Settings > About** to check for, download and install an update. Updates are signed with minisign and verified before installation. Before restarting, the app waits up to 10 seconds for its final save. A save that takes longer is tracked in [#883](https://github.com/qnbs/CannaGuide-2025/issues/883). Update checks are skipped offline and in Local-Only Mode.
+- **Coming from v1.12.0?** Those desktop builds exit at startup, so they cannot update themselves. Install the current installer manually. The app uses the same data folder.
+
+**Linux AppImage notice:** The published v1.12.2 AppImage has a launcher permission defect. If it fails to start, try the published `.deb` on a compatible Debian-based system, or use the web app. Back up any data you can still access before switching. The packaging fix is on `main` ([#961](https://github.com/qnbs/CannaGuide-2025/pull/961)); the public AppImage and updater assets still require a corrected release ([#955](https://github.com/qnbs/CannaGuide-2025/issues/955)).
 
 The installers are not code-signed with a Windows or Apple developer certificate yet, which is why the operating systems warn on first launch.
 
@@ -103,9 +102,9 @@ The installers are not code-signed with a Windows or Apple developer certificate
 
 - **No backend and no account.**
 - **No crash reporting, no analytics.** Errors are written to your browser's console and stay on your device; the app sends error reports nowhere.
-- **Your data stays local.** Plant data lives in IndexedDB on your device. Export and import are explicit JSON files.
+- **Local storage.** Plant data lives in IndexedDB on your device. Cloud features may include relevant app data in requests to your selected provider. Use explicit JSON snapshots or ZIP backups to move saved data.
 - **BYOK.** Cloud AI uses _your_ provider key, encrypted at rest with AES-GCM (Web Crypto). Requests go from your device directly to the provider you choose; nothing passes through a CannaGuide server.
-- **Local-Only mode** keeps AI on the device and stops cloud requests. Enforcement for every on-demand model download is being completed in [#700](https://github.com/qnbs/CannaGuide-2025/issues/700).
+- **App and system permissions are separate.** The web deployment asks for notification permission only after you choose to enable notifications in Settings or Plants. Tauri uses native permission in the integrated source. The notification changes are in [#970](https://github.com/qnbs/CannaGuide-2025/pull/970) and are pending a desktop release. The [AI history on exit issue](https://github.com/qnbs/CannaGuide-2025/issues/678) remains open; do not rely on it to erase every AI record at shutdown.
 - **Cloud sync is disabled.** The retained sync implementation is not offered until it has a product and security decision (see [SECURITY.md](SECURITY.md)).
 
 ### Legal
@@ -179,8 +178,8 @@ The 30 CI workflows live in [`.github/workflows/`](.github/workflows/). Merges i
 
 | Workflow                   | Trigger                             | Purpose                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CI                         | push, PR                            | Lint, typecheck, unit tests with coverage, build, security checks, Chromium E2E; the `✅ CI Status` merge gate                                                                                                                                                                                                 |
-| CodeQL                     | push, PR, weekly                    | SAST for JS/TS, GitHub Actions, Rust and Python                                                                                                                                                                                                                                                                |
+| CI                         | push, PR                            | Lint, typecheck, unit tests with coverage, build, security checks, Chromium E2E; the required `✅ CI Status` check                                                                                                                                                                                             |
+| CodeQL                     | push, PR, weekly                    | Required static analysis check for JS/TS, GitHub Actions, Rust and Python                                                                                                                                                                                                                                      |
 | Desktop Build (Tauri v2)   | PR (desktop paths), manual, release | Builds Windows, macOS (arm64, x64) and Linux, and launches every bundle before upload                                                                                                                                                                                                                          |
 | Release Gate               | tag `v*`                            | Pre-release quality gate                                                                                                                                                                                                                                                                                       |
 | Release Publish            | tag `v*`                            | Verified desktop assets, provenance and SBOM attestations, and a draft GitHub release                                                                                                                                                                                                                          |
@@ -207,7 +206,7 @@ Security policy and reporting: [SECURITY.md](SECURITY.md). Release procedure: [d
 | [v1.11.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.11.0) | 2026-10-27 | Web/PWA release                                                                                                                        |
 | [v1.10.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.10.0) | 2026-10-07 | Semantic colour tokens and accessibility fixes across the nine themes                                                                  |
 
-Every change is in the [Changelog](CHANGELOG.md). Planned work is tracked in the [roadmap](ROADMAP.md) and in the open epics:
+Web deployments follow `main` and may serve changes listed under **Unreleased** in the [Changelog](CHANGELOG.md) while still reporting version 1.12.2. Desktop installers and updater assets change with a separately published release. See [Distribution targets](docs/distribution.md) for deployment verification. Planned work is tracked in the [roadmap](ROADMAP.md) and in the open epics:
 
 - the WorldScript → CannaGuide adaptation programme ([#876](https://github.com/qnbs/CannaGuide-2025/issues/876));
 - the end-to-end AI audit ([#738](https://github.com/qnbs/CannaGuide-2025/issues/738));

@@ -9,15 +9,15 @@
 
 | Layer        | Technology                                                                                |
 | ------------ | ----------------------------------------------------------------------------------------- |
-| UI           | React 19, Tailwind CSS, Radix UI, 9 cannabis themes                                       |
-| State        | Redux Toolkit 2.11 (19 slices), Zustand 5 (9 stores), RTK Query, memoized selectors       |
+| UI           | React 19, Tailwind CSS, Radix UI and nine themes                                          |
+| State        | Redux Toolkit for persisted domain state, Zustand for UI state, memoized selectors        |
 | AI (Cloud)   | Google Gemini (primary), OpenAI, xAI/Grok, Anthropic (BYOK)                               |
-| AI (Local)   | @xenova/transformers (ONNX), @mlc-ai/web-llm (WebGPU), TensorFlow.js                      |
-| Build        | Vite 7, vite-plugin-pwa (InjectManifest), React Compiler                                  |
+| AI (Local)   | WebLLM (WebGPU), Transformers.js and ONNX Runtime Web, with heuristic fallback            |
+| Build        | Vite 8, vite-plugin-pwa (InjectManifest), stable React Compiler                           |
 | Persistence  | Dual IndexedDB, localStorage, Service Worker caches                                       |
 | i18n         | i18next -- EN, DE, ES, FR, NL (12 namespaces)                                             |
 | Workers      | WorkerBus (promise-based, 11 workers, heap-based priority queue, messageId, auto-timeout) |
-| Testing      | Vitest 2812 unit tests (267 files), Playwright E2E + Component tests                      |
+| Testing      | Vitest unit and integration tests, Playwright E2E and component tests                     |
 | Distribution | GitHub Pages, Vercel, Cloudflare Pages, Tauri v2 Desktop (Netlify paused until v2.0)      |
 
 ---
@@ -450,16 +450,18 @@ Nutrient plugins integrate with `nutrientPlannerSlice` via `applyPluginSchedule`
 ## Build and Deployment
 
 ```bash
-pnpm run dev              # Vite dev server (localhost:5173)
-pnpm run build            # Production build (Vite 7 + PWA manifest injection)
-pnpm test                 # Vitest unit/integration (2812 tests)
-pnpm run test:e2e         # Playwright E2E
-pnpm run test:ct          # Playwright Component tests
-pnpm run lint:full        # ESLint entire project
-pnpm exec tsc --noEmit         # Type check (strict, zero any)
-pnpm run security:scan    # Full security scan suite
-pnpm run pr:push          # Push via automated PR workflow
+pnpm --filter @cannaguide/web dev # http://localhost:5173/CannaGuide-2025/
+pnpm verify                      # Affected workspace typecheck
+pnpm verify:lint                 # Affected workspace lint
+pnpm --filter @cannaguide/web test:run <spec> # One test file, no extra --
 ```
+
+The scoped typecheck and declaration builds use the stable TypeScript 7.0.2 CLI through
+`@cannaguide/typescript-native`. AST tools and other JS API consumers retain TypeScript
+6.0.3. See the [toolchain notes](toolchain-update.md#current-toolchain-delta--2026-11-27)
+for the boundary and measurements. CI runs the full test and build suites for code changes. Use
+[the local verification guide](../AGENTS.md#local-verification-on-low-end-hardware-binding)
+to choose a check on a low-memory machine.
 
 **Bundle Strategy:**
 

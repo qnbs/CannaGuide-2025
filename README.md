@@ -77,7 +77,7 @@ Five languages (English, German, Spanish, French, Dutch) and nine visual themes.
 
 Open **[qnbs.github.io/CannaGuide-2025](https://qnbs.github.io/CannaGuide-2025/)**. If your browser offers _Install_, use it to add the PWA. Load the app online before going offline. Core tracking and calculations can run from the cached app; cloud features and uncached model files need connectivity. Use the same browser profile and host to reopen your saved data.
 
-Before changing browsers, hosts or desktop installers, export a backup from **Settings > Data** and keep it somewhere private. Use **Backup & Restore** for a JSON snapshot, or the **ZIP Backup** section for a ZIP archive. A JSON restore replaces the destination's current app data, so export the destination first if you want to keep it.
+Before changing browsers, hosts or desktop installers, export a ZIP archive from **Settings > Data > ZIP Backup** and keep it somewhere private. The ZIP includes stored photos and archived journal entries. **Backup & Restore** also offers a JSON snapshot, which omits those separately stored records. A JSON restore replaces the destination's current app data, so back up the destination first if you want to keep it.
 
 ### Desktop app
 

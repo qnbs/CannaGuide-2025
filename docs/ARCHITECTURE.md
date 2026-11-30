@@ -459,7 +459,7 @@ pnpm --filter @cannaguide/web test:run <spec> # One test file, no extra --
 The scoped typecheck and declaration builds use the stable TypeScript 7.0.2 CLI through
 `@cannaguide/typescript-native`. AST tools and other JS API consumers retain TypeScript
 6.0.3. See the [toolchain notes](toolchain-update.md#current-toolchain-delta--2026-11-27)
-for the boundary and measurements. CI runs the full test and build suites. Use
+for the boundary and measurements. CI runs the full test and build suites for code changes. Use
 [the local verification guide](../AGENTS.md#local-verification-on-low-end-hardware-binding)
 to choose a check on a low-memory machine.
 

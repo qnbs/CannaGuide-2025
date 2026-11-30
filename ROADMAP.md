@@ -30,7 +30,7 @@
 - Notifications require explicit opt-in in the integrated source and on web deployments serving [#970](https://github.com/qnbs/CannaGuide-2025/pull/970). Published desktop assets predate this change.
 - The Linux AppImage packaging correction is on `main` ([#961](https://github.com/qnbs/CannaGuide-2025/pull/961)). The affected v1.12.2 asset still ships through the Linux updater. A corrected public release and verification of ordinary FUSE startup remain open under [#955](https://github.com/qnbs/CannaGuide-2025/issues/955).
 - The AI history on exit implementations in [#969](https://github.com/qnbs/CannaGuide-2025/pull/969) and [#971](https://github.com/qnbs/CannaGuide-2025/pull/971) are closed without merge. [#678](https://github.com/qnbs/CannaGuide-2025/issues/678) remains open.
-- [MQTT connectivity](https://github.com/qnbs/CannaGuide-2025/issues/887) remains deferred. Cloud sync remains disabled in the product.
+- The app exposes MQTT broker settings. [MQTT connectivity across delivery targets](https://github.com/qnbs/CannaGuide-2025/issues/887) remains deferred. Cloud sync remains disabled in the product.
 
 ---
 

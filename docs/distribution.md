@@ -59,9 +59,11 @@ Stale GitHub **deployment** records are pruned automatically:
 - **Local / maintainer:** `node scripts/github/prune-deployments.mjs --keep=3` (requires `gh auth` with `repo` scope).
 
 The disabled workflow includes a separate retention path for **Vercel** and
-**Cloudflare Pages** deployments. Its configured triggers are a nightly schedule,
-a manual dispatch from `main`, and successful CI for a push to `main`. The
-workflow classifies individual deployment IDs from live PR state and protects
+**Cloudflare Pages** deployments. The host-retention job is configured for the
+nightly schedule, manual dispatch from `main), or successful production
+`Deploy to Cloudflare Pages`completion on`main`. A CI completion can trigger
+the workflow but does not run the host-retention job. The workflow classifies
+individual deployment IDs from live PR state and protects
 active production, the two previous known-good production deployments and
 Cloudflare's latest deployment per branch. On Vercel, production hosts, open PRs
 and custom aliases protect deployments. The automatic branch alias alone does

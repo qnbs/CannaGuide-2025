@@ -22,7 +22,9 @@
  *   --max-glibcxx <v>   fail when a bundle needs a newer GLIBCXX than v
  *   --max-cxxabi <v>    fail when a bundle needs a newer CXXABI than v
  *
- * Reads files and runs objdump; it changes nothing and sends nothing anywhere.
+ * Reads files and runs objdump; it changes nothing and sends nothing anywhere. An AppImage is
+ * copied into a private work folder and only the copy gets an executable bit; the source
+ * file keeps its mode, also when the extraction fails.
  * Exit: 0 measured (and within every ceiling given), 1 a ceiling is exceeded or a bundle
  * could not be read, 2 usage error.
  */
@@ -30,6 +32,7 @@ import { spawnSync } from 'node:child_process'
 import {
     chmodSync,
     closeSync,
+    copyFileSync,
     lstatSync,
     mkdtempSync,
     openSync,
@@ -50,6 +53,18 @@ export const FAMILIES = ['GLIBC', 'GLIBCXX', 'CXXABI', 'GCC']
 
 const ENTRY = /^\s+0x[0-9a-f]+ 0x[0-9a-f]+ \d+ (\S+)\s*$/
 const VERSIONED = /^(GLIBCXX|GLIBC|CXXABI|GCC)_(\d+(?:\.\d+)*)$/
+/** A tag of one of the families that is not a version: GLIBC_PRIVATE, GLIBC_ABI_DT_RELR, ... */
+const FEATURE = /^(?:GLIBCXX|GLIBC|CXXABI|GCC)_(?!\d)\S+$/
+
+/**
+ * Loader features (GLIBC_ABI_*) a binary can require, with the first glibc that has them. A
+ * glibc without the feature rejects the executable, so each one counts toward the glibc floor.
+ * Only a minimum that is documented belongs here; an unknown GLIBC_ABI_* tag fails the
+ * measurement instead of being skipped.
+ */
+export const FEATURE_MINIMUMS = Object.freeze({ GLIBC_ABI_DT_RELR: '2.36' })
+
+const LOADER_FEATURE = /^GLIBC_ABI_/
 
 /** The version names in the "Version References" part of `objdump -p` output. */
 export const parseVersionReferences = (text) => {
@@ -73,18 +88,48 @@ export const compareVersions = (a, b) => {
     return 0
 }
 
-/** Per family, the newest version asked for and the first file that asks for it. */
+/** The family and version a tag requires: a version tag, or a known loader feature. */
+const requirementOf = (name) => {
+    const match = VERSIONED.exec(name)
+    if (match) return { family: match[1], version: match[2] }
+    const minimum = FEATURE_MINIMUMS[name]
+    return minimum === undefined ? null : { family: 'GLIBC', version: minimum, via: name }
+}
+
+/**
+ * Per family, the newest version asked for and the first file that asks for it. A loader
+ * feature counts as the glibc that introduced it, and names itself in `via`.
+ */
 export const summarizeFloor = (entries) => {
     const floor = {}
     for (const { file, name } of entries) {
-        const match = VERSIONED.exec(name)
-        if (!match) continue
-        const [, family, version] = match
-        const known = floor[family]
-        if (!known || compareVersions(version, known.version) > 0) floor[family] = { version, file }
+        const required = requirementOf(name)
+        if (!required) continue
+        const known = floor[required.family]
+        if (!known || compareVersions(required.version, known.version) > 0) {
+            floor[required.family] = {
+                version: required.version,
+                file,
+                ...(required.via ? { via: required.via } : {}),
+            }
+        }
     }
     return floor
 }
+
+/** Every non-version tag of the families, once, with the first file and its glibc minimum. */
+export const summarizeFeatures = (entries) => {
+    const features = new Map()
+    for (const { file, name } of entries) {
+        if (!FEATURE.test(name) || features.has(name)) continue
+        features.set(name, { name, file, minimum: FEATURE_MINIMUMS[name] ?? null })
+    }
+    return [...features.values()]
+}
+
+/** Loader features whose glibc minimum is not known: the floor is incomplete without it. */
+export const unclassifiedFeatures = (features) =>
+    features.filter((feature) => LOADER_FEATURE.test(feature.name) && feature.minimum === null)
 
 /** The ceilings (family -> version) that a measured floor goes above. */
 export const exceededCeilings = (floor, ceilings) =>
@@ -132,13 +177,23 @@ export const scanTree = (root) => {
     const unreadable = []
     let scanned = 0
     for (const file of regularFiles(root)) {
-        if (!isElf(file)) continue
-        scanned += 1
-        const names = objdumpNames(file)
-        if (names === null) unreadable.push(relative(root, file))
-        else for (const name of names) entries.push({ file: relative(root, file), name })
+        try {
+            if (!isElf(file)) continue
+            scanned += 1
+            const names = objdumpNames(file)
+            if (names === null) unreadable.push(relative(root, file))
+            else for (const name of names) entries.push({ file: relative(root, file), name })
+        } catch {
+            // One file that cannot be opened must not hide the rest of the bundle.
+            unreadable.push(relative(root, file))
+        }
     }
-    return { floor: summarizeFloor(entries), scanned, unreadable }
+    return {
+        floor: summarizeFloor(entries),
+        features: summarizeFeatures(entries),
+        scanned,
+        unreadable,
+    }
 }
 
 const BUILD_ID = /Build ID:\s*([0-9a-f]+)/i
@@ -191,7 +246,13 @@ const run = (command, args, options = {}) =>
 const withWorkFolder = (unpackInto) => {
     const work = mkdtempSync(join(tmpdir(), 'abi-floor-'))
     const cleanup = () => rmSync(work, { recursive: true, force: true })
-    const unpacked = unpackInto(work)
+    let unpacked
+    try {
+        unpacked = unpackInto(work)
+    } catch (error) {
+        cleanup()
+        throw error
+    }
     if (!unpacked) {
         cleanup()
         return null
@@ -209,8 +270,12 @@ const unpackDeb = (file) =>
 
 const unpackAppImage = (file) =>
     withWorkFolder((work) => {
-        chmodSync(resolve(file), 0o755)
-        if (run(resolve(file), ['--appimage-extract'], { cwd: work }).status !== 0) return null
+        // The source keeps its mode: a download without an executable bit still works, and an
+        // artifact is never made more accessible than it was.
+        const copy = join(work, 'image.AppImage')
+        copyFileSync(resolve(file), copy)
+        chmodSync(copy, 0o755)
+        if (run(copy, ['--appimage-extract'], { cwd: work }).status !== 0) return null
         const root = join(work, 'squashfs-root')
         return lstatSync(root, { throwIfNoEntry: false }) ? { root } : null
     })
@@ -230,8 +295,8 @@ export const measureBundle = (kind, file) => {
     const unpacked = unpack(kind, file)
     if (!unpacked) return null
     try {
-        const { floor, scanned, unreadable } = scanTree(unpacked.root)
-        const report = { kind, bundle: path.basename(file), scanned, floor, unreadable }
+        const { floor, features, scanned, unreadable } = scanTree(unpacked.root)
+        const report = { kind, bundle: path.basename(file), scanned, floor, features, unreadable }
         if (unpacked.depends !== null) report.depends = unpacked.depends
         if (kind !== 'deb') report.webkit = webkitEvidence(unpacked.root)
         return report
@@ -248,6 +313,31 @@ const describe = (report) => {
         ? ` webkit=${report.webkit.hostVersion ?? 'unknown'} identical-to-host=${report.webkit.identical}`
         : ''
     return `[INFO] ${report.kind} ${report.bundle}: ${report.scanned} ELF files; ${parts.join('; ')}${webkit}`
+}
+
+/** What in a bundle's report must fail the run, as one line each. */
+export const findingsOf = (report, ceilings) => [
+    ...exceededCeilings(report.floor, ceilings).map(
+        (hit) =>
+            `${report.bundle} needs ${hit.family} ${hit.found.version} (${hit.found.file}${hit.found.via ? `, ${hit.found.via}` : ''}), above the ceiling ${hit.ceiling}`,
+    ),
+    ...(report.unreadable.length > 0
+        ? [`${report.unreadable.length} ELF file(s) in ${report.bundle} could not be read`]
+        : []),
+    ...unclassifiedFeatures(report.features).map(
+        (feature) =>
+            `${report.bundle}: ${feature.file} requires the loader feature ${feature.name}, whose glibc minimum is not known, so the floor is incomplete`,
+    ),
+]
+
+/** One bundle's measurement; an error becomes a reason, so later bundles are still measured. */
+const attempt = (kind, file) => {
+    try {
+        const report = measureBundle(kind, file)
+        return report ? { report } : { reason: `could not unpack ${kind} ${file}` }
+    } catch (error) {
+        return { reason: `could not measure ${kind} ${file}: ${error.message}` }
+    }
 }
 
 const CEILING_OPTIONS = { 'max-glibc': 'GLIBC', 'max-glibcxx': 'GLIBCXX', 'max-cxxabi': 'CXXABI' }
@@ -289,31 +379,24 @@ export function main(argv = process.argv.slice(2)) {
         )
         return 2
     }
-    let failed = false
+    const failures = []
     const bundles = []
     for (const [kind, file] of inputs) {
-        const report = measureBundle(kind, file)
+        const { report, reason } = attempt(kind, file)
         if (!report) {
-            console.log(`[FAIL] could not unpack ${kind} ${file}`)
-            failed = true
+            failures.push(reason)
             continue
         }
         console.log(describe(report))
-        for (const hit of exceededCeilings(report.floor, ceilings)) {
-            console.log(
-                `[FAIL] ${report.bundle} needs ${hit.family} ${hit.found.version} (${hit.found.file}), above the ceiling ${hit.ceiling}`,
-            )
-            failed = true
-        }
-        if (report.unreadable.length > 0) {
-            console.log(`[FAIL] ${report.unreadable.length} ELF file(s) objdump could not read`)
-            failed = true
-        }
+        failures.push(...findingsOf(report, ceilings))
         bundles.push(report)
     }
-    if (values.out)
-        writeFileSync(values.out, `${JSON.stringify({ schema: 1, ceilings, bundles }, null, 2)}\n`)
-    return failed ? 1 : 0
+    for (const failure of failures) console.log(`[FAIL] ${failure}`)
+    if (values.out) {
+        const document = { schema: 1, ceilings, bundles, failures }
+        writeFileSync(values.out, `${JSON.stringify(document, null, 2)}\n`)
+    }
+    return failures.length > 0 ? 1 : 0
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

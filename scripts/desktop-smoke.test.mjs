@@ -562,6 +562,9 @@ test('a bad option is refused with exit code 2 and a message that names the flag
         const base = ['--app', 'nowhere', '--expect-version', '1.2.3']
         assert.equal(await main([...base, '--report-timeout', '0']), 2)
         assert.equal(await main([...base, '--concurrent-rounds', '1.5']), 2)
+        assert.equal(await main([...base, '--report-timeout', '1e10']), 2)
+        assert.equal(await main([...base, '--concurrent-rounds', '1e100']), 2)
+        assert.equal(await main([...base, '--concurrent-rounds', '101']), 2)
         assert.equal(await main([...base, '--expect-target', 'nonsense']), 2)
         assert.equal(await main([...base, '--newer-profile', 'sometimes']), 2)
         assert.equal(await main(['--app', 'nowhere']), 2)
@@ -569,8 +572,15 @@ test('a bad option is refused with exit code 2 and a message that names the flag
         console.error = quiet
     }
     assert.match(messages[0], /--report-timeout must be a positive number of seconds/)
-    assert.match(messages[1], /--concurrent-rounds must be a whole number of at least 1/)
-    assert.match(messages[2], /--expect-target nonsense is not a known target triple/)
-    assert.match(messages[3], /--newer-profile takes stops or opens/)
-    assert.match(messages[4], /--app and --expect-version are required/)
+    assert.match(messages[1], /--concurrent-rounds must be a whole number from 1 to 100/)
+    // Past Node's timer limit (2^31 - 1 ms, less the quit wait) setTimeout fires after 1 ms.
+    assert.match(
+        messages[2],
+        /--report-timeout must be a positive number of seconds, at most 2147453/,
+    )
+    assert.match(messages[3], /--concurrent-rounds must be a whole number from 1 to 100/)
+    assert.match(messages[4], /--concurrent-rounds must be a whole number from 1 to 100/)
+    assert.match(messages[5], /--expect-target nonsense is not a known target triple/)
+    assert.match(messages[6], /--newer-profile takes stops or opens/)
+    assert.match(messages[7], /--app and --expect-version are required/)
 })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -232,23 +232,58 @@ test('opens: a start that leaves the older form unchanged is reported', onLinux,
     assert.equal(statusOf(results, 'upgraded the metadata in place'), 'FAIL')
 })
 
+/** Start steps that behave like `recordingStarts`, except that the named run throws. */
+function throwingAt(profile, failing) {
+    const { starts } = recordingStarts(profile)
+    const guard = (step) => async (ctx, run) => {
+        if (run === failing) throw new Error('database is locked')
+        return step(ctx, run)
+    }
+    return { restart: guard(starts.restart), stopped: guard(starts.stopped) }
+}
+
 test(
-    'a scenario that throws is a failed check, and the earlier results stay',
+    'opens: a scenario that throws is a failed check, earlier results stay',
     onLinux,
     async (t) => {
         const profile = olderProfile(t)
-        const broken = async () => {
-            throw new Error('database is locked')
-        }
+        const starts = throwingAt(profile, 'restart-newer-format')
         const results = []
-        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, {
-            restart: broken,
-            stopped: broken,
-        })
+        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
         assert.equal(statusOf(results, 'the scenario ran to its end'), 'FAIL')
-        assert.ok(results.length > 1, 'results gathered before the failure are kept')
+        // Everything the scenario had produced before the throw is still in the report.
+        assert.equal(statusOf(results, 'older profile: fixture is in'), 'PASS')
+        assert.equal(statusOf(results, 'restart-older-format: ran'), 'PASS')
+        assert.equal(statusOf(results, 'upgraded the metadata in place'), 'PASS')
+        assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS')
     },
 )
+
+test('stops: a throw leaves the original profile for the runs after it', onLinux, async (t) => {
+    for (const failing of ['newer-format', 'restart-control']) {
+        const profile = olderProfile(t)
+        const results = []
+        const starts = throwingAt(profile, failing)
+        await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
+        assert.equal(statusOf(results, 'the scenario ran to its end'), 'FAIL', failing)
+        assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS', failing)
+        assert.equal(readMetadata(profile)[0].nameStorage, 'text', `${failing}: restored`)
+    }
+})
+
+test('stops: the backup folder is gone after a throw', onLinux, async (t) => {
+    const profile = olderProfile(t)
+    const backups = []
+    const trackDir = (dir) => {
+        backups.push(dir)
+        return dir
+    }
+    const starts = throwingAt(profile, 'newer-format')
+    const ctx = { options: { newerProfile: 'stops' }, profile, trackDir }
+    await newerProfileRuns(ctx, [], starts)
+    assert.equal(backups.length, 1)
+    assert.equal(existsSync(backups[0]), false)
+})
 
 test('the upgrade check wants every database in the newer form', () => {
     const newer = { nameStorage: 'blob', metadataVersion: '2' }

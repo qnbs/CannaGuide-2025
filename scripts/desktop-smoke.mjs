@@ -999,8 +999,14 @@ export async function runSmoke(options) {
     return { summary, evidence, passed: results.every((result) => result.status !== 'FAIL') }
 }
 
-const isPositive = (value) => Number.isFinite(value) && value > 0
-const isCount = (value) => Number.isInteger(value) && value >= 1
+// A longer delay makes Node's setTimeout fire after 1 ms, so the run would time out at once.
+const MAX_TIMER_MS = 2 ** 31 - 1
+const MAX_REPORT_TIMEOUT_SECONDS = Math.floor((MAX_TIMER_MS - QUIT_TIMEOUT_MS) / 1000)
+const MAX_CONCURRENT_ROUNDS = 100
+const isTimeout = (value) =>
+    Number.isFinite(value) && value > 0 && value <= MAX_REPORT_TIMEOUT_SECONDS
+const isCount = (value) =>
+    Number.isSafeInteger(value) && value >= 1 && value <= MAX_CONCURRENT_ROUNDS
 
 /** A numeric option, or an error that names the flag and what it must be. */
 function numberOption(text, flag, valid, mustBe) {
@@ -1040,7 +1046,7 @@ function parseOptions(argv) {
             values['concurrent-rounds'],
             '--concurrent-rounds',
             isCount,
-            'a whole number of at least 1',
+            `a whole number from 1 to ${MAX_CONCURRENT_ROUNDS}`,
         ),
         app: values.app,
         expectVersion: values['expect-version'],
@@ -1050,8 +1056,8 @@ function parseOptions(argv) {
         reportTimeoutSeconds: numberOption(
             values['report-timeout'],
             '--report-timeout',
-            isPositive,
-            'a positive number of seconds',
+            isTimeout,
+            `a positive number of seconds, at most ${MAX_REPORT_TIMEOUT_SECONDS}`,
         ),
         requireScreenshot: values['require-screenshot'],
         allowRealProfile: values['allow-real-profile'],

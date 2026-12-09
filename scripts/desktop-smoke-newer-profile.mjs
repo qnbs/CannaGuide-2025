@@ -198,37 +198,47 @@ export function evaluateUpgrade(metadata) {
  * version 1): the build must read it, upgrade it in place and load its snapshot.
  * Then the 2.52 form: the same.
  */
-async function openedFixtureRuns(ctx, before, starts) {
+async function openedFixtureRuns({ ctx, before, starts, results }) {
     const { profile } = ctx
-    const older = rewriteProfile(profile, before, 'older')
-    const upgraded = await starts.restart(ctx, 'restart-older-format')
-    const upgrade = evaluateUpgrade(readMetadata(profile))
-    const newer = rewriteProfile(profile, before, 'newer')
-    const opened = await starts.restart(ctx, 'restart-newer-format')
-    return [older, ...upgraded.results, upgrade, newer, ...opened.results]
+    results.push(rewriteProfile(profile, before, 'older'))
+    results.push(...(await starts.restart(ctx, 'restart-older-format')).results)
+    results.push(evaluateUpgrade(readMetadata(profile)))
+    results.push(rewriteProfile(profile, before, 'newer'))
+    results.push(...(await starts.restart(ctx, 'restart-newer-format')).results)
 }
 
 /**
  * Older WebKitGTK: the build stops at the notice and changes nothing, and a control start
- * on the original copy of the same data still loads its snapshot.
+ * on the original copy of the same data still loads its snapshot. Every step adds its
+ * results as it ends, so a later failure keeps the evidence of the earlier ones.
  */
-async function stoppedFixtureRuns(ctx, before, starts) {
+async function stoppedFixtureRuns({ ctx, before, starts, results }) {
     const { profile } = ctx
     // Tracked by the driver, so a signal removes it with the profiles.
     const backup = (ctx.trackDir ?? ((dir) => dir))(backupProfile(profile))
+    let restored = false
     try {
-        const form = rewriteProfile(profile, before, 'newer')
+        results.push(rewriteProfile(profile, before, 'newer'))
         const stopped = await starts.stopped(ctx, 'newer-format')
-        const untouched = evaluateUntouchedProfile({
-            before,
-            after: recordsDigest(profile),
-            metadata: readMetadata(profile),
-        })
+        results.push(
+            ...stopped.results,
+            ...evaluateUntouchedProfile({
+                before,
+                after: recordsDigest(profile),
+                metadata: readMetadata(profile),
+            }),
+        )
         restoreProfile(profile, backup)
-        const control = await starts.restart(ctx, 'restart-control')
-        return [form, ...stopped.results, ...untouched, ...control.results]
+        restored = true
+        results.push(...(await starts.restart(ctx, 'restart-control')).results)
     } finally {
-        rmSync(backup, { recursive: true, force: true })
+        try {
+            // The runs after this scenario use the same folder: never leave the rewritten
+            // form behind when a step threw before the control start.
+            if (!restored) restoreProfile(profile, backup)
+        } finally {
+            rmSync(backup, { recursive: true, force: true })
+        }
     }
 }
 
@@ -250,7 +260,7 @@ export async function newerProfileRuns(ctx, results, starts) {
         const before = recordsDigest(profile)
         results.push(evaluateFixtureSource(before))
         const runs = options.newerProfile === 'stops' ? stoppedFixtureRuns : openedFixtureRuns
-        results.push(...(await runs(ctx, before, starts)))
+        await runs({ ctx, before, starts, results })
     } catch (error) {
         // An sqlite error or a locked database must fail this check, not the whole report.
         results.push(check('newer profile: the scenario ran to its end', false, error.message))

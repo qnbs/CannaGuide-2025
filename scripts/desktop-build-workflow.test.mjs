@@ -213,8 +213,9 @@ test('every desktop build is launched before its bundles are kept, on PRs too', 
     // Fail closed, checked on the branches themselves:
     // - Intel macOS without Rosetta returns failure right after saying so;
     assert.match(fn('macos'), /\[FAIL\] Rosetta 2 unavailable[^\n]*\n[^\n]*\n\s*return false/)
-    // - the Linux harness arguments carry --require-screenshot;
-    assert.match(fn('linux'), /const common = \[[^\]]*'--require-screenshot'[^\]]*\]/)
+    // - the Linux harness arguments carry --require-screenshot, and both bundles get those;
+    assert.match(fn('linuxSmokeArgs'), /return \[[^\]]*'--require-screenshot'[^\]]*\]/)
+    assert.match(fn('linux'), /const common = linuxSmokeArgs\(/)
     // - a failed NSIS or MSI install, or NSIS uninstall, returns on the very next line:
     //   the sequence stops, so nothing this run did not install is launched (marking the
     //   run failed and carrying on would not be enough).

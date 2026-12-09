@@ -30,6 +30,7 @@ on:
             - 'scripts/desktop-smoke.mjs'
             - 'scripts/desktop-smoke-ci.mjs'
             - 'scripts/check-appimage-permissions.sh'
+            - 'scripts/release/desktop-abi-floor.mjs'
             - 'scripts/prepare-appimage-launcher.sh'
             - 'scripts/desktop-smoke-profile.mjs'
             - '.node-version'
@@ -80,14 +81,44 @@ jobs:
             fail-fast: false
             matrix:
                 include:
+                    # Ubuntu 24.04: the AppImage carries the build host's WebKitGTK, and
+                    # 2.52 (noble) is the first with the IndexedDB name format that profiles
+                    # WebKitGTK 2.52 touched use; the 2.50 of 22.04 cannot open them (GH #987).
+                    # Measured: its glibc floor is 2.39 (the Rust std of the build host).
+                    - platform: ubuntu-24.04
+                      target: x86_64-unknown-linux-gnu
+                      artifact: desktop-x86_64-unknown-linux-gnu-appimage
+                      linux_bundles: appimage
+                      # Measured on the first 24.04 build; a bundle that asks for more fails.
+                      max_glibc: '2.39'
+                      max_glibcxx: '3.4.30'
+                      max_cxxabi: '1.3.9'
+                      max_gcc: '4.2.0'
+                      # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
+                      min_webkit: '2.52'
+                    # The .deb uses the system's WebKitGTK, so it is built on the oldest
+                    # supported runner: a build on 24.04 needs glibc 2.39 (pidfd_spawnp from
+                    # the Rust std), which would stop it on Ubuntu 22.04 and Debian 12, the
+                    # systems the project told users to use the .deb on.
                     - platform: ubuntu-22.04
                       target: x86_64-unknown-linux-gnu
+                      artifact: desktop-x86_64-unknown-linux-gnu-deb
+                      linux_bundles: deb
+                      # Measured on 22.04; the deb declares the same libc6 floor in Depends.
+                      max_glibc: '2.34'
+                      # No libstdc++ requirement beyond the base version: a newer one fails.
+                      max_glibcxx: '3.4'
+                      max_cxxabi: '1.3'
+                      max_gcc: '4.2.0'
                     - platform: macos-latest
                       target: aarch64-apple-darwin
+                      artifact: desktop-aarch64-apple-darwin
                     - platform: macos-latest
                       target: x86_64-apple-darwin
+                      artifact: desktop-x86_64-apple-darwin
                     - platform: windows-latest
                       target: x86_64-pc-windows-msvc
+                      artifact: desktop-x86_64-pc-windows-msvc
 
         runs-on: ${{ matrix.platform }}
         timeout-minutes: 60
@@ -122,6 +153,10 @@ jobs:
               uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
                   workspaces: apps/desktop/src-tauri
+                  # The two Linux builds run on different images with the same target
+                  # triple. Build scripts built against glibc 2.39 do not run on 22.04, so
+                  # they must not share a cache.
+                  key: ${{ matrix.linux_bundles }}
 
             - name: Install Linux system deps
               if: runner.os == 'Linux'
@@ -144,7 +179,7 @@ jobs:
               uses: ./.github/actions/setup-node-ci
 
             - name: Prepare verified AppImage launcher
-              if: matrix.target == 'x86_64-unknown-linux-gnu'
+              if: matrix.linux_bundles == 'appimage'
               run: bash scripts/prepare-appimage-launcher.sh
 
             # tauri-bundler starts macOS code signing as soon as APPLE_CERTIFICATE is
@@ -179,7 +214,7 @@ jobs:
                   # The overlay turns on updater bundles and their minisign
                   # signatures for this build only; tauri.conf.json leaves them off
                   # so a local `tauri build` needs no signing key.
-                  args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json
+                  args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json ${{ matrix.linux_bundles && format('--bundles {0}', matrix.linux_bundles) || '' }}
 
             - name: Build Tauri
               if: runner.os != 'macOS' || env.HAS_APPLE_CERTIFICATE != 'true'
@@ -201,7 +236,47 @@ jobs:
                   # The overlay turns on updater bundles and their minisign
                   # signatures for this build only; tauri.conf.json leaves them off
                   # so a local `tauri build` needs no signing key.
-                  args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json
+                  args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json ${{ matrix.linux_bundles && format('--bundles {0}', matrix.linux_bundles) || '' }}
+
+            - name: Measure native ABI floor
+              # The newest glibc, GLIBCXX, CXXABI and GCC any file in each Linux bundle asks for,
+              # and the check that the AppImage carries the build host's WebKitGTK, 2.52 or
+              # newer (GH #987). Measured on the runner that built them and before the smoke
+              # installs anything, and kept with the smoke evidence: the documented system
+              # requirements are this number. A bundle above a ceiling, or an AppImage
+              # without that WebKitGTK, fails the job.
+              if: runner.os == 'Linux'
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  LINUX_BUNDLES: ${{ matrix.linux_bundles }}
+                  MAX_GLIBC: ${{ matrix.max_glibc }}
+                  MAX_GLIBCXX: ${{ matrix.max_glibcxx }}
+                  MAX_CXXABI: ${{ matrix.max_cxxabi }}
+                  MAX_GCC: ${{ matrix.max_gcc }}
+                  MIN_WEBKIT: ${{ matrix.min_webkit }}
+              run: |
+                  set -euo pipefail
+                  bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+                  args=()
+                  [[ -z "$MAX_GLIBC" ]] || args+=(--max-glibc "$MAX_GLIBC")
+                  [[ -z "$MAX_GLIBCXX" ]] || args+=(--max-glibcxx "$MAX_GLIBCXX")
+                  [[ -z "$MAX_CXXABI" ]] || args+=(--max-cxxabi "$MAX_CXXABI")
+                  [[ -z "$MAX_GCC" ]] || args+=(--max-gcc "$MAX_GCC")
+                  [[ -z "$MIN_WEBKIT" ]] || args+=(--min-webkit "$MIN_WEBKIT")
+                  if [[ "$LINUX_BUNDLES" == *appimage* ]]; then
+                    appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
+                    [[ -n "$appimage" ]] || { echo "[FAIL] the AppImage is missing"; exit 1; }
+                    args+=(--appimage "$appimage")
+                  fi
+                  if [[ "$LINUX_BUNDLES" == *deb* ]]; then
+                    deb="$(find "$bundle/deb" -name '*.deb' -print -quit)"
+                    [[ -n "$deb" ]] || { echo "[FAIL] the .deb is missing"; exit 1; }
+                    args+=(--deb "$deb")
+                  fi
+                  mkdir -p desktop-smoke
+                  node scripts/release/desktop-abi-floor.mjs "${args[@]}" \
+                    --out "desktop-smoke/abi-floor-$LINUX_BUNDLES.json"
 
             - name: Runtime smoke
               # Release gate: a bundle that does not start is never uploaded, so verify
@@ -209,13 +284,15 @@ jobs:
               shell: bash
               env:
                   TARGET: ${{ matrix.target }}
-              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle"
+                  # Empty off Linux; a Linux run qualifies only the bundle it built.
+                  LINUX_BUNDLES: ${{ matrix.linux_bundles }}
+              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle" --linux-bundles "$LINUX_BUNDLES"
 
             - name: Upload runtime smoke evidence
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: desktop-smoke-${{ matrix.target }}
+                  name: desktop-smoke-${{ matrix.target }}${{ matrix.linux_bundles && format('-{0}', matrix.linux_bundles) || '' }}
                   path: desktop-smoke/
                   if-no-files-found: warn
                   retention-days: 14
@@ -223,7 +300,7 @@ jobs:
             - name: Upload artifacts
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: desktop-${{ matrix.target }}
+                  name: ${{ matrix.artifact }}
                   # Installers plus the updater bundles and their minisign signatures
                   # (tauri.updater.conf.json): scripts/release/desktop-release-manifest.mjs
                   # verifies them and writes latest.json before anything is published.
@@ -246,15 +323,33 @@ jobs:
     # nothing is signed and no secret is read; the bundles are kept for 7 days for a
     # manual check on a real desktop.
     pr-smoke:
-        name: Runtime smoke (${{ matrix.target }})
+        name: Runtime smoke (${{ matrix.target }}${{ matrix.linux_bundles && format(' {0}', matrix.linux_bundles) || '' }})
         if: github.event_name == 'pull_request'
         strategy:
             fail-fast: false
             matrix:
                 include:
+                    # Same split as the release build: the AppImage on 24.04 (WebKitGTK 2.52),
+                    # the .deb on 22.04 (the lowest glibc floor), each launched where it is built.
+                    - platform: ubuntu-24.04
+                      target: x86_64-unknown-linux-gnu
+                      bundles: appimage
+                      linux_bundles: appimage
+                      max_glibc: '2.39'
+                      max_glibcxx: '3.4.30'
+                      max_cxxabi: '1.3.9'
+                      max_gcc: '4.2.0'
+                      # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
+                      min_webkit: '2.52'
                     - platform: ubuntu-22.04
                       target: x86_64-unknown-linux-gnu
-                      bundles: deb,appimage
+                      bundles: deb
+                      linux_bundles: deb
+                      max_glibc: '2.34'
+                      # No libstdc++ requirement beyond the base version: a newer one fails.
+                      max_glibcxx: '3.4'
+                      max_cxxabi: '1.3'
+                      max_gcc: '4.2.0'
                     - platform: windows-latest
                       target: x86_64-pc-windows-msvc
                       bundles: nsis,msi
@@ -266,7 +361,7 @@ jobs:
         permissions:
             contents: read
         concurrency:
-            group: desktop-smoke-${{ github.event.pull_request.number }}-${{ matrix.target }}
+            group: desktop-smoke-${{ github.event.pull_request.number }}-${{ matrix.target }}-${{ matrix.linux_bundles }}
             cancel-in-progress: true
 
         steps:
@@ -290,6 +385,10 @@ jobs:
               uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
                   workspaces: apps/desktop/src-tauri
+                  # The two Linux builds run on different images with the same target
+                  # triple. Build scripts built against glibc 2.39 do not run on 22.04, so
+                  # they must not share a cache.
+                  key: ${{ matrix.linux_bundles }}
 
             - name: Install Linux system deps
               if: runner.os == 'Linux'
@@ -327,7 +426,7 @@ jobs:
                   pnpm install --frozen-lockfile
 
             - name: Prepare verified AppImage launcher
-              if: matrix.target == 'x86_64-unknown-linux-gnu'
+              if: matrix.linux_bundles == 'appimage'
               run: bash scripts/prepare-appimage-launcher.sh
 
             - name: Build unsigned bundles
@@ -338,11 +437,53 @@ jobs:
                   BUNDLES: ${{ matrix.bundles }}
               run: pnpm tauri build --target "$TARGET" --bundles "$BUNDLES"
 
+            - name: Measure native ABI floor
+              # The newest glibc, GLIBCXX, CXXABI and GCC any file in each Linux bundle asks for,
+              # and the check that the AppImage carries the build host's WebKitGTK, 2.52 or
+              # newer (GH #987). Measured on the runner that built them and before the smoke
+              # installs anything, and kept with the smoke evidence: the documented system
+              # requirements are this number. A bundle above a ceiling, or an AppImage
+              # without that WebKitGTK, fails the job.
+              if: runner.os == 'Linux'
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  LINUX_BUNDLES: ${{ matrix.linux_bundles }}
+                  MAX_GLIBC: ${{ matrix.max_glibc }}
+                  MAX_GLIBCXX: ${{ matrix.max_glibcxx }}
+                  MAX_CXXABI: ${{ matrix.max_cxxabi }}
+                  MAX_GCC: ${{ matrix.max_gcc }}
+                  MIN_WEBKIT: ${{ matrix.min_webkit }}
+              run: |
+                  set -euo pipefail
+                  bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+                  args=()
+                  [[ -z "$MAX_GLIBC" ]] || args+=(--max-glibc "$MAX_GLIBC")
+                  [[ -z "$MAX_GLIBCXX" ]] || args+=(--max-glibcxx "$MAX_GLIBCXX")
+                  [[ -z "$MAX_CXXABI" ]] || args+=(--max-cxxabi "$MAX_CXXABI")
+                  [[ -z "$MAX_GCC" ]] || args+=(--max-gcc "$MAX_GCC")
+                  [[ -z "$MIN_WEBKIT" ]] || args+=(--min-webkit "$MIN_WEBKIT")
+                  if [[ "$LINUX_BUNDLES" == *appimage* ]]; then
+                    appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
+                    [[ -n "$appimage" ]] || { echo "[FAIL] the AppImage is missing"; exit 1; }
+                    args+=(--appimage "$appimage")
+                  fi
+                  if [[ "$LINUX_BUNDLES" == *deb* ]]; then
+                    deb="$(find "$bundle/deb" -name '*.deb' -print -quit)"
+                    [[ -n "$deb" ]] || { echo "[FAIL] the .deb is missing"; exit 1; }
+                    args+=(--deb "$deb")
+                  fi
+                  mkdir -p desktop-smoke
+                  node scripts/release/desktop-abi-floor.mjs "${args[@]}" \
+                    --out "desktop-smoke/abi-floor-$LINUX_BUNDLES.json"
+
             - name: Runtime smoke
               shell: bash
               env:
                   TARGET: ${{ matrix.target }}
-              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle"
+                  # Empty off Linux; a Linux run qualifies only the bundle it built.
+                  LINUX_BUNDLES: ${{ matrix.linux_bundles }}
+              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle" --linux-bundles "$LINUX_BUNDLES"
 
             # tar keeps the executable bits and the bundle layout a zip of the folder loses.
             - name: Archive the macOS app for a manual check
@@ -362,7 +503,7 @@ jobs:
               if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: desktop-smoke-pr-${{ matrix.target }}
+                  name: desktop-smoke-pr-${{ matrix.target }}${{ matrix.linux_bundles && format('-{0}', matrix.linux_bundles) || '' }}
                   path: |
                       desktop-smoke/
                       apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
@@ -422,13 +563,17 @@ jobs:
                   # uses the version on the checked-out commit.
                   TAG_INPUT: ${{ inputs.tag }}
                   REPO: ${{ github.repository }}
+                  # A release (it has a tag) fails on an unset AppImage updater policy; a
+                  # manual qualification run omits the AppImage entries instead.
+                  UNDECIDED_UPDATER_POLICY: ${{ inputs.tag == '' && 'omit' || 'fail' }}
               shell: bash
               run: |
                   VERSION=$(jq -r '.version' package.json)
                   TAG="${TAG_INPUT:-v${VERSION}}"
                   node scripts/release/desktop-release-manifest.mjs \
                     --artifacts desktop-artifacts --out desktop-release \
-                    --version "${TAG#v}" --tag "${TAG}" --repo "${REPO}"
+                    --version "${TAG#v}" --tag "${TAG}" --repo "${REPO}" \
+                    --undecided-updater-policy "${UNDECIDED_UPDATER_POLICY}"
                   cat desktop-release/latest.json
                   cat desktop-release/SHA256SUMS
 

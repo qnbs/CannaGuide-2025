@@ -19,6 +19,19 @@ const APPLE_VARS = [
 ]
 
 // The text of one step, from its `- name:` line to the next step.
+/** Every step with this name, in every job. */
+function stepsNamed(name) {
+    const found = []
+    let from = 0
+    for (;;) {
+        const start = WORKFLOW.indexOf(`- name: ${name}\n`, from)
+        if (start === -1) return found
+        const next = WORKFLOW.indexOf('\n            - name: ', start + 1)
+        found.push(WORKFLOW.slice(start, next === -1 ? undefined : next))
+        from = start + 1
+    }
+}
+
 function step(name) {
     const start = WORKFLOW.indexOf(`- name: ${name}\n`)
     assert.notEqual(start, -1, `missing step "${name}"`)
@@ -212,4 +225,126 @@ test('every desktop build is launched before its bundles are kept, on PRs too', 
     assert.match(orchestrator, /if \(!isDisposableRunner\(\)\) \{/)
     // - and main() turns a failed platform run into exit 1.
     assert.match(orchestrator, /return passed \? 0 : 1/)
+})
+
+test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured and launched where built', () => {
+    // GH #987: the AppImage carries the build host's WebKitGTK. 22.04 ships 2.50, which
+    // cannot open the IndexedDB name format that WebKitGTK 2.52 writes; 24.04 ships 2.52.
+    // The Rust std of a 24.04 build needs glibc 2.39 (pidfd_spawnp), which would stop the
+    // deb on Ubuntu 22.04 and Debian 12, so the deb keeps the older runner. Both floors are
+    // measurements kept with the evidence, not guesses.
+    const linuxEntry =
+        /- platform: (ubuntu-[0-9.]+)\n\s+target: x86_64-unknown-linux-gnu\n(?:\s+artifact: \S+\n)?(?:\s+bundles: \S+\n)?\s+linux_bundles: (\S+)\n/g
+    const entries = [...WORKFLOW.matchAll(linuxEntry)].map((match) => [match[1], match[2]])
+    assert.deepEqual(
+        entries,
+        [
+            ['ubuntu-24.04', 'appimage'],
+            ['ubuntu-22.04', 'deb'],
+            ['ubuntu-24.04', 'appimage'],
+            ['ubuntu-22.04', 'deb'],
+        ],
+        'build and pr-smoke, in the same split',
+    )
+    assert.equal((WORKFLOW.match(/platform: ubuntu-/g) ?? []).length, 4, 'no other Linux runner')
+
+    // Each build keeps its own artifact, which the release manifest reads by name.
+    for (const artifact of [
+        'desktop-x86_64-unknown-linux-gnu-appimage',
+        'desktop-x86_64-unknown-linux-gnu-deb',
+    ]) {
+        assert.match(WORKFLOW, new RegExp(`artifact: ${artifact}\\n`), artifact)
+    }
+    assert.match(step('Upload artifacts'), /name: \$\{\{ matrix\.artifact \}\}/)
+
+    // The two Linux builds must not share a Rust cache: build scripts compiled against
+    // glibc 2.39 do not run on 22.04.
+    const caches = WORKFLOW.split('- name: Rust cache\n').slice(1)
+    assert.equal(caches.length, 2)
+    for (const cache of caches) {
+        assert.match(
+            cache.slice(0, cache.indexOf('\n\n')),
+            /key: \$\{\{ matrix\.linux_bundles \}\}/,
+        )
+    }
+    // Two pr-smoke runs of one pull request do not cancel each other.
+    assert.match(
+        WORKFLOW,
+        /group: desktop-smoke-[^\n]*matrix\.target \}\}-\$\{\{ matrix\.linux_bundles \}\}/,
+    )
+
+    // Both copies of the step (release build and pull-request smoke), not only the first.
+    const measureSteps = stepsNamed('Measure native ABI floor')
+    assert.equal(measureSteps.length, 2, 'the step is in build and in pr-smoke')
+    for (const measure of measureSteps) {
+        assert.match(measure, /if: runner\.os == 'Linux'/)
+        assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs "\$\{args\[@\]\}"/)
+        assert.match(measure, /--out "desktop-smoke\/abi-floor-\$LINUX_BUNDLES\.json"/)
+        assert.match(measure, /MIN_WEBKIT: \$\{\{ matrix\.min_webkit \}\}/)
+        assert.match(measure, /MAX_GCC: \$\{\{ matrix\.max_gcc \}\}/)
+        assert.match(measure, /args\+=\(--max-gcc "\$MAX_GCC"\)/)
+        assert.match(measure, /args\+=\(--min-webkit "\$MIN_WEBKIT"\)/)
+        assert.doesNotMatch(measure, /continue-on-error/)
+    }
+    const measures = WORKFLOW.split('- name: Measure native ABI floor\n').length - 1
+    const smokes = WORKFLOW.split('            - name: Runtime smoke\n').length - 1
+    assert.equal(measures, smokes, 'every job that runs the smoke measures first')
+    for (const part of WORKFLOW.split('\n    pr-smoke:\n')) {
+        assert.ok(
+            part.indexOf('- name: Measure native ABI floor') <
+                part.indexOf('            - name: Runtime smoke\n'),
+            'measured before the smoke installs anything',
+        )
+    }
+    // The smoke qualifies only the bundle its runner built.
+    assert.equal(
+        (WORKFLOW.match(/--bundle-dir "[^"]*" --linux-bundles "\$LINUX_BUNDLES"/g) ?? []).length,
+        2,
+    )
+})
+
+test('a release fails on an unset AppImage updater policy, a qualification run omits the entries', () => {
+    const verify = step('Check inventory and signatures, write latest.json')
+    assert.match(
+        verify,
+        /UNDECIDED_UPDATER_POLICY: \$\{\{ inputs\.tag == '' && 'omit' \|\| 'fail' \}\}/,
+    )
+    assert.match(verify, /--undecided-updater-policy "\$\{UNDECIDED_UPDATER_POLICY\}"/)
+})
+
+test('the ABI ceilings are the same in both jobs and the deb declares its libc6 floor', () => {
+    // A ceiling that differs between the release build and the pull-request smoke would let
+    // a regression pass one of them. The deb's Depends must name the same glibc floor the
+    // build is held to, so apt refuses it on a system that is too old instead of installing
+    // a program that does not start.
+    const ceilings = (bundle) =>
+        [
+            ...WORKFLOW.matchAll(
+                new RegExp(
+                    `linux_bundles: ${bundle}\\n((?:\\s+(?:#[^\\n]*|(?:max|min)_\\w+: '[^']+')\\n)+)`,
+                    'g',
+                ),
+            ),
+        ].map((match) =>
+            match[1]
+                .split('\n')
+                .map((line) => line.trim())
+                .filter((line) => line.startsWith('max_') || line.startsWith('min_'))
+                .join(' '),
+        )
+    for (const bundle of ['appimage', 'deb']) {
+        const found = ceilings(bundle)
+        assert.equal(found.length, 2, `${bundle}: build and pr-smoke`)
+        assert.equal(found[0], found[1], `${bundle}: same ceilings in both jobs`)
+        assert.match(found[0], /max_glibc: '\d+\.\d+'/, `${bundle} has a glibc ceiling`)
+        assert.match(found[0], /max_gcc: '\d+\.\d+\.\d+'/, `${bundle} has a GCC ceiling`)
+    }
+    const debGlibc = /max_glibc: '([^']+)'/.exec(ceilings('deb')[0])?.[1]
+    const config = JSON.parse(
+        readFileSync(resolve(REPO_ROOT, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8'),
+    )
+    assert.ok(
+        config.bundle.linux.deb.depends.includes(`libc6 (>= ${debGlibc})`),
+        `the deb depends on libc6 (>= ${debGlibc})`,
+    )
 })

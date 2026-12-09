@@ -20,19 +20,22 @@ const TAG = 'v1.12.0'
 
 /** Bundle files as tauri-action leaves them (real names, spaces included). */
 const LAYOUT = {
-    'x86_64-pc-windows-msvc': {
+    'desktop-x86_64-pc-windows-msvc': {
         'msi/CannaGuide 2025_VER_x64_en-US.msi': true,
         'nsis/CannaGuide 2025_VER_x64-setup.exe': true,
     },
-    'x86_64-unknown-linux-gnu': {
+    // The AppImage and the .deb are built on different runners, each in its own artifact.
+    'desktop-x86_64-unknown-linux-gnu-appimage': {
         'appimage/CannaGuide 2025_VER_amd64.AppImage': true,
+    },
+    'desktop-x86_64-unknown-linux-gnu-deb': {
         'deb/CannaGuide 2025_VER_amd64.deb': true,
     },
-    'aarch64-apple-darwin': {
+    'desktop-aarch64-apple-darwin': {
         'dmg/CannaGuide 2025_VER_aarch64.dmg': false,
         'macos/CannaGuide 2025.app.tar.gz': true,
     },
-    'x86_64-apple-darwin': {
+    'desktop-x86_64-apple-darwin': {
         'dmg/CannaGuide 2025_VER_x64.dmg': false,
         'macos/CannaGuide 2025.app.tar.gz': true,
     },
@@ -42,16 +45,11 @@ const LAYOUT = {
 function makeArtifacts(t, { version = VERSION, signer = makeSigner(), mutate } = {}) {
     const root = mkdtempSync(path.join(tmpdir(), 'cannaguide-desktop-release-'))
     t.after(() => rmSync(root, { recursive: true, force: true }))
-    for (const [target, files] of Object.entries(LAYOUT)) {
+    for (const [folder, files] of Object.entries(LAYOUT)) {
         for (const [relative, signed] of Object.entries(files)) {
-            const file = path.join(
-                root,
-                'artifacts',
-                `desktop-${target}`,
-                relative.replace('VER', version),
-            )
+            const file = path.join(root, 'artifacts', folder, relative.replace('VER', version))
             mkdirSync(path.dirname(file), { recursive: true })
-            const bytes = Buffer.from(`${target}:${relative}`)
+            const bytes = Buffer.from(`${folder}:${relative}`)
             writeFileSync(file, bytes)
             if (signed) writeFileSync(`${file}.sig`, signer.signFile(bytes))
         }
@@ -60,8 +58,9 @@ function makeArtifacts(t, { version = VERSION, signer = makeSigner(), mutate } =
     return { root, artifactsDir: path.join(root, 'artifacts'), pubkey: signer.pubkey }
 }
 
-const plan = (artifactsDir, pubkey, version = VERSION) =>
+const plan = (artifactsDir, pubkey, version = VERSION, appImageUpdater = 'include') =>
     planDesktopRelease({
+        appImageUpdater,
         artifactsDir,
         version,
         tag: `v${version}`,
@@ -107,6 +106,8 @@ test('the CLI writes the assets, latest.json and SHA256SUMS', (t) => {
     const { root, artifactsDir, pubkey } = makeArtifacts(t)
     const config = path.join(root, 'tauri.conf.json')
     writeFileSync(config, JSON.stringify({ plugins: { updater: { pubkey } } }))
+    const policy = path.join(root, 'updater-policy.json')
+    writeFileSync(policy, JSON.stringify({ schema: 1, linuxAppImage: 'include' }))
     const out = path.join(root, 'out')
 
     assert.equal(
@@ -121,6 +122,8 @@ test('the CLI writes the assets, latest.json and SHA256SUMS', (t) => {
             TAG,
             '--tauri-config',
             config,
+            '--updater-policy',
+            policy,
         ]),
         0,
     )
@@ -142,10 +145,10 @@ test('a missing target, installer or updater signature fails the release', (t) =
         [
             'no deb',
             (dir) =>
-                rmSync(path.join(dir, 'desktop-x86_64-unknown-linux-gnu', 'deb'), {
+                rmSync(path.join(dir, 'desktop-x86_64-unknown-linux-gnu-deb'), {
                     recursive: true,
                 }),
-            /missing installer matching/,
+            /no build artifact \(desktop-x86_64-unknown-linux-gnu-deb\)/,
         ],
         [
             'unsigned NSIS',
@@ -177,7 +180,7 @@ test('a tampered bundle or a signature by another key fails the release', (t) =>
             writeFileSync(
                 path.join(
                     dir,
-                    'desktop-x86_64-unknown-linux-gnu',
+                    'desktop-x86_64-unknown-linux-gnu-appimage',
                     'appimage',
                     `CannaGuide 2025_${VERSION}_amd64.AppImage`,
                 ),
@@ -265,6 +268,8 @@ test('the CLI warns for a prerelease and stays quiet for a stable release', (t) 
         const { root, artifactsDir, pubkey } = makeArtifacts(t, { version })
         const config = path.join(root, 'tauri.conf.json')
         writeFileSync(config, JSON.stringify({ plugins: { updater: { pubkey } } }))
+        const policy = path.join(root, 'updater-policy.json')
+        writeFileSync(policy, JSON.stringify({ schema: 1, linuxAppImage: 'include' }))
         const warnings = []
         const saved = [console.warn, console.log]
         console.warn = (line) => warnings.push(line)
@@ -272,6 +277,7 @@ test('the CLI warns for a prerelease and stays quiet for a stable release', (t) 
         try {
             const args = ['--artifacts', artifactsDir, '--out', path.join(root, 'out')]
             args.push('--version', version, '--tag', `v${version}`, '--tauri-config', config)
+            args.push('--updater-policy', policy)
             assert.equal(main(args), 0, version)
         } finally {
             ;[console.warn, console.log] = saved
@@ -318,13 +324,73 @@ test('deb and MSI installs get their own updater entry; the base entry stays the
     assert.notEqual(platforms['linux-x86_64-deb'].signature, platforms['linux-x86_64'].signature)
 })
 
+test('the AppImage updater entry needs a recorded policy: undecided fails, omit drops it, include keeps it', (t) => {
+    // GH #987: the 24.04 AppImage needs glibc 2.39; the updater would replace an installed
+    // AppImage on 22.04 or Debian 12 with it. Only latest.json decides, so the release must say.
+    const { artifactsDir, pubkey } = makeArtifacts(t)
+    // null stands for a missing or unreadable policy file (the default parameter would turn
+    // undefined into 'include').
+    for (const policy of [null, 'undecided', 'maybe']) {
+        const { problems } = plan(artifactsDir, pubkey, VERSION, policy)
+        assert.equal(problems.length, 1, String(policy))
+        assert.match(problems[0], /AppImage updater policy is .*updater-policy\.json/)
+    }
+    const omitted = plan(artifactsDir, pubkey, VERSION, 'omit')
+    assert.deepEqual(omitted.problems, [])
+    const { platforms } = omitted.latest
+    assert.equal(platforms['linux-x86_64-appimage'], undefined)
+    assert.equal(
+        platforms['linux-x86_64'],
+        undefined,
+        'no fallback entry that points at the AppImage',
+    )
+    assert.ok(platforms['linux-x86_64-deb'], 'the deb entry stays')
+    assert.ok(platforms['windows-x86_64'] && platforms['darwin-aarch64'], 'other platforms stay')
+    // The AppImage and its signature are still published for a manual download.
+    const names = omitted.assets.map(({ name }) => name)
+    assert.ok(names.includes(`CannaGuide-2025_${VERSION}_amd64.AppImage`))
+    assert.ok(names.includes(`CannaGuide-2025_${VERSION}_amd64.AppImage.sig`))
+    assert.ok(plan(artifactsDir, pubkey, VERSION, 'include').latest.platforms['linux-x86_64'])
+})
+
+test('a qualification run may omit an unset AppImage updater policy; a release never does', (t) => {
+    const { root, artifactsDir, pubkey } = makeArtifacts(t)
+    const config = path.join(root, 'tauri.conf.json')
+    writeFileSync(config, JSON.stringify({ plugins: { updater: { pubkey } } }))
+    const policy = path.join(root, 'updater-policy.json')
+    writeFileSync(policy, JSON.stringify({ schema: 1, linuxAppImage: 'undecided' }))
+    const run = (out, ...extra) => {
+        const saved = [console.warn, console.log, console.error]
+        const lines = []
+        console.warn = (line) => lines.push(line)
+        console.log = () => undefined
+        console.error = () => undefined
+        try {
+            const args = ['--artifacts', artifactsDir, '--out', path.join(root, out)]
+            args.push('--version', VERSION, '--tag', TAG, '--tauri-config', config)
+            args.push('--updater-policy', policy, ...extra)
+            return { status: main(args), lines }
+        } finally {
+            ;[console.warn, console.log, console.error] = saved
+        }
+    }
+    assert.equal(run('release').status, 1)
+    assert.equal(run('bad', '--undecided-updater-policy', 'maybe').status, 2)
+    const qualification = run('qual', '--undecided-updater-policy', 'omit')
+    assert.equal(qualification.status, 0)
+    assert.ok(qualification.lines.some((line) => /updater policy is not set/.test(line)))
+    const latest = JSON.parse(readFileSync(path.join(root, 'qual', 'latest.json'), 'utf8'))
+    assert.equal(latest.platforms['linux-x86_64-appimage'], undefined)
+    assert.ok(latest.platforms['linux-x86_64-deb'])
+})
+
 test('an unsigned deb fails the release, like any updater bundle', (t) => {
     const { artifactsDir, pubkey } = makeArtifacts(t, {
         mutate: (dir) =>
             rmSync(
                 path.join(
                     dir,
-                    'desktop-x86_64-unknown-linux-gnu',
+                    'desktop-x86_64-unknown-linux-gnu-deb',
                     'deb',
                     `CannaGuide 2025_${VERSION}_amd64.deb.sig`,
                 ),

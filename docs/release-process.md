@@ -162,7 +162,9 @@ tag that is already on the remote.
    against every version location, then
    creates the tarball + CycloneDX SBOM.
 4. `desktop` calls `desktop-build.yml` for the resolved commit: Windows (MSI, NSIS),
-   Linux (AppImage, deb) and macOS (dmg, Apple silicon and Intel), with
+   Linux (AppImage built on Ubuntu 24.04, deb built on Ubuntu 22.04, each in its own artifact; see
+   [the measured system requirements](distribution.md#linux-system-requirements-measured-gh-987))
+   and macOS (dmg, Apple silicon and Intel), with
    minisign-signed updater bundles. `createUpdaterArtifacts` is turned on only here,
    through `src-tauri/tauri.updater.conf.json` (`--config`); the base `tauri.conf.json`
    leaves it off, so a local `tauri build` needs no signing key. Its `verify` job runs
@@ -310,8 +312,14 @@ in three rounds of two simultaneous cold launches.
 
 - **Desktop Build, every target:** the smoke runs before the bundles are uploaded, so
   `verify` and Release Publish stop on a build that does not start:
-    - **Linux:** the `.deb` installed through apt, and the AppImage extracted, both under
-      Xvfb with a D-Bus session; the painted-window check is required (`--require-screenshot`).
+    - **Linux:** each runner qualifies the bundle it built (`--linux-bundles`): the `.deb`
+      installed through apt on Ubuntu 22.04, and the AppImage on Ubuntu 24.04 through FUSE or,
+      without FUSE, extracted, both under Xvfb with a D-Bus session; the painted-window check is
+      required (`--require-screenshot`). Before the smoke, the step "Measure native ABI floor"
+      records the newest glibc, GLIBCXX, CXXABI and GCC (libgcc_s) version each bundle asks for, holds
+      it to the ceilings in the matrix and, in the AppImage job, fails the job unless the
+      AppImage's WebKitGTK is, by ELF build ID, the build host's package and that package is 2.52
+      or newer.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.
@@ -355,6 +363,34 @@ dbus-run-session -- xvfb-run -a node scripts/desktop-smoke.mjs \
 **Not covered:** a real in-app update between two signed releases (manual acceptance
 above), first-run OS prompts (SmartScreen, Gatekeeper on a downloaded, quarantined app), and
 GPU-specific rendering on hardware other than the runner's.
+
+### Release gate: the AppImage updater after the move to Ubuntu 24.04
+
+The AppImage is built on Ubuntu 24.04 and needs glibc 2.39 or newer (measured, see
+[distribution.md](./distribution.md)). The updater cannot tell glibc versions apart. It reads
+the `latest.json` entry of the installed install type (`linux-x86_64-appimage`, with
+`linux-x86_64` as the AppImage fallback) and replaces the installed AppImage, so an AppImage on
+Ubuntu 22.04 or Debian 12 that is offered this build would be replaced by a program that does
+not start there. Only the content of `latest.json` decides that, so the release manifest
+enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linuxAppImage` to
+
+- `"omit"`: the AppImage entries are left out of `latest.json`. No installed AppImage is offered
+  the build; the AppImage and its signature are still published as release assets for a manual
+  download. Check first, natively, that the installed app handles a feed without its platform
+  entry without an error.
+- `"include"`: the entries are published as before. Choose this only when AppImage users on
+  22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
+  their first lines.
+
+The file starts as `"undecided"`, and `desktop-release-manifest.mjs` fails, so Release Publish
+stops before anything is public, until the choice is committed in the release PR and recorded in
+[GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987). Before choosing, run the update
+from the previous release's AppImage on a clean 24.04 machine and on 22.04 and record what
+happened. That part of the matrix has not been executed.
+
+A manual qualification run of Desktop Build has no release tag. It passes
+`--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
+writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
 
 ## No Automation
 

@@ -2,7 +2,8 @@
 /**
  * Builds and checks the desktop part of a release before anything is published.
  *
- * Input: the downloaded `desktop-<target>` build artifacts. Output, into --out:
+ * Input: the downloaded desktop build artifacts: `desktop-<target>`, and for Linux the two
+ * folders `desktop-x86_64-unknown-linux-gnu-appimage` and `-deb`. Output, into --out:
  *   - every installer and updater bundle under a normalized name (no spaces; the
  *     macOS app bundles also get the version and architecture, which Tauri leaves out),
  *   - the matching `.sig` files,
@@ -12,13 +13,18 @@
  * It fails closed (exit 1, nothing usable written) when a target is missing, a required
  * installer or updater bundle is missing, an updater signature is missing or does not
  * verify against the tauri.conf.json pubkey, an installer carries another version than
- * the release, or two assets would get the same name. Exit 2 is a usage error.
+ * the release, two assets would get the same name, or the AppImage updater policy in
+ * apps/desktop/updater-policy.json is neither "include" nor "omit" (a qualification run
+ * without a release tag passes --undecided-updater-policy omit instead). Exit 2 is a usage
+ * error.
  * A prerelease version passes with a warning: the updater never offers it (see
  * prereleaseNotice and docs/release-process.md).
  *
  * Usage: node scripts/release/desktop-release-manifest.mjs --artifacts <dir> --out <dir>
  *          --version 1.12.0 --tag v1.12.0 [--repo owner/name]
  *          [--tauri-config apps/desktop/src-tauri/tauri.conf.json] [--notes <text>]
+ *          [--updater-policy apps/desktop/updater-policy.json]
+ *          [--undecided-updater-policy fail|omit]
  */
 import { createHash } from 'node:crypto'
 import {
@@ -34,7 +40,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-import { verifyMinisign } from './minisign.mjs'
+import { effectivePolicy, updaterEntry } from './desktop-updater-entry.mjs'
 
 /**
  * The four supported targets: required installers, and the updater bundle per install
@@ -56,6 +62,14 @@ export const DESKTOP_TARGETS = {
         installers: [/\.AppImage$/, /\.deb$/],
         updaters: { appimage: /\.AppImage$/, deb: /\.deb$/ },
         fallback: 'appimage',
+        // Built on different runners, so each in its own artifact (GH #987): the AppImage
+        // carries the build host's WebKitGTK and needs 2.52, so it is built on Ubuntu 24.04;
+        // the .deb uses the system's WebKitGTK and is built on Ubuntu 22.04, which keeps
+        // its native floor (glibc) low enough for the systems the project told to use it.
+        artifacts: [
+            'desktop-x86_64-unknown-linux-gnu-appimage',
+            'desktop-x86_64-unknown-linux-gnu-deb',
+        ],
     },
     'aarch64-apple-darwin': {
         platform: 'darwin-aarch64',
@@ -109,22 +123,42 @@ export const assetName = (file, version, arch) => {
 }
 
 /**
+ * The files under a target's artifact folders, or null when none exists. A folder that is
+ * missing is a problem of its own (the Linux AppImage and .deb are separate artifacts).
+ */
+const artifactFiles = (artifactsDir, target, spec, problems) => {
+    const present = []
+    for (const name of spec.artifacts ?? [`desktop-${target}`]) {
+        const dir = path.join(artifactsDir, name)
+        if (existsSync(dir) && statSync(dir).isDirectory()) present.push(dir)
+        else problems.push(`${target}: no build artifact (${name})`)
+    }
+    return present.length === 0 ? null : present.flatMap((dir) => filesUnder(dir))
+}
+
+/**
  * Checks the artifacts and returns { problems, assets, latest }. `assets` lists
  * { source, name } pairs (signatures included); nothing is written here.
  */
-export const planDesktopRelease = ({ artifactsDir, version, tag, repo, pubkey, notes, now }) => {
+export const planDesktopRelease = ({
+    artifactsDir,
+    version,
+    tag,
+    repo,
+    pubkey,
+    notes,
+    now,
+    appImageUpdater,
+}) => {
     const problems = []
     const assets = []
     const platforms = {}
     const baseUrl = `https://github.com/${repo}/releases/download/${tag}`
+    const context = { baseUrl, version, pubkey, appImageUpdater, problems, assetName }
 
     for (const [target, spec] of Object.entries(DESKTOP_TARGETS)) {
-        const dir = path.join(artifactsDir, `desktop-${target}`)
-        if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-            problems.push(`${target}: no build artifact (desktop-${target})`)
-            continue
-        }
-        const files = filesUnder(dir)
+        const files = artifactFiles(artifactsDir, target, spec, problems)
+        if (files === null) continue
         const shipped = files.filter((file) => SHIPPED.some((pattern) => pattern.test(file)))
         for (const pattern of spec.installers) {
             if (!shipped.some((file) => pattern.test(file))) {
@@ -141,30 +175,8 @@ export const planDesktopRelease = ({ artifactsDir, version, tag, repo, pubkey, n
                 assets.push({ source: `${file}.sig`, name: `${name}.sig` })
         }
         for (const [bundle, pattern] of Object.entries(spec.updaters)) {
-            const matches = shipped.filter((file) => pattern.test(file))
-            if (matches.length !== 1) {
-                problems.push(
-                    `${target}: expected one ${bundle} updater bundle matching ${pattern}, found ${matches.length}`,
-                )
-                continue
-            }
-            const [file] = matches
-            if (!existsSync(`${file}.sig`)) {
-                problems.push(`${target}: updater bundle ${path.basename(file)} has no signature`)
-                continue
-            }
-            const signature = readFileSync(`${file}.sig`, 'utf8').trim()
-            const verified = verifyMinisign(readFileSync(file), signature, pubkey)
-            if (!verified.ok) {
-                problems.push(
-                    `${target}: updater signature of ${path.basename(file)} ${verified.reason}`,
-                )
-                continue
-            }
-            const entry = {
-                signature,
-                url: `${baseUrl}/${encodeURIComponent(assetName(file, version, spec.arch))}`,
-            }
+            const entry = updaterEntry({ ...context, target, spec, shipped, bundle, pattern })
+            if (entry === null) continue
             platforms[`${spec.platform}-${bundle}`] = entry
             if (bundle === spec.fallback) platforms[spec.platform] = entry
         }
@@ -183,6 +195,7 @@ const parseArgs = (argv) => {
     const options = {
         repo: 'qnbs/CannaGuide-2025',
         tauriConfig: 'apps/desktop/src-tauri/tauri.conf.json',
+        undecidedUpdaterPolicy: 'fail',
     }
     const keys = {
         '--artifacts': 'artifacts',
@@ -191,6 +204,8 @@ const parseArgs = (argv) => {
         '--tag': 'tag',
         '--repo': 'repo',
         '--tauri-config': 'tauriConfig',
+        '--updater-policy': 'updaterPolicy',
+        '--undecided-updater-policy': 'undecidedUpdaterPolicy',
         '--notes': 'notes',
     }
     for (let index = 0; index < argv.length; index += 2) {
@@ -205,7 +220,20 @@ const parseArgs = (argv) => {
     if (!SEMVER.test(options.version))
         throw new Error(`--version is not semver: ${options.version}`)
     if (options.tag !== `v${options.version}`) throw new Error(`--tag must be v${options.version}`)
+    if (!['fail', 'omit'].includes(options.undecidedUpdaterPolicy))
+        throw new Error('--undecided-updater-policy must be fail or omit')
     return options
+}
+
+const readAppImageUpdaterPolicy = (file) => {
+    try {
+        return JSON.parse(readFileSync(file, 'utf8'))?.linuxAppImage
+    } catch (error) {
+        console.error(
+            `[desktop-release-manifest] cannot read the updater policy ${file}: ${error.message}`,
+        )
+        return undefined
+    }
 }
 
 export function main(argv = process.argv.slice(2)) {
@@ -229,6 +257,13 @@ export function main(argv = process.argv.slice(2)) {
         pubkey,
         notes: options.notes ?? `CannaGuide ${options.tag}`,
         now: new Date().toISOString(),
+        appImageUpdater: effectivePolicy(
+            readAppImageUpdaterPolicy(
+                options.updaterPolicy ??
+                    path.join(path.dirname(options.tauriConfig), '..', 'updater-policy.json'),
+            ),
+            options.undecidedUpdaterPolicy,
+        ),
     })
     if (plan.problems.length > 0) {
         for (const problem of plan.problems) console.error(`[FAIL] ${problem}`)

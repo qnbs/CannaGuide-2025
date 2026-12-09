@@ -1,19 +1,44 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // ---------------------------------------------------------------------------
 // Mock y-indexeddb (no real IndexedDB in test env)
 // ---------------------------------------------------------------------------
+// The defaults model a healthy store. Tests change `behavior` to model the failures
+// y-indexeddb cannot report itself (GH #987): a read that never settles, an open that
+// rejects, a database that opened but never synced.
+const behavior = vi.hoisted(() => ({
+    whenSynced: (): Promise<unknown> => Promise.resolve(),
+    open: undefined as Promise<unknown> | undefined,
+    opened: false,
+    instances: 0,
+    destroyed: 0,
+}))
+
 vi.mock('y-indexeddb', () => ({
     IndexeddbPersistence: class MockIndexeddbPersistence {
-        whenSynced = Promise.resolve()
+        whenSynced = behavior.whenSynced()
+        _db = behavior.open
+        db: object | null = behavior.opened ? {} : null
+        constructor() {
+            behavior.instances++
+        }
         destroy(): void {
-            // noop
+            behavior.destroyed++
         }
     },
 }))
 
 // Import AFTER mocks
 const { crdtService, CrdtError, CrdtErrorCode } = await import('./crdtService')
+const { CRDT_HYDRATION_TIMEOUT_MS } = await import('./crdtHydration')
+
+const resetBehavior = (): void => {
+    behavior.whenSynced = () => Promise.resolve()
+    behavior.open = undefined
+    behavior.opened = false
+    behavior.instances = 0
+    behavior.destroyed = 0
+}
 
 describe('CrdtError', () => {
     it('creates error with code and metadata', () => {
@@ -223,5 +248,180 @@ describe('crdtService', () => {
             await crdtService.initialize()
             expect(crdtService.getRemoteStateVector()).toBeNull()
         })
+    })
+})
+
+// ---------------------------------------------------------------------------
+// GH #987: y-indexeddb reports neither a failed open nor an unreadable store, so an
+// unbounded `await whenSynced` stopped the whole start on one unreadable database.
+// ---------------------------------------------------------------------------
+describe('crdtService bounded hydration (GH #987)', () => {
+    const neverSettles = (): Promise<unknown> => new Promise<unknown>(() => undefined)
+
+    beforeEach(async () => {
+        vi.useFakeTimers()
+        // Release whatever an earlier describe left on the singleton first, then zero the
+        // counters, so `destroyed` counts only what the test under way does.
+        await crdtService.destroy()
+        resetBehavior()
+    })
+
+    afterEach(async () => {
+        await crdtService.destroy()
+        vi.useRealTimers()
+        resetBehavior()
+    })
+
+    it('ends a read that never settles in fallback mode, never as initialized', async () => {
+        behavior.whenSynced = neverSettles
+        const started = crdtService.initialize()
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await started
+
+        expect(crdtService.isInitialized()).toBe(false)
+        expect(crdtService.isFallbackMode()).toBe(true)
+        expect(crdtService.getInitDiagnostic()).toMatchObject({
+            kind: 'timeout',
+            phase: 'open',
+            errorName: null,
+        })
+        expect(crdtService.getInitDiagnostic()?.elapsedMs).toBeGreaterThanOrEqual(
+            CRDT_HYDRATION_TIMEOUT_MS,
+        )
+        // No document is exposed, so the bridge cannot seed one and write it over stored data.
+        expect(() => crdtService.getDoc()).toThrow('Not initialized')
+        expect(behavior.destroyed).toBe(1)
+    })
+
+    it('does not give up before the bound', async () => {
+        behavior.whenSynced = neverSettles
+        let settled = false
+        const started = crdtService.initialize().then(() => {
+            settled = true
+        })
+
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS - 1)
+        expect(settled).toBe(false)
+        await vi.advanceTimersByTimeAsync(1)
+        await started
+        expect(settled).toBe(true)
+    })
+
+    it('reports the read phase when the database opened but never synced', async () => {
+        behavior.whenSynced = neverSettles
+        behavior.opened = true
+        const started = crdtService.initialize()
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await started
+
+        expect(crdtService.getInitDiagnostic()).toMatchObject({ kind: 'timeout', phase: 'read' })
+    })
+
+    it('fails at once when the open rejects, naming only the error class', async () => {
+        behavior.whenSynced = neverSettles
+        behavior.open = Promise.reject(
+            new Error('UnknownError: could not open "my private plant notes"'),
+        )
+        await crdtService.initialize() // no timer advance: the rejection ends the wait
+
+        const diagnostic = crdtService.getInitDiagnostic()
+        expect(diagnostic).toMatchObject({ kind: 'rejected', phase: 'open', errorName: 'UnknownError' })
+        expect(JSON.stringify(diagnostic)).not.toContain('private')
+        expect(crdtService.isFallbackMode()).toBe(true)
+    })
+
+    it('degrades instead of throwing when whenSynced itself rejects', async () => {
+        behavior.whenSynced = () => Promise.reject(new Error('InvalidStateError: closing'))
+        await expect(crdtService.initialize()).resolves.toBeUndefined()
+
+        expect(crdtService.getInitDiagnostic()).toMatchObject({
+            kind: 'rejected',
+            errorName: 'InvalidStateError',
+        })
+    })
+
+    it('labels a timeout with an IndexedDB error that was uncaught during the wait', async () => {
+        behavior.whenSynced = neverSettles
+        behavior.opened = true
+        const started = crdtService.initialize()
+        window.dispatchEvent(
+            new ErrorEvent('error', { message: 'Uncaught DataCloneError: could not be cloned' }),
+        )
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await started
+
+        expect(crdtService.getInitDiagnostic()).toMatchObject({
+            kind: 'timeout',
+            phase: 'read',
+            errorName: 'DataCloneError',
+        })
+    })
+
+    it('does not label a timeout with an unrelated uncaught error', async () => {
+        behavior.whenSynced = neverSettles
+        const started = crdtService.initialize()
+        window.dispatchEvent(new ErrorEvent('error', { message: 'Uncaught TypeError: x is not a function' }))
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await started
+
+        expect(crdtService.getInitDiagnostic()?.errorName).toBeNull()
+    })
+
+    it('ignores a read that completes after the bound', async () => {
+        let finish: () => void = () => undefined
+        behavior.whenSynced = () =>
+            new Promise<unknown>((resolve) => {
+                finish = () => resolve(undefined)
+            })
+        const started = crdtService.initialize()
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await started
+
+        finish()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(crdtService.isInitialized()).toBe(false)
+        expect(crdtService.isFallbackMode()).toBe(true)
+        expect(() => crdtService.getDoc()).toThrow('Not initialized')
+    })
+
+    it('joins a hydration already in flight instead of opening the store twice', async () => {
+        const first = crdtService.initialize()
+        const second = crdtService.initialize()
+        await Promise.all([first, second])
+
+        expect(behavior.instances).toBe(1)
+        expect(crdtService.isInitialized()).toBe(true)
+    })
+
+    it('cancels a hydration still waiting when destroy() runs, and a new start is not blocked', async () => {
+        behavior.whenSynced = neverSettles
+        const cancelled = crdtService.initialize()
+        await crdtService.destroy()
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await cancelled
+
+        expect(crdtService.isInitialized()).toBe(false)
+        expect(crdtService.isFallbackMode()).toBe(false)
+        expect(crdtService.getInitDiagnostic()).toBeNull()
+
+        resetBehavior()
+        await crdtService.initialize()
+        expect(crdtService.isInitialized()).toBe(true)
+    })
+
+    it('starts afresh on the next initialize() after a failure and clears the diagnostic', async () => {
+        behavior.whenSynced = neverSettles
+        const failed = crdtService.initialize()
+        await vi.advanceTimersByTimeAsync(CRDT_HYDRATION_TIMEOUT_MS)
+        await failed
+        expect(crdtService.isFallbackMode()).toBe(true)
+
+        resetBehavior()
+        await crdtService.initialize()
+
+        expect(crdtService.isInitialized()).toBe(true)
+        expect(crdtService.isFallbackMode()).toBe(false)
+        expect(crdtService.getInitDiagnostic()).toBeNull()
     })
 })

@@ -9,7 +9,7 @@ import {
     writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { after, test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -236,5 +236,5 @@ test('two databases of one name keep their own file and keys', () => {
     const after = recordKeys(root)
     const byFile = (entries, part) => entries.find((entry) => entry.file.includes(part))
     assert.equal(byFile(after, 'second-origin').keys.length, 2)
-    assert.equal(byFile(after, '/origin/').keys.length, 3)
+    assert.equal(byFile(after, `${sep}origin${sep}`).keys.length, 3)
 })

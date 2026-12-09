@@ -175,6 +175,45 @@ qualification in [#955](https://github.com/qnbs/CannaGuide-2025/issues/955).
 
 The v1.10.0 [desktop run 37703950695](https://github.com/qnbs/CannaGuide-2025/actions/runs/37703950695) ended with `startup_failure`, zero jobs and zero artifacts. Its source was `c49560d9d3d36c9a84f71e3095a8e3a3eea3534a`. Both that workflow and the current workflow pass local `actionlint`; the observed metadata does not identify the startup rejection. No Rust/compiler/packager failure was observed. GitHub admission/annotation evidence is still needed before choosing a startup fix. The Web Release Publish workflow is separate from this desktop workflow.
 
+### Linux system requirements (measured, GH #987)
+
+The AppImage and the `.deb` are built on **different runners**, and each one's floor is a CI
+measurement, not an assumption from the runner name. `scripts/release/desktop-abi-floor.mjs`
+reads every ELF file in the bundle and keeps the newest glibc, libstdc++ and GCC runtime
+version any of them asks for (`abi-floor-*.json` in the smoke evidence of every Linux build).
+Both floors were measured twice on the same source, with identical results.
+
+| Bundle   | Built on     | glibc         | libstdc++ (GLIBCXX / CXXABI)                   | WebKitGTK                                                            |
+| -------- | ------------ | ------------- | ---------------------------------------------- | -------------------------------------------------------------------- |
+| AppImage | Ubuntu 24.04 | 2.39 or newer | 3.4.30 / 1.3.9 (bundled libraries, GCC 13 era) | **bundled**, 2.52.6 (ELF build ID equal to the build host's package) |
+| `.deb`   | Ubuntu 22.04 | 2.34 or newer | none beyond what glibc brings                  | the system's `libwebkit2gtk-4.1`                                     |
+
+- **Why two runners.** The AppImage carries the build host's WebKitGTK. WebKitGTK 2.52 stores an
+  IndexedDB database name in a new format that 2.50 cannot open, so an AppImage with 2.50 could
+  not read a profile that a 2.52 runtime had touched (the cause of GH #987); Ubuntu 24.04 ships
+  2.52. The price of that build host is glibc 2.39: the Rust standard library asks for
+  `pidfd_spawnp` and `pidfd_getpid`, and every other symbol stops at glibc 2.34. A `.deb` built
+  there would install on Ubuntu 22.04 and Debian 12 and not start, so the `.deb` is built on
+  Ubuntu 22.04 and declares `Depends: libc6 (>= 2.34)`. apt then refuses to install it on a system
+  that is too old. (How the in-app updater installs a `.deb` was not tested; `dpkg -i` unpacks
+  first and reports an unmet dependency afterwards.)
+- **What the AppImage excludes.** Systems with glibc older than 2.39, among them Ubuntu 22.04 and
+  Debian 12. They keep the `.deb` (glibc 2.34 or newer) or the web app.
+- **Ceilings.** Desktop Build fails when a Linux bundle asks for more than the measured value
+  (`max_glibc`, `max_glibcxx`, `max_cxxabi` in its matrix), so a toolchain or runner change
+  cannot raise the floor unnoticed; raise a ceiling only together with this table.
+- **FUSE.** The AppImage needs FUSE 2 (`libfuse2`, `libfuse2t64` on Ubuntu 24.04) to mount
+  itself; without it, run it with `--appimage-extract-and-run`.
+- **Profiles across the two.** A profile that WebKitGTK 2.52 has written cannot be opened by a
+  WebKitGTK 2.50 runtime (a `.deb` on Ubuntu 22.04 or Debian 12). CannaGuide then stops with a
+  notice, saves nothing and changes nothing, instead of starting as a first run.
+
+**What has actually been executed.** The AppImage was launched on an Ubuntu 24.04 runner and the
+`.deb` was installed through apt and launched on an Ubuntu 22.04 runner, both under Xvfb in CI
+(a native launch with a painted window, not emulation). Debian, Fedora, other distributions and
+other architectures were **not** executed: for them the table states the measured floor, not a
+tested system.
+
 **Source:** `apps/desktop/` (package `@cannaguide/desktop`)
 **CI:** [Desktop Build](../.github/workflows/desktop-build.yml) qualifies Linux, macOS and Windows. [Release Publish](../.github/workflows/release-publish.yml) handles GitHub Release assets.
 **Config:** `apps/desktop/src-tauri/tauri.conf.json` -- `frontendDist: ../../web/dist`, resolved from `src-tauri`, embeds `apps/web/dist`.
@@ -182,7 +221,7 @@ The v1.10.0 [desktop run 37703950695](https://github.com/qnbs/CannaGuide-2025/ac
 
 The Tauri hooks call `apps/desktop/scripts/frontend.mjs` for development and bundling. It sets `BUILD_BASE_PATH=/` only for the child web process, preserving the default GitHub Pages subpath for ordinary web builds. The build hook builds once, then verifies that `index.html` has a module entry and its referenced script, stylesheet, modulepreload, manifest and icon files are local, nonempty and inside the embedded directory. This cheap check covers generated entry references, not every dynamic import, worker or native startup path. A check-only invocation from `apps/desktop` is `node scripts/frontend.mjs check`; it requires an existing desktop-target frontend build and never creates one.
 
-`desktop-build.yml` uploads `desktop-${target}` Actions artifacts with a **14-day TTL**, and fails if all upload globs are empty. It does not publish GitHub Release assets. Per-target installer completeness, native startup, OS signing/notarization, updater signatures and installation smoke tests require their own evidence. Follow [the release process](release-process.md) for version parity across manifests and verification of published assets.
+`desktop-build.yml` uploads one Actions artifact per build (`desktop-<target>`; for Linux `desktop-x86_64-unknown-linux-gnu-appimage` and `desktop-x86_64-unknown-linux-gnu-deb`, because the two bundles are built on different runners) with a **14-day TTL**, and fails if all upload globs are empty. It does not publish GitHub Release assets. Per-target installer completeness, native startup, OS signing/notarization, updater signatures and installation smoke tests require their own evidence. Follow [the release process](release-process.md) for version parity across manifests and verification of published assets.
 
 ### Modular Capabilities (ADR-0012)
 

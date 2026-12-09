@@ -281,3 +281,39 @@ test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured 
         2,
     )
 })
+
+test('the ABI ceilings are the same in both jobs and the deb declares its libc6 floor', () => {
+    // A ceiling that differs between the release build and the pull-request smoke would let
+    // a regression pass one of them. The deb's Depends must name the same glibc floor the
+    // build is held to, so apt refuses it on a system that is too old instead of installing
+    // a program that does not start.
+    const ceilings = (bundle) =>
+        [
+            ...WORKFLOW.matchAll(
+                new RegExp(
+                    `linux_bundles: ${bundle}\\n((?:\\s+(?:#[^\\n]*|max_\\w+: '[^']+')\\n)+)`,
+                    'g',
+                ),
+            ),
+        ].map((match) =>
+            match[1]
+                .split('\n')
+                .map((line) => line.trim())
+                .filter((line) => line.startsWith('max_'))
+                .join(' '),
+        )
+    for (const bundle of ['appimage', 'deb']) {
+        const found = ceilings(bundle)
+        assert.equal(found.length, 2, `${bundle}: build and pr-smoke`)
+        assert.equal(found[0], found[1], `${bundle}: same ceilings in both jobs`)
+        assert.match(found[0], /max_glibc: '\d+\.\d+'/, `${bundle} has a glibc ceiling`)
+    }
+    const debGlibc = /max_glibc: '([^']+)'/.exec(ceilings('deb')[0])?.[1]
+    const config = JSON.parse(
+        readFileSync(resolve(REPO_ROOT, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8'),
+    )
+    assert.ok(
+        config.bundle.linux.deb.depends.includes(`libc6 (>= ${debGlibc})`),
+        `the deb depends on libc6 (>= ${debGlibc})`,
+    )
+})

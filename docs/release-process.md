@@ -162,7 +162,9 @@ tag that is already on the remote.
    against every version location, then
    creates the tarball + CycloneDX SBOM.
 4. `desktop` calls `desktop-build.yml` for the resolved commit: Windows (MSI, NSIS),
-   Linux (AppImage, deb) and macOS (dmg, Apple silicon and Intel), with
+   Linux (AppImage built on Ubuntu 24.04, deb built on Ubuntu 22.04, each in its own artifact; see
+   [the measured system requirements](distribution.md#linux-system-requirements-measured-gh-987))
+   and macOS (dmg, Apple silicon and Intel), with
    minisign-signed updater bundles. `createUpdaterArtifacts` is turned on only here,
    through `src-tauri/tauri.updater.conf.json` (`--config`); the base `tauri.conf.json`
    leaves it off, so a local `tauri build` needs no signing key. Its `verify` job runs
@@ -310,8 +312,12 @@ in three rounds of two simultaneous cold launches.
 
 - **Desktop Build, every target:** the smoke runs before the bundles are uploaded, so
   `verify` and Release Publish stop on a build that does not start:
-    - **Linux:** the `.deb` installed through apt, and the AppImage extracted, both under
-      Xvfb with a D-Bus session; the painted-window check is required (`--require-screenshot`).
+    - **Linux:** each runner qualifies the bundle it built (`--linux-bundles`): the `.deb`
+      installed through apt on Ubuntu 22.04, and the AppImage on Ubuntu 24.04 through FUSE or,
+      without FUSE, extracted, both under Xvfb with a D-Bus session; the painted-window check is
+      required (`--require-screenshot`). Before the smoke, the step "Measure native ABI floor"
+      records the newest glibc, GLIBCXX and CXXABI version each bundle asks for, holds it to the
+      ceilings in the matrix, and proves by ELF build ID which WebKitGTK the AppImage carries.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.

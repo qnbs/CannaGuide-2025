@@ -103,8 +103,20 @@ overrides:
     linkify-it: '>=5.0.2 <6'
     # Patched typedoc Markdown parser; keep the consumer on its 14.x API.
     markdown-it: '>=14.3.3 <15'
-    # Include direct rendering and jsPDF's optional HTML conversion.
-    dompurify: '>=3.4.17 <4'
+    # Include direct rendering and jsPDF's optional HTML conversion. 3.5.0 fixes
+    # GHSA-hrxw-jjj6-2g2j (SAFE_FOR_TEMPLATES bypass); this app never sets that option.
+    # 3.5.1 types RETURN_DOM_FRAGMENT output as nullable, which the SVG utils handle.
+    dompurify: '>=3.5.1 <4'
+    # Dev-tool only (eslint, execa, foreground-child), Windows-only command injection:
+    # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high).
+    # 7.1.1 fixes all three. Stay on 7.x: the 8.0 line is a major, not a patch.
+    cross-spawn@7: '>=7.1.1 <8'
+    # Build-time only (workbox-build minification). GHSA-6jpm-p5cq-9q44: sourcesContent leak.
+    terser@5: '>=5.51.3 <6'
+    # GHSA-3924-r96c-gp9w (low) is fixed in 11.0.10. The other minimatch advisory
+    # (GHSA-c859-jr93-m5j4) is fixed only in 11.0.8+, which is a major for the 7.x and 10.x
+    # consumers, so it is tracked rather than forced.
+    minimatch@11: '>=11.0.10 <12'
     # Zod 3 consumers need their own compatibility review, not a forced major.
     zod@4: '>=4.6.7 <5'
     # socket-patch@2.0.0's manifest schema is migrated and tested with Zod 4.6.7.

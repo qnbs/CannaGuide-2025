@@ -6,10 +6,11 @@ import { secureRandom } from '@/utils/random'
  * Text for SVG: markup stripped, then XML-escaped exactly once. DOMPurify returns a string
  * without `<` as it is but serializes any other with entities, so escaping its string output
  * double-escaped `8<9` to `8&amp;lt;9`; reading the sanitized text avoids that.
+ * DOMPurify 3.5 types the fragment as nullable; no fragment yields no text, never the raw input.
  */
 const sanitizedText = (value: string): string =>
     DOMPurify.sanitize(value, { ALLOWED_TAGS: [], ALLOWED_ATTR: [], RETURN_DOM_FRAGMENT: true })
-        .textContent ?? ''
+        ?.textContent ?? ''
 
 export const escapeXml = (value: string): string =>
     sanitizedText(value)

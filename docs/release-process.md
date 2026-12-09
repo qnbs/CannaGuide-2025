@@ -371,19 +371,22 @@ The AppImage is built on Ubuntu 24.04 and needs glibc 2.39 or newer (measured, s
 the `latest.json` entry of the installed install type (`linux-x86_64-appimage`, with
 `linux-x86_64` as the AppImage fallback) and replaces the installed AppImage, so an AppImage on
 Ubuntu 22.04 or Debian 12 that is offered this build would be replaced by a program that does
-not start there. Nothing in this repository stops that today; only the content of
-`latest.json` decides it, and no code enforces the choice below yet. It blocks the first
-release that carries the 24.04 AppImage:
+not start there. Only the content of `latest.json` decides that, so the release manifest
+enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linuxAppImage` to
 
-- Decide and record, in the release PR and in
-  [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987), which applies: (1) the AppImage
-  entries (`linux-x86_64-appimage` and the `linux-x86_64` fallback) are left out of that
-  release's `latest.json`, so no installed AppImage is offered the build and 24.04 users update
-  by hand, after a native test shows that the installed app handles a feed without its platform
-  entry without an error; or (2) the owner accepts that AppImage users on 22.04 and Debian 12
-  must reinstall, and the release notes say so in their first lines.
-- Before choosing, run the update from the previous release's AppImage on a clean 24.04 machine
-  and on 22.04, and record what happened. That part of the matrix has not been executed.
+- `"omit"`: the AppImage entries are left out of `latest.json`. No installed AppImage is offered
+  the build; the AppImage and its signature are still published as release assets for a manual
+  download. Check first, natively, that the installed app handles a feed without its platform
+  entry without an error.
+- `"include"`: the entries are published as before. Choose this only when AppImage users on
+  22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
+  their first lines.
+
+The file starts as `"undecided"`, and `desktop-release-manifest.mjs` fails, so Release Publish
+stops before anything is public, until the choice is committed in the release PR and recorded in
+[GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987). Before choosing, run the update
+from the previous release's AppImage on a clean 24.04 machine and on 22.04 and record what
+happened. That part of the matrix has not been executed.
 
 ## No Automation
 

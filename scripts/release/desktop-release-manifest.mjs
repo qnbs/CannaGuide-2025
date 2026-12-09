@@ -20,6 +20,7 @@
  * Usage: node scripts/release/desktop-release-manifest.mjs --artifacts <dir> --out <dir>
  *          --version 1.12.0 --tag v1.12.0 [--repo owner/name]
  *          [--tauri-config apps/desktop/src-tauri/tauri.conf.json] [--notes <text>]
+ *          [--updater-policy apps/desktop/updater-policy.json]
  */
 import { createHash } from 'node:crypto'
 import {
@@ -35,7 +36,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-import { verifyMinisign } from './minisign.mjs'
+import { updaterEntry } from './desktop-updater-entry.mjs'
 
 /**
  * The four supported targets: required installers, and the updater bundle per install
@@ -135,11 +136,21 @@ const artifactFiles = (artifactsDir, target, spec, problems) => {
  * Checks the artifacts and returns { problems, assets, latest }. `assets` lists
  * { source, name } pairs (signatures included); nothing is written here.
  */
-export const planDesktopRelease = ({ artifactsDir, version, tag, repo, pubkey, notes, now }) => {
+export const planDesktopRelease = ({
+    artifactsDir,
+    version,
+    tag,
+    repo,
+    pubkey,
+    notes,
+    now,
+    appImageUpdater,
+}) => {
     const problems = []
     const assets = []
     const platforms = {}
     const baseUrl = `https://github.com/${repo}/releases/download/${tag}`
+    const context = { baseUrl, version, pubkey, appImageUpdater, problems, assetName }
 
     for (const [target, spec] of Object.entries(DESKTOP_TARGETS)) {
         const files = artifactFiles(artifactsDir, target, spec, problems)
@@ -160,30 +171,8 @@ export const planDesktopRelease = ({ artifactsDir, version, tag, repo, pubkey, n
                 assets.push({ source: `${file}.sig`, name: `${name}.sig` })
         }
         for (const [bundle, pattern] of Object.entries(spec.updaters)) {
-            const matches = shipped.filter((file) => pattern.test(file))
-            if (matches.length !== 1) {
-                problems.push(
-                    `${target}: expected one ${bundle} updater bundle matching ${pattern}, found ${matches.length}`,
-                )
-                continue
-            }
-            const [file] = matches
-            if (!existsSync(`${file}.sig`)) {
-                problems.push(`${target}: updater bundle ${path.basename(file)} has no signature`)
-                continue
-            }
-            const signature = readFileSync(`${file}.sig`, 'utf8').trim()
-            const verified = verifyMinisign(readFileSync(file), signature, pubkey)
-            if (!verified.ok) {
-                problems.push(
-                    `${target}: updater signature of ${path.basename(file)} ${verified.reason}`,
-                )
-                continue
-            }
-            const entry = {
-                signature,
-                url: `${baseUrl}/${encodeURIComponent(assetName(file, version, spec.arch))}`,
-            }
+            const entry = updaterEntry({ ...context, target, spec, shipped, bundle, pattern })
+            if (entry === null) continue
             platforms[`${spec.platform}-${bundle}`] = entry
             if (bundle === spec.fallback) platforms[spec.platform] = entry
         }
@@ -210,6 +199,7 @@ const parseArgs = (argv) => {
         '--tag': 'tag',
         '--repo': 'repo',
         '--tauri-config': 'tauriConfig',
+        '--updater-policy': 'updaterPolicy',
         '--notes': 'notes',
     }
     for (let index = 0; index < argv.length; index += 2) {
@@ -225,6 +215,17 @@ const parseArgs = (argv) => {
         throw new Error(`--version is not semver: ${options.version}`)
     if (options.tag !== `v${options.version}`) throw new Error(`--tag must be v${options.version}`)
     return options
+}
+
+const readAppImageUpdaterPolicy = (file) => {
+    try {
+        return JSON.parse(readFileSync(file, 'utf8'))?.linuxAppImage
+    } catch (error) {
+        console.error(
+            `[desktop-release-manifest] cannot read the updater policy ${file}: ${error.message}`,
+        )
+        return undefined
+    }
 }
 
 export function main(argv = process.argv.slice(2)) {
@@ -248,6 +249,10 @@ export function main(argv = process.argv.slice(2)) {
         pubkey,
         notes: options.notes ?? `CannaGuide ${options.tag}`,
         now: new Date().toISOString(),
+        appImageUpdater: readAppImageUpdaterPolicy(
+            options.updaterPolicy ??
+                path.join(path.dirname(options.tauriConfig), '..', 'updater-policy.json'),
+        ),
     })
     if (plan.problems.length > 0) {
         for (const problem of plan.problems) console.error(`[FAIL] ${problem}`)

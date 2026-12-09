@@ -423,7 +423,7 @@ export function main(argv = process.argv.slice(2)) {
     )
     const numbers = [
         ...Object.values(ceilings),
-        ...(values['min-webkit'] ? [values['min-webkit']] : []),
+        ...(values['min-webkit'] === undefined ? [] : [values['min-webkit']]),
     ]
     if (inputs.length === 0 || numbers.some((v) => !/^\d+(\.\d+)*$/.test(v))) {
         console.error(

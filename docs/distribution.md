@@ -202,7 +202,7 @@ Both floors were measured twice on the same source, with identical results.
 - **Ceilings.** Desktop Build fails when a Linux bundle asks for more than the measured value
   (`max_glibc`, `max_glibcxx`, `max_cxxabi`, `max_gcc` in its matrix; for the `.deb`, whose only measured
   requirement is glibc, the libstdc++ ceilings are the base versions, so any libstdc++ requirement
-  fails) and when the AppImage does not carry the build host's WebKitGTK 2.52 or newer
+  above those base versions fails) and when the AppImage does not carry the build host's WebKitGTK 2.52 or newer
   (`min_webkit`). A toolchain or runner change cannot raise the floor unnoticed; raise a ceiling
   only together with this table.
 - **FUSE.** The AppImage needs FUSE 2 (`libfuse2`, `libfuse2t64` on Ubuntu 24.04) to mount

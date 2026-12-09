@@ -354,6 +354,15 @@ const withWebkit = (webkit) => ({
 })
 const sameLibrary = { identical: true, hostVersion: '2.52.6-0ubuntu0.24.04.2' }
 
+test('an explicitly empty --min-webkit is a usage error, not a measurement', () => {
+    const run = (...args) =>
+        spawnSync(process.execPath, [`${import.meta.dirname}/desktop-abi-floor.mjs`, ...args], {
+            encoding: 'utf8',
+        })
+    assert.equal(run('--dir', '/nonexistent', '--min-webkit=').status, 2)
+    assert.equal(run('--dir', '/nonexistent', '--min-webkit=abc').status, 2)
+})
+
 test('a GCC (libgcc_s) requirement above its ceiling fails like any other family', () => {
     const floor = { GCC: { version: '4.2.0', file: 'a' }, GLIBC: { version: '2.34', file: 'b' } }
     assert.equal(exceededCeilings(floor, { GCC: '4.2.0', GLIBC: '2.34' }).length, 0)

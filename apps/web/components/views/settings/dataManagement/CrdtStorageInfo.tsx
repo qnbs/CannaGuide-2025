@@ -3,11 +3,22 @@ import { useTranslation } from 'react-i18next'
 import { formatBytes } from './formatBytes'
 
 /** A technical token, like an error code: it is not translated. */
+/**
+ * `kind/phase`, then the failure's own error class, then (apart, as "seen") an IndexedDB
+ * error that surfaced during the wait without being tied to this store.
+ */
 const reasonToken = (
-    diagnostic: { kind: string; phase: string; errorName: string | null } | null,
+    diagnostic: {
+        kind: string
+        phase: string
+        errorName: string | null
+        observedName: string | null
+    } | null,
 ): string | null =>
     diagnostic
-        ? `${diagnostic.kind}/${diagnostic.phase}${diagnostic.errorName ? `/${diagnostic.errorName}` : ''}`
+        ? `${diagnostic.kind}/${diagnostic.phase}` +
+          `${diagnostic.errorName ? `/${diagnostic.errorName}` : ''}` +
+          `${diagnostic.observedName ? ` seen:${diagnostic.observedName}` : ''}`
         : null
 
 export const CrdtStorageInfo: React.FC = memo(() => {

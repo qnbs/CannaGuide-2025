@@ -8,6 +8,7 @@ import {
     watchUncaughtErrors,
     type HydratingPersistence,
 } from './crdtHydration'
+import { LOAD_WAIT_MS } from './desktopStartupReport'
 
 describe('knownErrorName', () => {
     it('reads the class of a DOMException', () => {
@@ -105,29 +106,37 @@ describe('awaitHydration', () => {
         expect(failure).toMatchObject({ kind: 'rejected', errorName: 'QuotaExceededError' })
     })
 
-    it('has a default bound that is finite and shorter than the smoke test report wait', () => {
+    it('has a default bound that is finite and shorter than the report page-load wait', () => {
         expect(CRDT_HYDRATION_TIMEOUT_MS).toBeGreaterThan(0)
-        expect(CRDT_HYDRATION_TIMEOUT_MS).toBeLessThan(30_000)
+        expect(CRDT_HYDRATION_TIMEOUT_MS).toBeLessThan(LOAD_WAIT_MS)
     })
 })
 
 describe('describeHydrationFailure', () => {
-    it('falls back to the uncaught-error hint only when the failure names no class', () => {
+    it('keeps the failure class apart from an uncaught error seen during the wait', () => {
+        // Nothing ties a window-global error to this store, so it never becomes the cause.
         const noName = new CrdtHydrationFailure('timeout', null)
         expect(describeHydrationFailure(noName, undefined, 0, 'DataCloneError', 50)).toEqual({
             kind: 'timeout',
             phase: 'open',
-            errorName: 'DataCloneError',
+            errorName: null,
+            observedName: 'DataCloneError',
             elapsedMs: 50,
         })
         const named = new CrdtHydrationFailure('rejected', 'UnknownError')
-        expect(describeHydrationFailure(named, undefined, 0, 'DataCloneError', 5).errorName).toBe(
-            'UnknownError',
-        )
+        expect(describeHydrationFailure(named, undefined, 0, 'DataCloneError', 5)).toMatchObject({
+            errorName: 'UnknownError',
+            observedName: 'DataCloneError',
+        })
     })
 
     it('treats an unexpected error as rejected and never reports negative time', () => {
         const diagnostic = describeHydrationFailure(new TypeError('x'), undefined, 100, null, 10)
-        expect(diagnostic).toMatchObject({ kind: 'rejected', errorName: null, elapsedMs: 0 })
+        expect(diagnostic).toMatchObject({
+            kind: 'rejected',
+            errorName: null,
+            observedName: null,
+            elapsedMs: 0,
+        })
     })
 })

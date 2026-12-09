@@ -150,6 +150,7 @@ class CrdtService {
                 new CrdtError(
                     `CRDT init failed: ${diagnostic.kind} during ${diagnostic.phase}` +
                         `${diagnostic.errorName ? ` (${diagnostic.errorName})` : ''}` +
+                        `${diagnostic.observedName ? ` [seen: ${diagnostic.observedName}]` : ''}` +
                         ` after ${diagnostic.elapsedMs}ms`,
                     CrdtErrorCode.INIT_FAILED,
                 ),
@@ -497,6 +498,11 @@ class CrdtService {
     /**
      * Destroy the Y.Doc and IndexedDB persistence provider. A hydration still waiting is
      * cancelled: whatever it ends with is ignored, and a later `initialize()` starts afresh.
+     *
+     * The fallback flag and its diagnostic are left alone, as they always were: they say how
+     * this session's start ended, not whether a connection is open. A session that fell back
+     * keeps taking the LWW path in the sync service even if the erase that called this fails
+     * and the app keeps running; only a later successful `initialize()` clears them.
      */
     async destroy(): Promise<void> {
         this.generation++
@@ -506,8 +512,6 @@ class CrdtService {
         this.doc = null
         this.remoteStateVector = null
         this.initialized = false
-        this._fallbackMode = false
-        this.initDiagnostic = null
         if (persistence) {
             // A database that never opened has nothing to close, and its open may never settle.
             if (persistence.db) await persistence.destroy()

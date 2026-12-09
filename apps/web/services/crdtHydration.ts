@@ -6,9 +6,12 @@
 // handler, so its promise is never settled), leaves it pending forever with no error to
 // catch. Startup awaits it before the app state can be saved and before the desktop start
 // report goes out, so one unreadable store stopped the whole app on "Preparing your guide".
-// Observed with a Linux AppImage (bundled WebKitGTK 2.50.4) opening a profile that an
-// installed package (system WebKitGTK 2.52.6) had already used. The failing IndexedDB event
-// itself was never captured, so the cause is reported (see CrdtInitDiagnostic), not assumed.
+// Reproduced with the Linux AppImage (it bundles its own WebKitGTK) opening a profile that
+// the installed package (system WebKitGTK) had already used: the system library writes
+// IndexedDB metadata version 2 with a BLOB database name, and a copy converted to the form
+// the bundled library writes itself starts normally. Why the bundled library then never
+// answers is not known, and its IndexedDB event itself was never captured, so the cause is
+// reported (see CrdtInitDiagnostic), not assumed.
 //
 // This module bounds that wait and says why it ended. It never touches stored data: a
 // failed hydration is a degraded start (no CRDT layer this session), never a reset, and
@@ -34,6 +37,12 @@ export interface CrdtInitDiagnostic {
     phase: CrdtInitPhase
     /** A known IndexedDB error class name, or null. Never a message: it can carry user text. */
     errorName: string | null
+    /**
+     * An IndexedDB error class that surfaced as an uncaught error while this start was
+     * waiting. A hint, not a cause: nothing ties a window-global error to this store, so it
+     * stays apart from `errorName`, which only a failure of this start itself can set.
+     */
+    observedName: string | null
     elapsedMs: number
 }
 
@@ -87,7 +96,8 @@ export interface UncaughtErrorWatch {
 /**
  * A read that throws inside the library's handler surfaces only as an uncaught error, so the
  * wait listens for one. The name is a hint: it may belong to unrelated code that failed
- * during the wait, which is why it never ends the wait early, it only labels a timeout.
+ * during the wait, which is why it never ends the wait early and is reported as
+ * `observedName`, apart from the error name of the failure itself.
  */
 export const watchUncaughtErrors = (): UncaughtErrorWatch => {
     if (typeof window === 'undefined') return { stop: () => null }
@@ -168,7 +178,8 @@ export const describeHydrationFailure = (
     return {
         kind: failure?.kind ?? 'rejected',
         phase: persistence?.db ? 'read' : 'open',
-        errorName: failure?.errorName ?? knownErrorName(error) ?? uncaughtName,
+        errorName: failure?.errorName ?? knownErrorName(error),
+        observedName: uncaughtName,
         elapsedMs: Math.max(0, now - startedAt),
     }
 }

@@ -209,6 +209,19 @@ const buildIdOf = (file) => {
     return notes.status === 0 ? parseBuildId(notes.stdout) : null
 }
 
+/**
+ * The build ID of a path a package listing names, after resolving links; null when the file
+ * is not on this machine. A listing can name a file that is gone, and the WebKit comparison
+ * is supporting evidence, so that must not abort the measurement of the whole bundle.
+ */
+export const buildIdOfListed = (file) => {
+    try {
+        return buildIdOf(realpathSync(file))
+    } catch {
+        return null
+    }
+}
+
 const WEBKIT_LIB = /^libwebkit2gtk-4\.1\.so\.0(?:\.\d+)*$/
 
 /**
@@ -229,7 +242,7 @@ export const webkitEvidence = (root, packageName = 'libwebkit2gtk-4.1-0') => {
                   .find((line) => WEBKIT_LIB.test(path.basename(line)))
             : undefined
     const bundledBuildId = bundled ? buildIdOf(bundled) : null
-    const hostBuildId = installed ? buildIdOf(realpathSync(installed)) : null
+    const hostBuildId = installed ? buildIdOfListed(installed) : null
     return {
         package: packageName,
         hostVersion: version.status === 0 ? version.stdout : null,

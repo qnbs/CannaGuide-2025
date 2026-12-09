@@ -9,12 +9,14 @@ import {
     readFileSync,
     rmSync,
     statSync,
+    symlinkSync,
     writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
+    buildIdOfListed,
     compareVersions,
     exceededCeilings,
     findingsOf,
@@ -316,3 +318,15 @@ test(
         }
     },
 )
+
+test('a listed file that is not on this machine has no build ID instead of throwing', () => {
+    assert.equal(buildIdOfListed('/nonexistent/folder/libwebkit2gtk-4.1.so.0'), null)
+    // A dangling link is the same case: its target is gone.
+    const dir = mkdtempSync(join(tmpdir(), 'abi-floor-test-'))
+    try {
+        symlinkSync(join(dir, 'gone'), join(dir, 'link'))
+        assert.equal(buildIdOfListed(join(dir, 'link')), null)
+    } finally {
+        rmSync(dir, { recursive: true, force: true })
+    }
+})

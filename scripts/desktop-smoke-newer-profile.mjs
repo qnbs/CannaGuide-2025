@@ -18,7 +18,9 @@ import {
     backupProfile,
     convertToNewerFormat,
     convertToOlderFormat,
+    infoDigest,
     readMetadata,
+    recordKeys,
     recordsDigest,
     restoreProfile,
 } from './desktop-smoke-idb.mjs'
@@ -141,11 +143,10 @@ export function evaluateStoppedExit({ run, exit, stderr, ack }) {
 }
 
 /** Nothing the stopped start did may have touched the profile. */
-export function evaluateUntouchedProfile({ before, after, metadata }) {
+export function evaluateUntouchedProfile({ before, after, metadata, infoBefore, infoAfter }) {
     const same = JSON.stringify(before) === JSON.stringify(after)
-    const stillNewer = metadata.every(
-        (entry) => entry.nameStorage === 'blob' && entry.metadataVersion === '2',
-    )
+    const sameInfo = JSON.stringify(infoBefore) === JSON.stringify(infoAfter)
+    const stillNewer = metadata.every(isNewerForm)
     return [
         check(
             'newer profile: every record is unchanged after the stopped start',
@@ -155,9 +156,16 @@ export function evaluateUntouchedProfile({ before, after, metadata }) {
                 : `before ${databaseSummary(before)}, after ${databaseSummary(after)}`,
         ),
         check(
+            'newer profile: every metadata row is unchanged after the stopped start',
+            sameInfo,
+            sameInfo
+                ? databaseSummary(infoAfter)
+                : `before ${databaseSummary(infoBefore)}, after ${databaseSummary(infoAfter)}`,
+        ),
+        check(
             'newer profile: the stopped start did not rewrite the metadata',
             stillNewer,
-            metadata.map((entry) => `${entry.nameStorage}/${entry.metadataVersion}`).join(', '),
+            metadata.map(formText).join(', '),
         ),
     ]
 }
@@ -184,6 +192,29 @@ const isNewerForm = (entry) => entry.nameStorage === 'blob' && entry.metadataVer
 
 const formText = (entry) => `${entry.nameStorage}/${entry.metadataVersion}`
 
+/**
+ * After a start that loads the saved state: no record may be gone. The runtime may change
+ * values (the quit saves the state, so the snapshot is rewritten), so only the keys of the
+ * records are compared, never the values; a key that changed its storage class counts as gone.
+ */
+export function evaluateKeptRecords(run, before, after) {
+    const kept = new Map()
+    for (const { name, keys } of after) {
+        kept.set(name, new Set([...(kept.get(name) ?? []), ...keys]))
+    }
+    const summary = before.map(({ name, keys }) => {
+        const present = kept.get(name)
+        return { name, total: keys.length, lost: keys.filter((key) => !present?.has(key)).length }
+    })
+    return check(
+        `${run}: no record was lost`,
+        summary.length > 0 && summary.every((entry) => entry.lost === 0),
+        summary
+            .map((entry) => `${entry.name}: ${entry.total - entry.lost} of ${entry.total}`)
+            .join(', ') || 'no database',
+    )
+}
+
 /** After the start on the older form: every database must have been upgraded in place. */
 export function evaluateUpgrade(metadata) {
     return check(
@@ -193,6 +224,13 @@ export function evaluateUpgrade(metadata) {
     )
 }
 
+/** A start that loads the saved state, and the check that it lost no record. */
+async function startKeepingRecords({ ctx, starts, results }, run) {
+    const keys = recordKeys(ctx.profile)
+    results.push(...(await starts.restart(ctx, run)).results)
+    results.push(evaluateKeptRecords(run, keys, recordKeys(ctx.profile)))
+}
+
 /**
  * WebKitGTK 2.52 or newer. First the profile as a 2.50 runtime wrote it (name as TEXT,
  * version 1): the build must read it, upgrade it in place and load its snapshot.
@@ -200,25 +238,53 @@ export function evaluateUpgrade(metadata) {
  */
 async function openedFixtureRuns({ ctx, before, starts, results }) {
     const { profile } = ctx
+    const scenario = { ctx, starts, results }
     results.push(rewriteProfile(profile, before, 'older'))
-    results.push(...(await starts.restart(ctx, 'restart-older-format')).results)
+    await startKeepingRecords(scenario, 'restart-older-format')
     results.push(evaluateUpgrade(readMetadata(profile)))
     results.push(rewriteProfile(profile, before, 'newer'))
-    results.push(...(await starts.restart(ctx, 'restart-newer-format')).results)
+    await startKeepingRecords(scenario, 'restart-newer-format')
+}
+
+/**
+ * A restore that fails after the scenario already failed is a check of its own: it never
+ * replaces the scenario's error, which the caller still reports.
+ */
+function restoreAfterFailure(restore, results) {
+    try {
+        restore()
+    } catch (error) {
+        results.push(
+            check(
+                'newer profile: the profile was restored after the failure',
+                false,
+                error.message,
+            ),
+        )
+    }
 }
 
 /**
  * Older WebKitGTK: the build stops at the notice and changes nothing, and a control start
  * on the original copy of the same data still loads its snapshot. Every step adds its
  * results as it ends, so a later failure keeps the evidence of the earlier ones.
+ * `state.intact` says whether the folder is the original again for the runs after this one.
  */
-async function stoppedFixtureRuns({ ctx, before, starts, results }) {
+async function stoppedFixtureRuns({ ctx, before, starts, results, state }) {
     const { profile } = ctx
     // Tracked by the driver, so a signal removes it with the profiles.
     const backup = (ctx.trackDir ?? ((dir) => dir))(backupProfile(profile))
-    let restored = false
+    let restoreTried = false
+    const restore = () => {
+        // One try: a failed restore leaves no folder for a second assertSmokeProfile.
+        restoreTried = true
+        restoreProfile(profile, backup)
+        state.intact = true
+    }
+    state.intact = false
     try {
         results.push(rewriteProfile(profile, before, 'newer'))
+        const infoBefore = infoDigest(profile)
         const stopped = await starts.stopped(ctx, 'newer-format')
         results.push(
             ...stopped.results,
@@ -226,19 +292,15 @@ async function stoppedFixtureRuns({ ctx, before, starts, results }) {
                 before,
                 after: recordsDigest(profile),
                 metadata: readMetadata(profile),
+                infoBefore,
+                infoAfter: infoDigest(profile),
             }),
         )
-        restoreProfile(profile, backup)
-        restored = true
-        results.push(...(await starts.restart(ctx, 'restart-control')).results)
+        restore()
+        await startKeepingRecords({ ctx, starts, results }, 'restart-control')
     } finally {
-        try {
-            // The runs after this scenario use the same folder: never leave the rewritten
-            // form behind when a step threw before the control start.
-            if (!restored) restoreProfile(profile, backup)
-        } finally {
-            rmSync(backup, { recursive: true, force: true })
-        }
+        if (!restoreTried) restoreAfterFailure(restore, results)
+        rmSync(backup, { recursive: true, force: true })
     }
 }
 
@@ -246,23 +308,26 @@ async function stoppedFixtureRuns({ ctx, before, starts, results }) {
  * GH #987: the profile as WebKitGTK 2.52 stores it, on a synthetic copy of the profile the
  * earlier runs made, then the start `ctx.options.newerProfile` expects. `starts` are the
  * smoke test's own start-and-evaluate steps: `restart` for a start that loads the saved
- * state, `stopped` for one that stops at the notice. Without the option: no run.
+ * state, `stopped` for one that stops at the notice. Without the option: no run. Returns
+ * whether the folder can still serve the runs that follow (false: a restore failed).
  */
 export async function newerProfileRuns(ctx, results, starts) {
     const { options, profile } = ctx
-    if (!options.newerProfile) return
+    const state = { intact: true }
+    if (!options.newerProfile) return true
     if (process.platform !== 'linux') {
         results.push(notRun('newer profile', 'the WebKitGTK profile format is a Linux matter'))
-        return
+        return true
     }
     results.push(info('newer profile: host libwebkit2gtk-4.1-0 package', hostWebkitVersion()))
     try {
         const before = recordsDigest(profile)
         results.push(evaluateFixtureSource(before))
         const runs = options.newerProfile === 'stops' ? stoppedFixtureRuns : openedFixtureRuns
-        await runs({ ctx, before, starts, results })
+        await runs({ ctx, before, starts, results, state })
     } catch (error) {
         // An sqlite error or a locked database must fail this check, not the whole report.
         results.push(check('newer profile: the scenario ran to its end', false, error.message))
     }
+    return state.intact
 }

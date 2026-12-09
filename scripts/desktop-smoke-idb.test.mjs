@@ -20,7 +20,9 @@ import {
     convertToNewerFormat,
     convertToOlderFormat,
     findIndexedDbFiles,
+    infoDigest,
     readMetadata,
+    recordKeys,
     recordsDigest,
     restoreProfile,
 } from './desktop-smoke-idb.mjs'
@@ -177,4 +179,42 @@ test('the records digest tells a TEXT value from a BLOB value with the same byte
     const asText = recordsDigest(syntheticProfile({ valueAsText: true }).root)
     assert.equal(asBlob[0].rows, asText[0].rows)
     assert.notEqual(asBlob[0].digest, asText[0].digest)
+})
+
+test('the metadata digest sees every row, its value and its storage class', () => {
+    const base = infoDigest(syntheticProfile().root)
+    assert.equal(base[0].rows, 2)
+    const changed = (sql) => {
+        const { root } = syntheticProfile()
+        const db = new DatabaseSync(findIndexedDbFiles(root)[0])
+        db.exec(sql)
+        db.close()
+        return infoDigest(root)[0]
+    }
+    const sameValueOtherClass = `UPDATE IDBDatabaseInfo SET value = x'31' WHERE key = 'MetadataVersion'`
+    const extraRow = `INSERT INTO IDBDatabaseInfo VALUES ('Extra', 'x')`
+    const otherValue = `UPDATE IDBDatabaseInfo SET value = 'other' WHERE key = 'DatabaseName'`
+    // The version keeps its decoded value '1' but changes its storage class.
+    assert.notEqual(changed(sameValueOtherClass).digest, base[0].digest)
+    assert.notEqual(changed(extraRow).digest, base[0].digest)
+    assert.equal(changed(extraRow).rows, 3)
+    assert.notEqual(changed(otherValue).digest, base[0].digest)
+    assert.deepEqual(infoDigest(syntheticProfile().root), base)
+})
+
+test('the record keys ignore values and order, and see a key in another storage class', () => {
+    const keysOf = (root) => recordKeys(root)[0].keys
+    const base = keysOf(syntheticProfile().root)
+    assert.equal(base.length, 3)
+    const rewritten = syntheticProfile({ rows: ROWS.map(([store, key]) => [store, key, 'other']) })
+    assert.deepEqual(keysOf(rewritten.root), base)
+    assert.deepEqual(keysOf(syntheticProfile({ rows: [...ROWS].reverse() }).root), base)
+    const { root } = syntheticProfile()
+    const db = new DatabaseSync(findIndexedDbFiles(root)[0])
+    db.exec(`UPDATE Records SET key = CAST(key AS TEXT) WHERE key = CAST('beta' AS BLOB)`)
+    db.close()
+    const changed = keysOf(root)
+    assert.equal(changed.length, 3)
+    assert.notDeepEqual(changed, base)
+    assert.equal(changed.filter((key) => base.includes(key)).length, 2)
 })

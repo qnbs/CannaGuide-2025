@@ -101,47 +101,72 @@ export function readMetadata(root) {
     )
 }
 
-/**
- * One digest per database over every row of its Records table, independent of row order:
- * Records.key uses a private collation, so no ORDER BY, and a hash of each row is sorted.
- */
-export function recordsDigest(root) {
+/** The length-prefixed hash of one row: each cell as its storage class, then its bytes. */
+function rowHash(cells) {
+    const hash = createHash('sha256')
+    for (const [storage, value] of cells) {
+        for (const part of [Buffer.from(storage), bytesOf(value)]) {
+            const length = Buffer.alloc(8)
+            length.writeBigUInt64BE(BigInt(part.length))
+            hash.update(length).update(part)
+        }
+    }
+    return hash.digest()
+}
+
+/** The cells of a row selected as c0/v0, c1/v1, ...: `typeof(x) AS c0, x AS v0`. */
+function cellsOf(row) {
+    const cells = []
+    for (let index = 0; `c${index}` in row; index += 1) {
+        cells.push([row[`c${index}`], row[`v${index}`]])
+    }
+    return cells
+}
+
+/** What `read` makes of each database, labelled with its name; `tie` orders equal names. */
+function perDatabase(root, read) {
     return findIndexedDbFiles(root)
         .map((file) =>
             onCopy(file, (db) => {
                 const name = metadataRow(db, 'DatabaseName')
-                const rows = db
-                    .prepare(
-                        'SELECT objectStoreID, key, typeof(key) AS keyClass, value, typeof(value) AS valueClass FROM Records',
-                    )
-                    .all()
-                    .map((row) => {
-                        const hash = createHash('sha256')
-                        for (const part of [
-                            Buffer.from(String(row.objectStoreID)),
-                            Buffer.from(row.keyClass),
-                            bytesOf(row.key),
-                            Buffer.from(row.valueClass),
-                            bytesOf(row.value),
-                        ]) {
-                            const length = Buffer.alloc(8)
-                            length.writeBigUInt64BE(BigInt(part.length))
-                            hash.update(length).update(part)
-                        }
-                        return hash.digest()
-                    })
-                    .sort(Buffer.compare)
-                const digest = createHash('sha256')
-                for (const row of rows) digest.update(row)
+                const { tie, ...rest } = read(db)
                 return {
-                    name: name === undefined ? '?' : textOf(name.value),
-                    rows: rows.length,
-                    digest: digest.digest('hex'),
+                    tie,
+                    entry: { name: name === undefined ? '?' : textOf(name.value), ...rest },
                 }
             }),
         )
-        .sort((a, b) => a.name.localeCompare(b.name) || a.digest.localeCompare(b.digest))
+        .sort((a, b) => a.entry.name.localeCompare(b.entry.name) || a.tie.localeCompare(b.tie))
+        .map(({ entry }) => entry)
 }
+
+/** The sorted row hashes of a query, as hex. */
+const rowHashes = (db, query) =>
+    db
+        .prepare(query)
+        .all()
+        .map((row) => rowHash(cellsOf(row)).toString('hex'))
+        .sort()
+
+/** One summary per database: its name, row count and an order-independent digest of the rows. */
+function tableDigest(root, query) {
+    return perDatabase(root, (db) => {
+        const rows = rowHashes(db, query)
+        const digest = createHash('sha256').update(rows.join('')).digest('hex')
+        return { tie: digest, rows: rows.length, digest }
+    })
+}
+
+const RECORDS_QUERY = `SELECT typeof(objectStoreID) AS c0, objectStoreID AS v0,
+    typeof(key) AS c1, key AS v1, typeof(value) AS c2, value AS v2 FROM Records`
+const INFO_QUERY = `SELECT typeof(key) AS c0, key AS v0, typeof(value) AS c1, value AS v1
+    FROM IDBDatabaseInfo`
+
+/** Every record, with the storage class of each cell (a TEXT value is not a BLOB with the same bytes). */
+export const recordsDigest = (root) => tableDigest(root, RECORDS_QUERY)
+
+/** Every IDBDatabaseInfo row (name, version, anything else), exact value and storage class. */
+export const infoDigest = (root) => tableDigest(root, INFO_QUERY)
 
 /** The metadata version, written in the storage class the database already uses for it. */
 const versionValue = (storage, version) => {
@@ -200,3 +225,13 @@ export function restoreProfile(root, backupFolder) {
     cpSync(join(backupFolder, 'profile'), root, { recursive: true, verbatimSymlinks: true })
     rmSync(backupFolder, { recursive: true, force: true })
 }
+
+const KEYS_QUERY = `SELECT typeof(objectStoreID) AS c0, objectStoreID AS v0,
+    typeof(key) AS c1, key AS v1 FROM Records`
+
+/** Per database, a hash of every record's store and key (with the key's storage class), not its value. */
+export const recordKeys = (root) =>
+    perDatabase(root, (db) => {
+        const keys = rowHashes(db, KEYS_QUERY)
+        return { tie: keys[0] ?? '', keys }
+    })

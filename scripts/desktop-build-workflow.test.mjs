@@ -368,11 +368,14 @@ test('each Linux bundle states what a profile in the newer WebKitGTK format must
         ].map((match) => match[1])
         assert.deepEqual(found, [expected, expected], `${bundle}: build and pr-smoke`)
     }
-    const driverCalls = WORKFLOW.match(
-        /--linux-bundles "\$LINUX_BUNDLES" --newer-profile "\$NEWER_PROFILE"/g,
-    )
-    assert.equal(driverCalls?.length, 2, 'both jobs pass the expectation to the driver')
-    // Without the env binding the driver gets an empty value and silently skips the run.
-    const bindings = WORKFLOW.match(/NEWER_PROFILE: \$\{\{ matrix\.newer_profile \}\}/g)
-    assert.equal(bindings?.length, 2, 'both jobs bind the matrix expectation')
+    // In each Runtime smoke step the binding and the driver argument go together: without
+    // the binding the driver gets an empty value and silently skips the run.
+    const smokeSteps = WORKFLOW.split('            - name: Runtime smoke\n')
+        .slice(1)
+        .map((rest) => rest.split('\n            - name: ')[0])
+    assert.equal(smokeSteps.length, 2, 'the build job and the PR job each smoke the bundles')
+    for (const text of smokeSteps) {
+        assert.match(text, /NEWER_PROFILE: \$\{\{ matrix\.newer_profile \}\}/)
+        assert.match(text, /--linux-bundles "\$LINUX_BUNDLES" --newer-profile "\$NEWER_PROFILE"/)
+    }
 })

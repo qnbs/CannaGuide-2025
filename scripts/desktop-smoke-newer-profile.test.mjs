@@ -15,6 +15,7 @@ import {
     newerProfileRuns,
     evaluateFixtureForm,
     evaluateFixtureSource,
+    evaluateKeptRecords,
     evaluateStoppedExit,
     evaluateStoppedStart,
     evaluateUntouchedProfile,
@@ -115,24 +116,26 @@ test('the fixture needs data and the form it stands for', () => {
     assert.equal(form('newer', 1, [{ nameStorage: 'text', metadataVersion: '2' }]), 'FAIL')
 })
 
-test('an untouched profile has the same records and still the newer metadata', () => {
+test('an untouched profile has the same records, metadata rows and newer form', () => {
     const same = [{ name: 'a', rows: 3, digest: 'x' }]
+    const info = [{ name: 'a', rows: 2, digest: 'i' }]
     const newer = [{ nameStorage: 'blob', metadataVersion: '2' }]
-    assert.deepEqual(
-        failing(evaluateUntouchedProfile({ before: same, after: [...same], metadata: newer })),
-        [],
-    )
-    const changed = evaluateUntouchedProfile({
-        before: same,
-        after: [{ name: 'a', rows: 3, digest: 'y' }],
-        metadata: newer,
-    })
-    assert.equal(statusOf(changed, 'every record is unchanged'), 'FAIL')
-    const repaired = evaluateUntouchedProfile({
-        before: same,
-        after: same,
-        metadata: [{ nameStorage: 'text', metadataVersion: '1' }],
-    })
+    const run = (over) =>
+        evaluateUntouchedProfile({
+            before: same,
+            after: same,
+            metadata: newer,
+            infoBefore: info,
+            infoAfter: info,
+            ...over,
+        })
+    assert.deepEqual(failing(run({})), [])
+    const records = run({ after: [{ name: 'a', rows: 3, digest: 'y' }] })
+    assert.equal(statusOf(records, 'every record is unchanged'), 'FAIL')
+    // The storage class or another row can change while the decoded version stays '2'.
+    const rows = run({ infoAfter: [{ name: 'a', rows: 2, digest: 'j' }] })
+    assert.equal(statusOf(rows, 'every metadata row is unchanged'), 'FAIL')
+    const repaired = run({ metadata: [{ nameStorage: 'text', metadataVersion: '1' }] })
     assert.equal(statusOf(repaired, 'did not rewrite the metadata'), 'FAIL')
 })
 
@@ -164,13 +167,26 @@ function olderProfile(t) {
 }
 
 /** Stand-ins for the smoke test's start steps: record the profile's form at each start. */
-function recordingStarts(profile, { changeRecords = false, upgrades = true } = {}) {
+function recordingStarts(
+    profile,
+    { changeRecords = false, upgrades = true, mutateInfo, during } = {},
+) {
     const calls = []
     const start = (stopped) => async (_ctx, run) => {
         calls.push({ run, stopped, form: readMetadata(profile)[0].nameStorage })
         if (changeRecords && stopped) {
             const db = new DatabaseSync(findIndexedDbFiles(profile)[0])
             db.prepare('UPDATE Records SET value = ?').run(new Uint8Array(Buffer.from('changed')))
+            db.close()
+        }
+        if (during?.run === run) {
+            const db = new DatabaseSync(findIndexedDbFiles(profile)[0])
+            db.exec(during.sql)
+            db.close()
+        }
+        if (mutateInfo && stopped) {
+            const db = new DatabaseSync(findIndexedDbFiles(profile)[0])
+            db.exec(mutateInfo)
             db.close()
         }
         // A WebKitGTK 2.52 runtime upgrades the older form while it opens the database.
@@ -205,6 +221,24 @@ test('stops: a start that changes a record is reported', onLinux, async (t) => {
     assert.equal(statusOf(results, 'every record is unchanged'), 'FAIL')
 })
 
+// The records and the database name stay as they were: only the metadata rows differ.
+const METADATA_MUTATIONS = {
+    'the version changes its storage class': `UPDATE IDBDatabaseInfo SET value = x'32' WHERE key = 'MetadataVersion'`,
+    'another row appears': `INSERT INTO IDBDatabaseInfo VALUES ('Extra', 'x')`,
+    'the version value changes': `UPDATE IDBDatabaseInfo SET value = '3' WHERE key = 'MetadataVersion'`,
+}
+
+for (const [title, mutateInfo] of Object.entries(METADATA_MUTATIONS)) {
+    test(`stops: a start after which ${title} is reported`, onLinux, async (t) => {
+        const profile = olderProfile(t)
+        const { starts } = recordingStarts(profile, { mutateInfo })
+        const results = []
+        await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
+        assert.equal(statusOf(results, 'every metadata row is unchanged'), 'FAIL')
+        assert.equal(statusOf(results, 'every record is unchanged'), 'PASS')
+    })
+}
+
 test('opens: the older form is read, then the newer; no option: no run', onLinux, async (t) => {
     const profile = olderProfile(t)
     const { calls, starts } = recordingStarts(profile)
@@ -222,6 +256,55 @@ test('opens: the older form is read, then the newer; no option: no run', onLinux
     const quiet = []
     await newerProfileRuns({ options: {}, profile }, quiet, none.starts)
     assert.deepEqual([none.calls.length, quiet.length], [0, 0])
+})
+
+test('kept records: values may change, a missing key or database may not', () => {
+    const before = [{ name: 'a', keys: ['k1', 'k2'] }]
+    const status = (after) => evaluateKeptRecords('run', before, after).status
+    assert.equal(status([{ name: 'a', keys: ['k1', 'k2'] }]), 'PASS')
+    assert.equal(status([{ name: 'a', keys: ['k1', 'k2', 'k3'] }]), 'PASS', 'a new record is fine')
+    assert.equal(status([{ name: 'a', keys: ['k1'] }]), 'FAIL', 'one record is gone')
+    assert.equal(status([{ name: 'b', keys: ['k1', 'k2'] }]), 'FAIL', 'the database is gone')
+    assert.equal(status([]), 'FAIL')
+    assert.equal(evaluateKeptRecords('run', [], [{ name: 'a', keys: ['k1'] }]).status, 'FAIL')
+    const result = evaluateKeptRecords('run', before, [{ name: 'a', keys: ['k2'] }])
+    assert.match(result.detail, /a: 1 of 2/)
+})
+
+// What a start may do to the records of the fixture (one database, one record, key 'k').
+const RECORD_CHANGES = {
+    'the value is rewritten': {
+        sql: `UPDATE Records SET value = x'6e6577'`,
+        status: 'PASS',
+    },
+    'the record is deleted': { sql: 'DELETE FROM Records', status: 'FAIL' },
+    'the key changes its storage class': {
+        sql: 'UPDATE Records SET key = CAST(key AS TEXT)',
+        status: 'FAIL',
+    },
+}
+
+for (const [title, { sql, status }] of Object.entries(RECORD_CHANGES)) {
+    test(`opens: when ${title}, the check says ${status}`, onLinux, async (t) => {
+        const profile = olderProfile(t)
+        const during = { run: 'restart-older-format', sql }
+        const { starts } = recordingStarts(profile, { during })
+        const results = []
+        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
+        assert.equal(statusOf(results, 'restart-older-format: no record was lost'), status)
+        // The next start is judged against the profile as the previous one left it.
+        assert.equal(statusOf(results, 'restart-newer-format: no record was lost'), 'PASS')
+    })
+}
+
+test('stops: the control start is checked for lost records too', onLinux, async (t) => {
+    const profile = olderProfile(t)
+    const during = { run: 'restart-control', sql: 'DELETE FROM Records' }
+    const { starts } = recordingStarts(profile, { during })
+    const results = []
+    await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
+    assert.equal(statusOf(results, 'restart-control: no record was lost'), 'FAIL')
+    assert.equal(statusOf(results, 'every record is unchanged'), 'PASS')
 })
 
 test('opens: a start that leaves the older form unchanged is reported', onLinux, async (t) => {
@@ -264,11 +347,55 @@ test('stops: a throw leaves the original profile for the runs after it', onLinux
         const profile = olderProfile(t)
         const results = []
         const starts = throwingAt(profile, failing)
-        await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
+        const usable = await newerProfileRuns(
+            { options: { newerProfile: 'stops' }, profile },
+            results,
+            starts,
+        )
+        assert.equal(usable, true, `${failing}: the profile is usable again`)
         assert.equal(statusOf(results, 'the scenario ran to its end'), 'FAIL', failing)
         assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS', failing)
         assert.equal(readMetadata(profile)[0].nameStorage, 'text', `${failing}: restored`)
     }
+})
+
+/** Start steps for `stops` that delete the backup's copy of the profile, then end as told. */
+function losingBackup(profile, { throws }) {
+    const backups = []
+    const lose = async (_ctx, run) => {
+        rmSync(join(backups[0], 'profile'), { recursive: true, force: true })
+        if (throws) throw new Error('database is locked')
+        return { exit: { code: 0 }, results: [{ name: `${run}: ran`, status: 'PASS' }] }
+    }
+    const trackDir = (dir) => {
+        backups.push(dir)
+        return dir
+    }
+    const ctx = { options: { newerProfile: 'stops' }, profile, trackDir }
+    return { ctx, starts: { stopped: lose } }
+}
+
+test('stops: a restore that fails after a throw is its own check', onLinux, async (t) => {
+    const profile = olderProfile(t)
+    const { ctx, starts } = losingBackup(profile, { throws: true })
+    const results = []
+    const usable = await newerProfileRuns(ctx, results, starts)
+    assert.equal(usable, false, 'the runs after it must not use this folder')
+    assert.equal(statusOf(results, 'restored after the failure'), 'FAIL')
+    const scenario = results.find((result) => result.name.includes('the scenario ran to its end'))
+    assert.match(scenario.detail, /database is locked/, 'the original error is the one reported')
+})
+
+test('stops: a failed restore on the normal path is tried once', onLinux, async (t) => {
+    const profile = olderProfile(t)
+    const { ctx, starts } = losingBackup(profile, { throws: false })
+    const results = []
+    const usable = await newerProfileRuns(ctx, results, starts)
+    assert.equal(usable, false)
+    // No second attempt in the finally block: its error would replace this one.
+    assert.equal(statusOf(results, 'restored after the failure'), undefined)
+    const scenario = results.find((result) => result.name.includes('the scenario ran to its end'))
+    assert.match(scenario.detail, /ENOENT|no such file/i)
 })
 
 test('stops: the backup folder is gone after a throw', onLinux, async (t) => {

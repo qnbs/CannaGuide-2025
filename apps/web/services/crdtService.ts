@@ -1,5 +1,13 @@
 import * as Y from 'yjs'
 import { IndexeddbPersistence } from 'y-indexeddb'
+import {
+    awaitHydration,
+    describeHydrationFailure,
+    watchUncaughtErrors,
+    type CrdtInitDiagnostic,
+} from './crdtHydration'
+
+export type { CrdtInitDiagnostic } from './crdtHydration'
 
 const DOC_NAME = 'cannaguide-crdt-v1'
 const DOC_SIZE_WARNING_BYTES = 1_048_576 // 1 MB
@@ -84,34 +92,92 @@ class CrdtService {
     private persistence: IndexeddbPersistence | null = null
     private initialized = false
     private _fallbackMode = false
+    private initDiagnostic: CrdtInitDiagnostic | null = null
+    /** The hydration in flight, so a second `initialize()` joins it instead of opening twice. */
+    private hydrating: Promise<void> | null = null
+    /** Bumped by `destroy()`: a hydration that ends after it must not touch the new state. */
+    private generation = 0
 
     /**
      * Initialize the Y.Doc and IndexedDB persistence provider.
-     * Resolves once the local Yjs IndexedDB has been read into the doc.
-     * On failure, enters fallback mode instead of propagating the error.
+     * Resolves once the local Yjs IndexedDB has been read into the doc, or once that has
+     * failed or taken longer than CRDT_HYDRATION_TIMEOUT_MS (GH #987): y-indexeddb never
+     * reports a failed read, so without the bound one unreadable store stops the whole start.
+     * On failure, enters fallback mode instead of propagating the error. Stored data is
+     * never cleared or overwritten, and the doc is destroyed before anything is seeded.
      */
     async initialize(): Promise<void> {
         if (this.initialized) return
+        if (!this.hydrating) {
+            const run: Promise<void> = this.hydrate().finally(() => {
+                if (this.hydrating === run) this.hydrating = null
+            })
+            this.hydrating = run
+        }
+        await this.hydrating
+    }
 
+    private async hydrate(): Promise<void> {
+        const generation = ++this.generation
+        const startedAt = Date.now()
+        const doc = new Y.Doc()
+        const uncaught = watchUncaughtErrors()
+        let persistence: IndexeddbPersistence | undefined
         try {
-            this.doc = new Y.Doc()
-            this.persistence = new IndexeddbPersistence(DOC_NAME, this.doc)
-
-            await this.persistence.whenSynced
+            persistence = new IndexeddbPersistence(DOC_NAME, doc)
+            this.doc = doc
+            this.persistence = persistence
+            await awaitHydration(persistence)
+            // `destroy()` ran while waiting: it already released this doc and persistence.
+            if (generation !== this.generation) return
             this.initialized = true
             this._fallbackMode = false
+            this.initDiagnostic = null
         } catch (error) {
-            // Clean up partial init
-            this.doc?.destroy()
+            const diagnostic = describeHydrationFailure(
+                error,
+                persistence,
+                startedAt,
+                uncaught.stop(),
+            )
+            this.releaseFailedHydration(doc, persistence)
+            if (generation !== this.generation) return
             this.doc = null
             this.persistence = null
             this._fallbackMode = true
-            const crdtErr = new CrdtError(
-                `CRDT init failed: ${error instanceof Error ? error.message : String(error)}`,
-                CrdtErrorCode.INIT_FAILED,
+            this.initDiagnostic = diagnostic
+            reportCrdtError(
+                new CrdtError(
+                    `CRDT init failed: ${diagnostic.kind} during ${diagnostic.phase}` +
+                        `${diagnostic.errorName ? ` (${diagnostic.errorName})` : ''}` +
+                        `${diagnostic.observedName ? ` [seen: ${diagnostic.observedName}]` : ''}` +
+                        ` after ${diagnostic.elapsedMs}ms`,
+                    CrdtErrorCode.INIT_FAILED,
+                ),
             )
-            reportCrdtError(crdtErr)
+        } finally {
+            uncaught.stop()
         }
+    }
+
+    /**
+     * Mark the persistence destroyed first: y-indexeddb applies and writes nothing to a
+     * destroyed instance, so a read that completes late cannot seed or change stored data.
+     * The close it schedules can reject when the open itself failed; that is expected here.
+     */
+    private releaseFailedHydration(
+        doc: Y.Doc,
+        persistence: IndexeddbPersistence | undefined,
+    ): void {
+        if (persistence) {
+            Promise.resolve(persistence.destroy()).catch(() => undefined)
+        }
+        doc.destroy()
+    }
+
+    /** Why the CRDT layer is off this session, or null when it is on or was never tried. */
+    getInitDiagnostic(): CrdtInitDiagnostic | null {
+        return this.initDiagnostic
     }
 
     /** Whether the service has been successfully initialized. */
@@ -429,18 +495,29 @@ class CrdtService {
 
     // -- Lifecycle ------------------------------------------------------------
 
-    /** Destroy the Y.Doc and IndexedDB persistence provider. */
+    /**
+     * Destroy the Y.Doc and IndexedDB persistence provider. A hydration still waiting is
+     * cancelled: whatever it ends with is ignored, and a later `initialize()` starts afresh.
+     *
+     * The fallback flag and its diagnostic are left alone, as they always were: they say how
+     * this session's start ended, not whether a connection is open. A session that fell back
+     * keeps taking the LWW path in the sync service even if the erase that called this fails
+     * and the app keeps running; only a later successful `initialize()` clears them.
+     */
     async destroy(): Promise<void> {
-        if (this.persistence) {
-            await this.persistence.destroy()
-            this.persistence = null
-        }
-        if (this.doc) {
-            this.doc.destroy()
-            this.doc = null
-        }
+        this.generation++
+        this.hydrating = null
+        const { persistence, doc } = this
+        this.persistence = null
+        this.doc = null
         this.remoteStateVector = null
         this.initialized = false
+        if (persistence) {
+            // A database that never opened has nothing to close, and its open may never settle.
+            if (persistence.db) await persistence.destroy()
+            else Promise.resolve(persistence.destroy()).catch(() => undefined)
+        }
+        doc?.destroy()
     }
 }
 

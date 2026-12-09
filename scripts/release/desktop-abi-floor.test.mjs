@@ -354,6 +354,12 @@ const withWebkit = (webkit) => ({
 })
 const sameLibrary = { identical: true, hostVersion: '2.52.6-0ubuntu0.24.04.2' }
 
+test('a GCC (libgcc_s) requirement above its ceiling fails like any other family', () => {
+    const floor = { GCC: { version: '4.2.0', file: 'a' }, GLIBC: { version: '2.34', file: 'b' } }
+    assert.equal(exceededCeilings(floor, { GCC: '4.2.0', GLIBC: '2.34' }).length, 0)
+    assert.equal(exceededCeilings(floor, { GCC: '4.1.0' }).length, 1)
+})
+
 test('an AppImage must carry a WebKitGTK that is proven and new enough', () => {
     assert.deepEqual(webkitFindings(withWebkit(sameLibrary), '2.52'), [])
     assert.deepEqual(

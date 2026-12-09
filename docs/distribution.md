@@ -200,7 +200,7 @@ Both floors were measured twice on the same source, with identical results.
 - **What the AppImage excludes.** Systems with glibc older than 2.39, among them Ubuntu 22.04 and
   Debian 12. They keep the `.deb` (glibc 2.34 or newer) or the web app.
 - **Ceilings.** Desktop Build fails when a Linux bundle asks for more than the measured value
-  (`max_glibc`, `max_glibcxx`, `max_cxxabi` in its matrix; for the `.deb`, whose only measured
+  (`max_glibc`, `max_glibcxx`, `max_cxxabi`, `max_gcc` in its matrix; for the `.deb`, whose only measured
   requirement is glibc, the libstdc++ ceilings are the base versions, so any libstdc++ requirement
   fails) and when the AppImage does not carry the build host's WebKitGTK 2.52 or newer
   (`min_webkit`). A toolchain or runner change cannot raise the floor unnoticed; raise a ceiling

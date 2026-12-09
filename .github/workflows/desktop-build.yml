@@ -93,6 +93,7 @@ jobs:
                       max_glibc: '2.39'
                       max_glibcxx: '3.4.30'
                       max_cxxabi: '1.3.9'
+                      max_gcc: '4.2.0'
                       # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
                       min_webkit: '2.52'
                     # The .deb uses the system's WebKitGTK, so it is built on the oldest
@@ -108,6 +109,7 @@ jobs:
                       # No libstdc++ requirement beyond the base version: a newer one fails.
                       max_glibcxx: '3.4'
                       max_cxxabi: '1.3'
+                      max_gcc: '4.2.0'
                     - platform: macos-latest
                       target: aarch64-apple-darwin
                       artifact: desktop-aarch64-apple-darwin
@@ -237,7 +239,7 @@ jobs:
                   args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json ${{ matrix.linux_bundles && format('--bundles {0}', matrix.linux_bundles) || '' }}
 
             - name: Measure native ABI floor
-              # The newest glibc, GLIBCXX and CXXABI any file in each Linux bundle asks for,
+              # The newest glibc, GLIBCXX, CXXABI and GCC any file in each Linux bundle asks for,
               # and the check that the AppImage carries the build host's WebKitGTK, 2.52 or
               # newer (GH #987). Measured on the runner that built them and before the smoke
               # installs anything, and kept with the smoke evidence: the documented system
@@ -251,6 +253,7 @@ jobs:
                   MAX_GLIBC: ${{ matrix.max_glibc }}
                   MAX_GLIBCXX: ${{ matrix.max_glibcxx }}
                   MAX_CXXABI: ${{ matrix.max_cxxabi }}
+                  MAX_GCC: ${{ matrix.max_gcc }}
                   MIN_WEBKIT: ${{ matrix.min_webkit }}
               run: |
                   set -euo pipefail
@@ -259,6 +262,7 @@ jobs:
                   [[ -z "$MAX_GLIBC" ]] || args+=(--max-glibc "$MAX_GLIBC")
                   [[ -z "$MAX_GLIBCXX" ]] || args+=(--max-glibcxx "$MAX_GLIBCXX")
                   [[ -z "$MAX_CXXABI" ]] || args+=(--max-cxxabi "$MAX_CXXABI")
+                  [[ -z "$MAX_GCC" ]] || args+=(--max-gcc "$MAX_GCC")
                   [[ -z "$MIN_WEBKIT" ]] || args+=(--min-webkit "$MIN_WEBKIT")
                   if [[ "$LINUX_BUNDLES" == *appimage* ]]; then
                     appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
@@ -334,6 +338,7 @@ jobs:
                       max_glibc: '2.39'
                       max_glibcxx: '3.4.30'
                       max_cxxabi: '1.3.9'
+                      max_gcc: '4.2.0'
                       # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
                       min_webkit: '2.52'
                     - platform: ubuntu-22.04
@@ -344,6 +349,7 @@ jobs:
                       # No libstdc++ requirement beyond the base version: a newer one fails.
                       max_glibcxx: '3.4'
                       max_cxxabi: '1.3'
+                      max_gcc: '4.2.0'
                     - platform: windows-latest
                       target: x86_64-pc-windows-msvc
                       bundles: nsis,msi
@@ -432,7 +438,7 @@ jobs:
               run: pnpm tauri build --target "$TARGET" --bundles "$BUNDLES"
 
             - name: Measure native ABI floor
-              # The newest glibc, GLIBCXX and CXXABI any file in each Linux bundle asks for,
+              # The newest glibc, GLIBCXX, CXXABI and GCC any file in each Linux bundle asks for,
               # and the check that the AppImage carries the build host's WebKitGTK, 2.52 or
               # newer (GH #987). Measured on the runner that built them and before the smoke
               # installs anything, and kept with the smoke evidence: the documented system
@@ -446,6 +452,7 @@ jobs:
                   MAX_GLIBC: ${{ matrix.max_glibc }}
                   MAX_GLIBCXX: ${{ matrix.max_glibcxx }}
                   MAX_CXXABI: ${{ matrix.max_cxxabi }}
+                  MAX_GCC: ${{ matrix.max_gcc }}
                   MIN_WEBKIT: ${{ matrix.min_webkit }}
               run: |
                   set -euo pipefail
@@ -454,6 +461,7 @@ jobs:
                   [[ -z "$MAX_GLIBC" ]] || args+=(--max-glibc "$MAX_GLIBC")
                   [[ -z "$MAX_GLIBCXX" ]] || args+=(--max-glibcxx "$MAX_GLIBCXX")
                   [[ -z "$MAX_CXXABI" ]] || args+=(--max-cxxabi "$MAX_CXXABI")
+                  [[ -z "$MAX_GCC" ]] || args+=(--max-gcc "$MAX_GCC")
                   [[ -z "$MIN_WEBKIT" ]] || args+=(--min-webkit "$MIN_WEBKIT")
                   if [[ "$LINUX_BUNDLES" == *appimage* ]]; then
                     appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"

@@ -21,6 +21,7 @@
  *   --max-glibc <v>     fail (exit 1) when a bundle needs a newer glibc than v
  *   --max-glibcxx <v>   fail when a bundle needs a newer GLIBCXX than v
  *   --max-cxxabi <v>    fail when a bundle needs a newer CXXABI than v
+ *   --max-gcc <v>       fail when a bundle needs a newer GCC (libgcc_s) than v
  *   --min-webkit <v>    fail when an AppImage does not carry the build host's WebKitGTK
  *                       package (by ELF build ID) or that package is older than v
  *
@@ -378,7 +379,12 @@ const attempt = (kind, file) => {
     }
 }
 
-const CEILING_OPTIONS = { 'max-glibc': 'GLIBC', 'max-glibcxx': 'GLIBCXX', 'max-cxxabi': 'CXXABI' }
+const CEILING_OPTIONS = {
+    'max-glibc': 'GLIBC',
+    'max-glibcxx': 'GLIBCXX',
+    'max-cxxabi': 'CXXABI',
+    'max-gcc': 'GCC',
+}
 
 export function main(argv = process.argv.slice(2)) {
     let values
@@ -393,6 +399,7 @@ export function main(argv = process.argv.slice(2)) {
                 'max-glibc': { type: 'string' },
                 'max-glibcxx': { type: 'string' },
                 'max-cxxabi': { type: 'string' },
+                'max-gcc': { type: 'string' },
                 'min-webkit': { type: 'string' },
             },
             strict: true,

@@ -281,6 +281,8 @@ test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured 
         assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs "\$\{args\[@\]\}"/)
         assert.match(measure, /--out "desktop-smoke\/abi-floor-\$LINUX_BUNDLES\.json"/)
         assert.match(measure, /MIN_WEBKIT: \$\{\{ matrix\.min_webkit \}\}/)
+        assert.match(measure, /MAX_GCC: \$\{\{ matrix\.max_gcc \}\}/)
+        assert.match(measure, /args\+=\(--max-gcc "\$MAX_GCC"\)/)
         assert.match(measure, /args\+=\(--min-webkit "\$MIN_WEBKIT"\)/)
         assert.doesNotMatch(measure, /continue-on-error/)
     }
@@ -326,6 +328,7 @@ test('the ABI ceilings are the same in both jobs and the deb declares its libc6 
         assert.equal(found.length, 2, `${bundle}: build and pr-smoke`)
         assert.equal(found[0], found[1], `${bundle}: same ceilings in both jobs`)
         assert.match(found[0], /max_glibc: '\d+\.\d+'/, `${bundle} has a glibc ceiling`)
+        assert.match(found[0], /max_gcc: '\d+\.\d+\.\d+'/, `${bundle} has a GCC ceiling`)
     }
     const debGlibc = /max_glibc: '([^']+)'/.exec(ceilings('deb')[0])?.[1]
     const config = JSON.parse(

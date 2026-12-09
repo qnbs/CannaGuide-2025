@@ -9,6 +9,7 @@ import {
     changedFilesFromPullFiles,
     filterEvidenceForPull,
     readClaudeRuns,
+    readCubicCheckRuns,
     readEvidenceSupplement,
     runChild,
 } from './collect-review-evidence.mjs'
@@ -537,4 +538,50 @@ test('readClaudeRuns verifies the latest review run with its receipt artifact', 
         ),
         {},
     )
+})
+
+test('readCubicCheckRuns keeps only the fields the policy checks and fails closed on a bad read', () => {
+    const head = 'a'.repeat(40)
+    const calls = []
+    const runs = readCubicCheckRuns('repos/qnbs/CannaGuide-2025', head, (path) => {
+        calls.push(path)
+        return {
+            total_count: 2,
+            check_runs: [
+                {
+                    id: 5,
+                    app: { id: 1082092, slug: 'cubic-dev-ai', owner: { login: 'x' } },
+                    head_sha: head,
+                    status: 'completed',
+                    conclusion: 'success',
+                    started_at: '2026-12-09T23:41:00Z',
+                    completed_at: '2026-12-09T23:42:00Z',
+                    output: { title: 'AI review completed', summary: 's', text: 'dropped' },
+                    details_url: 'https://example.invalid',
+                },
+                null,
+            ],
+        }
+    })
+    assert.deepEqual(calls, [
+        `repos/qnbs/CannaGuide-2025/commits/${head}/check-runs?app_id=1082092&per_page=100`,
+    ])
+    assert.deepEqual(runs, [
+        {
+            id: 5,
+            app: { id: 1082092, slug: 'cubic-dev-ai' },
+            head_sha: head,
+            status: 'completed',
+            conclusion: 'success',
+            started_at: '2026-12-09T23:41:00Z',
+            completed_at: '2026-12-09T23:42:00Z',
+            output: { title: 'AI review completed', summary: 's' },
+        },
+    ])
+    for (const bad of [null, undefined, [], 'text', { check_runs: 'x' }, {}]) {
+        assert.deepEqual(
+            readCubicCheckRuns('repos/x/y', head, () => bad),
+            [],
+        )
+    }
 })

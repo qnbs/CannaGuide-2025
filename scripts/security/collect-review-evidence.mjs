@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 
-import { claudeRunToVerify } from './review-coverage-policy.mjs'
+import { CUBIC_APP_ID, claudeRunToVerify } from './review-coverage-policy.mjs'
 
 const OWNER = 'qnbs'
 const REPO = 'CannaGuide-2025'
@@ -113,6 +113,29 @@ export function readClaudeRuns(
             receipt: fetchReceipt(run.id, target.runAttempt),
         },
     }
+}
+
+/**
+ * cubic's check runs on the exact head, reduced to the fields the policy checks. cubic
+ * leaves a check run and no review object when it finds nothing, so this is where a clean
+ * pass is visible. The policy re-checks the App id; a read that fails or returns something
+ * else yields no runs, which proves nothing and counts for nothing.
+ */
+export function readCubicCheckRuns(repo, headSha, fetchRuns = ghRunOrNull) {
+    const body = fetchRuns(
+        `${repo}/commits/${headSha}/check-runs?app_id=${CUBIC_APP_ID}&per_page=100`,
+    )
+    if (!isPlainObject(body) || !Array.isArray(body.check_runs)) return []
+    return body.check_runs.filter(isPlainObject).map((run) => ({
+        id: run.id,
+        app: { id: run.app?.id, slug: run.app?.slug },
+        head_sha: run.head_sha,
+        status: run.status,
+        conclusion: run.conclusion,
+        started_at: run.started_at,
+        completed_at: run.completed_at,
+        output: { title: run.output?.title, summary: run.output?.summary },
+    }))
 }
 
 function ghRunOrNull(pathSuffix) {
@@ -387,6 +410,7 @@ function main() {
     // confirmation pass, so a head that moves or a review dismissed meanwhile voids the
     // snapshot instead of reaching the policy.
     const claudeRuns = readClaudeRuns(repo, reviews, headSha, pullNumber)
+    const checkRuns = readCubicCheckRuns(repo, headSha)
 
     // A second read catches reviews being dismissed and receipt comments being
     // edited while the first paginated snapshot was in flight. The final PR
@@ -402,7 +426,10 @@ function main() {
         confirmedComments,
         confirmedReviewComments,
     )
-    assertEvidenceUnchanged({ reviews, issueComments, reviewComments }, confirmed)
+    assertEvidenceUnchanged(
+        { reviews, issueComments, reviewComments, checkRuns },
+        { ...confirmed, checkRuns: readCubicCheckRuns(repo, headSha) },
+    )
 
     const evidence = {
         pullNumber,
@@ -413,6 +440,7 @@ function main() {
         issueComments,
         reviewComments,
         claudeRuns,
+        checkRuns,
         now: new Date().toISOString(),
         ...supplement,
     }

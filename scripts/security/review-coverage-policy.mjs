@@ -7,6 +7,7 @@ const REVIEWERS = new Map([
     ['codeant-ai[bot]', 'CodeAnt'],
     ['chatgpt-codex-connector[bot]', 'Codex'],
     ['sourcery-ai[bot]', 'Sourcery'],
+    ['copilot-pull-request-reviewer[bot]', 'Copilot'],
 ])
 const COMPLETED_REVIEW_STATES = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'])
 const UNAVAILABLE_RESULTS = new Set(['rate_limited', 'timed_out', 'skipped', 'silent'])
@@ -88,6 +89,123 @@ function parseCodexReceipt(comment, headSha, pullNumber) {
         hasUnresolvedFindings: review.has_unresolved_findings,
         createdAt: comment.created_at,
         source: 'structured_issue_comment_receipt',
+    }
+}
+
+const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]'
+/** Copilot opens the overview it writes for a pull request it reviewed with this marker. */
+const COPILOT_OVERVIEW_MARKER = '<!-- ccr-overview-v2 -->'
+const COPILOT_NOT_REVIEWED =
+    /was(?:n't| not) able to review|unable to review|could not review|encountered an error/i
+const COPILOT_NOTICE_WINDOW = 400
+
+/**
+ * A Copilot review object is no proof of a review by itself: Copilot also posts one to say it
+ * could not review. Only an object that carries the overview marker once and does not open
+ * with such a notice counts. Any other body shape fails closed until it has been observed.
+ */
+function copilotReviewed(review) {
+    const body = review?.body
+    if (typeof body !== 'string' || body.split(COPILOT_OVERVIEW_MARKER).length !== 2) return false
+    return !COPILOT_NOT_REVIEWED.test(body.slice(0, COPILOT_NOTICE_WINDOW))
+}
+
+const CODEANT_LOGIN = 'codeant-ai[bot]'
+const CODEANT_STATUS_MARKER = '<!-- codeant-review-status:'
+const CODEANT_STATUS = /<!-- codeant-review-status:(\[[^\r\n]*\]) -->/
+const CODEANT_COMPLETED_LABELS = new Set(['Reviewed your PR', 'Incremental review completed'])
+
+/** CodeAnt writes its run times as UTC without a zone designator. */
+function codeAntTime(value) {
+    if (typeof value !== 'string' || value === '') return null
+    return timestamp(/(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`)
+}
+
+/**
+ * CodeAnt opens a formal review only when it has findings. A clean pass is recorded in its
+ * status comment, which carries one machine entry per run and head. An entry counts when it
+ * names the exact head, is done, carries a finished time and a completion label seen from
+ * CodeAnt itself; a running, failed or skipped run, or any other label, does not.
+ */
+function parseCodeAntStatus(comment, headSha, pullNumber) {
+    if (
+        !isReviewBot(comment?.user, CODEANT_LOGIN) ||
+        comment.issue_url !== `${API_ROOT}/issues/${pullNumber}` ||
+        typeof comment.body !== 'string' ||
+        comment.body.split(CODEANT_STATUS_MARKER).length !== 2
+    ) {
+        return null
+    }
+    let runs
+    try {
+        runs = JSON.parse(CODEANT_STATUS.exec(comment.body)?.[1] ?? '')
+    } catch {
+        return null
+    }
+    if (!Array.isArray(runs)) return null
+    const finished = runs
+        .filter(
+            (run) =>
+                isPlainObject(run) &&
+                run.commit === headSha &&
+                run.done === true &&
+                CODEANT_COMPLETED_LABELS.has(run.label),
+        )
+        .map((run) => codeAntTime(run.finished))
+        .filter((time) => time !== null)
+    if (finished.length === 0) return null
+    return {
+        provider: 'CodeAnt',
+        login: CODEANT_LOGIN,
+        commitSha: headSha,
+        createdAt: new Date(Math.max(...finished)).toISOString(),
+        source: 'codeant_review_status',
+    }
+}
+
+export const CUBIC_APP_ID = 1082092
+const CUBIC_APP_SLUG = 'cubic-dev-ai'
+const CUBIC_LOGIN = 'cubic-dev-ai[bot]'
+const CUBIC_COMPLETED_TITLE = 'AI review completed'
+const CUBIC_SUMMARY =
+    /^AI review completed with (\d+) reviews?\. (\d+) issues? found across (\d+) files?\b/
+
+/**
+ * cubic leaves no review object for a pass without findings, only a check run from its
+ * GitHub App. The run counts when the App id and slug match, it belongs to the exact head,
+ * it is the latest one for that head (a newer or still running run supersedes), it ended
+ * successfully with the completion title, and its summary names at least one review over
+ * at least one file. A bare green check is not enough. Findings are tracked as threads.
+ */
+function parseCubicCheckRun(checkRuns, headSha) {
+    const latest = list(checkRuns)
+        .filter(
+            (run) =>
+                isPlainObject(run) &&
+                run.app?.id === CUBIC_APP_ID &&
+                run.app.slug === CUBIC_APP_SLUG &&
+                run.head_sha === headSha,
+        )
+        .sort((a, b) => compareLatest(a, b, 'started_at'))
+        .at(-1)
+    if (
+        latest?.status !== 'completed' ||
+        latest.conclusion !== 'success' ||
+        latest.output?.title !== CUBIC_COMPLETED_TITLE ||
+        !timestamp(latest.completed_at)
+    ) {
+        return null
+    }
+    const summary = CUBIC_SUMMARY.exec(
+        typeof latest.output.summary === 'string' ? latest.output.summary : '',
+    )
+    if (!summary || Number(summary[1]) < 1 || Number(summary[3]) < 1) return null
+    return {
+        provider: 'cubic',
+        login: CUBIC_LOGIN,
+        commitSha: headSha,
+        createdAt: latest.completed_at,
+        source: 'check_run_summary',
     }
 }
 
@@ -427,6 +545,15 @@ function isThreadReplyOnly(review, reviewComments) {
 
 const list = (value) => (Array.isArray(value) ? value : [])
 
+/**
+ * Copilot is the one provider whose review object can also be a notice that nothing was
+ * reviewed. A dismissal always counts as one (it blocks), and PR #857 keeps its pre-change set.
+ */
+function isSubstantiveReview(login, review, pullNumber) {
+    if (login !== COPILOT_LOGIN || review.state === 'DISMISSED') return true
+    return pullNumber !== TRANSITION_PULL_NUMBER && copilotReviewed(review)
+}
+
 /** The latest formal review per qualified bot on this head, and the bots whose latest was dismissed. */
 function formalReviews(reviews, headSha, pullNumber, reviewComments) {
     const reviewsByLogin = new Map()
@@ -438,6 +565,7 @@ function formalReviews(reviews, headSha, pullNumber, reviewComments) {
             review.pull_request_url === `${API_ROOT}/pulls/${pullNumber}`
         if (!onThisHead || !isReviewBot(review.user, login)) continue
         if (isThreadReplyOnly(review, reviewComments)) continue
+        if (!isSubstantiveReview(login, review, pullNumber)) continue
         const current = reviewsByLogin.get(login)
         if (!current || compareLatest(review, current, 'submitted_at') > 0) {
             reviewsByLogin.set(login, review)
@@ -473,6 +601,21 @@ function latestMarkerComment(issueComments, login, pullNumber, marker, dateField
         )
         .sort((a, b) => compareLatest(a, b, dateField))
         .at(-1)
+}
+
+/** Receipts for the providers whose clean pass leaves no review object: CodeAnt and cubic. */
+function cleanPassReceipts(evidence, issueComments, headSha, pullNumber) {
+    const status = latestMarkerComment(
+        issueComments,
+        CODEANT_LOGIN,
+        pullNumber,
+        CODEANT_STATUS_MARKER,
+        'updated_at',
+    )
+    return [
+        status ? parseCodeAntStatus(status, headSha, pullNumber) : null,
+        parseCubicCheckRun(evidence.checkRuns, headSha),
+    ]
 }
 
 /**
@@ -603,7 +746,12 @@ export function evaluateReviewCoverage(evidence) {
         : null
 
     const qualified = new Map(formal)
-    for (const issued of [receipt, codeRabbitReceipt]) {
+    const issuedReceipts = [
+        receipt,
+        codeRabbitReceipt,
+        ...cleanPassReceipts(evidence, issueComments, headSha, pullNumber),
+    ]
+    for (const issued of issuedReceipts) {
         if (issued && !formal.has(issued.login) && !blockedByDismissal.has(issued.login)) {
             qualified.set(issued.login, issued)
         }

@@ -743,3 +743,340 @@ test('the runbook requires the head-equivalence proof for a marker on an earlier
     assert.match(runbook, /review-head-equivalence\.mjs/)
     assert.match(runbook, /headEquivalence/)
 })
+
+// ---- Copilot, CodeAnt clean passes and cubic (owner authorization 2026-12-10, GH #999) ----
+
+const PR = 996
+const API = 'https://api.github.com/repos/qnbs/CannaGuide-2025'
+const COPILOT = 'copilot-pull-request-reviewer[bot]'
+const CODEANT = 'codeant-ai[bot]'
+
+function evaluateOnPull(overrides = {}) {
+    return evaluateReviewCoverage({
+        pullNumber: PR,
+        headSha: HEAD,
+        recheckedHeadSha: HEAD,
+        changedFiles: HIGH_FILES,
+        reviews: [],
+        issueComments: [],
+        reviewComments: [],
+        now: NOW,
+        ...overrides,
+    })
+}
+
+function copilotReview({
+    login = COPILOT,
+    type = 'Bot',
+    state = 'COMMENTED',
+    commit = HEAD,
+    body = '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nNo active review issues were identified.',
+    pullNumber = PR,
+    id = 400,
+} = {}) {
+    return {
+        id,
+        pull_request_url: `${API}/pulls/${pullNumber}`,
+        user: { login, type },
+        state,
+        body,
+        commit_id: commit,
+        submitted_at: '2026-11-16T10:00:00Z',
+    }
+}
+
+function codeAntStatus({
+    commit = HEAD,
+    done = true,
+    label = 'Reviewed your PR',
+    finished = '2026-11-16T10:05:00.000000',
+    login = CODEANT,
+    type = 'Bot',
+    pullNumber = PR,
+    extraRuns = [],
+    body = null,
+} = {}) {
+    const runs = [
+        {
+            run_id: 'abc',
+            label,
+            commit,
+            started: '2026-11-16T10:00:00.000000',
+            finished: done ? finished : null,
+            done,
+        },
+        ...extraRuns,
+    ]
+    return {
+        id: 300,
+        issue_url: `${API}/issues/${pullNumber}`,
+        user: { login, type },
+        created_at: '2026-11-16T09:00:00Z',
+        updated_at: '2026-11-16T10:05:00Z',
+        body:
+            body ??
+            `## CodeAnt Review Status\n\n<!-- codeant-review-status:${JSON.stringify(runs)} -->`,
+    }
+}
+
+function cubicRun({
+    id = 1,
+    commit = HEAD,
+    appId = 1082092,
+    slug = 'cubic-dev-ai',
+    status = 'completed',
+    conclusion = 'success',
+    title = 'AI review completed',
+    summary = 'AI review completed with 1 review. 0 issues found across 3 files (changes from recent commits).',
+    started = '2026-11-16T10:00:00Z',
+    completed = '2026-11-16T10:02:00Z',
+} = {}) {
+    return {
+        id,
+        app: { id: appId, slug },
+        head_sha: commit,
+        status,
+        conclusion,
+        started_at: started,
+        completed_at: completed,
+        output: { title, summary },
+    }
+}
+
+const providers = (result) => result.qualifiedReviewers.map(({ provider }) => provider)
+
+test('a Copilot review with its overview on the exact head counts once, with or without findings', () => {
+    const clean = evaluateOnPull({ reviews: [copilotReview()] })
+    assert.deepEqual(providers(clean), ['Copilot'])
+    assert.equal(clean.qualifiedReviewers[0].source, 'github_pull_request_review')
+    assert.equal(clean.satisfied, false)
+    const second = evaluateOnPull({
+        reviews: [copilotReview(), copilotReview({ id: 401 })],
+    })
+    assert.deepEqual(providers(second), ['Copilot'])
+})
+
+test('a Copilot object that says nothing was reviewed, or has another body shape, does not count', () => {
+    for (const body of [
+        '',
+        'Reviewed.',
+        "Copilot wasn't able to review any files in this pull request.",
+        "<!-- ccr-overview-v2 -->\n\nCopilot wasn't able to review any files in this pull request.",
+        '<!-- ccr-overview-v2 -->\n\nCopilot encountered an error and could not finish.',
+        '<!-- ccr-overview-v2 -->\n<!-- ccr-overview-v2 -->\n\nApproval recommended.',
+    ]) {
+        assert.deepEqual(
+            evaluateOnPull({ reviews: [copilotReview({ body })] }).qualifiedReviewers,
+            [],
+        )
+    }
+})
+
+test('Copilot evidence needs the bot, the exact head, this pull and a completed state', () => {
+    for (const review of [
+        copilotReview({ type: 'User' }),
+        copilotReview({ login: 'Copilot' }),
+        copilotReview({ commit: OTHER }),
+        copilotReview({ pullNumber: 5 }),
+        copilotReview({ state: 'PENDING' }),
+    ]) {
+        assert.deepEqual(evaluateOnPull({ reviews: [review] }).qualifiedReviewers, [])
+    }
+})
+
+test('a dismissed Copilot review is a dismissal, not a missing review', () => {
+    const result = evaluateOnPull({
+        reviews: [copilotReview(), copilotReview({ id: 401, state: 'DISMISSED' })],
+    })
+    assert.deepEqual(result.qualifiedReviewers, [])
+})
+
+test('PR #857 keeps its pre-change set: a Copilot review does not count there', () => {
+    const result = evaluateReviewCoverage({
+        pullNumber: 857,
+        headSha: HEAD,
+        recheckedHeadSha: HEAD,
+        changedFiles: HIGH_FILES,
+        reviews: [copilotReview({ pullNumber: 857 }), review('coderabbitai[bot]')],
+        issueComments: [],
+        now: NOW,
+    })
+    assert.deepEqual(providers(result), ['CodeRabbit'])
+})
+
+test('a bot review that only says its trial ended is no review (Greptile, PR 996)', () => {
+    const notice = copilotReview({
+        login: 'greptile-apps[bot]',
+        body: 'Your trial has ended. [Reactivate Greptile](https://app.greptile.com/-/switch-tenant) to resume code reviews.',
+    })
+    assert.deepEqual(evaluateOnPull({ reviews: [notice] }).qualifiedReviewers, [])
+})
+
+test('a finished CodeAnt run for the exact head in its status comment counts as CodeAnt', () => {
+    for (const label of ['Reviewed your PR', 'Incremental review completed']) {
+        const result = evaluateOnPull({ issueComments: [codeAntStatus({ label })] })
+        assert.deepEqual(providers(result), ['CodeAnt'])
+        assert.equal(result.qualifiedReviewers[0].source, 'codeant_review_status')
+    }
+    const withOlder = evaluateOnPull({
+        issueComments: [
+            codeAntStatus({
+                extraRuns: [
+                    {
+                        run_id: 'old',
+                        label: 'Reviewed your PR',
+                        commit: OTHER,
+                        started: '2026-11-15T10:00:00.000000',
+                        finished: '2026-11-15T10:05:00.000000',
+                        done: true,
+                    },
+                ],
+            }),
+        ],
+    })
+    assert.deepEqual(providers(withOlder), ['CodeAnt'])
+})
+
+test('a CodeAnt run that is not finished, not for this head or not a completion does not count', () => {
+    const olderOnly = codeAntStatus({ commit: OTHER })
+    const running = codeAntStatus({ done: false, label: 'Reviewing your PR...' })
+    const failed = codeAntStatus({ label: 'Review failed' })
+    const noFinish = codeAntStatus({ finished: '' })
+    const olderDoneNewerRunning = codeAntStatus({
+        commit: OTHER,
+        extraRuns: [
+            {
+                run_id: 'now',
+                label: 'Reviewing your PR...',
+                commit: HEAD,
+                started: '2026-11-16T10:06:00.000000',
+                finished: null,
+                done: false,
+            },
+        ],
+    })
+    for (const comment of [olderOnly, running, failed, noFinish, olderDoneNewerRunning]) {
+        assert.deepEqual(evaluateOnPull({ issueComments: [comment] }).qualifiedReviewers, [])
+    }
+})
+
+test('a CodeAnt status comment must come from the bot, on this pull, with one valid marker', () => {
+    const valid = codeAntStatus().body
+    const marker = valid.slice(valid.indexOf('<!-- codeant-review-status:'))
+    for (const comment of [
+        codeAntStatus({ type: 'User' }),
+        codeAntStatus({ login: 'qnbs', type: 'User' }),
+        codeAntStatus({ pullNumber: 5 }),
+        codeAntStatus({ body: `${valid}\n${marker}` }),
+        codeAntStatus({ body: '<!-- codeant-review-status:[not json] -->' }),
+        codeAntStatus({ body: '<!-- codeant-review-status:{"commit":"x"} -->' }),
+        codeAntStatus({ body: `The head ${HEAD} was reviewed.` }),
+    ]) {
+        assert.deepEqual(evaluateOnPull({ issueComments: [comment] }).qualifiedReviewers, [])
+    }
+})
+
+test('a CodeAnt status receipt never double counts a formal CodeAnt review or hides its dismissal', () => {
+    const formal = review(CODEANT, 'COMMENTED', HEAD, '2026-11-16T10:00:00Z', PR)
+    const both = evaluateOnPull({ reviews: [formal], issueComments: [codeAntStatus()] })
+    assert.deepEqual(providers(both), ['CodeAnt'])
+    assert.equal(both.qualifiedReviewers[0].source, 'github_pull_request_review')
+    const dismissed = review(CODEANT, 'DISMISSED', HEAD, '2026-11-16T10:00:00Z', PR)
+    const blocked = evaluateOnPull({ reviews: [dismissed], issueComments: [codeAntStatus()] })
+    assert.deepEqual(blocked.qualifiedReviewers, [])
+})
+
+test('a successful cubic check run with its completion summary counts as cubic', () => {
+    const clean = evaluateOnPull({ checkRuns: [cubicRun()] })
+    assert.deepEqual(providers(clean), ['cubic'])
+    assert.equal(clean.qualifiedReviewers[0].source, 'check_run_summary')
+    const withFindings = evaluateOnPull({
+        checkRuns: [
+            cubicRun({
+                summary: 'AI review completed with 1 review. 4 issues found across 1 file.',
+            }),
+        ],
+    })
+    assert.deepEqual(providers(withFindings), ['cubic'])
+})
+
+test('a cubic check run that is another app, another head, unfinished or without a review summary does not count', () => {
+    for (const run of [
+        cubicRun({ appId: 15368, slug: 'github-actions' }),
+        cubicRun({ slug: 'cubic-dev-ai-clone' }),
+        cubicRun({ commit: OTHER }),
+        cubicRun({ status: 'in_progress', conclusion: null }),
+        cubicRun({ conclusion: 'failure' }),
+        cubicRun({ conclusion: 'neutral' }),
+        cubicRun({ title: 'AI review skipped' }),
+        cubicRun({ summary: 'AI review completed' }),
+        cubicRun({ summary: 'AI review completed with 0 reviews. 0 issues found across 0 files.' }),
+        cubicRun({ summary: 'AI review completed with 1 review. 0 issues found across 0 files.' }),
+        cubicRun({ summary: 'review finished, nothing to report' }),
+        cubicRun({ completed: null }),
+    ]) {
+        assert.deepEqual(evaluateOnPull({ checkRuns: [run] }).qualifiedReviewers, [])
+    }
+    assert.deepEqual(evaluateOnPull({}).qualifiedReviewers, [])
+    assert.deepEqual(evaluateOnPull({ checkRuns: 'cubic' }).qualifiedReviewers, [])
+})
+
+test('the latest cubic run for the head decides: a newer running or failed run supersedes a finished one', () => {
+    const older = cubicRun({ id: 1 })
+    const running = cubicRun({
+        id: 2,
+        status: 'in_progress',
+        conclusion: null,
+        started: '2026-11-16T10:10:00Z',
+        completed: null,
+    })
+    assert.deepEqual(evaluateOnPull({ checkRuns: [older, running] }).qualifiedReviewers, [])
+    assert.deepEqual(evaluateOnPull({ checkRuns: [running, older] }).qualifiedReviewers, [])
+    const newerDone = cubicRun({
+        id: 3,
+        started: '2026-11-16T10:20:00Z',
+        completed: '2026-11-16T10:21:00Z',
+    })
+    assert.deepEqual(providers(evaluateOnPull({ checkRuns: [running, older, newerDone] })), [
+        'cubic',
+    ])
+})
+
+test('two independent providers satisfy a high-risk pull without CodeRabbit; one does not', () => {
+    const cubic = cubicRun()
+    const codeAnt = codeAntStatus()
+    assert.equal(evaluateOnPull({ checkRuns: [cubic] }).satisfied, false)
+    assert.equal(evaluateOnPull({ issueComments: [codeAnt] }).satisfied, false)
+    const pair = evaluateOnPull({ checkRuns: [cubic], issueComments: [codeAnt] })
+    assert.equal(pair.satisfied, true)
+    assert.equal(pair.fallback, false)
+    assert.deepEqual(providers(pair).sort(), ['CodeAnt', 'cubic'])
+    const copilotAndCubic = evaluateOnPull({ checkRuns: [cubic], reviews: [copilotReview()] })
+    assert.equal(copilotAndCubic.satisfied, true)
+    const copilotAndCodex = evaluateOnPull({
+        reviews: [copilotReview()],
+        issueComments: [receipt({ pullNumber: PR })],
+    })
+    assert.equal(copilotAndCodex.satisfied, true)
+})
+
+test('the same evidence for another head never satisfies the gate', () => {
+    const result = evaluateOnPull({
+        checkRuns: [cubicRun({ commit: OTHER })],
+        issueComments: [codeAntStatus({ commit: OTHER })],
+        reviews: [copilotReview({ commit: OTHER })],
+    })
+    assert.deepEqual(result.qualifiedReviewers, [])
+    assert.equal(result.satisfied, false)
+})
+
+test('the runbook names Copilot, cubic and the CodeAnt status receipt with their evidence rules', () => {
+    for (const phrase of [
+        'copilot-pull-request-reviewer[bot]',
+        'cubic-dev-ai',
+        'codeant-review-status',
+        'check run',
+    ]) {
+        assert.ok(runbook.includes(phrase), `missing ${phrase}`)
+    }
+})

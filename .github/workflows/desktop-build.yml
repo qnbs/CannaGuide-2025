@@ -30,6 +30,7 @@ on:
             - 'scripts/desktop-smoke.mjs'
             - 'scripts/desktop-smoke-ci.mjs'
             - 'scripts/check-appimage-permissions.sh'
+            - 'scripts/release/desktop-abi-floor.mjs'
             - 'scripts/prepare-appimage-launcher.sh'
             - 'scripts/desktop-smoke-profile.mjs'
             - '.node-version'
@@ -80,7 +81,11 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - platform: ubuntu-22.04
+                    # Ubuntu 24.04: the AppImage carries the build host's WebKitGTK, and
+                    # 2.52 (noble) is the first with the IndexedDB name format that profiles
+                    # WebKitGTK 2.52 touched use; the 2.50 of 22.04 cannot open them (GH #987).
+                    # The floor this raises is measured below, not assumed.
+                    - platform: ubuntu-24.04
                       target: x86_64-unknown-linux-gnu
                     - platform: macos-latest
                       target: aarch64-apple-darwin
@@ -203,6 +208,25 @@ jobs:
                   # so a local `tauri build` needs no signing key.
                   args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json
 
+            - name: Measure native ABI floor
+              # The newest glibc, GLIBCXX and CXXABI any file in each Linux bundle asks for,
+              # and proof of which WebKitGTK the AppImage carries (GH #987). Measured on the
+              # runner that built them and before the smoke installs anything, and kept with
+              # the smoke evidence: the documented system requirements are this number.
+              if: runner.os == 'Linux'
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  set -euo pipefail
+                  bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+                  appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
+                  deb="$(find "$bundle/deb" -name '*.deb' -print -quit)"
+                  [[ -n "$appimage" && -n "$deb" ]] || { echo "[FAIL] a Linux bundle is missing"; exit 1; }
+                  mkdir -p desktop-smoke
+                  node scripts/release/desktop-abi-floor.mjs \
+                    --appimage "$appimage" --deb "$deb" --out desktop-smoke/abi-floor.json
+
             - name: Runtime smoke
               # Release gate: a bundle that does not start is never uploaded, so verify
               # and Release Publish (which needs verify) stop here.
@@ -252,7 +276,11 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - platform: ubuntu-22.04
+                    # Ubuntu 24.04: the AppImage carries the build host's WebKitGTK, and
+                    # 2.52 (noble) is the first with the IndexedDB name format that profiles
+                    # WebKitGTK 2.52 touched use; the 2.50 of 22.04 cannot open them (GH #987).
+                    # The floor this raises is measured below, not assumed.
+                    - platform: ubuntu-24.04
                       target: x86_64-unknown-linux-gnu
                       bundles: deb,appimage
                     - platform: windows-latest
@@ -337,6 +365,25 @@ jobs:
                   TARGET: ${{ matrix.target }}
                   BUNDLES: ${{ matrix.bundles }}
               run: pnpm tauri build --target "$TARGET" --bundles "$BUNDLES"
+
+            - name: Measure native ABI floor
+              # The newest glibc, GLIBCXX and CXXABI any file in each Linux bundle asks for,
+              # and proof of which WebKitGTK the AppImage carries (GH #987). Measured on the
+              # runner that built them and before the smoke installs anything, and kept with
+              # the smoke evidence: the documented system requirements are this number.
+              if: runner.os == 'Linux'
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  set -euo pipefail
+                  bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+                  appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
+                  deb="$(find "$bundle/deb" -name '*.deb' -print -quit)"
+                  [[ -n "$appimage" && -n "$deb" ]] || { echo "[FAIL] a Linux bundle is missing"; exit 1; }
+                  mkdir -p desktop-smoke
+                  node scripts/release/desktop-abi-floor.mjs \
+                    --appimage "$appimage" --deb "$deb" --out desktop-smoke/abi-floor.json
 
             - name: Runtime smoke
               shell: bash

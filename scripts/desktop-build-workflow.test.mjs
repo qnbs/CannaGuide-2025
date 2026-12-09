@@ -213,3 +213,32 @@ test('every desktop build is launched before its bundles are kept, on PRs too', 
     // - and main() turns a failed platform run into exit 1.
     assert.match(orchestrator, /return passed \? 0 : 1/)
 })
+
+test('the Linux bundles are built on Ubuntu 24.04 and their ABI floor is measured before the smoke', () => {
+    // GH #987: the AppImage carries the build host's WebKitGTK. 22.04 ships 2.50, which
+    // cannot open the IndexedDB name format that WebKitGTK 2.52 writes; 24.04 ships 2.52.
+    // The glibc floor this raises is a measurement kept with the evidence, not a guess.
+    const linuxEntry = /- platform: (ubuntu-[0-9.]+)\n\s+target: x86_64-unknown-linux-gnu/g
+    const runners = [...WORKFLOW.matchAll(linuxEntry)].map((match) => match[1])
+    assert.deepEqual(runners, ['ubuntu-24.04', 'ubuntu-24.04'], 'build and pr-smoke')
+    assert.doesNotMatch(WORKFLOW, /ubuntu-22\.04/)
+
+    const measure = step('Measure native ABI floor')
+    assert.match(measure, /if: runner\.os == 'Linux'/)
+    assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs/)
+    assert.match(
+        measure,
+        /--appimage "\$appimage" --deb "\$deb" --out desktop-smoke\/abi-floor\.json/,
+    )
+    assert.doesNotMatch(measure, /continue-on-error/)
+    const measures = WORKFLOW.split('- name: Measure native ABI floor\n').length - 1
+    const smokes = WORKFLOW.split('            - name: Runtime smoke\n').length - 1
+    assert.equal(measures, smokes, 'every job that runs the smoke measures first')
+    for (const part of WORKFLOW.split('\n    pr-smoke:\n')) {
+        assert.ok(
+            part.indexOf('- name: Measure native ABI floor') <
+                part.indexOf('            - name: Runtime smoke\n'),
+            'measured before the smoke installs anything',
+        )
+    }
+})

@@ -6,10 +6,13 @@ import {
     renderNewerSnapshotNotice,
     renderOtherTabNotice,
     renderStaleTabNotice,
+    renderUnreadableStorageNotice,
     renderUnverifiedTabNotice,
 } from './render'
 import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
+import { UnreadableStorageError } from '@/services/unreadableStorage'
 import { hydrateApplicationStores } from './store'
+import { initializeCrdtLayer } from './crdt'
 import { takeSetAsideNotice } from '@/services/snapshotQuarantine'
 import {
     isRevisionChecked,
@@ -69,6 +72,7 @@ vi.mock('./render', () => ({
     renderNewerSnapshotNotice: vi.fn(),
     renderOtherTabNotice: vi.fn(),
     renderStaleTabNotice: vi.fn(),
+    renderUnreadableStorageNotice: vi.fn(),
     renderUnverifiedTabNotice: vi.fn(),
 }))
 vi.mock('./writerOwnership', () => ({
@@ -310,6 +314,27 @@ describe('mountHydratedApp in a tab that is not the writer (GH #669)', () => {
         expect(renderError).not.toHaveBeenCalled()
         expect(order).toEqual(['stop', 'release'])
         expect(setupPersistedStateSync).not.toHaveBeenCalled()
+    })
+
+    it('shows the unreadable-storage notice, saves nothing and reports its own outcome (GH #987)', async () => {
+        const storeError = Object.assign(new Error('Unable to establish IDB database file'), {
+            name: 'UnknownError',
+        })
+        vi.mocked(hydrateApplicationStores).mockRejectedValueOnce(
+            new UnreadableStorageError(storeError),
+        )
+
+        await mountHydratedApp()
+
+        expect(renderUnreadableStorageNotice).toHaveBeenCalledOnce()
+        expect(renderError).not.toHaveBeenCalled()
+        expect(renderNewerSnapshotNotice).not.toHaveBeenCalled()
+        expect(order).toEqual(['stop', 'release'])
+        expect(setupPersistedStateSync).not.toHaveBeenCalled()
+        expect(initializeCrdtLayer).not.toHaveBeenCalled()
+        // The report names the store's error class and is never "started".
+        expect(reportDesktopStartup).toHaveBeenCalledWith('storage-unreadable', storeError)
+        expect(reportDesktopStartup).not.toHaveBeenCalledWith('started')
     })
 
     it('stops saving before it hands the role on, so a stale tab cannot overwrite the next', async () => {

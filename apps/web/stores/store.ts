@@ -45,6 +45,7 @@ import {
     discardUnreadablePrimarySnapshot,
     quarantineUnreadableSnapshot,
 } from '@/services/snapshotQuarantine'
+import { stopIfStoreUnreadable } from '@/services/unreadableStorage'
 
 const rootReducer = combineReducers({
     simulation: simulationReducer,
@@ -153,7 +154,17 @@ let startupHydration: StartupHydration = 'fresh'
 
 export const getStartupHydration = (): StartupHydration => startupHydration
 
-export const createAppStore = async (): Promise<AppStore> => {
+export interface CreateAppStoreOptions {
+    /**
+     * Throw `UnreadableStorageError` when the saved data store itself cannot be opened or
+     * read and no backup could be loaded, instead of starting as a first run (GH #987).
+     * A snapshot that is present but fails to parse is not this case: it keeps the
+     * quarantine path below. Off by default, so only a caller that can show the stop opts in.
+     */
+    readonly stopWhenStorageUnreadable?: boolean
+}
+
+export const createAppStore = async (options: CreateAppStoreOptions = {}): Promise<AppStore> => {
     startupHydration = 'fresh'
     let preloadedState: Partial<RootState> | undefined
     let persistedUiState: Partial<UIState> | undefined
@@ -216,10 +227,11 @@ export const createAppStore = async (): Promise<AppStore> => {
                 "-backup'.",
             e,
         )
-        startupHydration = 'fresh'
         preloadedState = await tryLoadBackupState()
-        if (preloadedState) startupHydration = 'backup'
+        startupHydration = preloadedState ? 'backup' : 'fresh'
         if (!preloadedState) {
+            // A store that cannot be read proves nothing about what it holds (GH #987).
+            stopIfStoreUnreadable(options.stopWhenStorageUnreadable, persistedString, e)
             // The startup backup is replaced on every start, so the original bytes
             // are quarantined first, and the primary stays if that fails (#666).
             await discardUnreadablePrimarySnapshot(persistedString)

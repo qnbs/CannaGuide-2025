@@ -9,11 +9,13 @@ import { i18nPromise } from '@/i18n'
 import { registerRecoveryListeners } from './recovery'
 import { isNewerSnapshotError } from '@/services/migration/newerSnapshot'
 import { takeSetAsideNotice } from '@/services/snapshotQuarantine'
+import { isUnreadableStorageError } from '@/services/unreadableStorage'
 import {
     renderError,
     renderNewerSnapshotNotice,
     renderOtherTabNotice,
     renderStaleTabNotice,
+    renderUnreadableStorageNotice,
     renderUnverifiedTabNotice,
 } from './render'
 import { stopPersistenceForOwnershipLoss } from './persistenceCoordinator'
@@ -87,6 +89,26 @@ const stopAsStale = (renderNotice: (reload: () => void) => void): void => {
     stopPersistenceForOwnershipLoss().catch(() => undefined)
     releaseWriterRole()
     renderNotice(() => globalThis.location.reload())
+}
+
+/**
+ * The start ends here, by design, for saved data it must not touch: nothing in this page may
+ * save over it. A newer build's snapshot (#666) and a store this runtime cannot open (GH #987,
+ * not a first run) each get their notice and their own report outcome; the second one's report
+ * carries the store's error class name, never a message. False for any other error.
+ */
+const stopForSavedDataError = (error: unknown): boolean => {
+    if (isNewerSnapshotError(error)) {
+        stopAsStale(renderNewerSnapshotNotice)
+        void reportDesktopStartup('newer-snapshot')
+        return true
+    }
+    if (isUnreadableStorageError(error)) {
+        stopAsStale(renderUnreadableStorageNotice)
+        void reportDesktopStartup('storage-unreadable', error.storeError)
+        return true
+    }
+    return false
 }
 
 /** A save was refused because another tab saved newer data: this page is out of date. */
@@ -277,12 +299,7 @@ export const mountHydratedApp = async (): Promise<void> => {
             () => refusalOutcome ?? (staleSnapshotHandled ? 'stale' : 'started'),
         )
     } catch (error) {
-        // The saved data is a newer build's: nothing here may save over it (#666).
-        if (isNewerSnapshotError(error)) {
-            stopAsStale(renderNewerSnapshotNotice)
-            void reportDesktopStartup('newer-snapshot')
-            return
-        }
+        if (stopForSavedDataError(error)) return
         await showStartupError(error)
         void reportDesktopStartup('error', error)
     }

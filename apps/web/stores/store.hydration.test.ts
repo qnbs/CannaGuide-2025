@@ -8,6 +8,7 @@ const db = vi.hoisted(() => {
         reads: [] as string[],
         beforeRead: new Map<string, () => void>(),
         failGet: new Set<string>(),
+        failGetWith: new Map<string, Error>(),
         failSet,
         writeFails: (...names: string[]) => names.some((name) => failSet.has(name)),
         isCurrent: (revisionName: string, expected: string | null) =>
@@ -24,6 +25,8 @@ vi.mock('@/stores/indexedDBStorage', () => ({
         getItem: (key: string) => {
             db.reads.push(key)
             db.beforeRead.get(key)?.()
+            const failure = db.failGetWith.get(key)
+            if (failure) return Promise.reject(failure)
             return db.failGet.has(key)
                 ? Promise.reject(new Error('read failed'))
                 : Promise.resolve(db.data.get(key) ?? null)
@@ -106,6 +109,7 @@ import {
 import { PlantStage } from '@/types'
 import { createAppStore, getStartupHydration } from './store'
 import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
+import { UnreadableStorageError } from '@/services/unreadableStorage'
 
 const legacyPlant = () => ({
     id: 'plant-1',
@@ -156,18 +160,20 @@ const unreadableSnapshot = (): string =>
         userStrains: [{ id: 'mine-1', name: 'My Cross' }],
     })
 
-describe('createAppStore with a persisted slice of another schema version', () => {
-    beforeEach(() => {
-        db.data.clear()
-        db.reads.length = 0
-        db.beforeRead.clear()
-        db.failGet.clear()
-        db.failSet.clear()
-        vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-        vi.spyOn(console, 'debug').mockImplementation(() => undefined)
-        vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    })
+/** Every case starts from an empty, healthy store with quiet consoles. */
+beforeEach(() => {
+    db.data.clear()
+    db.reads.length = 0
+    db.beforeRead.clear()
+    db.failGet.clear()
+    db.failGetWith.clear()
+    db.failSet.clear()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+})
 
+describe('createAppStore with a persisted slice of another schema version', () => {
     it('keeps the plants through a start, a save and a second start', async () => {
         db.data.set(REDUX_STATE_KEY, olderSnapshotWithPlant())
 
@@ -274,17 +280,6 @@ describe('createAppStore with a persisted slice of another schema version', () =
 })
 
 describe('createAppStore with a corrupt primary and a good backup (#666)', () => {
-    beforeEach(() => {
-        db.data.clear()
-        db.reads.length = 0
-        db.beforeRead.clear()
-        db.failGet.clear()
-        db.failSet.clear()
-        vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-        vi.spyOn(console, 'debug').mockImplementation(() => undefined)
-        vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    })
-
     it('recovers the plants from the backup instead of overwriting it with the corrupt bytes', async () => {
         db.data.set(REDUX_STATE_KEY, '{corrupt')
         db.data.set(REDUX_STATE_BACKUP_KEY, olderSnapshotWithPlant())
@@ -366,17 +361,6 @@ describe('createAppStore with a corrupt primary and a good backup (#666)', () =>
 })
 
 describe('createAppStore with a snapshot from a newer build (#666)', () => {
-    beforeEach(() => {
-        db.data.clear()
-        db.reads.length = 0
-        db.beforeRead.clear()
-        db.failGet.clear()
-        db.failSet.clear()
-        vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-        vi.spyOn(console, 'debug').mockImplementation(() => undefined)
-        vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    })
-
     const newerBuildSnapshot = (): string =>
         JSON.stringify({
             version: APP_VERSION + 1,
@@ -433,5 +417,89 @@ describe('createAppStore with a snapshot from a newer build (#666)', () => {
 
         expect(db.data.get(REDUX_STATE_KEY)).toBe(newerSlice)
         expect(db.data.has(REDUX_STATE_QUARANTINE_KEY)).toBe(false)
+    })
+})
+
+/** What WebKitGTK 2.50 raises when it opens a database file that a newer WebKitGTK wrote. */
+const namedError = (name: string): Error => {
+    const error = new Error('Unable to establish IDB database file')
+    error.name = name
+    return error
+}
+
+describe('createAppStore with a saved data store that cannot be opened (GH #987)', () => {
+    const failEveryRead = (error: Error): void => {
+        for (const key of [REDUX_STATE_KEY, REDUX_STATE_BACKUP_KEY, REDUX_STATE_REVISION_KEY]) {
+            db.failGetWith.set(key, error)
+        }
+    }
+
+    it('stops instead of starting as a first run, and writes nothing', async () => {
+        failEveryRead(namedError('UnknownError'))
+
+        const stop = await createAppStore({ stopWhenStorageUnreadable: true }).catch(
+            (error: unknown) => error,
+        )
+
+        expect(stop).toBeInstanceOf(UnreadableStorageError)
+        expect((stop as UnreadableStorageError).storeError).toMatchObject({ name: 'UnknownError' })
+        expect(db.data.size).toBe(0)
+        expect(db.data.has(REDUX_STATE_QUARANTINE_KEY)).toBe(false)
+    })
+
+    it('stops for NotReadableError as well', async () => {
+        failEveryRead(namedError('NotReadableError'))
+
+        await expect(createAppStore({ stopWhenStorageUnreadable: true })).rejects.toBeInstanceOf(
+            UnreadableStorageError,
+        )
+    })
+
+    it('keeps the old start without the option, so the web build is unchanged', async () => {
+        failEveryRead(namedError('UnknownError'))
+
+        const store = await createAppStore()
+
+        expect(store).toBeDefined()
+        expect(getStartupHydration()).toBe('fresh')
+    })
+
+    it.each(['SecurityError', 'QuotaExceededError', 'InvalidStateError', 'AbortError'])(
+        'keeps the old start for %s, which does not mean an unreadable store',
+        async (name) => {
+            failEveryRead(namedError(name))
+
+            const store = await createAppStore({ stopWhenStorageUnreadable: true })
+
+            expect(store).toBeDefined()
+            expect(getStartupHydration()).toBe('fresh')
+        },
+    )
+
+    it('still recovers from the backup when only the primary read fails', async () => {
+        const backup = olderSnapshotWithPlant()
+        db.data.set(REDUX_STATE_BACKUP_KEY, backup)
+        db.failGetWith.set(REDUX_STATE_KEY, namedError('UnknownError'))
+
+        const store = await createAppStore({ stopWhenStorageUnreadable: true })
+
+        expect(store.getState().simulation.plants.ids).toEqual(['plant-1'])
+        expect(getStartupHydration()).toBe('backup')
+    })
+
+    it('does not treat a snapshot that is stored but cannot be parsed as an unreadable store', async () => {
+        db.data.set(REDUX_STATE_KEY, unreadableSnapshot())
+
+        const store = await createAppStore({ stopWhenStorageUnreadable: true })
+
+        expect(store.getState().userStrains.ids).toEqual([])
+        expect(db.data.get(REDUX_STATE_QUARANTINE_KEY)).toBe(unreadableSnapshot())
+    })
+
+    it('a normal first start with a readable, empty store is unaffected', async () => {
+        const store = await createAppStore({ stopWhenStorageUnreadable: true })
+
+        expect(store).toBeDefined()
+        expect(getStartupHydration()).toBe('fresh')
     })
 })

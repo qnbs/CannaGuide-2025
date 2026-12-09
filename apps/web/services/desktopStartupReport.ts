@@ -25,7 +25,13 @@ import { platform } from './platformService'
 
 /** How the start ended; mirrors `StartupOutcome` in apps/desktop/src-tauri/src/startup.rs. */
 export type DesktopStartupOutcome =
-    'started' | 'error' | 'reader' | 'unverified' | 'stale' | 'newer-snapshot'
+    | 'started'
+    | 'error'
+    | 'reader'
+    | 'unverified'
+    | 'stale'
+    | 'newer-snapshot'
+    | 'storage-unreadable'
 
 /** `app`: the main view; `dialog`: a modal such as onboarding on a first start. */
 export type DesktopStartupView = 'app' | 'dialog' | 'none'

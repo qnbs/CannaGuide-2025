@@ -29,6 +29,26 @@ let renderOtherTabNotice: typeof import('./render').renderOtherTabNotice
 let renderStaleTabNotice: typeof import('./render').renderStaleTabNotice
 let renderUnverifiedTabNotice: typeof import('./render').renderUnverifiedTabNotice
 let renderNewerSnapshotNotice: typeof import('./render').renderNewerSnapshotNotice
+let renderUnreadableStorageNotice: typeof import('./render').renderUnreadableStorageNotice
+
+/** Renders a notice, checks its title and description keys, and that its button reloads. */
+const expectReloadableNotice = (
+    renderNotice: (reload: () => void) => void,
+    keyPrefix: string,
+): void => {
+    document.body.innerHTML = '<div id="root"></div>'
+    const reload = vi.fn()
+
+    act(() => {
+        renderNotice(reload)
+    })
+
+    const notice = screen.getByRole('alert')
+    expect(notice).toHaveTextContent(`${keyPrefix}.title`)
+    expect(notice).toHaveTextContent(`${keyPrefix}.description`)
+    fireEvent.click(screen.getByRole('button', { name: 'Reload this tab' }))
+    expect(reload).toHaveBeenCalledOnce()
+}
 
 describe('renderError', () => {
     beforeEach(async () => {
@@ -104,18 +124,18 @@ describe('renderNewerSnapshotNotice', () => {
     })
 
     it('says a newer version saved the data and lets the user reload (#666)', () => {
-        document.body.innerHTML = '<div id="root"></div>'
-        const reload = vi.fn()
+        expectReloadableNotice(renderNewerSnapshotNotice, 'common.newerSnapshot')
+    })
+})
 
-        act(() => {
-            renderNewerSnapshotNotice(reload)
-        })
+describe('renderUnreadableStorageNotice', () => {
+    beforeEach(async () => {
+        vi.resetModules()
+        ;({ renderUnreadableStorageNotice } = await import('./render'))
+    })
 
-        const notice = screen.getByRole('alert')
-        expect(notice).toHaveTextContent('common.newerSnapshot.title')
-        expect(notice).toHaveTextContent('common.newerSnapshot.description')
-        fireEvent.click(screen.getByRole('button', { name: 'Reload this tab' }))
-        expect(reload).toHaveBeenCalledOnce()
+    it('says the saved data cannot be opened, not that this is a first run, and lets the user reload (GH #987)', () => {
+        expectReloadableNotice(renderUnreadableStorageNotice, 'common.unreadableStorage')
     })
 })
 

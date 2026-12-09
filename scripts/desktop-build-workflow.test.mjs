@@ -371,4 +371,7 @@ test('each Linux bundle states what a profile in the newer WebKitGTK format must
         /--linux-bundles "\$LINUX_BUNDLES" --newer-profile "\$NEWER_PROFILE"/g,
     )
     assert.equal(driverCalls?.length, 2, 'both jobs pass the expectation to the driver')
+    // Without the env binding the driver gets an empty value and silently skips the run.
+    const bindings = WORKFLOW.match(/NEWER_PROFILE: \$\{\{ matrix\.newer_profile \}\}/g)
+    assert.equal(bindings?.length, 2, 'both jobs bind the matrix expectation')
 })

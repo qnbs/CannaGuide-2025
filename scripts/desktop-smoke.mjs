@@ -940,11 +940,12 @@ export async function runSmoke(options) {
     let firstRecord
     let command
     try {
-        const newProfile = () => {
-            const profile = mkdtempSync(join(tmpdir(), 'cannaguide-smoke-profile-'))
-            profiles.push(profile)
-            return profile
+        // Everything in `profiles` is removed on a signal and at the end of the run.
+        const trackDir = (dir) => {
+            profiles.push(dir)
+            return dir
         }
+        const newProfile = () => trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-smoke-profile-')))
         const profile = newProfile()
         const ctx = {
             app: { command: resolve(options.app), args: [] },
@@ -953,6 +954,7 @@ export async function runSmoke(options) {
             options,
             profile,
             newProfile,
+            trackDir,
             track: (run) => {
                 launched.push(run)
                 return run

@@ -475,6 +475,10 @@ export function main(argv = process.argv.slice(2)) {
         // Empty means unspecified (a Windows or macOS matrix entry has no Linux bundles).
         linuxBundles = parseLinuxBundles(values['linux-bundles'] || 'deb,appimage')
         newerProfile = parseNewerProfile(values['newer-profile'])
+        // A Windows or macOS run has no Linux bundle to expect anything of.
+        if (newerProfile && !/-linux-/.test(values.target)) {
+            throw new Error('--newer-profile applies to Linux targets only')
+        }
         // One expectation per run: a .deb and an AppImage run on different WebKitGTK.
         if (newerProfile && linuxBundles.deb && linuxBundles.appimage) {
             throw new Error('--newer-profile needs exactly one of --linux-bundles deb or appimage')

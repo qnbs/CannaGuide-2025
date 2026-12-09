@@ -5,7 +5,12 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 
-import { SMOKE_PROFILE_PREFIX, findIndexedDbFiles, readMetadata } from './desktop-smoke-idb.mjs'
+import {
+    SMOKE_PROFILE_PREFIX,
+    convertToNewerFormat,
+    findIndexedDbFiles,
+    readMetadata,
+} from './desktop-smoke-idb.mjs'
 import {
     newerProfileRuns,
     evaluateFixtureForm,
@@ -13,6 +18,7 @@ import {
     evaluateStoppedExit,
     evaluateStoppedStart,
     evaluateUntouchedProfile,
+    evaluateUpgrade,
     parseNewerProfile,
 } from './desktop-smoke-newer-profile.mjs'
 
@@ -135,8 +141,10 @@ test('an untouched profile has the same records and still the newer metadata', (
 const onLinux = { skip: process.platform !== 'linux' }
 
 /** A smoke profile folder with one database in the older format, as WebKitGTK 2.50 writes it. */
-function olderProfile() {
+function olderProfile(t) {
     const root = mkdtempSync(join(tmpdir(), SMOKE_PROFILE_PREFIX))
+    // Removed even when an assertion fails.
+    t.after(() => rmSync(root, { recursive: true, force: true }))
     const folder = join(root, 'data', 'IndexedDB', 'v1', 'origin', 'hash')
     mkdirSync(folder, { recursive: true })
     const db = new DatabaseSync(join(folder, 'IndexedDB.sqlite3'))
@@ -156,7 +164,7 @@ function olderProfile() {
 }
 
 /** Stand-ins for the smoke test's start steps: record the profile's form at each start. */
-function recordingStarts(profile, { changeRecords = false } = {}) {
+function recordingStarts(profile, { changeRecords = false, upgrades = true } = {}) {
     const calls = []
     const start = (stopped) => async (_ctx, run) => {
         calls.push({ run, stopped, form: readMetadata(profile)[0].nameStorage })
@@ -165,6 +173,8 @@ function recordingStarts(profile, { changeRecords = false } = {}) {
             db.prepare('UPDATE Records SET value = ?').run(new Uint8Array(Buffer.from('changed')))
             db.close()
         }
+        // A WebKitGTK 2.52 runtime upgrades the older form while it opens the database.
+        if (upgrades && run === 'restart-older-format') convertToNewerFormat(profile)
         return { exit: { code: 0 }, results: [{ name: `${run}: ran`, status: 'PASS' }] }
     }
     return { calls, starts: { restart: start(false), stopped: start(true) } }
@@ -173,8 +183,8 @@ function recordingStarts(profile, { changeRecords = false } = {}) {
 test(
     'stops: the stopped start sees the newer form, the control start the original',
     onLinux,
-    async () => {
-        const profile = olderProfile()
+    async (t) => {
+        const profile = olderProfile(t)
         const { calls, starts } = recordingStarts(profile)
         const results = []
         await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
@@ -184,21 +194,19 @@ test(
         ])
         assert.deepEqual(failing(results), [])
         assert.equal(statusOf(results, 'every record is unchanged'), 'PASS')
-        rmSync(profile, { recursive: true, force: true })
     },
 )
 
-test('stops: a start that changes a record is reported', onLinux, async () => {
-    const profile = olderProfile()
+test('stops: a start that changes a record is reported', onLinux, async (t) => {
+    const profile = olderProfile(t)
     const { starts } = recordingStarts(profile, { changeRecords: true })
     const results = []
     await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
     assert.equal(statusOf(results, 'every record is unchanged'), 'FAIL')
-    rmSync(profile, { recursive: true, force: true })
 })
 
-test('opens: the older form is read, then the newer; no option: no run', onLinux, async () => {
-    const profile = olderProfile()
+test('opens: the older form is read, then the newer; no option: no run', onLinux, async (t) => {
+    const profile = olderProfile(t)
     const { calls, starts } = recordingStarts(profile)
     const results = []
     await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
@@ -208,10 +216,52 @@ test('opens: the older form is read, then the newer; no option: no run', onLinux
     ])
     assert.equal(statusOf(results, 'older profile: fixture is in'), 'PASS')
     assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS')
+    assert.equal(statusOf(results, 'upgraded the metadata in place'), 'PASS')
     assert.deepEqual(failing(results), [])
     const none = recordingStarts(profile)
     const quiet = []
     await newerProfileRuns({ options: {}, profile }, quiet, none.starts)
     assert.deepEqual([none.calls.length, quiet.length], [0, 0])
-    rmSync(profile, { recursive: true, force: true })
+})
+
+test('opens: a start that leaves the older form unchanged is reported', onLinux, async (t) => {
+    const profile = olderProfile(t)
+    const { starts } = recordingStarts(profile, { upgrades: false })
+    const results = []
+    await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
+    assert.equal(statusOf(results, 'upgraded the metadata in place'), 'FAIL')
+})
+
+test(
+    'a scenario that throws is a failed check, and the earlier results stay',
+    onLinux,
+    async (t) => {
+        const profile = olderProfile(t)
+        const broken = async () => {
+            throw new Error('database is locked')
+        }
+        const results = []
+        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, {
+            restart: broken,
+            stopped: broken,
+        })
+        assert.equal(statusOf(results, 'the scenario ran to its end'), 'FAIL')
+        assert.ok(results.length > 1, 'results gathered before the failure are kept')
+    },
+)
+
+test('the upgrade check wants every database in the newer form', () => {
+    const newer = { nameStorage: 'blob', metadataVersion: '2' }
+    assert.equal(evaluateUpgrade([newer, newer]).status, 'PASS')
+    assert.equal(
+        evaluateUpgrade([newer, { nameStorage: 'text', metadataVersion: '1' }]).status,
+        'FAIL',
+    )
+    assert.equal(evaluateUpgrade([]).status, 'FAIL')
+})
+
+test('a stopped start whose output stays open fails', () => {
+    const exit = { code: 0, signal: null, drainTimedOut: true }
+    const results = evaluateStoppedExit({ run: 'x', exit, stderr: '', ack: undefined })
+    assert.equal(statusOf(results, 'output closed after the exit'), 'FAIL')
 })

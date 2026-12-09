@@ -122,6 +122,11 @@ export function evaluateStoppedExit({ run, exit, stderr, ack }) {
         ended = exit.killFailed ? 'still running after a kill' : 'did not exit before the timeout'
     return [
         check(`${run}: exits with code 0`, exit.code === 0, ended),
+        check(
+            `${run}: output closed after the exit`,
+            !exit.drainTimedOut,
+            exit.drainTimedOut ? 'a process kept the output open; the group was killed' : 'closed',
+        ),
         check(`${run}: no panic`, !/panicked at/.test(stderr), 'stderr has no Rust panic'),
         check(
             `${run}: the stopped page saved nothing`,
@@ -175,24 +180,32 @@ const rewriteProfile = (profile, before, form) =>
         metadata: readMetadata(profile),
     })
 
-const formOf = (profile) =>
-    readMetadata(profile)
-        .map((entry) => `${entry.nameStorage}/${entry.metadataVersion}`)
-        .join(', ')
+const isNewerForm = (entry) => entry.nameStorage === 'blob' && entry.metadataVersion === '2'
+
+const formText = (entry) => `${entry.nameStorage}/${entry.metadataVersion}`
+
+/** After the start on the older form: every database must have been upgraded in place. */
+export function evaluateUpgrade(metadata) {
+    return check(
+        'older profile: the start upgraded the metadata in place',
+        metadata.length > 0 && metadata.every(isNewerForm),
+        metadata.map(formText).join(', ') || 'no database',
+    )
+}
 
 /**
- * WebKitGTK 2.52 or newer. First the profile as a 2.50 runtime wrote it (what every 1.12.2
- * AppImage user has): the build must read it, upgrade it in place and load its snapshot.
+ * WebKitGTK 2.52 or newer. First the profile as a 2.50 runtime wrote it (name as TEXT,
+ * version 1): the build must read it, upgrade it in place and load its snapshot.
  * Then the 2.52 form: the same.
  */
 async function openedFixtureRuns(ctx, before, starts) {
     const { profile } = ctx
     const older = rewriteProfile(profile, before, 'older')
     const upgraded = await starts.restart(ctx, 'restart-older-format')
-    const note = info('older profile: metadata after the start', formOf(profile))
+    const upgrade = evaluateUpgrade(readMetadata(profile))
     const newer = rewriteProfile(profile, before, 'newer')
     const opened = await starts.restart(ctx, 'restart-newer-format')
-    return [older, ...upgraded.results, note, newer, ...opened.results]
+    return [older, ...upgraded.results, upgrade, newer, ...opened.results]
 }
 
 /**
@@ -201,7 +214,8 @@ async function openedFixtureRuns(ctx, before, starts) {
  */
 async function stoppedFixtureRuns(ctx, before, starts) {
     const { profile } = ctx
-    const backup = backupProfile(profile)
+    // Tracked by the driver, so a signal removes it with the profiles.
+    const backup = (ctx.trackDir ?? ((dir) => dir))(backupProfile(profile))
     try {
         const form = rewriteProfile(profile, before, 'newer')
         const stopped = await starts.stopped(ctx, 'newer-format')
@@ -232,8 +246,13 @@ export async function newerProfileRuns(ctx, results, starts) {
         return
     }
     results.push(info('newer profile: host libwebkit2gtk-4.1-0 package', hostWebkitVersion()))
-    const before = recordsDigest(profile)
-    results.push(evaluateFixtureSource(before))
-    const runs = options.newerProfile === 'stops' ? stoppedFixtureRuns : openedFixtureRuns
-    results.push(...(await runs(ctx, before, starts)))
+    try {
+        const before = recordsDigest(profile)
+        results.push(evaluateFixtureSource(before))
+        const runs = options.newerProfile === 'stops' ? stoppedFixtureRuns : openedFixtureRuns
+        results.push(...(await runs(ctx, before, starts)))
+    } catch (error) {
+        // An sqlite error or a locked database must fail this check, not the whole report.
+        results.push(check('newer profile: the scenario ran to its end', false, error.message))
+    }
 }

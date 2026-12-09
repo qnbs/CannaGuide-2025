@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+    cpSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -34,6 +42,7 @@ function syntheticProfile({
     name = 'cannaguide-db',
     wal = false,
     version = '1',
+    valueAsText = false,
 } = {}) {
     const root = mkdtempSync(join(tmpdir(), SMOKE_PROFILE_PREFIX))
     created.push(root)
@@ -53,7 +62,7 @@ function syntheticProfile({
         insert.run(
             Number(store),
             new Uint8Array(Buffer.from(key)),
-            new Uint8Array(Buffer.from(value)),
+            valueAsText ? value : new Uint8Array(Buffer.from(value)),
         )
     }
     if (wal) return { root, db }
@@ -76,33 +85,35 @@ test('reads the storage class of the name and the metadata version', () => {
     ])
 })
 
-test('rewrites the name as a UTF-16LE blob and the version as 2, rows untouched', () => {
-    const { root } = syntheticProfile()
-    const before = recordsDigest(root)
-    assert.equal(convertToNewerFormat(root), 1)
-    assert.deepEqual(readMetadata(root), [
-        { name: 'cannaguide-db', nameStorage: 'blob', metadataVersion: '2' },
-    ])
-    assert.deepEqual(recordsDigest(root), before)
-    // Already in the newer form: a second rewrite changes nothing.
-    assert.equal(convertToNewerFormat(root), 1)
-    assert.deepEqual(readMetadata(root)[0].nameStorage, 'blob')
-    assert.deepEqual(recordsDigest(root), before)
-})
+const FORM_ROUND_TRIPS = [
+    {
+        title: 'rewrites the name as a UTF-16LE blob and the version as 2, rows untouched',
+        prepare: () => undefined,
+        convert: convertToNewerFormat,
+        expected: { nameStorage: 'blob', metadataVersion: '2' },
+    },
+    {
+        title: 'the older form comes back: name as TEXT, version 1, rows untouched',
+        prepare: convertToNewerFormat,
+        convert: convertToOlderFormat,
+        expected: { nameStorage: 'text', metadataVersion: '1' },
+    },
+]
 
-test('the older form comes back: name as TEXT, version 1, rows untouched', () => {
-    const { root } = syntheticProfile()
-    const before = recordsDigest(root)
-    convertToNewerFormat(root)
-    assert.equal(convertToOlderFormat(root), 1)
-    assert.deepEqual(readMetadata(root), [
-        { name: 'cannaguide-db', nameStorage: 'text', metadataVersion: '1' },
-    ])
-    assert.deepEqual(recordsDigest(root), before)
-    // Already in the older form: a second rewrite changes nothing.
-    assert.equal(convertToOlderFormat(root), 1)
-    assert.equal(readMetadata(root)[0].nameStorage, 'text')
-})
+for (const { title, prepare, convert, expected } of FORM_ROUND_TRIPS) {
+    test(title, () => {
+        const { root } = syntheticProfile()
+        const before = recordsDigest(root)
+        prepare(root)
+        assert.equal(convert(root), 1)
+        assert.deepEqual(readMetadata(root), [{ name: 'cannaguide-db', ...expected }])
+        assert.deepEqual(recordsDigest(root), before)
+        // Already in that form: a second rewrite changes nothing.
+        assert.equal(convert(root), 1)
+        assert.equal(readMetadata(root)[0].nameStorage, expected.nameStorage)
+        assert.deepEqual(recordsDigest(root), before)
+    })
+}
 
 test('keeps the storage class the version already has', () => {
     const { root } = syntheticProfile({ version: 1 })
@@ -128,6 +139,7 @@ test('the records digest ignores row order and sees any change', () => {
 test('reads rows that are still in the write-ahead log', () => {
     const { root, db } = syntheticProfile({ wal: true })
     try {
+        assert.ok(existsSync(`${findIndexedDbFiles(root)[0]}-wal`), 'the fixture is in WAL mode')
         assert.equal(recordsDigest(root)[0].rows, 3)
     } finally {
         db.close()
@@ -158,4 +170,11 @@ test('a backup puts the original profile back byte for byte', () => {
     assert.ok(readFileSync(findIndexedDbFiles(root)[0]).equals(original))
     cpSync(root, `${root}-unused`, { recursive: true }) // the root is still a usable folder
     rmSync(`${root}-unused`, { recursive: true, force: true })
+})
+
+test('the records digest tells a TEXT value from a BLOB value with the same bytes', () => {
+    const asBlob = recordsDigest(syntheticProfile().root)
+    const asText = recordsDigest(syntheticProfile({ valueAsText: true }).root)
+    assert.equal(asBlob[0].rows, asText[0].rows)
+    assert.notEqual(asBlob[0].digest, asText[0].digest)
 })

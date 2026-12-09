@@ -111,13 +111,17 @@ export function recordsDigest(root) {
             onCopy(file, (db) => {
                 const name = metadataRow(db, 'DatabaseName')
                 const rows = db
-                    .prepare('SELECT objectStoreID, key, value FROM Records')
+                    .prepare(
+                        'SELECT objectStoreID, key, typeof(key) AS keyClass, value, typeof(value) AS valueClass FROM Records',
+                    )
                     .all()
                     .map((row) => {
                         const hash = createHash('sha256')
                         for (const part of [
                             Buffer.from(String(row.objectStoreID)),
+                            Buffer.from(row.keyClass),
                             bytesOf(row.key),
+                            Buffer.from(row.valueClass),
                             bytesOf(row.value),
                         ]) {
                             const length = Buffer.alloc(8)
@@ -178,7 +182,7 @@ function rewriteMetadata(root, { nameAs, version }) {
 /** The form WebKitGTK 2.52 stores: the name as a UTF-16LE BLOB, MetadataVersion 2. */
 export const convertToNewerFormat = (root) => rewriteMetadata(root, { nameAs: 'blob', version: 2 })
 
-/** The form WebKitGTK 2.50 stores (every 1.12.2 AppImage profile): name as TEXT, version 1. */
+/** The form WebKitGTK 2.50 stores (name as TEXT, version 1). */
 export const convertToOlderFormat = (root) => rewriteMetadata(root, { nameAs: 'text', version: 1 })
 
 /** A copy of the whole profile, to put back for a control run. Returns its folder. */

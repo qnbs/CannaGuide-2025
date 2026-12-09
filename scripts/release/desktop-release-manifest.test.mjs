@@ -353,6 +353,37 @@ test('the AppImage updater entry needs a recorded policy: undecided fails, omit 
     assert.ok(plan(artifactsDir, pubkey, VERSION, 'include').latest.platforms['linux-x86_64'])
 })
 
+test('a qualification run may omit an unset AppImage updater policy; a release never does', (t) => {
+    const { root, artifactsDir, pubkey } = makeArtifacts(t)
+    const config = path.join(root, 'tauri.conf.json')
+    writeFileSync(config, JSON.stringify({ plugins: { updater: { pubkey } } }))
+    const policy = path.join(root, 'updater-policy.json')
+    writeFileSync(policy, JSON.stringify({ schema: 1, linuxAppImage: 'undecided' }))
+    const run = (out, ...extra) => {
+        const saved = [console.warn, console.log, console.error]
+        const lines = []
+        console.warn = (line) => lines.push(line)
+        console.log = () => undefined
+        console.error = () => undefined
+        try {
+            const args = ['--artifacts', artifactsDir, '--out', path.join(root, out)]
+            args.push('--version', VERSION, '--tag', TAG, '--tauri-config', config)
+            args.push('--updater-policy', policy, ...extra)
+            return { status: main(args), lines }
+        } finally {
+            ;[console.warn, console.log, console.error] = saved
+        }
+    }
+    assert.equal(run('release').status, 1)
+    assert.equal(run('bad', '--undecided-updater-policy', 'maybe').status, 2)
+    const qualification = run('qual', '--undecided-updater-policy', 'omit')
+    assert.equal(qualification.status, 0)
+    assert.ok(qualification.lines.some((line) => /updater policy is not set/.test(line)))
+    const latest = JSON.parse(readFileSync(path.join(root, 'qual', 'latest.json'), 'utf8'))
+    assert.equal(latest.platforms['linux-x86_64-appimage'], undefined)
+    assert.ok(latest.platforms['linux-x86_64-deb'])
+})
+
 test('an unsigned deb fails the release, like any updater bundle', (t) => {
     const { artifactsDir, pubkey } = makeArtifacts(t, {
         mutate: (dir) =>

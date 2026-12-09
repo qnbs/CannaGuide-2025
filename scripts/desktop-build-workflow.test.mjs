@@ -303,6 +303,15 @@ test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured 
     )
 })
 
+test('a release fails on an unset AppImage updater policy, a qualification run omits the entries', () => {
+    const verify = step('Check inventory and signatures, write latest.json')
+    assert.match(
+        verify,
+        /UNDECIDED_UPDATER_POLICY: \$\{\{ inputs\.tag == '' && 'omit' \|\| 'fail' \}\}/,
+    )
+    assert.match(verify, /--undecided-updater-policy "\$\{UNDECIDED_UPDATER_POLICY\}"/)
+})
+
 test('the ABI ceilings are the same in both jobs and the deb declares its libc6 floor', () => {
     // A ceiling that differs between the release build and the pull-request smoke would let
     // a regression pass one of them. The deb's Depends must name the same glibc floor the

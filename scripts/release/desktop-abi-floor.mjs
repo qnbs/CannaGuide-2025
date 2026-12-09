@@ -232,7 +232,9 @@ const WEBKIT_LIB = /^libwebkit2gtk-4\.1\.so\.0(?:\.\d+)*$/
  * on this machine, by build ID. `identical` is the proof that the bundle holds that package.
  */
 export const webkitEvidence = (root, packageName = 'libwebkit2gtk-4.1-0') => {
-    const bundled = regularFiles(root).find((file) => WEBKIT_LIB.test(path.basename(file)))
+    const candidates = regularFiles(root).filter((file) => WEBKIT_LIB.test(path.basename(file)))
+    // More than one candidate and the library the AppImage loads is not known: not proven.
+    const bundled = candidates.length === 1 ? candidates[0] : undefined
     const version = spawnSync('dpkg-query', ['-W', '-f=${Version}', packageName], {
         encoding: 'utf8',
     })
@@ -250,6 +252,7 @@ export const webkitEvidence = (root, packageName = 'libwebkit2gtk-4.1-0') => {
         package: packageName,
         hostVersion: version.status === 0 ? version.stdout : null,
         bundledFile: bundled ? relative(root, bundled) : null,
+        candidates: candidates.length,
         bundledBuildId,
         hostBuildId,
         identical: bundledBuildId !== null && bundledBuildId === hostBuildId,
@@ -333,7 +336,7 @@ export const webkitFindings = (report, minimum) => {
     if (minimum === undefined || !report.webkit) return []
     if (!report.webkit.identical) {
         return [
-            `${report.bundle}: the bundled WebKitGTK is not shown to be the build host's package (build IDs differ or are missing), so its version is unverified`,
+            `${report.bundle}: the bundled WebKitGTK is not shown to be the build host's package (build IDs differ or are missing, or the bundle holds more than one WebKitGTK library), so its version is unverified`,
         ]
     }
     const version = leadingVersion(report.webkit.hostVersion)

@@ -29,6 +29,7 @@ import {
     summarizeFeatures,
     summarizeFloor,
     unclassifiedFeatures,
+    webkitEvidence,
     webkitFindings,
 } from './desktop-abi-floor.mjs'
 
@@ -353,6 +354,24 @@ const withWebkit = (webkit) => ({
     webkit,
 })
 const sameLibrary = { identical: true, hostVersion: '2.52.6-0ubuntu0.24.04.2' }
+
+test('a bundle holding two WebKitGTK libraries is not proven to carry the host package', async () => {
+    const fs = await import('node:fs')
+    const os = await import('node:os')
+    const root = fs.mkdtempSync(`${os.tmpdir()}/abi-webkit-`)
+    try {
+        for (const dir of ['a', 'b']) {
+            fs.mkdirSync(`${root}/${dir}`)
+            fs.writeFileSync(`${root}/${dir}/libwebkit2gtk-4.1.so.0`, 'x')
+        }
+        const evidence = webkitEvidence(root)
+        assert.equal(evidence.candidates, 2)
+        assert.equal(evidence.bundledFile, null)
+        assert.equal(evidence.identical, false)
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true })
+    }
+})
 
 test('an explicitly empty --min-webkit is a usage error, not a measurement', () => {
     const run = (...args) =>

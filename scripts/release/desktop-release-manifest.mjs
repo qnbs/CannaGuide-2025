@@ -13,7 +13,10 @@
  * It fails closed (exit 1, nothing usable written) when a target is missing, a required
  * installer or updater bundle is missing, an updater signature is missing or does not
  * verify against the tauri.conf.json pubkey, an installer carries another version than
- * the release, or two assets would get the same name. Exit 2 is a usage error.
+ * the release, two assets would get the same name, or the AppImage updater policy in
+ * apps/desktop/updater-policy.json is neither "include" nor "omit" (a qualification run
+ * without a release tag passes --undecided-updater-policy omit instead). Exit 2 is a usage
+ * error.
  * A prerelease version passes with a warning: the updater never offers it (see
  * prereleaseNotice and docs/release-process.md).
  *
@@ -21,6 +24,7 @@
  *          --version 1.12.0 --tag v1.12.0 [--repo owner/name]
  *          [--tauri-config apps/desktop/src-tauri/tauri.conf.json] [--notes <text>]
  *          [--updater-policy apps/desktop/updater-policy.json]
+ *          [--undecided-updater-policy fail|omit]
  */
 import { createHash } from 'node:crypto'
 import {
@@ -36,7 +40,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-import { updaterEntry } from './desktop-updater-entry.mjs'
+import { effectivePolicy, updaterEntry } from './desktop-updater-entry.mjs'
 
 /**
  * The four supported targets: required installers, and the updater bundle per install
@@ -191,6 +195,7 @@ const parseArgs = (argv) => {
     const options = {
         repo: 'qnbs/CannaGuide-2025',
         tauriConfig: 'apps/desktop/src-tauri/tauri.conf.json',
+        undecidedUpdaterPolicy: 'fail',
     }
     const keys = {
         '--artifacts': 'artifacts',
@@ -200,6 +205,7 @@ const parseArgs = (argv) => {
         '--repo': 'repo',
         '--tauri-config': 'tauriConfig',
         '--updater-policy': 'updaterPolicy',
+        '--undecided-updater-policy': 'undecidedUpdaterPolicy',
         '--notes': 'notes',
     }
     for (let index = 0; index < argv.length; index += 2) {
@@ -214,6 +220,8 @@ const parseArgs = (argv) => {
     if (!SEMVER.test(options.version))
         throw new Error(`--version is not semver: ${options.version}`)
     if (options.tag !== `v${options.version}`) throw new Error(`--tag must be v${options.version}`)
+    if (!['fail', 'omit'].includes(options.undecidedUpdaterPolicy))
+        throw new Error('--undecided-updater-policy must be fail or omit')
     return options
 }
 
@@ -249,9 +257,12 @@ export function main(argv = process.argv.slice(2)) {
         pubkey,
         notes: options.notes ?? `CannaGuide ${options.tag}`,
         now: new Date().toISOString(),
-        appImageUpdater: readAppImageUpdaterPolicy(
-            options.updaterPolicy ??
-                path.join(path.dirname(options.tauriConfig), '..', 'updater-policy.json'),
+        appImageUpdater: effectivePolicy(
+            readAppImageUpdaterPolicy(
+                options.updaterPolicy ??
+                    path.join(path.dirname(options.tauriConfig), '..', 'updater-policy.json'),
+            ),
+            options.undecidedUpdaterPolicy,
         ),
     })
     if (plan.problems.length > 0) {

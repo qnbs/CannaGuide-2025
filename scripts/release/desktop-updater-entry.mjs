@@ -12,6 +12,18 @@ import { verifyMinisign } from './minisign.mjs'
 export const APPIMAGE_UPDATER_POLICIES = ['include', 'omit']
 
 /**
+ * The policy a run applies. A qualification run (no release tag) may treat an unset policy as
+ * "omit" so that building and verifying stays possible; a release never does.
+ */
+export const effectivePolicy = (policy, whenUndecided) => {
+    if (APPIMAGE_UPDATER_POLICIES.includes(policy) || whenUndecided !== 'omit') return policy
+    console.warn(
+        '[WARN] the AppImage updater policy is not set; this run omits the AppImage updater entries (a release would fail)',
+    )
+    return 'omit'
+}
+
+/**
  * The 24.04 AppImage needs glibc 2.39, and the updater would replace an installed AppImage
  * on Ubuntu 22.04 or Debian 12 with it; only the content of latest.json decides that. So a
  * release must record its choice in apps/desktop/updater-policy.json. Returns true when the
@@ -27,7 +39,10 @@ const holdsAppImageUpdater = ({ spec, bundle, appImageUpdater: policy, problems,
     return true
 }
 
-/** The signed updater entry of one bundle, or null with the reason recorded in `problems`. */
+/**
+ * The signed updater entry of one bundle. Null when there is none to write: either a problem
+ * is recorded in `problems`, or the AppImage policy is "omit" (nothing is recorded then).
+ */
 export const updaterEntry = (input) => {
     const { target, spec, shipped, bundle, pattern, problems } = input
     const matches = shipped.filter((file) => pattern.test(file))

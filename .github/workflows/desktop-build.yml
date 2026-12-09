@@ -563,13 +563,17 @@ jobs:
                   # uses the version on the checked-out commit.
                   TAG_INPUT: ${{ inputs.tag }}
                   REPO: ${{ github.repository }}
+                  # A release (it has a tag) fails on an unset AppImage updater policy; a
+                  # manual qualification run omits the AppImage entries instead.
+                  UNDECIDED_UPDATER_POLICY: ${{ inputs.tag == '' && 'omit' || 'fail' }}
               shell: bash
               run: |
                   VERSION=$(jq -r '.version' package.json)
                   TAG="${TAG_INPUT:-v${VERSION}}"
                   node scripts/release/desktop-release-manifest.mjs \
                     --artifacts desktop-artifacts --out desktop-release \
-                    --version "${TAG#v}" --tag "${TAG}" --repo "${REPO}"
+                    --version "${TAG#v}" --tag "${TAG}" --repo "${REPO}" \
+                    --undecided-updater-policy "${UNDECIDED_UPDATER_POLICY}"
                   cat desktop-release/latest.json
                   cat desktop-release/SHA256SUMS
 

@@ -388,6 +388,10 @@ stops before anything is public, until the choice is committed in the release PR
 from the previous release's AppImage on a clean 24.04 machine and on 22.04 and record what
 happened. That part of the matrix has not been executed.
 
+A manual qualification run of Desktop Build has no release tag. It passes
+`--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
+writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
+
 ## No Automation
 
 This project does **not** use release-please, semantic-release, or similar tools.

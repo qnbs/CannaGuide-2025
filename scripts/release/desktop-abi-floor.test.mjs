@@ -18,6 +18,7 @@ import test from 'node:test'
 import {
     buildIdOfListed,
     compareVersions,
+    describe,
     exceededCeilings,
     findingsOf,
     main,
@@ -28,6 +29,7 @@ import {
     summarizeFeatures,
     summarizeFloor,
     unclassifiedFeatures,
+    webkitFindings,
 } from './desktop-abi-floor.mjs'
 
 const SAMPLE = `
@@ -99,6 +101,18 @@ test('only a version above its ceiling is reported', () => {
 const objdumpExists = spawnSync('objdump', ['--version']).status === 0
 const trueBinary = '/usr/bin/true'
 const canScanElf = process.platform === 'linux' && objdumpExists
+
+// The measurement tests below skip without objdump. On Linux that must not pass silently: a
+// runner image without binutils would otherwise lose the core coverage unnoticed.
+test(
+    'binutils (objdump) is installed where the measurement runs',
+    {
+        skip: process.platform !== 'linux',
+    },
+    () => {
+        assert.ok(objdumpExists, 'objdump is missing: the ELF measurement tests would be skipped')
+    },
+)
 
 test('a tree scan reads ELF files, skips other files and symlinks', { skip: !canScanElf }, () => {
     const root = mkdtempSync(join(tmpdir(), 'abi-floor-test-'))
@@ -329,4 +343,54 @@ test('a listed file that is not on this machine has no build ID instead of throw
     } finally {
         rmSync(dir, { recursive: true, force: true })
     }
+})
+
+const withWebkit = (webkit) => ({
+    bundle: 'x.AppImage',
+    floor: {},
+    features: [],
+    unreadable: [],
+    webkit,
+})
+const sameLibrary = { identical: true, hostVersion: '2.52.6-0ubuntu0.24.04.2' }
+
+test('an AppImage must carry a WebKitGTK that is proven and new enough', () => {
+    assert.deepEqual(webkitFindings(withWebkit(sameLibrary), '2.52'), [])
+    assert.deepEqual(
+        webkitFindings(withWebkit({ ...sameLibrary, hostVersion: '1:2.52.0-1' }), '2.52'),
+        [],
+    )
+    assert.match(
+        webkitFindings(
+            withWebkit({ identical: true, hostVersion: '2.50.4-0ubuntu0.22.04.1' }),
+            '2.52',
+        )[0],
+        /WebKitGTK 2\.50\.4 is older than the required 2\.52/,
+    )
+    // Missing evidence counts against the bundle, never for it.
+    assert.match(
+        webkitFindings(withWebkit({ identical: false, hostVersion: '2.52.6' }), '2.52')[0],
+        /not shown to be the build host's package/,
+    )
+    assert.match(
+        webkitFindings(withWebkit({ identical: true, hostVersion: null }), '2.52')[0],
+        /package version is unknown/,
+    )
+    // No requirement given, or a bundle without WebKit evidence (a .deb): nothing to check.
+    assert.deepEqual(webkitFindings(withWebkit({ identical: false }), undefined), [])
+    assert.deepEqual(webkitFindings({ bundle: 'x.deb', floor: {} }, '2.52'), [])
+    assert.equal(findingsOf(withWebkit({ identical: false }), {}, '2.52').length, 1)
+})
+
+test('the summary line shows the host version only when the bundle is proven to carry it', () => {
+    const line = (webkit) => describe({ ...withWebkit(webkit), kind: 'appimage', scanned: 1 })
+    assert.match(line(sameLibrary), /webkit=2\.52\.6-0ubuntu0\.24\.04\.2 identical-to-host=true/)
+    assert.match(
+        line({ identical: false, hostVersion: '2.52.6' }),
+        /webkit=unverified identical-to-host=false/,
+    )
+    assert.match(
+        line({ identical: true, hostVersion: null }),
+        /webkit=unknown identical-to-host=true/,
+    )
 })

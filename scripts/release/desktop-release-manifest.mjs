@@ -2,7 +2,8 @@
 /**
  * Builds and checks the desktop part of a release before anything is published.
  *
- * Input: the downloaded `desktop-<target>` build artifacts. Output, into --out:
+ * Input: the downloaded desktop build artifacts: `desktop-<target>`, and for Linux the two
+ * folders `desktop-x86_64-unknown-linux-gnu-appimage` and `-deb`. Output, into --out:
  *   - every installer and updater bundle under a normalized name (no spaces; the
  *     macOS app bundles also get the version and architecture, which Tauri leaves out),
  *   - the matching `.sig` files,

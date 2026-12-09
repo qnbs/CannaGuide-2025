@@ -93,6 +93,8 @@ jobs:
                       max_glibc: '2.39'
                       max_glibcxx: '3.4.30'
                       max_cxxabi: '1.3.9'
+                      # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
+                      min_webkit: '2.52'
                     # The .deb uses the system's WebKitGTK, so it is built on the oldest
                     # supported runner: a build on 24.04 needs glibc 2.39 (pidfd_spawnp from
                     # the Rust std), which would stop it on Ubuntu 22.04 and Debian 12, the
@@ -103,6 +105,9 @@ jobs:
                       linux_bundles: deb
                       # Measured on 22.04; the deb declares the same libc6 floor in Depends.
                       max_glibc: '2.34'
+                      # No libstdc++ requirement beyond the base version: a newer one fails.
+                      max_glibcxx: '3.4'
+                      max_cxxabi: '1.3'
                     - platform: macos-latest
                       target: aarch64-apple-darwin
                       artifact: desktop-aarch64-apple-darwin
@@ -233,9 +238,11 @@ jobs:
 
             - name: Measure native ABI floor
               # The newest glibc, GLIBCXX and CXXABI any file in each Linux bundle asks for,
-              # and proof of which WebKitGTK the AppImage carries (GH #987). Measured on the
-              # runner that built them and before the smoke installs anything, and kept with
-              # the smoke evidence: the documented system requirements are this number.
+              # and the check that the AppImage carries the build host's WebKitGTK, 2.52 or
+              # newer (GH #987). Measured on the runner that built them and before the smoke
+              # installs anything, and kept with the smoke evidence: the documented system
+              # requirements are this number. A bundle above a ceiling, or an AppImage
+              # without that WebKitGTK, fails the job.
               if: runner.os == 'Linux'
               shell: bash
               env:
@@ -244,6 +251,7 @@ jobs:
                   MAX_GLIBC: ${{ matrix.max_glibc }}
                   MAX_GLIBCXX: ${{ matrix.max_glibcxx }}
                   MAX_CXXABI: ${{ matrix.max_cxxabi }}
+                  MIN_WEBKIT: ${{ matrix.min_webkit }}
               run: |
                   set -euo pipefail
                   bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
@@ -251,6 +259,7 @@ jobs:
                   [[ -z "$MAX_GLIBC" ]] || args+=(--max-glibc "$MAX_GLIBC")
                   [[ -z "$MAX_GLIBCXX" ]] || args+=(--max-glibcxx "$MAX_GLIBCXX")
                   [[ -z "$MAX_CXXABI" ]] || args+=(--max-cxxabi "$MAX_CXXABI")
+                  [[ -z "$MIN_WEBKIT" ]] || args+=(--min-webkit "$MIN_WEBKIT")
                   if [[ "$LINUX_BUNDLES" == *appimage* ]]; then
                     appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
                     [[ -n "$appimage" ]] || { echo "[FAIL] the AppImage is missing"; exit 1; }
@@ -325,11 +334,16 @@ jobs:
                       max_glibc: '2.39'
                       max_glibcxx: '3.4.30'
                       max_cxxabi: '1.3.9'
+                      # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
+                      min_webkit: '2.52'
                     - platform: ubuntu-22.04
                       target: x86_64-unknown-linux-gnu
                       bundles: deb
                       linux_bundles: deb
                       max_glibc: '2.34'
+                      # No libstdc++ requirement beyond the base version: a newer one fails.
+                      max_glibcxx: '3.4'
+                      max_cxxabi: '1.3'
                     - platform: windows-latest
                       target: x86_64-pc-windows-msvc
                       bundles: nsis,msi
@@ -419,9 +433,11 @@ jobs:
 
             - name: Measure native ABI floor
               # The newest glibc, GLIBCXX and CXXABI any file in each Linux bundle asks for,
-              # and proof of which WebKitGTK the AppImage carries (GH #987). Measured on the
-              # runner that built them and before the smoke installs anything, and kept with
-              # the smoke evidence: the documented system requirements are this number.
+              # and the check that the AppImage carries the build host's WebKitGTK, 2.52 or
+              # newer (GH #987). Measured on the runner that built them and before the smoke
+              # installs anything, and kept with the smoke evidence: the documented system
+              # requirements are this number. A bundle above a ceiling, or an AppImage
+              # without that WebKitGTK, fails the job.
               if: runner.os == 'Linux'
               shell: bash
               env:
@@ -430,6 +446,7 @@ jobs:
                   MAX_GLIBC: ${{ matrix.max_glibc }}
                   MAX_GLIBCXX: ${{ matrix.max_glibcxx }}
                   MAX_CXXABI: ${{ matrix.max_cxxabi }}
+                  MIN_WEBKIT: ${{ matrix.min_webkit }}
               run: |
                   set -euo pipefail
                   bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
@@ -437,6 +454,7 @@ jobs:
                   [[ -z "$MAX_GLIBC" ]] || args+=(--max-glibc "$MAX_GLIBC")
                   [[ -z "$MAX_GLIBCXX" ]] || args+=(--max-glibcxx "$MAX_GLIBCXX")
                   [[ -z "$MAX_CXXABI" ]] || args+=(--max-cxxabi "$MAX_CXXABI")
+                  [[ -z "$MIN_WEBKIT" ]] || args+=(--min-webkit "$MIN_WEBKIT")
                   if [[ "$LINUX_BUNDLES" == *appimage* ]]; then
                     appimage="$(find "$bundle/appimage" -name '*.AppImage' -print -quit)"
                     [[ -n "$appimage" ]] || { echo "[FAIL] the AppImage is missing"; exit 1; }

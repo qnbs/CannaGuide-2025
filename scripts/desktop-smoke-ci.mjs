@@ -3,9 +3,11 @@
  * Runs the desktop runtime smoke (scripts/desktop-smoke.mjs) on a CI runner the way a
  * user installs the app, for one Tauri bundle directory:
  *
- *   Linux   the .deb installed through apt (its Depends resolved like a user's) and the
- *           AppImage extracted (no FUSE on runners), each under Xvfb in its own D-Bus
- *           session, with the painted-window check required
+ *   Linux   the bundle(s) named by --linux-bundles, so a runner qualifies the one it
+ *           built: the .deb installed through apt (its Depends resolved like a user's)
+ *           and/or the AppImage, launched directly through FUSE or, where the runner has
+ *           no /dev/fuse, extracted; each under Xvfb in its own D-Bus session, with the
+ *           painted-window check required
  *   macOS   the .app; for an x86_64 build on an arm64 runner Rosetta 2 is installed if
  *           missing, and without it the run FAILS -- an Intel bundle is never qualified
  *           without a launch

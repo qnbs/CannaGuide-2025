@@ -200,17 +200,25 @@ Both floors were measured twice on the same source, with identical results.
 - **What the AppImage excludes.** Systems with glibc older than 2.39, among them Ubuntu 22.04 and
   Debian 12. They keep the `.deb` (glibc 2.34 or newer) or the web app.
 - **Ceilings.** Desktop Build fails when a Linux bundle asks for more than the measured value
-  (`max_glibc`, `max_glibcxx`, `max_cxxabi` in its matrix), so a toolchain or runner change
-  cannot raise the floor unnoticed; raise a ceiling only together with this table.
+  (`max_glibc`, `max_glibcxx`, `max_cxxabi` in its matrix; for the `.deb`, whose only measured
+  requirement is glibc, the libstdc++ ceilings are the base versions, so any libstdc++ requirement
+  fails) and when the AppImage does not carry the build host's WebKitGTK 2.52 or newer
+  (`min_webkit`). A toolchain or runner change cannot raise the floor unnoticed; raise a ceiling
+  only together with this table.
 - **FUSE.** The AppImage needs FUSE 2 (`libfuse2`, `libfuse2t64` on Ubuntu 24.04) to mount
   itself; without it, run it with `--appimage-extract-and-run`.
 - **Profiles across the two.** A profile that WebKitGTK 2.52 has written cannot be opened by a
-  WebKitGTK 2.50 runtime (a `.deb` on Ubuntu 22.04 or Debian 12). CannaGuide then stops with a
-  notice, saves nothing and changes nothing, instead of starting as a first run.
+  WebKitGTK 2.50 runtime (a `.deb` on Ubuntu 22.04 or Debian 12). This table describes the
+  runtimes. What the app does when its store cannot be opened is the recovery work tracked in
+  [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987); no release states that
+  behaviour before it has shipped and been tested.
 
 **What has actually been executed.** The AppImage was launched on an Ubuntu 24.04 runner and the
 `.deb` was installed through apt and launched on an Ubuntu 22.04 runner, both under Xvfb in CI
-(a native launch with a painted window, not emulation). Debian, Fedora, other distributions and
+(a native launch with a painted window, not emulation). The AppImage was launched directly, mounted
+through FUSE; the extract-and-run fallback of the smoke exists and was not needed. A FUSE launch on a
+user's machine under Firejail or a package manager is the open qualification in
+[GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955). Debian, Fedora, other distributions and
 other architectures were **not** executed: for them the table states the measured floor, not a
 tested system.
 

@@ -317,7 +317,8 @@ in three rounds of two simultaneous cold launches.
       without FUSE, extracted, both under Xvfb with a D-Bus session; the painted-window check is
       required (`--require-screenshot`). Before the smoke, the step "Measure native ABI floor"
       records the newest glibc, GLIBCXX and CXXABI version each bundle asks for, holds it to the
-      ceilings in the matrix, and proves by ELF build ID which WebKitGTK the AppImage carries.
+      ceilings in the matrix, and fails the job unless the AppImage's WebKitGTK is, by ELF build ID, the
+      build host's package and that package is 2.52 or newer.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.

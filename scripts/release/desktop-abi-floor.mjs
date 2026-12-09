@@ -21,6 +21,8 @@
  *   --max-glibc <v>     fail (exit 1) when a bundle needs a newer glibc than v
  *   --max-glibcxx <v>   fail when a bundle needs a newer GLIBCXX than v
  *   --max-cxxabi <v>    fail when a bundle needs a newer CXXABI than v
+ *   --min-webkit <v>    fail when an AppImage does not carry the build host's WebKitGTK
+ *                       package (by ELF build ID) or that package is older than v
  *
  * Reads files and runs objdump; it changes nothing and sends nothing anywhere. An AppImage is
  * copied into a private work folder and only the copy gets an executable bit; the source
@@ -318,18 +320,40 @@ export const measureBundle = (kind, file) => {
     }
 }
 
-const describe = (report) => {
+/** The version at the start of a Debian package version ("2.52.6-0ubuntu0.24.04.2" -> 2.52.6). */
+const leadingVersion = (text) => /^(?:\d+:)?(\d+(?:\.\d+)*)/.exec(text ?? '')?.[1] ?? null
+
+/**
+ * An AppImage must carry the WebKitGTK it was built to carry: the same library as the
+ * build host's package (build ID), and that package at least `minimum`. Evidence that is
+ * missing counts against the bundle, never for it.
+ */
+export const webkitFindings = (report, minimum) => {
+    if (minimum === undefined || !report.webkit) return []
+    if (!report.webkit.identical) {
+        return [
+            `${report.bundle}: the bundled WebKitGTK is not shown to be the build host's package (build IDs differ or are missing), so its version is unverified`,
+        ]
+    }
+    const version = leadingVersion(report.webkit.hostVersion)
+    if (version === null) return [`${report.bundle}: the WebKitGTK package version is unknown`]
+    return compareVersions(version, minimum) < 0
+        ? [`${report.bundle}: WebKitGTK ${version} is older than the required ${minimum}`]
+        : []
+}
+
+export const describe = (report) => {
     const parts = FAMILIES.filter((family) => report.floor[family]).map(
         (family) => `${family} >= ${report.floor[family].version} (${report.floor[family].file})`,
     )
     const webkit = report.webkit
-        ? ` webkit=${report.webkit.hostVersion ?? 'unknown'} identical-to-host=${report.webkit.identical}`
+        ? ` webkit=${report.webkit.identical ? (report.webkit.hostVersion ?? 'unknown') : 'unverified'} identical-to-host=${report.webkit.identical}`
         : ''
     return `[INFO] ${report.kind} ${report.bundle}: ${report.scanned} ELF files; ${parts.join('; ')}${webkit}`
 }
 
 /** What in a bundle's report must fail the run, as one line each. */
-export const findingsOf = (report, ceilings) => [
+export const findingsOf = (report, ceilings, minWebkit) => [
     ...exceededCeilings(report.floor, ceilings).map(
         (hit) =>
             `${report.bundle} needs ${hit.family} ${hit.found.version} (${hit.found.file}${hit.found.via ? `, ${hit.found.via}` : ''}), above the ceiling ${hit.ceiling}`,
@@ -337,6 +361,7 @@ export const findingsOf = (report, ceilings) => [
     ...(report.unreadable.length > 0
         ? [`${report.unreadable.length} ELF file(s) in ${report.bundle} could not be read`]
         : []),
+    ...webkitFindings(report, minWebkit),
     ...unclassifiedFeatures(report.features).map(
         (feature) =>
             `${report.bundle}: ${feature.file} requires the loader feature ${feature.name}, whose glibc minimum is not known, so the floor is incomplete`,
@@ -368,6 +393,7 @@ export function main(argv = process.argv.slice(2)) {
                 'max-glibc': { type: 'string' },
                 'max-glibcxx': { type: 'string' },
                 'max-cxxabi': { type: 'string' },
+                'min-webkit': { type: 'string' },
             },
             strict: true,
             allowPositionals: false,
@@ -386,9 +412,13 @@ export function main(argv = process.argv.slice(2)) {
             .filter(([option]) => values[option] !== undefined)
             .map(([option, family]) => [family, values[option]]),
     )
-    if (inputs.length === 0 || Object.values(ceilings).some((v) => !/^\d+(\.\d+)*$/.test(v))) {
+    const numbers = [
+        ...Object.values(ceilings),
+        ...(values['min-webkit'] ? [values['min-webkit']] : []),
+    ]
+    if (inputs.length === 0 || numbers.some((v) => !/^\d+(\.\d+)*$/.test(v))) {
         console.error(
-            '[desktop-abi-floor] give at least one --appimage/--deb/--dir and numeric ceilings',
+            '[desktop-abi-floor] give at least one --appimage/--deb/--dir and numeric ceilings and --min-webkit',
         )
         return 2
     }
@@ -401,7 +431,7 @@ export function main(argv = process.argv.slice(2)) {
             continue
         }
         console.log(describe(report))
-        failures.push(...findingsOf(report, ceilings))
+        failures.push(...findingsOf(report, ceilings, values['min-webkit']))
         bundles.push(report)
     }
     for (const failure of failures) console.log(`[FAIL] ${failure}`)

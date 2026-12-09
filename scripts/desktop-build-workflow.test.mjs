@@ -19,6 +19,19 @@ const APPLE_VARS = [
 ]
 
 // The text of one step, from its `- name:` line to the next step.
+/** Every step with this name, in every job. */
+function stepsNamed(name) {
+    const found = []
+    let from = 0
+    for (;;) {
+        const start = WORKFLOW.indexOf(`- name: ${name}\n`, from)
+        if (start === -1) return found
+        const next = WORKFLOW.indexOf('\n            - name: ', start + 1)
+        found.push(WORKFLOW.slice(start, next === -1 ? undefined : next))
+        from = start + 1
+    }
+}
+
 function step(name) {
     const start = WORKFLOW.indexOf(`- name: ${name}\n`)
     assert.notEqual(start, -1, `missing step "${name}"`)
@@ -260,11 +273,17 @@ test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured 
         /group: desktop-smoke-[^\n]*matrix\.target \}\}-\$\{\{ matrix\.linux_bundles \}\}/,
     )
 
-    const measure = step('Measure native ABI floor')
-    assert.match(measure, /if: runner\.os == 'Linux'/)
-    assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs "\$\{args\[@\]\}"/)
-    assert.match(measure, /--out "desktop-smoke\/abi-floor-\$LINUX_BUNDLES\.json"/)
-    assert.doesNotMatch(measure, /continue-on-error/)
+    // Both copies of the step (release build and pull-request smoke), not only the first.
+    const measureSteps = stepsNamed('Measure native ABI floor')
+    assert.equal(measureSteps.length, 2, 'the step is in build and in pr-smoke')
+    for (const measure of measureSteps) {
+        assert.match(measure, /if: runner\.os == 'Linux'/)
+        assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs "\$\{args\[@\]\}"/)
+        assert.match(measure, /--out "desktop-smoke\/abi-floor-\$LINUX_BUNDLES\.json"/)
+        assert.match(measure, /MIN_WEBKIT: \$\{\{ matrix\.min_webkit \}\}/)
+        assert.match(measure, /args\+=\(--min-webkit "\$MIN_WEBKIT"\)/)
+        assert.doesNotMatch(measure, /continue-on-error/)
+    }
     const measures = WORKFLOW.split('- name: Measure native ABI floor\n').length - 1
     const smokes = WORKFLOW.split('            - name: Runtime smoke\n').length - 1
     assert.equal(measures, smokes, 'every job that runs the smoke measures first')
@@ -291,7 +310,7 @@ test('the ABI ceilings are the same in both jobs and the deb declares its libc6 
         [
             ...WORKFLOW.matchAll(
                 new RegExp(
-                    `linux_bundles: ${bundle}\\n((?:\\s+(?:#[^\\n]*|max_\\w+: '[^']+')\\n)+)`,
+                    `linux_bundles: ${bundle}\\n((?:\\s+(?:#[^\\n]*|(?:max|min)_\\w+: '[^']+')\\n)+)`,
                     'g',
                 ),
             ),

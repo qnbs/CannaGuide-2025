@@ -8,6 +8,7 @@ import {
     compareVersions,
     exceededCeilings,
     main,
+    parseBuildId,
     parseVersionReferences,
     scanTree,
     summarizeFloor,
@@ -146,4 +147,15 @@ test('a bundle that cannot be unpacked fails the run', () => {
     } finally {
         console.log = originalLog
     }
+})
+
+test('the build ID is read from the ELF notes, and absent notes give null', () => {
+    const notes = `
+Displaying notes found in: .note.gnu.build-id
+  Owner                Data size \tDescription
+  GNU                  0x00000014\tNT_GNU_BUILD_ID (unique build ID bitstring)
+    Build ID: 6c0b9d1f3a5e7f2c4b8a0d6e1f3a5c7b9d2e4f60
+`
+    assert.equal(parseBuildId(notes), '6c0b9d1f3a5e7f2c4b8a0d6e1f3a5c7b9d2e4f60')
+    assert.equal(parseBuildId('no notes here'), null)
 })

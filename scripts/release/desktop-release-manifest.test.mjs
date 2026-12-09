@@ -20,19 +20,22 @@ const TAG = 'v1.12.0'
 
 /** Bundle files as tauri-action leaves them (real names, spaces included). */
 const LAYOUT = {
-    'x86_64-pc-windows-msvc': {
+    'desktop-x86_64-pc-windows-msvc': {
         'msi/CannaGuide 2025_VER_x64_en-US.msi': true,
         'nsis/CannaGuide 2025_VER_x64-setup.exe': true,
     },
-    'x86_64-unknown-linux-gnu': {
+    // The AppImage and the .deb are built on different runners, each in its own artifact.
+    'desktop-x86_64-unknown-linux-gnu-appimage': {
         'appimage/CannaGuide 2025_VER_amd64.AppImage': true,
+    },
+    'desktop-x86_64-unknown-linux-gnu-deb': {
         'deb/CannaGuide 2025_VER_amd64.deb': true,
     },
-    'aarch64-apple-darwin': {
+    'desktop-aarch64-apple-darwin': {
         'dmg/CannaGuide 2025_VER_aarch64.dmg': false,
         'macos/CannaGuide 2025.app.tar.gz': true,
     },
-    'x86_64-apple-darwin': {
+    'desktop-x86_64-apple-darwin': {
         'dmg/CannaGuide 2025_VER_x64.dmg': false,
         'macos/CannaGuide 2025.app.tar.gz': true,
     },
@@ -42,16 +45,11 @@ const LAYOUT = {
 function makeArtifacts(t, { version = VERSION, signer = makeSigner(), mutate } = {}) {
     const root = mkdtempSync(path.join(tmpdir(), 'cannaguide-desktop-release-'))
     t.after(() => rmSync(root, { recursive: true, force: true }))
-    for (const [target, files] of Object.entries(LAYOUT)) {
+    for (const [folder, files] of Object.entries(LAYOUT)) {
         for (const [relative, signed] of Object.entries(files)) {
-            const file = path.join(
-                root,
-                'artifacts',
-                `desktop-${target}`,
-                relative.replace('VER', version),
-            )
+            const file = path.join(root, 'artifacts', folder, relative.replace('VER', version))
             mkdirSync(path.dirname(file), { recursive: true })
-            const bytes = Buffer.from(`${target}:${relative}`)
+            const bytes = Buffer.from(`${folder}:${relative}`)
             writeFileSync(file, bytes)
             if (signed) writeFileSync(`${file}.sig`, signer.signFile(bytes))
         }
@@ -142,10 +140,10 @@ test('a missing target, installer or updater signature fails the release', (t) =
         [
             'no deb',
             (dir) =>
-                rmSync(path.join(dir, 'desktop-x86_64-unknown-linux-gnu', 'deb'), {
+                rmSync(path.join(dir, 'desktop-x86_64-unknown-linux-gnu-deb'), {
                     recursive: true,
                 }),
-            /missing installer matching/,
+            /no build artifact \(desktop-x86_64-unknown-linux-gnu-deb\)/,
         ],
         [
             'unsigned NSIS',
@@ -177,7 +175,7 @@ test('a tampered bundle or a signature by another key fails the release', (t) =>
             writeFileSync(
                 path.join(
                     dir,
-                    'desktop-x86_64-unknown-linux-gnu',
+                    'desktop-x86_64-unknown-linux-gnu-appimage',
                     'appimage',
                     `CannaGuide 2025_${VERSION}_amd64.AppImage`,
                 ),
@@ -324,7 +322,7 @@ test('an unsigned deb fails the release, like any updater bundle', (t) => {
             rmSync(
                 path.join(
                     dir,
-                    'desktop-x86_64-unknown-linux-gnu',
+                    'desktop-x86_64-unknown-linux-gnu-deb',
                     'deb',
                     `CannaGuide 2025_${VERSION}_amd64.deb.sig`,
                 ),

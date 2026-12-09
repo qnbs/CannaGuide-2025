@@ -22,7 +22,7 @@
  * the workflow has no workspace-relative `uses:` for it (zizmor self-repository).
  *
  * Usage: node scripts/desktop-smoke-ci.mjs --target <triple> --bundle-dir <dir>
- *        [--evidence <dir>]
+ *        [--evidence <dir>] [--linux-bundles deb|appimage|deb,appimage]
  * Exit: 0 every launch passed, 1 a launch or install failed, 2 usage error.
  */
 import { spawnSync } from 'node:child_process'
@@ -197,7 +197,26 @@ export function appImageFuseUnavailable(stdout, stderr) {
     )
 }
 
-function linux({ bundle, target, version, evidence }) {
+const ALL_LINUX_BUNDLES = Object.freeze({ deb: true, appimage: true })
+
+/**
+ * Which Linux bundles one run qualifies: `deb`, `appimage` or `deb,appimage` (the default).
+ * The release build qualifies each on the runner that built it (GH #987: the AppImage on
+ * Ubuntu 24.04, the .deb on Ubuntu 22.04), so a run names the bundle it holds; anything
+ * else is a usage error, never a silent skip.
+ */
+export function parseLinuxBundles(text) {
+    const wanted = new Set(text.split(',').map((part) => part.trim()))
+    if ([...wanted].some((name) => name !== 'deb' && name !== 'appimage')) {
+        throw new Error(`--linux-bundles takes deb, appimage or deb,appimage (got "${text}")`)
+    }
+    return Object.freeze({ deb: wanted.has('deb'), appimage: wanted.has('appimage') })
+}
+
+/** True when a bundle this run qualifies was not found. */
+const lacks = (wanted, found) => wanted && !found
+
+function linux({ bundle, target, version, evidence, linuxBundles = ALL_LINUX_BUNDLES }) {
     if (
         !ok(
             run('sudo', [
@@ -218,23 +237,10 @@ function linux({ bundle, target, version, evidence }) {
         console.log('[FAIL] could not install the smoke tools')
         return false
     }
-    const deb = findIn(join(bundle, 'deb'), /\.deb$/)
-    const appimage = findIn(join(bundle, 'appimage'), /\.AppImage$/)
-    if (!deb || !appimage) {
-        console.log(`[FAIL] .deb or AppImage missing in ${bundle}`)
-        return false
-    }
-    chmodSync(appimage, 0o755)
-    const imagePath = resolve(appimage)
-    const offset = run(imagePath, ['--appimage-offset'], {
-        stdio: ['ignore', 'pipe', 'inherit'],
-        timeout: 10_000,
-    })
-    if (
-        !ok(offset) ||
-        !ok(run('bash', ['scripts/check-appimage-permissions.sh', imagePath, offset.stdout.trim()]))
-    ) {
-        console.log('[FAIL] could not verify the packaged AppImage permissions')
+    const deb = linuxBundles.deb ? findIn(join(bundle, 'deb'), /\.deb$/) : null
+    const appimage = linuxBundles.appimage ? findIn(join(bundle, 'appimage'), /\.AppImage$/) : null
+    if (lacks(linuxBundles.deb, deb) || lacks(linuxBundles.appimage, appimage)) {
+        console.log(`[FAIL] a bundle this run qualifies is missing in ${bundle}`)
         return false
     }
     // A virtual display and its own session bus per run; the window check must pass.
@@ -248,36 +254,70 @@ function linux({ bundle, target, version, evidence }) {
         evidence,
         '--require-screenshot',
     ]
-    let passed = true
+    const debPassed = deb ? smokeDeb({ deb, target, common, wrap }) : true
+    const appimagePassed = appimage
+        ? smokeAppImage({ appimage, target, common, wrap, evidence })
+        : true
+    return debPassed && appimagePassed
+}
+
+/** The .deb installed through apt, so its Depends resolve like a user's, then launched. */
+function smokeDeb({ deb, target, common, wrap }) {
     if (!ok(run('sudo', ['apt-get', 'install', '-y', resolve(deb)]))) {
         console.log('[FAIL] the .deb did not install through apt')
-        passed = false
-    } else if (
-        !smoke(
-            ['--app', '/usr/bin/cannaguide-desktop', '--label', `${target}-deb`, ...common],
-            wrap,
-        )
-    ) {
-        passed = false
+        return false
+    }
+    return smoke(
+        ['--app', '/usr/bin/cannaguide-desktop', '--label', `${target}-deb`, ...common],
+        wrap,
+    )
+}
+
+/** The AppImage's own permission check: its embedded files must be readable and runnable. */
+function appImagePermissionsOk(imagePath) {
+    const offset = run(imagePath, ['--appimage-offset'], {
+        stdio: ['ignore', 'pipe', 'inherit'],
+        timeout: 10_000,
+    })
+    return (
+        ok(offset) &&
+        ok(run('bash', ['scripts/check-appimage-permissions.sh', imagePath, offset.stdout.trim()]))
+    )
+}
+
+/**
+ * True only when the first launch through FUSE failed on a FUSE diagnostic before the app
+ * recorded anything: then, and only then, the extracted launch may stand in for it.
+ */
+function fuseUnavailableOnFirstStart(evidence, label) {
+    const summary = join(evidence, `${label}-smoke.json`)
+    const stdout = join(evidence, `${label}-first-start.stdout.log`)
+    const stderr = join(evidence, `${label}-first-start.stderr.log`)
+    if (![summary, stdout, stderr].every((file) => existsSync(file))) return false
+    const recorded = JSON.parse(readFileSync(summary, 'utf8')).firstRecord
+    return (
+        !recorded &&
+        appImageFuseUnavailable(readFileSync(stdout, 'utf8'), readFileSync(stderr, 'utf8'))
+    )
+}
+
+/** The AppImage's packaged permissions checked, then launched through FUSE or extracted. */
+function smokeAppImage({ appimage, target, common, wrap, evidence }) {
+    chmodSync(appimage, 0o755)
+    const imagePath = resolve(appimage)
+    if (!appImagePermissionsOk(imagePath)) {
+        console.log('[FAIL] could not verify the packaged AppImage permissions')
+        return false
     }
     const appimageLabel = `${target}-appimage`
     const appimageSmoke = (label, flags = []) =>
         smoke(['--app', imagePath, ...flags, '--label', label, ...common], wrap)
     if (existsSync('/dev/fuse')) {
-        if (appimageSmoke(appimageLabel)) return passed
-        const summary = join(evidence, `${appimageLabel}-smoke.json`)
-        const stdout = join(evidence, `${appimageLabel}-first-start.stdout.log`)
-        const stderr = join(evidence, `${appimageLabel}-first-start.stderr.log`)
-        if (!existsSync(summary) || !existsSync(stdout) || !existsSync(stderr)) return false
-        if (
-            JSON.parse(readFileSync(summary, 'utf8')).firstRecord ||
-            !appImageFuseUnavailable(readFileSync(stdout, 'utf8'), readFileSync(stderr, 'utf8'))
-        ) {
-            return false
-        }
+        if (appimageSmoke(appimageLabel)) return true
+        if (!fuseUnavailableOnFirstStart(evidence, appimageLabel)) return false
     }
     console.log('[WARN] FUSE unavailable; AppImage smoke uses extraction')
-    return appimageSmoke(`${appimageLabel}-extracted`, ['--appimage']) && passed
+    return appimageSmoke(`${appimageLabel}-extracted`, ['--appimage'])
 }
 
 function macos({ bundle, target, version, evidence }) {
@@ -403,6 +443,7 @@ function windows({ bundle, target, version, evidence }) {
 
 export function main(argv = process.argv.slice(2)) {
     let values
+    let linuxBundles
     try {
         ;({ values } = parseArgs({
             args: argv,
@@ -410,12 +451,15 @@ export function main(argv = process.argv.slice(2)) {
                 target: { type: 'string' },
                 'bundle-dir': { type: 'string' },
                 evidence: { type: 'string', default: 'desktop-smoke' },
+                'linux-bundles': { type: 'string', default: 'deb,appimage' },
             },
             strict: true,
             allowPositionals: false,
         }))
         if (!values.target || !values['bundle-dir'])
             throw new Error('--target and --bundle-dir are required')
+        // Empty means unspecified (a Windows or macOS matrix entry has no Linux bundles).
+        linuxBundles = parseLinuxBundles(values['linux-bundles'] || 'deb,appimage')
     } catch (error) {
         console.error(`[desktop-smoke-ci] ${error.message}`)
         return 2
@@ -437,6 +481,7 @@ export function main(argv = process.argv.slice(2)) {
         target: values.target,
         version,
         evidence: values.evidence,
+        linuxBundles,
     }
     const byPlatform = { linux, darwin: macos, win32: windows }
     const platformRun = byPlatform[process.platform]

@@ -6,9 +6,11 @@
  * the system requirements in the docs are this measurement, not a guess from the runner
  * image (GH #987: the AppImage moves from an Ubuntu 22.04 to an Ubuntu 24.04 build).
  *
- * It also records which WebKitGTK the bundle carries: the bundled library is compared by
- * SHA-256 with the file of the package installed on the build host, so "the AppImage ships
- * WebKitGTK 2.52" is shown, not assumed.
+ * It also records which WebKitGTK the bundle carries: the ELF build ID of the bundled
+ * library is compared with the one of the package installed on the build host, so "the
+ * AppImage ships WebKitGTK 2.52" is shown, not assumed. A digest of the file cannot show it:
+ * the AppImage bundler strips and patches the library, which changes its bytes (the first
+ * measurement found them different) but keeps the build ID.
  *
  * Inputs (any number, repeated per bundle):
  *   --appimage <file>   extracted with the AppImage's own --appimage-extract (no FUSE)
@@ -25,7 +27,6 @@
  * could not be read, 2 usage error.
  */
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import {
     chmodSync,
     closeSync,
@@ -33,7 +34,6 @@ import {
     mkdtempSync,
     openSync,
     readdirSync,
-    readFileSync,
     readSync,
     realpathSync,
     rmSync,
@@ -141,13 +141,24 @@ export const scanTree = (root) => {
     return { floor: summarizeFloor(entries), scanned, unreadable }
 }
 
-const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+const BUILD_ID = /Build ID:\s*([0-9a-f]+)/i
+
+/** The GNU build ID in the `readelf -n` notes of an ELF file, or null. */
+export const parseBuildId = (text) => BUILD_ID.exec(text)?.[1] ?? null
+
+const buildIdOf = (file) => {
+    const notes = spawnSync('readelf', ['-n', file], {
+        encoding: 'utf8',
+        env: { ...process.env, LC_ALL: 'C' },
+    })
+    return notes.status === 0 ? parseBuildId(notes.stdout) : null
+}
 
 const WEBKIT_LIB = /^libwebkit2gtk-4\.1\.so\.0(?:\.\d+)*$/
 
 /**
- * The WebKitGTK library the bundle carries, hashed, and the same library from the package
- * installed on this machine. `identical` is the proof that the bundle holds that package.
+ * The WebKitGTK library the bundle carries and the same library from the package installed
+ * on this machine, by build ID. `identical` is the proof that the bundle holds that package.
  */
 export const webkitEvidence = (root, packageName = 'libwebkit2gtk-4.1-0') => {
     const bundled = regularFiles(root).find((file) => WEBKIT_LIB.test(path.basename(file)))
@@ -162,16 +173,15 @@ export const webkitEvidence = (root, packageName = 'libwebkit2gtk-4.1-0') => {
                   .map((line) => line.trim())
                   .find((line) => WEBKIT_LIB.test(path.basename(line)))
             : undefined
-    const hostFile = installed ? realpathSync(installed) : undefined
-    const bundledSha = bundled ? sha256(bundled) : null
-    const hostSha = hostFile ? sha256(hostFile) : null
+    const bundledBuildId = bundled ? buildIdOf(bundled) : null
+    const hostBuildId = installed ? buildIdOf(realpathSync(installed)) : null
     return {
         package: packageName,
         hostVersion: version.status === 0 ? version.stdout : null,
         bundledFile: bundled ? relative(root, bundled) : null,
-        bundledSha256: bundledSha,
-        hostSha256: hostSha,
-        identical: bundledSha !== null && bundledSha === hostSha,
+        bundledBuildId,
+        hostBuildId,
+        identical: bundledBuildId !== null && bundledBuildId === hostBuildId,
     }
 }
 

@@ -214,22 +214,56 @@ test('every desktop build is launched before its bundles are kept, on PRs too', 
     assert.match(orchestrator, /return passed \? 0 : 1/)
 })
 
-test('the Linux bundles are built on Ubuntu 24.04 and their ABI floor is measured before the smoke', () => {
+test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured and launched where built', () => {
     // GH #987: the AppImage carries the build host's WebKitGTK. 22.04 ships 2.50, which
     // cannot open the IndexedDB name format that WebKitGTK 2.52 writes; 24.04 ships 2.52.
-    // The glibc floor this raises is a measurement kept with the evidence, not a guess.
-    const linuxEntry = /- platform: (ubuntu-[0-9.]+)\n\s+target: x86_64-unknown-linux-gnu/g
-    const runners = [...WORKFLOW.matchAll(linuxEntry)].map((match) => match[1])
-    assert.deepEqual(runners, ['ubuntu-24.04', 'ubuntu-24.04'], 'build and pr-smoke')
-    assert.doesNotMatch(WORKFLOW, /ubuntu-22\.04/)
+    // The Rust std of a 24.04 build needs glibc 2.39 (pidfd_spawnp), which would stop the
+    // deb on Ubuntu 22.04 and Debian 12, so the deb keeps the older runner. Both floors are
+    // measurements kept with the evidence, not guesses.
+    const linuxEntry =
+        /- platform: (ubuntu-[0-9.]+)\n\s+target: x86_64-unknown-linux-gnu\n(?:\s+artifact: \S+\n)?(?:\s+bundles: \S+\n)?\s+linux_bundles: (\S+)\n/g
+    const entries = [...WORKFLOW.matchAll(linuxEntry)].map((match) => [match[1], match[2]])
+    assert.deepEqual(
+        entries,
+        [
+            ['ubuntu-24.04', 'appimage'],
+            ['ubuntu-22.04', 'deb'],
+            ['ubuntu-24.04', 'appimage'],
+            ['ubuntu-22.04', 'deb'],
+        ],
+        'build and pr-smoke, in the same split',
+    )
+    assert.equal((WORKFLOW.match(/platform: ubuntu-/g) ?? []).length, 4, 'no other Linux runner')
+
+    // Each build keeps its own artifact, which the release manifest reads by name.
+    for (const artifact of [
+        'desktop-x86_64-unknown-linux-gnu-appimage',
+        'desktop-x86_64-unknown-linux-gnu-deb',
+    ]) {
+        assert.match(WORKFLOW, new RegExp(`artifact: ${artifact}\\n`), artifact)
+    }
+    assert.match(step('Upload artifacts'), /name: \$\{\{ matrix\.artifact \}\}/)
+
+    // The two Linux builds must not share a Rust cache: build scripts compiled against
+    // glibc 2.39 do not run on 22.04.
+    const caches = WORKFLOW.split('- name: Rust cache\n').slice(1)
+    assert.equal(caches.length, 2)
+    for (const cache of caches) {
+        assert.match(
+            cache.slice(0, cache.indexOf('\n\n')),
+            /key: \$\{\{ matrix\.linux_bundles \}\}/,
+        )
+    }
+    // Two pr-smoke runs of one pull request do not cancel each other.
+    assert.match(
+        WORKFLOW,
+        /group: desktop-smoke-[^\n]*matrix\.target \}\}-\$\{\{ matrix\.linux_bundles \}\}/,
+    )
 
     const measure = step('Measure native ABI floor')
     assert.match(measure, /if: runner\.os == 'Linux'/)
-    assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs/)
-    assert.match(
-        measure,
-        /--appimage "\$appimage" --deb "\$deb" --out desktop-smoke\/abi-floor\.json/,
-    )
+    assert.match(measure, /node scripts\/release\/desktop-abi-floor\.mjs "\$\{args\[@\]\}"/)
+    assert.match(measure, /--out "desktop-smoke\/abi-floor-\$LINUX_BUNDLES\.json"/)
     assert.doesNotMatch(measure, /continue-on-error/)
     const measures = WORKFLOW.split('- name: Measure native ABI floor\n').length - 1
     const smokes = WORKFLOW.split('            - name: Runtime smoke\n').length - 1
@@ -241,4 +275,9 @@ test('the Linux bundles are built on Ubuntu 24.04 and their ABI floor is measure
             'measured before the smoke installs anything',
         )
     }
+    // The smoke qualifies only the bundle its runner built.
+    assert.equal(
+        (WORKFLOW.match(/--bundle-dir "[^"]*" --linux-bundles "\$LINUX_BUNDLES"/g) ?? []).length,
+        2,
+    )
 })

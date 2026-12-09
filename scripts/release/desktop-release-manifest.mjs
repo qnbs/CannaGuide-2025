@@ -56,6 +56,14 @@ export const DESKTOP_TARGETS = {
         installers: [/\.AppImage$/, /\.deb$/],
         updaters: { appimage: /\.AppImage$/, deb: /\.deb$/ },
         fallback: 'appimage',
+        // Built on different runners, so each in its own artifact (GH #987): the AppImage
+        // carries the build host's WebKitGTK and needs 2.52, so it is built on Ubuntu 24.04;
+        // the .deb uses the system's WebKitGTK and is built on Ubuntu 22.04, which keeps
+        // its native floor (glibc) low enough for the systems the project told to use it.
+        artifacts: [
+            'desktop-x86_64-unknown-linux-gnu-appimage',
+            'desktop-x86_64-unknown-linux-gnu-deb',
+        ],
     },
     'aarch64-apple-darwin': {
         platform: 'darwin-aarch64',
@@ -109,6 +117,20 @@ export const assetName = (file, version, arch) => {
 }
 
 /**
+ * The files under a target's artifact folders, or null when none exists. A folder that is
+ * missing is a problem of its own (the Linux AppImage and .deb are separate artifacts).
+ */
+const artifactFiles = (artifactsDir, target, spec, problems) => {
+    const present = []
+    for (const name of spec.artifacts ?? [`desktop-${target}`]) {
+        const dir = path.join(artifactsDir, name)
+        if (existsSync(dir) && statSync(dir).isDirectory()) present.push(dir)
+        else problems.push(`${target}: no build artifact (${name})`)
+    }
+    return present.length === 0 ? null : present.flatMap((dir) => filesUnder(dir))
+}
+
+/**
  * Checks the artifacts and returns { problems, assets, latest }. `assets` lists
  * { source, name } pairs (signatures included); nothing is written here.
  */
@@ -119,12 +141,8 @@ export const planDesktopRelease = ({ artifactsDir, version, tag, repo, pubkey, n
     const baseUrl = `https://github.com/${repo}/releases/download/${tag}`
 
     for (const [target, spec] of Object.entries(DESKTOP_TARGETS)) {
-        const dir = path.join(artifactsDir, `desktop-${target}`)
-        if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-            problems.push(`${target}: no build artifact (desktop-${target})`)
-            continue
-        }
-        const files = filesUnder(dir)
+        const files = artifactFiles(artifactsDir, target, spec, problems)
+        if (files === null) continue
         const shipped = files.filter((file) => SHIPPED.some((pattern) => pattern.test(file)))
         for (const pattern of spec.installers) {
             if (!shipped.some((file) => pattern.test(file))) {

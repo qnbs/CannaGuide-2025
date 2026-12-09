@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 import {
     appImageFuseUnavailable,
+    parseLinuxBundles,
     appBinary,
     findIn,
     findInstalled,
@@ -229,4 +230,15 @@ test('the NSIS uninstaller runs in place, and every way it can fail stops the se
     })
     assert.equal(stays.removed, false)
     assert.match(stays.detail, /exited 0, but .* is still there/)
+})
+
+test('a run names the Linux bundles it qualifies and refuses anything else', () => {
+    assert.deepEqual(parseLinuxBundles('deb,appimage'), { deb: true, appimage: true })
+    assert.deepEqual(parseLinuxBundles('deb'), { deb: true, appimage: false })
+    assert.deepEqual(parseLinuxBundles('appimage'), { deb: false, appimage: true })
+    assert.deepEqual(parseLinuxBundles(' deb , appimage '), { deb: true, appimage: true })
+    // A typo must fail the run, not skip the bundle it was meant to cover.
+    for (const bad of ['', 'rpm', 'deb,rpm', 'appimag', 'DEB']) {
+        assert.throws(() => parseLinuxBundles(bad), /--linux-bundles takes/, bad)
+    }
 })

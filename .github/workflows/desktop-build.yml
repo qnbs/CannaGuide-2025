@@ -14,6 +14,9 @@ on:
             - 'apps/desktop/**'
             - 'apps/web/bootstrap/**'
             - 'apps/web/services/desktop*.ts'
+            # The CRDT layer is awaited before the app reports ready, so it can stop the
+            # whole start (GH #987); a change to it has to be launched for real.
+            - 'apps/web/services/crdt*.ts'
             # The startup report reads the hydration source and the snapshot from these.
             - 'apps/web/stores/indexedDBStorage.ts'
             - 'apps/web/stores/store.ts'

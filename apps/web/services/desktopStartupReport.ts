@@ -67,9 +67,19 @@ export const currentStartupView = (doc: Document): DesktopStartupView => {
     return 'none'
 }
 
+/**
+ * The name an error carries: an Error's, or that of a plain object with a string `name`
+ * (an IndexedDB error from another realm is not always an `instanceof Error`).
+ */
+const nameOf = (error: unknown): string => {
+    if (typeof error !== 'object' || error === null) return typeof error
+    const { name } = error as { name?: unknown }
+    return typeof name === 'string' ? name : 'object'
+}
+
 /** The class name only: a message can carry user text (a file name, a note). */
 export const errorCodeOf = (error: unknown): string => {
-    const name = error instanceof Error ? error.name : typeof error
+    const name = nameOf(error)
     return ERROR_CODE.test(name) ? name : 'UnrecognizedError'
 }
 

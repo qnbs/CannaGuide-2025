@@ -261,7 +261,7 @@ export const common = {
     unreadableStorage: {
         title: 'Saved data cannot be opened',
         description:
-            'CannaGuide could not open its saved data on this device, so it has not started as a first run and saves nothing. Nothing was changed or deleted. This can happen when the data was last used with a different installation type or a newer runtime, for example the .deb package instead of the AppImage. Start CannaGuide the way you used it before, or install the latest version, then reload. Do not delete the data folder.',
+            'CannaGuide could not open its saved data on this device, so it has not started as a first run and saves nothing. Nothing was changed or deleted. This can happen when the data was last used with a newer runtime, for example another installation type such as the AppImage, and is now opened with an older one. Start CannaGuide the way you used it before, or on a system with WebKitGTK 2.52 or newer, then reload. Do not delete the data folder.',
     },
     dataSetAside:
         'Your saved data could not be loaded, so CannaGuide started without it and kept a copy. Open Settings > Data to download or restore it.',

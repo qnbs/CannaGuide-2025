@@ -87,7 +87,7 @@ export const common = {
     unreadableStorage: {
         title: 'Opgeslagen gegevens kunnen niet worden geopend',
         description:
-            'CannaGuide kon de opgeslagen gegevens op dit apparaat niet openen, dus het start niet als een eerste keer en slaat niets op. Er is niets gewijzigd of verwijderd. Dit kan gebeuren als de gegevens het laatst met een ander installatietype of een nieuwere runtime zijn gebruikt, bijvoorbeeld het .deb-pakket in plaats van de AppImage. Start CannaGuide zoals je het eerder gebruikte, of installeer de nieuwste versie en laad daarna opnieuw. Verwijder de gegevensmap niet.',
+            'CannaGuide kon de opgeslagen gegevens op dit apparaat niet openen, dus het start niet alsof het de eerste keer is en slaat niets op. Er is niets gewijzigd of verwijderd. Dit kan gebeuren als de gegevens het laatst met een nieuwere runtime zijn gebruikt, bijvoorbeeld met een ander installatietype zoals de AppImage, en nu met een oudere worden geopend. Start CannaGuide zoals je het eerder gebruikte, of op een systeem met WebKitGTK 2.52 of nieuwer, en laad daarna opnieuw. Verwijder de gegevensmap niet.',
     },
     dataSetAside:
         'Je opgeslagen gegevens konden niet worden geladen, dus CannaGuide is zonder ze gestart en heeft een kopie bewaard. Open Instellingen > Gegevens om die te downloaden of te herstellen.',

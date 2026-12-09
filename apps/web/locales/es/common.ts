@@ -89,7 +89,7 @@ export const common = {
     unreadableStorage: {
         title: 'No se pueden abrir los datos guardados',
         description:
-            'CannaGuide no pudo abrir los datos guardados en este dispositivo, así que no se ha iniciado como una primera vez y no guarda nada. No se cambió ni se eliminó nada. Esto puede ocurrir si los datos se usaron por última vez con otro tipo de instalación o con un entorno de ejecución más reciente, por ejemplo el paquete .deb en lugar del AppImage. Inicia CannaGuide como lo usabas antes, o instala la última versión y recarga. No elimines la carpeta de datos.',
+            'CannaGuide no pudo abrir los datos guardados en este dispositivo, as\u00ed que no se ha iniciado como si fuera la primera vez y no guarda nada. No se cambi\u00f3 ni se elimin\u00f3 nada. Esto puede ocurrir si los datos se usaron por \u00faltima vez con un entorno de ejecuci\u00f3n m\u00e1s reciente, por ejemplo con otro tipo de instalaci\u00f3n como el AppImage, y ahora se abren con uno m\u00e1s antiguo. Inicia CannaGuide como lo usabas antes, o en un sistema con WebKitGTK 2.52 o posterior, y recarga. No elimines la carpeta de datos.',
     },
     dataSetAside:
         'No se pudieron cargar tus datos guardados, as\u00ED que CannaGuide se inici\u00F3 sin ellos y guard\u00F3 una copia. Abre Ajustes > Datos para descargarla o restaurarla.',

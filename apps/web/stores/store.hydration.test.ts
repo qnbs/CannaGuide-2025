@@ -434,7 +434,16 @@ describe('createAppStore with a saved data store that cannot be opened (GH #987)
         }
     }
 
-    it('stops instead of starting as a first run, and writes nothing', async () => {
+    /** A profile that holds data the runtime cannot read: the bytes are there, the reads fail. */
+    const seedProfileWithSavedData = (): void => {
+        db.data.set(REDUX_STATE_KEY, olderSnapshotWithPlant())
+        db.data.set(REDUX_STATE_BACKUP_KEY, olderSnapshotWithPlant())
+        db.data.set(REDUX_STATE_REVISION_KEY, 'revision-of-the-last-save')
+    }
+
+    it('stops instead of starting as a first run, and leaves every stored byte as it is', async () => {
+        seedProfileWithSavedData()
+        const before = [...db.data]
         failEveryRead(namedError('UnknownError'))
 
         const stop = await createAppStore({ stopWhenStorageUnreadable: true }).catch(
@@ -443,7 +452,26 @@ describe('createAppStore with a saved data store that cannot be opened (GH #987)
 
         expect(stop).toBeInstanceOf(UnreadableStorageError)
         expect((stop as UnreadableStorageError).storeError).toMatchObject({ name: 'UnknownError' })
-        expect(db.data.size).toBe(0)
+        expect(before).toHaveLength(3)
+        expect([...db.data]).toEqual(before)
+        expect(db.data.has(REDUX_STATE_QUARANTINE_KEY)).toBe(false)
+    })
+
+    it('never touches the snapshot or the backup, even when only they cannot be read', async () => {
+        // The store opens (the revision key reads as absent) and only the two snapshot keys
+        // fail. The start then adds its own revision token, as every start does, and nothing
+        // else: the saved data, the backup and the quarantine key are not written.
+        db.data.set(REDUX_STATE_KEY, olderSnapshotWithPlant())
+        db.data.set(REDUX_STATE_BACKUP_KEY, olderSnapshotWithPlant())
+        const before = [...db.data]
+        db.failGetWith.set(REDUX_STATE_KEY, namedError('UnknownError'))
+        db.failGetWith.set(REDUX_STATE_BACKUP_KEY, namedError('UnknownError'))
+
+        await expect(createAppStore({ stopWhenStorageUnreadable: true })).rejects.toBeInstanceOf(
+            UnreadableStorageError,
+        )
+
+        expect([...db.data].filter(([key]) => key !== REDUX_STATE_REVISION_KEY)).toEqual(before)
         expect(db.data.has(REDUX_STATE_QUARANTINE_KEY)).toBe(false)
     })
 

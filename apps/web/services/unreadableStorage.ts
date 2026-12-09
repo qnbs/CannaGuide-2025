@@ -57,7 +57,6 @@ export const stopIfStoreUnreadable = (
     snapshot: string | null | undefined,
     error: unknown,
 ): void => {
-    if (enabled === true && snapshot === undefined && isUnreadableStoreFailure(error)) {
-        throw new UnreadableStorageError(error)
-    }
+    if (enabled !== true || snapshot !== undefined) return
+    if (isUnreadableStoreFailure(error)) throw new UnreadableStorageError(error)
 }

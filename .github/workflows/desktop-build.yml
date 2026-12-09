@@ -1,3 +1,4 @@
+# A/B control build for GH 987 (comment only, do not merge): unmodified main, to compare with the PR 989 candidate.
 name: Desktop Build (Tauri v2)
 
 # Release Publish calls this workflow for a tag and verifies its output before any

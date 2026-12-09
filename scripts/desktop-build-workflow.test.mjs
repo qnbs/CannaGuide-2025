@@ -320,7 +320,7 @@ test('the ABI ceilings are the same in both jobs and the deb declares its libc6 
             match[1]
                 .split('\n')
                 .map((line) => line.trim())
-                .filter((line) => line.startsWith('max_'))
+                .filter((line) => line.startsWith('max_') || line.startsWith('min_'))
                 .join(' '),
         )
     for (const bundle of ['appimage', 'deb']) {

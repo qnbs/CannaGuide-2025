@@ -316,9 +316,10 @@ in three rounds of two simultaneous cold launches.
       installed through apt on Ubuntu 22.04, and the AppImage on Ubuntu 24.04 through FUSE or,
       without FUSE, extracted, both under Xvfb with a D-Bus session; the painted-window check is
       required (`--require-screenshot`). Before the smoke, the step "Measure native ABI floor"
-      records the newest glibc, GLIBCXX and CXXABI version each bundle asks for, holds it to the
-      ceilings in the matrix, and fails the job unless the AppImage's WebKitGTK is, by ELF build ID, the
-      build host's package and that package is 2.52 or newer.
+      records the newest glibc, GLIBCXX, CXXABI and GCC (libgcc_s) version each bundle asks for, holds
+      it to the ceilings in the matrix and, in the AppImage job, fails the job unless the
+      AppImage's WebKitGTK is, by ELF build ID, the build host's package and that package is 2.52
+      or newer.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.
@@ -362,6 +363,27 @@ dbus-run-session -- xvfb-run -a node scripts/desktop-smoke.mjs \
 **Not covered:** a real in-app update between two signed releases (manual acceptance
 above), first-run OS prompts (SmartScreen, Gatekeeper on a downloaded, quarantined app), and
 GPU-specific rendering on hardware other than the runner's.
+
+### Release gate: the AppImage updater after the move to Ubuntu 24.04
+
+The AppImage is built on Ubuntu 24.04 and needs glibc 2.39 or newer (measured, see
+[distribution.md](./distribution.md)). The updater cannot tell glibc versions apart. It reads
+the `latest.json` entry of the installed install type (`linux-x86_64-appimage`, with
+`linux-x86_64` as the AppImage fallback) and replaces the installed AppImage, so an AppImage on
+Ubuntu 22.04 or Debian 12 that is offered this build would be replaced by a program that does
+not start there. Nothing in this repository stops that today; only the content of
+`latest.json` decides it, and no code enforces the choice below yet. It blocks the first
+release that carries the 24.04 AppImage:
+
+- Decide and record, in the release PR and in
+  [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987), which applies: (1) the AppImage
+  entries (`linux-x86_64-appimage` and the `linux-x86_64` fallback) are left out of that
+  release's `latest.json`, so no installed AppImage is offered the build and 24.04 users update
+  by hand, after a native test shows that the installed app handles a feed without its platform
+  entry without an error; or (2) the owner accepts that AppImage users on 22.04 and Debian 12
+  must reinstall, and the release notes say so in their first lines.
+- Before choosing, run the update from the previous release's AppImage on a clean 24.04 machine
+  and on 22.04, and record what happened. That part of the matrix has not been executed.
 
 ## No Automation
 

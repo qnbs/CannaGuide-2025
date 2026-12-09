@@ -339,7 +339,9 @@ export const webkitFindings = (report, minimum) => {
     const version = leadingVersion(report.webkit.hostVersion)
     if (version === null) return [`${report.bundle}: the WebKitGTK package version is unknown`]
     return compareVersions(version, minimum) < 0
-        ? [`${report.bundle}: WebKitGTK ${version} is older than the required ${minimum}`]
+        ? [
+              `${report.bundle}: WebKitGTK ${version} is older than the required ${minimum}; the build host's libwebkit2gtk-4.1-0 package is what the AppImage carries, so check the runner image (noble-updates)`,
+          ]
         : []
 }
 

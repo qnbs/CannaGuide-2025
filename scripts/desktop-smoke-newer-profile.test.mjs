@@ -259,16 +259,32 @@ test('opens: the older form is read, then the newer; no option: no run', onLinux
 })
 
 test('kept records: values may change, a missing key or database may not', () => {
-    const before = [{ name: 'a', keys: ['k1', 'k2'] }]
+    const before = [{ name: 'a', file: 'one/db', keys: ['k1', 'k2'] }]
     const status = (after) => evaluateKeptRecords('run', before, after).status
-    assert.equal(status([{ name: 'a', keys: ['k1', 'k2'] }]), 'PASS')
-    assert.equal(status([{ name: 'a', keys: ['k1', 'k2', 'k3'] }]), 'PASS', 'a new record is fine')
-    assert.equal(status([{ name: 'a', keys: ['k1'] }]), 'FAIL', 'one record is gone')
-    assert.equal(status([{ name: 'b', keys: ['k1', 'k2'] }]), 'FAIL', 'the database is gone')
+    const same = { name: 'a', file: 'one/db' }
+    assert.equal(status([{ ...same, keys: ['k1', 'k2'] }]), 'PASS')
+    assert.equal(status([{ ...same, keys: ['k1', 'k2', 'k3'] }]), 'PASS', 'a new record is fine')
+    assert.equal(status([{ ...same, keys: ['k1'] }]), 'FAIL', 'one record is gone')
+    assert.equal(
+        status([{ name: 'a', file: 'two/db', keys: ['k1', 'k2'] }]),
+        'FAIL',
+        'file is gone',
+    )
     assert.equal(status([]), 'FAIL')
-    assert.equal(evaluateKeptRecords('run', [], [{ name: 'a', keys: ['k1'] }]).status, 'FAIL')
-    const result = evaluateKeptRecords('run', before, [{ name: 'a', keys: ['k2'] }])
-    assert.match(result.detail, /a: 1 of 2/)
+    assert.equal(evaluateKeptRecords('run', [], [{ ...same, keys: ['k1'] }]).status, 'FAIL')
+    const result = evaluateKeptRecords('run', before, [{ ...same, keys: ['k2'] }])
+    assert.match(result.detail, /a \[one\/db\]: 1 of 2/)
+})
+
+test('kept records: two databases of one name are told apart by their file', () => {
+    // The same record key in both: merging them by name would hide a loss in one.
+    const entry = (file, keys) => ({ name: 'CannaGuideDB', file, keys })
+    const before = [entry('origin-a/db', ['k1', 'k2']), entry('origin-b/db', ['k1', 'k2'])]
+    const lostInOne = [entry('origin-a/db', ['k1', 'k2']), entry('origin-b/db', ['k2'])]
+    const result = evaluateKeptRecords('run', before, lostInOne)
+    assert.equal(result.status, 'FAIL')
+    assert.match(result.detail, /\[origin-b\/db\]: 1 of 2/)
+    assert.equal(evaluateKeptRecords('run', before, [...before].reverse()).status, 'PASS')
 })
 
 // What a start may do to the records of the fixture (one database, one record, key 'k').
@@ -347,12 +363,7 @@ test('stops: a throw leaves the original profile for the runs after it', onLinux
         const profile = olderProfile(t)
         const results = []
         const starts = throwingAt(profile, failing)
-        const usable = await newerProfileRuns(
-            { options: { newerProfile: 'stops' }, profile },
-            results,
-            starts,
-        )
-        assert.equal(usable, true, `${failing}: the profile is usable again`)
+        await newerProfileRuns({ options: { newerProfile: 'stops' }, profile }, results, starts)
         assert.equal(statusOf(results, 'the scenario ran to its end'), 'FAIL', failing)
         assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS', failing)
         assert.equal(readMetadata(profile)[0].nameStorage, 'text', `${failing}: restored`)
@@ -379,8 +390,7 @@ test('stops: a restore that fails after a throw is its own check', onLinux, asyn
     const profile = olderProfile(t)
     const { ctx, starts } = losingBackup(profile, { throws: true })
     const results = []
-    const usable = await newerProfileRuns(ctx, results, starts)
-    assert.equal(usable, false, 'the runs after it must not use this folder')
+    await newerProfileRuns(ctx, results, starts)
     assert.equal(statusOf(results, 'restored after the failure'), 'FAIL')
     const scenario = results.find((result) => result.name.includes('the scenario ran to its end'))
     assert.match(scenario.detail, /database is locked/, 'the original error is the one reported')
@@ -390,8 +400,7 @@ test('stops: a failed restore on the normal path is tried once', onLinux, async 
     const profile = olderProfile(t)
     const { ctx, starts } = losingBackup(profile, { throws: false })
     const results = []
-    const usable = await newerProfileRuns(ctx, results, starts)
-    assert.equal(usable, false)
+    await newerProfileRuns(ctx, results, starts)
     // No second attempt in the finally block: its error would replace this one.
     assert.equal(statusOf(results, 'restored after the failure'), undefined)
     const scenario = results.find((result) => result.name.includes('the scenario ran to its end'))

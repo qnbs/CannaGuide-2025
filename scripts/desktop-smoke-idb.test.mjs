@@ -218,3 +218,23 @@ test('the record keys ignore values and order, and see a key in another storage 
     assert.notDeepEqual(changed, base)
     assert.equal(changed.filter((key) => base.includes(key)).length, 2)
 })
+
+test('two databases of one name keep their own file and keys', () => {
+    const { root } = syntheticProfile()
+    const origin = join(root, 'data', 'IndexedDB', 'v1', 'origin')
+    cpSync(origin, join(root, 'data', 'IndexedDB', 'v1', 'second-origin'), { recursive: true })
+    const before = recordKeys(root)
+    assert.equal(before.length, 2)
+    assert.equal(before[0].name, before[1].name)
+    assert.notEqual(before[0].file, before[1].file)
+    assert.deepEqual(before[0].keys, before[1].keys)
+    // A record deleted from only one of them shows in that file's keys alone.
+    const second = findIndexedDbFiles(root).find((file) => file.includes('second-origin'))
+    const db = new DatabaseSync(second)
+    db.exec(`DELETE FROM Records WHERE key = CAST('beta' AS BLOB)`)
+    db.close()
+    const after = recordKeys(root)
+    const byFile = (entries, part) => entries.find((entry) => entry.file.includes(part))
+    assert.equal(byFile(after, 'second-origin').keys.length, 2)
+    assert.equal(byFile(after, '/origin/').keys.length, 3)
+})

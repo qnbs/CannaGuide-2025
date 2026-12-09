@@ -22,7 +22,7 @@ import {
     rmSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 export const INDEXEDDB_FILE = 'IndexedDB.sqlite3'
@@ -123,7 +123,7 @@ function cellsOf(row) {
     return cells
 }
 
-/** What `read` makes of each database, labelled with its name; `tie` orders equal names. */
+/** What `read` makes of each database, labelled with its name and file; `tie` orders equal names. */
 function perDatabase(root, read) {
     return findIndexedDbFiles(root)
         .map((file) =>
@@ -132,11 +132,20 @@ function perDatabase(root, read) {
                 const { tie, ...rest } = read(db)
                 return {
                     tie,
-                    entry: { name: name === undefined ? '?' : textOf(name.value), ...rest },
+                    entry: {
+                        name: name === undefined ? '?' : textOf(name.value),
+                        file: relative(root, file),
+                        ...rest,
+                    },
                 }
             }),
         )
-        .sort((a, b) => a.entry.name.localeCompare(b.entry.name) || a.tie.localeCompare(b.tie))
+        .sort(
+            (a, b) =>
+                a.entry.name.localeCompare(b.entry.name) ||
+                a.tie.localeCompare(b.tie) ||
+                a.entry.file.localeCompare(b.entry.file),
+        )
         .map(({ entry }) => entry)
 }
 

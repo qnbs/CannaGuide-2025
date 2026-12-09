@@ -198,13 +198,12 @@ const formText = (entry) => `${entry.nameStorage}/${entry.metadataVersion}`
  * records are compared, never the values; a key that changed its storage class counts as gone.
  */
 export function evaluateKeptRecords(run, before, after) {
-    const kept = new Map()
-    for (const { name, keys } of after) {
-        kept.set(name, new Set([...(kept.get(name) ?? []), ...keys]))
-    }
-    const summary = before.map(({ name, keys }) => {
-        const present = kept.get(name)
-        return { name, total: keys.length, lost: keys.filter((key) => !present?.has(key)).length }
+    // A database is its file: two origins can hold databases of the same name.
+    const kept = new Map(after.map(({ file, keys }) => [file, new Set(keys)]))
+    const summary = before.map(({ name, file, keys }) => {
+        const present = kept.get(file)
+        const lost = keys.filter((key) => !present?.has(key)).length
+        return { name: lost ? `${name} [${file}]` : name, total: keys.length, lost }
     })
     return check(
         `${run}: no record was lost`,
@@ -268,9 +267,8 @@ function restoreAfterFailure(restore, results) {
  * Older WebKitGTK: the build stops at the notice and changes nothing, and a control start
  * on the original copy of the same data still loads its snapshot. Every step adds its
  * results as it ends, so a later failure keeps the evidence of the earlier ones.
- * `state.intact` says whether the folder is the original again for the runs after this one.
  */
-async function stoppedFixtureRuns({ ctx, before, starts, results, state }) {
+async function stoppedFixtureRuns({ ctx, before, starts, results }) {
     const { profile } = ctx
     // Tracked by the driver, so a signal removes it with the profiles.
     const backup = (ctx.trackDir ?? ((dir) => dir))(backupProfile(profile))
@@ -279,9 +277,7 @@ async function stoppedFixtureRuns({ ctx, before, starts, results, state }) {
         // One try: a failed restore leaves no folder for a second assertSmokeProfile.
         restoreTried = true
         restoreProfile(profile, backup)
-        state.intact = true
     }
-    state.intact = false
     try {
         results.push(rewriteProfile(profile, before, 'newer'))
         const infoBefore = infoDigest(profile)
@@ -308,26 +304,24 @@ async function stoppedFixtureRuns({ ctx, before, starts, results, state }) {
  * GH #987: the profile as WebKitGTK 2.52 stores it, on a synthetic copy of the profile the
  * earlier runs made, then the start `ctx.options.newerProfile` expects. `starts` are the
  * smoke test's own start-and-evaluate steps: `restart` for a start that loads the saved
- * state, `stopped` for one that stops at the notice. Without the option: no run. Returns
- * whether the folder can still serve the runs that follow (false: a restore failed).
+ * state, `stopped` for one that stops at the notice. Without the option: no run. The folder
+ * belongs to this run: the concurrent launch that follows uses folders of its own.
  */
 export async function newerProfileRuns(ctx, results, starts) {
     const { options, profile } = ctx
-    const state = { intact: true }
-    if (!options.newerProfile) return true
+    if (!options.newerProfile) return
     if (process.platform !== 'linux') {
         results.push(notRun('newer profile', 'the WebKitGTK profile format is a Linux matter'))
-        return true
+        return
     }
     results.push(info('newer profile: host libwebkit2gtk-4.1-0 package', hostWebkitVersion()))
     try {
         const before = recordsDigest(profile)
         results.push(evaluateFixtureSource(before))
         const runs = options.newerProfile === 'stops' ? stoppedFixtureRuns : openedFixtureRuns
-        await runs({ ctx, before, starts, results, state })
+        await runs({ ctx, before, starts, results })
     } catch (error) {
         // An sqlite error or a locked database must fail this check, not the whole report.
         results.push(check('newer profile: the scenario ran to its end', false, error.message))
     }
-    return state.intact
 }

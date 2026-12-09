@@ -922,24 +922,14 @@ async function restartAfterFirst(ctx, results) {
 
 /** After the first start: the restart, the newer-profile runs, then the concurrent launch. */
 async function laterRuns(ctx, results, first) {
-    let profileUsable = true
     if (first.firstRecord && first.firstExit.code === 0) {
         await restartAfterFirst(ctx, results)
-        profileUsable = await newerProfileRuns(ctx, results, {
-            restart: restartRun,
-            stopped: stoppedRun,
-        })
+        await newerProfileRuns(ctx, results, { restart: restartRun, stopped: stoppedRun })
     } else {
         results.push(notRun('restart', 'the first start did not end cleanly'))
     }
-    if (profileUsable) {
-        results.push(...(await concurrentLaunch(ctx)))
-    } else {
-        // The folder is not the one the earlier runs made; a launch on it proves nothing.
-        results.push(
-            notRun('concurrent launch', 'the newer-profile run could not restore the profile'),
-        )
-    }
+    // Its rounds make folders of their own: nothing here depends on `ctx.profile`.
+    results.push(...(await concurrentLaunch(ctx)))
 }
 
 export async function runSmoke(options) {

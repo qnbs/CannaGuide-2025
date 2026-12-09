@@ -118,6 +118,21 @@ export const renderNewerSnapshotNotice = (reload: () => void): void => {
     )
 }
 
+/**
+ * Shown instead of the app when the saved data store cannot be opened by this runtime
+ * (GH #987), for example a profile that a newer WebKitGTK wrote. It is not a first run:
+ * this page loaded nothing and saves nothing, and the stored data is untouched.
+ */
+export const renderUnreadableStorageNotice = (reload: () => void): void => {
+    const translate = getT()
+    renderTabNotice(
+        String(translate('common.unreadableStorage.title')),
+        String(translate('common.unreadableStorage.description')),
+        String(translate('common.staleTab.reload')),
+        reload,
+    )
+}
+
 /** This page cannot check for other tabs' saves and holds no writer lock (GH #669). */
 export const renderUnverifiedTabNotice = (reload: () => void): void => {
     const translate = getT()

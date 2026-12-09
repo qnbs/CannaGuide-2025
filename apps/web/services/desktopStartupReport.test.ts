@@ -90,6 +90,16 @@ describe('desktopStartupReport', () => {
         expect(errorCodeOf('a string')).toBe('string')
     })
 
+    it('reads the class name of a plain object that carries one, with the same limits', async () => {
+        const { errorCodeOf } = await load()
+        // An IndexedDB error from another realm is not always an `instanceof Error`.
+        expect(errorCodeOf({ name: 'UnknownError', message: 'grow notes' })).toBe('UnknownError')
+        expect(errorCodeOf({ name: 'Error: secret note' })).toBe('UnrecognizedError')
+        expect(errorCodeOf({ name: 42 })).toBe('object')
+        expect(errorCodeOf({})).toBe('object')
+        expect(errorCodeOf(null)).toBe('object')
+    })
+
     it('reports a service worker that is registered and controls the page', async () => {
         // A scope that does not cover the page still counts: the check is origin-wide.
         const getRegistrations = vi

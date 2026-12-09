@@ -258,6 +258,11 @@ export const common = {
         description:
             'Your data was saved by a newer version of CannaGuide than the one this page runs, so this page has not loaded it and saves nothing, to keep that data intact. Reload to get the newer version. If this notice comes back, close every CannaGuide tab and window and open the app again. Your saved data has not been changed.',
     },
+    unreadableStorage: {
+        title: 'Saved data cannot be opened',
+        description:
+            'CannaGuide could not open its saved data on this device, so it has not started as a first run and saves nothing. Nothing was changed or deleted. This can happen when the data was last used with a newer runtime, for example another installation type such as the AppImage, and is now opened with an older one. Start CannaGuide the way you used it before, or on a system with WebKitGTK 2.52 or newer, then reload. Do not delete the data folder.',
+    },
     dataSetAside:
         'Your saved data could not be loaded, so CannaGuide started without it and kept a copy. Open Settings > Data to download or restore it.',
     saveFailed:

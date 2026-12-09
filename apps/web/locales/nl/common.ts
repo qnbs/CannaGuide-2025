@@ -84,6 +84,11 @@ export const common = {
         description:
             'Je gegevens zijn opgeslagen door een nieuwere versie van CannaGuide dan de versie die op deze pagina draait. Deze pagina heeft ze daarom niet geladen en slaat niets op, zodat die gegevens intact blijven. Laad opnieuw om de nieuwere versie te krijgen. Verschijnt deze melding opnieuw, sluit dan alle CannaGuide-tabbladen en -vensters en open de app opnieuw. Je opgeslagen gegevens zijn niet gewijzigd.',
     },
+    unreadableStorage: {
+        title: 'Opgeslagen gegevens kunnen niet worden geopend',
+        description:
+            'CannaGuide kon de opgeslagen gegevens op dit apparaat niet openen, dus het start niet alsof het de eerste keer is en slaat niets op. Er is niets gewijzigd of verwijderd. Dit kan gebeuren als de gegevens het laatst met een nieuwere runtime zijn gebruikt, bijvoorbeeld met een ander installatietype zoals de AppImage, en nu met een oudere worden geopend. Start CannaGuide zoals je het eerder gebruikte, of op een systeem met WebKitGTK 2.52 of nieuwer, en laad daarna opnieuw. Verwijder de gegevensmap niet.',
+    },
     dataSetAside:
         'Je opgeslagen gegevens konden niet worden geladen, dus CannaGuide is zonder ze gestart en heeft een kopie bewaard. Open Instellingen > Gegevens om die te downloaden of te herstellen.',
     saveFailed:

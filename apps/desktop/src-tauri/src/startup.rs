@@ -48,6 +48,10 @@ pub(crate) enum StartupOutcome {
     Unverified,
     Stale,
     NewerSnapshot,
+    /// The saved data store could not be opened by this runtime (GH #987): the page did
+    /// not start as a first run and saved nothing. The `errorCode` is the store's error
+    /// class name.
+    StorageUnreadable,
 }
 
 impl StartupOutcome {
@@ -59,6 +63,7 @@ impl StartupOutcome {
             Self::Unverified => "unverified",
             Self::Stale => "stale",
             Self::NewerSnapshot => "newer-snapshot",
+            Self::StorageUnreadable => "storage-unreadable",
         }
     }
 }
@@ -322,6 +327,21 @@ mod tests {
         assert_eq!(unknown.service_worker_registered, None);
         assert_eq!(report.error_code, None);
         assert_eq!(StartupOutcome::NewerSnapshot.as_str(), "newer-snapshot");
+    }
+
+    #[test]
+    fn an_unreadable_store_is_its_own_outcome_with_the_store_error_class() {
+        let json = report_json(r#","errorCode":"UnknownError""#)
+            .replace("newer-snapshot", "storage-unreadable");
+        let report: FrontendReport = serde_json::from_str(&json).unwrap();
+        assert_eq!(report.outcome, StartupOutcome::StorageUnreadable);
+        assert_eq!(report.error_code.as_deref(), Some("UnknownError"));
+        assert_eq!(
+            StartupOutcome::StorageUnreadable.as_str(),
+            "storage-unreadable"
+        );
+        // It is not a started app: no other outcome shares its name.
+        assert_ne!(StartupOutcome::StorageUnreadable, StartupOutcome::Started);
     }
 
     #[test]

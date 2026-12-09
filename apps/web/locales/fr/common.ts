@@ -86,6 +86,11 @@ export const common = {
         description:
             "Vos donn\u00E9es ont \u00E9t\u00E9 enregistr\u00E9es par une version de CannaGuide plus r\u00E9cente que celle de cette page : cette page ne les a donc pas charg\u00E9es et n'enregistre rien, afin de pr\u00E9server ces donn\u00E9es. Rechargez pour obtenir la version plus r\u00E9cente. Si ce message r\u00E9appara\u00EEt, fermez tous les onglets et fen\u00EAtres CannaGuide, puis rouvrez l'application. Vos donn\u00E9es enregistr\u00E9es n'ont pas \u00E9t\u00E9 modifi\u00E9es.",
     },
+    unreadableStorage: {
+        title: "Impossible d'ouvrir les donn\u00e9es enregistr\u00e9es",
+        description:
+            "CannaGuide n'a pas pu ouvrir les donn\u00e9es enregistr\u00e9es sur cet appareil : il ne d\u00e9marre donc pas comme s'il s'agissait d'une premi\u00e8re utilisation et n'enregistre rien. Rien n'a \u00e9t\u00e9 modifi\u00e9 ni supprim\u00e9. Cela peut arriver lorsque les donn\u00e9es ont \u00e9t\u00e9 utilis\u00e9es en dernier avec un environnement d'ex\u00e9cution plus r\u00e9cent, par exemple avec un autre type d'installation comme l'AppImage, et sont maintenant ouvertes avec un plus ancien. D\u00e9marrez CannaGuide comme vous le faisiez auparavant, ou sur un syst\u00e8me avec WebKitGTK 2.52 ou plus r\u00e9cent, puis rechargez. Ne supprimez pas le dossier de donn\u00e9es.",
+    },
     dataSetAside:
         "Vos donn\u00E9es enregistr\u00E9es n'ont pas pu \u00EAtre charg\u00E9es : CannaGuide a d\u00E9marr\u00E9 sans elles et en a gard\u00E9 une copie. Ouvrez R\u00E9glages > Donn\u00E9es pour la t\u00E9l\u00E9charger ou la restaurer.",
     saveFailed:

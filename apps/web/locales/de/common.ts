@@ -262,6 +262,11 @@ export const common = {
         description:
             'Deine Daten wurden mit einer neueren CannaGuide-Version gespeichert als der, die auf dieser Seite l\u00E4uft. Diese Seite hat sie deshalb nicht geladen und speichert nichts, damit diese Daten erhalten bleiben. Lade neu, um die neuere Version zu bekommen. Erscheint dieser Hinweis wieder, schlie\u00DFe alle CannaGuide-Tabs und -Fenster und \u00F6ffne die App erneut. Deine gespeicherten Daten wurden nicht ver\u00E4ndert.',
     },
+    unreadableStorage: {
+        title: 'Gespeicherte Daten lassen sich nicht \u00f6ffnen',
+        description:
+            'CannaGuide konnte die gespeicherten Daten auf diesem Ger\u00e4t nicht \u00f6ffnen. Deshalb startet es nicht so, als w\u00e4re es der erste Start, und speichert nichts. Es wurde nichts ge\u00e4ndert oder gel\u00f6scht. Das kann passieren, wenn die Daten zuletzt mit einer neueren Laufzeitumgebung verwendet wurden, zum Beispiel mit einer anderen Installationsart wie dem AppImage, und nun mit einer \u00e4lteren ge\u00f6ffnet werden. Starte CannaGuide so, wie du es zuvor genutzt hast, oder auf einem System mit WebKitGTK 2.52 oder neuer, und lade dann neu. L\u00f6sche den Datenordner nicht.',
+    },
     dataSetAside:
         'Deine gespeicherten Daten konnten nicht geladen werden. CannaGuide ist ohne sie gestartet und hat eine Kopie aufbewahrt. \u00D6ffne Einstellungen > Daten, um sie herunterzuladen oder wiederherzustellen.',
     saveFailed:

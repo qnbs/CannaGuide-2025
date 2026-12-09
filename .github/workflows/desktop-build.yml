@@ -33,6 +33,8 @@ on:
             - 'scripts/release/desktop-abi-floor.mjs'
             - 'scripts/prepare-appimage-launcher.sh'
             - 'scripts/desktop-smoke-profile.mjs'
+            - 'scripts/desktop-smoke-idb.mjs'
+            - 'scripts/desktop-smoke-newer-profile.mjs'
             - '.node-version'
             - '.github/actions/setup-node-ci/action.yml'
             - '.github/workflows/desktop-build.yml'
@@ -96,6 +98,8 @@ jobs:
                       max_gcc: '4.2.0'
                       # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
                       min_webkit: '2.52'
+                      # WebKitGTK 2.52 is bundled: a profile in its own format opens.
+                      newer_profile: opens
                     # The .deb uses the system's WebKitGTK, so it is built on the oldest
                     # supported runner: a build on 24.04 needs glibc 2.39 (pidfd_spawnp from
                     # the Rust std), which would stop it on Ubuntu 22.04 and Debian 12, the
@@ -110,6 +114,9 @@ jobs:
                       max_glibcxx: '3.4'
                       max_cxxabi: '1.3'
                       max_gcc: '4.2.0'
+                      # The system WebKitGTK of Ubuntu 22.04 is older than 2.52: a profile in
+                      # the newer format must stop at the notice and stay untouched.
+                      newer_profile: stops
                     - platform: macos-latest
                       target: aarch64-apple-darwin
                       artifact: desktop-aarch64-apple-darwin
@@ -286,7 +293,8 @@ jobs:
                   TARGET: ${{ matrix.target }}
                   # Empty off Linux; a Linux run qualifies only the bundle it built.
                   LINUX_BUNDLES: ${{ matrix.linux_bundles }}
-              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle" --linux-bundles "$LINUX_BUNDLES"
+                  NEWER_PROFILE: ${{ matrix.newer_profile }}
+              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle" --linux-bundles "$LINUX_BUNDLES" --newer-profile "$NEWER_PROFILE"
 
             - name: Upload runtime smoke evidence
               if: always()
@@ -341,6 +349,8 @@ jobs:
                       max_gcc: '4.2.0'
                       # The AppImage must carry the build host's WebKitGTK, 2.52 or newer.
                       min_webkit: '2.52'
+                      # WebKitGTK 2.52 is bundled: a profile in its own format opens.
+                      newer_profile: opens
                     - platform: ubuntu-22.04
                       target: x86_64-unknown-linux-gnu
                       bundles: deb
@@ -350,6 +360,9 @@ jobs:
                       max_glibcxx: '3.4'
                       max_cxxabi: '1.3'
                       max_gcc: '4.2.0'
+                      # The system WebKitGTK of Ubuntu 22.04 is older than 2.52: a profile in
+                      # the newer format must stop at the notice and stay untouched.
+                      newer_profile: stops
                     - platform: windows-latest
                       target: x86_64-pc-windows-msvc
                       bundles: nsis,msi
@@ -483,7 +496,8 @@ jobs:
                   TARGET: ${{ matrix.target }}
                   # Empty off Linux; a Linux run qualifies only the bundle it built.
                   LINUX_BUNDLES: ${{ matrix.linux_bundles }}
-              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle" --linux-bundles "$LINUX_BUNDLES"
+                  NEWER_PROFILE: ${{ matrix.newer_profile }}
+              run: node scripts/desktop-smoke-ci.mjs --target "$TARGET" --bundle-dir "apps/desktop/src-tauri/target/$TARGET/release/bundle" --linux-bundles "$LINUX_BUNDLES" --newer-profile "$NEWER_PROFILE"
 
             # tar keeps the executable bits and the bundle layout a zip of the folder loses.
             - name: Archive the macOS app for a manual check

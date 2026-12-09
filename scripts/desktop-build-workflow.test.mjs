@@ -348,3 +348,27 @@ test('the ABI ceilings are the same in both jobs and the deb declares its libc6 
         `the deb depends on libc6 (>= ${debGlibc})`,
     )
 })
+
+test('each Linux bundle states what a profile in the newer WebKitGTK format must do', () => {
+    // The .deb runs on the system WebKitGTK of Ubuntu 22.04, which cannot read the 2.52
+    // format; the AppImage carries 2.52. Both jobs must pass the same expectation to the
+    // smoke driver, which runs the fixture only where one is given.
+    for (const [bundle, expected] of [
+        ['appimage', 'opens'],
+        ['deb', 'stops'],
+    ]) {
+        const found = [
+            ...WORKFLOW.matchAll(
+                new RegExp(
+                    `linux_bundles: ${bundle}\\n(?:\\s+#[^\\n]*\\n|\\s+(?:max|min)_\\w+: '[^']+'\\n)*\\s+newer_profile: (\\w+)`,
+                    'g',
+                ),
+            ),
+        ].map((match) => match[1])
+        assert.deepEqual(found, [expected, expected], `${bundle}: build and pr-smoke`)
+    }
+    const driverCalls = WORKFLOW.match(
+        /--linux-bundles "\$LINUX_BUNDLES" --newer-profile "\$NEWER_PROFILE"/g,
+    )
+    assert.equal(driverCalls?.length, 2, 'both jobs pass the expectation to the driver')
+})

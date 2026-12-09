@@ -23,6 +23,9 @@
  *      (hydration "snapshot"); the window-state file is checked before it starts
  *   3. concurrent cold launches, in repeated rounds on fresh profiles: exactly one
  *      instance starts, both exit 0, and the running one shows its window for the other
+ *   4. with --newer-profile (Linux): the profile of run 2 rewritten as WebKitGTK 2.52
+ *      stores it; `stops` expects the notice and untouched records, then a control start
+ *      on the original copy; `opens` expects a normal start (GH #987)
  *
  * Isolation: HOME and XDG_* (Linux), HOME and CFFIXED_USER_HOME (macOS) point into
  * the profile. Windows resolves app folders through the Known Folder API, which
@@ -33,6 +36,7 @@
  *   node scripts/desktop-smoke.mjs --app <binary> --expect-version <x.y.z>
  *        [--label <name>] [--evidence <dir>] [--appimage] [--report-timeout <s>]
  *        [--require-screenshot] [--concurrent-rounds <n>] [--allow-real-profile]
+ *        [--newer-profile stops|opens]
  * Exit: 0 all checks passed, 1 a check failed, 2 usage or environment error.
  * NOT_RUN never fails a run by itself, except the screenshot under --require-screenshot.
  */
@@ -45,6 +49,15 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
+import {
+    check,
+    evaluateStoppedExit,
+    evaluateStoppedStart,
+    info,
+    newerProfileRuns,
+    notRun,
+    parseNewerProfile,
+} from './desktop-smoke-newer-profile.mjs'
 import { isDisposableRunner, removeAppFolder } from './desktop-smoke-profile.mjs'
 
 export const IDENTIFIER = 'com.cannaguide.desktop'
@@ -93,11 +106,6 @@ export function windowStateFile(platform, profile, env = process.env) {
     }
     return join(env.APPDATA ?? '', IDENTIFIER, '.window-state.json')
 }
-
-const check = (name, ok, detail) => ({ name, status: ok ? 'PASS' : 'FAIL', detail })
-const notRun = (name, detail) => ({ name, status: 'NOT_RUN', detail })
-/** Diagnostic detail; never decides the result. */
-const info = (name, detail) => ({ name, status: 'INFO', detail })
 
 /** `x86_64-pc-windows-msvc` -> { os: 'windows', arch: 'x86_64' }, as Rust reports them. */
 export function targetPlatform(triple) {
@@ -576,8 +584,29 @@ async function secondInstance(ctx, firstReport) {
     return results
 }
 
-/** One start on `profile` that quits by itself after its report. */
-async function restartRun(ctx, run) {
+/** The checks of a start that must load the saved state and quit through a save. */
+const startedResults = ({ ctx, run, exit, stderr, report }) => [
+    ...evaluateRecord(readJson(report), {
+        version: ctx.options.expectVersion,
+        run,
+        target: targetPlatform(ctx.options.expectTarget),
+    }),
+    evaluateQuitAck(readJson(`${report}.quit-ack`), run),
+    ...evaluateExit({ run, exit, stderr }),
+]
+
+/** The checks of a start that must stop at the unreadable-store notice (GH #987). */
+const stoppedResults = ({ ctx, run, exit, stderr, report }) => [
+    ...evaluateStoppedStart(readJson(report), {
+        version: ctx.options.expectVersion,
+        run,
+        schema: REPORT_SCHEMA,
+    }),
+    ...evaluateStoppedExit({ run, exit, stderr, ack: readJson(`${report}.quit-ack`) }),
+]
+
+/** One start on `profile` that quits by itself after its report, judged by `evaluate`. */
+async function startOnProfile(ctx, run, evaluate) {
     const { app, env, evidence, options, profile, track } = ctx
     const report = join(profile, `${run}.json`)
     const restart = track(
@@ -589,19 +618,14 @@ async function restartRun(ctx, run) {
         () => windowsHangSnapshot(evidence, `${options.label}-${run}`),
     )
     restart.save(evidence)
-    return {
-        exit,
-        results: [
-            ...evaluateRecord(readJson(report), {
-                version: options.expectVersion,
-                run,
-                target: targetPlatform(options.expectTarget),
-            }),
-            evaluateQuitAck(readJson(`${report}.quit-ack`), run),
-            ...evaluateExit({ run, exit, stderr: restart.logs().stderr }),
-        ],
-    }
+    return { exit, results: evaluate({ ctx, run, exit, stderr: restart.logs().stderr, report }) }
 }
+
+/** A start that must load the saved state. */
+const restartRun = (ctx, run) => startOnProfile(ctx, run, startedResults)
+
+/** A start that must stop at the unreadable-store notice. */
+const stoppedRun = (ctx, run) => startOnProfile(ctx, run, stoppedResults)
 
 /**
  * One round of two cold launches at the same moment (both before either is ready) on a
@@ -939,6 +963,7 @@ export async function runSmoke(options) {
         firstRecord = first.firstRecord
         if (first.firstRecord && first.firstExit.code === 0) {
             await restartAfterFirst(ctx, results)
+            await newerProfileRuns(ctx, results, { restart: restartRun, stopped: stoppedRun })
         } else {
             results.push(notRun('restart', 'the first start did not end cleanly'))
         }
@@ -972,6 +997,16 @@ export async function runSmoke(options) {
     return { summary, evidence, passed: results.every((result) => result.status !== 'FAIL') }
 }
 
+const isPositive = (value) => Number.isFinite(value) && value > 0
+const isCount = (value) => Number.isInteger(value) && value >= 1
+
+/** A numeric option, or an error that names the flag and what it must be. */
+function numberOption(text, flag, valid, mustBe) {
+    const value = Number(text)
+    if (!valid(value)) throw new Error(`${flag} must be ${mustBe}`)
+    return value
+}
+
 function parseOptions(argv) {
     const { values } = parseArgs({
         args: argv,
@@ -986,6 +1021,7 @@ function parseOptions(argv) {
             'concurrent-rounds': { type: 'string', default: '3' },
             'expect-target': { type: 'string' },
             'allow-real-profile': { type: 'boolean', default: false },
+            'newer-profile': { type: 'string', default: '' },
         },
         strict: true,
         allowPositionals: false,
@@ -993,28 +1029,31 @@ function parseOptions(argv) {
     if (!values.app || !values['expect-version']) {
         throw new Error('--app and --expect-version are required')
     }
-    const reportTimeoutSeconds = Number(values['report-timeout'])
-    if (!Number.isFinite(reportTimeoutSeconds) || reportTimeoutSeconds <= 0) {
-        throw new Error('--report-timeout must be a positive number of seconds')
-    }
-    const concurrentRounds = Number(values['concurrent-rounds'])
-    if (!Number.isInteger(concurrentRounds) || concurrentRounds < 1) {
-        throw new Error('--concurrent-rounds must be a whole number of at least 1')
-    }
     if (values['expect-target'] !== undefined && !targetPlatform(values['expect-target'])) {
         throw new Error(`--expect-target ${values['expect-target']} is not a known target triple`)
     }
     return {
         expectTarget: values['expect-target'],
-        concurrentRounds,
+        concurrentRounds: numberOption(
+            values['concurrent-rounds'],
+            '--concurrent-rounds',
+            isCount,
+            'a whole number of at least 1',
+        ),
         app: values.app,
         expectVersion: values['expect-version'],
         label: values.label,
         evidence: values.evidence,
         appimage: values.appimage,
-        reportTimeoutSeconds,
+        reportTimeoutSeconds: numberOption(
+            values['report-timeout'],
+            '--report-timeout',
+            isPositive,
+            'a positive number of seconds',
+        ),
         requireScreenshot: values['require-screenshot'],
         allowRealProfile: values['allow-real-profile'],
+        newerProfile: parseNewerProfile(values['newer-profile']),
     }
 }
 

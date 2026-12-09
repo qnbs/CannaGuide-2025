@@ -242,3 +242,23 @@ test('a run names the Linux bundles it qualifies and refuses anything else', () 
         assert.throws(() => parseLinuxBundles(bad), /--linux-bundles takes/, bad)
     }
 })
+
+test('--newer-profile is refused for a wrong value or for two bundles at once', () => {
+    const quiet = console.error
+    const messages = []
+    console.error = (message) => messages.push(String(message))
+    try {
+        const base = ['--target', 'x86_64-unknown-linux-gnu', '--bundle-dir', 'nowhere']
+        assert.equal(main([...base, '--linux-bundles', 'deb', '--newer-profile', 'stop']), 2)
+        assert.equal(main([...base, '--newer-profile', 'stops']), 2)
+        assert.equal(
+            main([...base, '--linux-bundles', 'deb,appimage', '--newer-profile', 'opens']),
+            2,
+        )
+    } finally {
+        console.error = quiet
+    }
+    assert.match(messages[0], /--newer-profile takes stops or opens/)
+    assert.match(messages[1], /exactly one of --linux-bundles deb or appimage/)
+    assert.equal(messages.length, 3)
+})

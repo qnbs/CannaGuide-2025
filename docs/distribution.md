@@ -212,6 +212,10 @@ Both floors were measured twice on the same source, with identical results.
   runtimes. What the app does when its store cannot be opened is the recovery work tracked in
   [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987); no release states that
   behaviour before it has shipped and been tested.
+  The Linux runtime smoke can check this on the packaged `.deb` with a synthetic profile that it
+  rewrites into the 2.52 form itself ([release process](release-process.md)); the original of a
+  real profile is never touched by any test. Until a release that contains the recovery work has
+  shipped, this describes what CI checks, not what a released build promises.
 
 **What has actually been executed.** The AppImage was launched on an Ubuntu 24.04 runner and the
 `.deb` was installed through apt and launched on an Ubuntu 22.04 runner, both under Xvfb in CI

@@ -24,6 +24,7 @@ import {
     evaluateRecord,
     hangTasklist,
     isolatedEnv,
+    main,
     pixelSpread,
     REPORT_SCHEMA,
     runSmoke,
@@ -551,4 +552,25 @@ test('a hang snapshot keeps only the app and WebView2, without user name or wind
     )
     assert.doesNotMatch(kept, /runneradmin|someone|private notes/)
     assert.equal(hangTasklist(''), '"Image Name","PID","Mem Usage","Status","CPU Time"')
+})
+
+test('a bad option is refused with exit code 2 and a message that names the flag', async () => {
+    const quiet = console.error
+    const messages = []
+    console.error = (message) => messages.push(String(message))
+    try {
+        const base = ['--app', 'nowhere', '--expect-version', '1.2.3']
+        assert.equal(await main([...base, '--report-timeout', '0']), 2)
+        assert.equal(await main([...base, '--concurrent-rounds', '1.5']), 2)
+        assert.equal(await main([...base, '--expect-target', 'nonsense']), 2)
+        assert.equal(await main([...base, '--newer-profile', 'sometimes']), 2)
+        assert.equal(await main(['--app', 'nowhere']), 2)
+    } finally {
+        console.error = quiet
+    }
+    assert.match(messages[0], /--report-timeout must be a positive number of seconds/)
+    assert.match(messages[1], /--concurrent-rounds must be a whole number of at least 1/)
+    assert.match(messages[2], /--expect-target nonsense is not a known target triple/)
+    assert.match(messages[3], /--newer-profile takes stops or opens/)
+    assert.match(messages[4], /--app and --expect-version are required/)
 })

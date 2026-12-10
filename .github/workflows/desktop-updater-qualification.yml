@@ -87,7 +87,7 @@ jobs:
                   # Desktop Build obtains GL/EGL transitively via the WebKitGTK development
                   # packages. The published bundle needs the host GL/EGL loaders and Mesa.
                   sudo apt-get install --no-install-recommends -y \
-                      libegl1 libgl1 libgl1-mesa-dri "$FUSE_PACKAGE" \
+                      libegl1 libgl1 libgles2 libgl1-mesa-dri "$FUSE_PACKAGE" \
                       xvfb xauth x11-utils dbus-x11 libglib2.0-bin at-spi2-core \
                       python3-gi gir1.2-atspi-2.0 openssl iproute2 binutils
 

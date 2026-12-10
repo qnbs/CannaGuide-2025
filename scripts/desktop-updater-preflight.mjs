@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { closeSync, openSync, readFileSync, statfsSync } from 'node:fs'
 import { connect } from 'node:net'
 import { arch } from 'node:os'
@@ -6,14 +7,8 @@ import { join } from 'node:path'
 
 import { describeApp, launchApp, requireRunning, waitFor } from './desktop-updater-harness.mjs'
 
-function command(file, args, options = {}) {
-    const result = spawnSync(file, args, { encoding: 'utf8', timeout: 5000, ...options })
-    if (result.status !== 0) {
-        const detail = result.error?.message || result.stderr || result.stdout || result.signal
-        throw new Error(`${file} preflight failed: ${String(detail).trim()}`)
-    }
-    return result.stdout.trim()
-}
+const command = (file, args, options = {}) =>
+    execFileSync(file, args, { encoding: 'utf8', timeout: 5000, ...options }).trim()
 
 function expectUnreachable(host, family) {
     return new Promise((resolve, reject) => {
@@ -34,11 +29,12 @@ function expectUnreachable(host, family) {
 
 async function checkLoopbackOnly() {
     const links = JSON.parse(command('ip', ['-json', 'link', 'show']))
-    if (links.length !== 1 || links[0].ifname !== 'lo' || !links[0].flags.includes('UP')) {
-        throw new Error(
-            'qualification requires a network namespace with only an active loopback link',
-        )
-    }
+    assert.deepEqual(
+        links.map((link) => link.ifname),
+        ['lo'],
+        'the namespace must contain only loopback',
+    )
+    assert.ok(links[0].flags.includes('UP'), 'loopback must be active')
     // Documentation-only addresses. Even a failed isolation check must not contact a real service.
     await expectUnreachable('192.0.2.1', 4)
     await expectUnreachable('2001:db8::1', 6)
@@ -70,12 +66,25 @@ function logLibraries(root, log) {
     ]) {
         const dependencies = command('ldd', [binary], { env: environment })
         const missing = dependencies.split('\n').filter((line) => line.includes('not found'))
-        if (missing.length) throw new Error(`${label} libraries unavailable: ${missing.join(' ')}`)
+        assert.equal(missing.length, 0, `${label} libraries unavailable: ${missing.join(' ')}`)
         const host = dependencies.split('\n').filter((line) => /=> \/(usr\/)?lib/.test(line))
         log(
             `${label} host libraries:\n${host.map((line) => line.trim().replace(/ \(0x[0-9a-f]+\)$/, '')).join('\n')}`,
         )
     }
+    // WebKitGTK also loads the GL dispatch libraries at runtime.
+    const graphics = ['libEGL.so.1', 'libGL.so.1', 'libGLESv2.so.2']
+    command(
+        'python3',
+        [
+            '-I',
+            '-c',
+            'import ctypes, sys\nfor library in sys.argv[1:]:\n    ctypes.CDLL(library)',
+            ...graphics,
+        ],
+        { env: environment },
+    )
+    log(`Runtime graphics libraries loaded: ${graphics.join(', ')}`)
     const webkit = join(libraryPath, 'libwebkit2gtk-4.1.so.0')
     log(
         command('readelf', ['-n', webkit])
@@ -104,9 +113,8 @@ async function checkFuseMount(appimage, env, probe, log) {
             10_000,
             100,
         )
-        if (!root || statfsSync(root).type !== 0x65735546) {
-            throw new Error(`FUSE mount was not usable (${describeApp(mount, probe)})`)
-        }
+        assert.ok(root, `AppImage mount did not supply a path (${describeApp(mount, probe)})`)
+        assert.equal(statfsSync(root).type, 0x65735546, 'AppImage mount must use FUSE')
         log('AppImage mode: FUSE (verified mount)')
         logLibraries(root, log)
     } finally {

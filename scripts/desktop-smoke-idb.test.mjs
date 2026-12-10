@@ -58,7 +58,8 @@ function syntheticProfile({
     `)
     const info = db.prepare('INSERT INTO IDBDatabaseInfo VALUES (?, ?)')
     info.run('DatabaseName', name)
-    info.run('MetadataVersion', version)
+    // A number is bound as an integer, the class WebKit writes; a JS number would be REAL.
+    info.run('MetadataVersion', typeof version === 'number' ? BigInt(version) : version)
     const insert = db.prepare('INSERT INTO Records VALUES (?, ?, ?)')
     for (const [store, key, value] of rows) {
         insert.run(
@@ -117,11 +118,32 @@ for (const { title, prepare, convert, expected } of FORM_ROUND_TRIPS) {
     })
 }
 
-test('keeps the storage class the version already has', () => {
-    const { root } = syntheticProfile({ version: 1 })
-    assert.equal(readMetadata(root)[0].metadataVersion, '1')
-    convertToNewerFormat(root)
-    assert.equal(readMetadata(root)[0].metadataVersion, '2')
+/** The SQLite storage class of the MetadataVersion row of the first database file. */
+const versionClass = (root) => {
+    const db = new DatabaseSync(findIndexedDbFiles(root)[0], { readOnly: true })
+    try {
+        return db
+            .prepare("SELECT typeof(value) AS t FROM IDBDatabaseInfo WHERE key = 'MetadataVersion'")
+            .get().t
+    } finally {
+        db.close()
+    }
+}
+
+test('keeps the storage class the version already has, an integer included', () => {
+    const integer = syntheticProfile({ version: 1 }).root
+    assert.equal(versionClass(integer), 'integer')
+    assert.equal(readMetadata(integer)[0].metadataVersion, '1')
+    convertToNewerFormat(integer)
+    assert.equal(readMetadata(integer)[0].metadataVersion, '2')
+    // A JS number would bind as REAL 2.0, which WebKitGTK never writes.
+    assert.equal(versionClass(integer), 'integer')
+    convertToOlderFormat(integer)
+    assert.equal(readMetadata(integer)[0].metadataVersion, '1')
+    assert.equal(versionClass(integer), 'integer')
+    const text = syntheticProfile({ version: '1' }).root
+    convertToNewerFormat(text)
+    assert.equal(versionClass(text), 'text')
 })
 
 test('the records digest ignores row order and sees any change', () => {

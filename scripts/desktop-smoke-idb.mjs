@@ -179,7 +179,8 @@ export const infoDigest = (root) => tableDigest(root, INFO_QUERY)
 
 /** The metadata version, written in the storage class the database already uses for it. */
 const versionValue = (storage, version) => {
-    if (storage === 'integer') return version
+    // A JS number binds as REAL 2.0; a BigInt binds as an INTEGER, the class WebKitGTK writes.
+    if (storage === 'integer') return BigInt(version)
     if (storage === 'blob') return new Uint8Array(Buffer.from(String(version)))
     return String(version)
 }

@@ -383,8 +383,8 @@ enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linux
 - `"omit"`: the AppImage entries are left out of `latest.json`. No installed AppImage is offered
   the build; the AppImage and its signature are still published as release assets for a manual
   download. Check first, natively, that the installed app handles a feed without its platform
-  entry without a crash, a download or a change to its saved data (a manual check shows a
-  failed-update message; see the qualification section below).
+  entry safely. The qualification below checks usability, downloads, the saved profile and
+  the manual update message.
 - `"include"`: the entries are published as before. Choose this only when AppImage users on
   22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
   their first lines.
@@ -412,10 +412,12 @@ trusts the synthetic HTTPS endpoint through a throwaway CA supplied through `SSL
 The runner's trust store stays untouched.
 
 The harness, display, accessibility service, proxy and app run as the runner user inside
-a network namespace with only loopback. Preflight checks both IPv4 and IPv6 direct connection
-failures. The proxy records CONNECT requests and forwards the updater endpoint to the local
-feed. Runner package installation, release downloads and artifact uploads run outside that
-namespace. AT-SPI completes onboarding on the first start. The second start uses the saved
+a network namespace without an uplink. A dummy interface gives WebKitGTK an online state.
+A kernel routing rule blocks non-local IPv4 destinations. IPv6 has no external route.
+Preflight verifies the interface types, GLib's online state and both direct connection failures.
+The proxy records CONNECT requests and forwards the updater endpoint to the local feed.
+Runner package installation, release downloads and artifact uploads run outside that namespace.
+AT-SPI completes onboarding on the first start. The second start uses the saved
 profile to reach Settings, About and the update card. Each start ends through the
 published client's smoke quit handshake, with a successful save acknowledgement and exit 0.
 
@@ -435,9 +437,10 @@ Three scenarios, each a job per Ubuntu version:
 What the card shows on a manual check with `omit` (v1.12.2) is a technical error,
 `The update failed: None of the fallback platforms [...] were found in the response`. That is
 the expected effect of `omit` for an installed AppImage. Qualification checks that the app
-stays usable, preserves the saved record keys and IndexedDB metadata it observed, and
-retains the onboarding state. The evidence includes per-database record digests so that
-changes made during the quit save can be inspected. The release notes give the manual migration path.
+stays usable, preserves record keys, IndexedDB metadata and seeded catalog values, and
+retains the completed English onboarding. The quit handshake can append state and CRDT
+records. The evidence records their digests and row counts as well as both save acknowledgements.
+Use a new or empty output directory for each local run. The release notes give the manual migration path.
 Release evidence requires the verdicts and artifact IDs for all six FUSE jobs on the same
 qualified source head. An explicit local `--extract-and-run` run is a feasibility check.
 Qualify AM and AppMan distribution separately because they fetch release assets directly.

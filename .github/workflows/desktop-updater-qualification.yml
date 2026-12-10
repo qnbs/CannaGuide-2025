@@ -8,7 +8,7 @@ name: Desktop Updater Qualification
 # touching its saved data. Everything is synthetic: a throwaway CA that only the app
 # process trusts (SSL_CERT_FILE), an HTTPS proxy that lets only the updater endpoint
 # through (HTTPS_PROXY), a signature that cannot verify. The app runs unprivileged in a
-# loopback-only network namespace. The runner downloads the bundle and uploads evidence outside it.
+# network namespace without an uplink. The runner downloads the bundle and uploads evidence outside it.
 #
 # Scenarios (scripts/desktop-updater-qualify-lib.mjs): `omit` is the qualification,
 # `control` proves the interception and the signature check work (the app downloads and
@@ -118,17 +118,22 @@ jobs:
                   echo "APPIMAGE=$file" >> "$GITHUB_ENV"
 
             - name: Harness regression tests
-              run: node --test --test-concurrency=1 ./scripts/desktop-updater-feed.test.mjs ./scripts/desktop-updater-qualify-lib.test.mjs ./scripts/desktop-updater-harness.test.mjs ./scripts/desktop-updater-qualify-cli.test.mjs
+              run: node --test --test-concurrency=1 ./scripts/desktop-updater-feed.test.mjs ./scripts/desktop-updater-qualify-lib.test.mjs ./scripts/desktop-updater-harness.test.mjs ./scripts/desktop-updater-preflight.test.mjs ./scripts/desktop-updater-qualify-cli.test.mjs
 
             - name: Qualify the updater (${{ matrix.scenario }})
               env:
                   SCENARIO: ${{ matrix.scenario }}
               run: |
                   set -euo pipefail
-                  # Only bring up loopback as root. The harness and all GUI helpers run as
-                  # the runner user inside the new namespace, without the job environment.
+                  # WebKitGTK needs a default route to report online. The dummy device has
+                  # no peer and the policy rule prohibits non-local IPv4 destinations.
                   sudo -- /usr/bin/unshare --net --fork --kill-child -- /bin/bash -euc '
                       /usr/sbin/ip link set lo up
+                      /usr/sbin/ip link add updater0 type dummy
+                      /usr/sbin/ip link set updater0 up
+                      /usr/sbin/ip address add 192.0.2.2/32 dev updater0
+                      /usr/sbin/ip route add default dev updater0
+                      /usr/sbin/ip rule add priority 100 prohibit
                       exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --reset-env \
                           --inh-caps=-all --ambient-caps=-all \
                           /usr/bin/env "GITHUB_STEP_SUMMARY=$3" /usr/bin/dbus-run-session -- \
@@ -136,7 +141,7 @@ jobs:
                   ' bash "$(id -u)" "$(id -g)" "$GITHUB_STEP_SUMMARY" "$(command -v node)" \
                       ./scripts/desktop-updater-qualify.mjs --require-isolated-network \
                       --appimage "$APPIMAGE" --installed "${TAG#v}" --scenario "$SCENARIO" \
-                      --out "$RUNNER_TEMP/evidence" 2>&1 | tee "$RUNNER_TEMP/evidence/runner.log"
+                      --out "$RUNNER_TEMP/evidence/qualification" 2>&1 | tee "$RUNNER_TEMP/evidence/runner.log"
 
             - name: Upload the evidence
               if: always()

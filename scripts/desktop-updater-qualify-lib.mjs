@@ -15,6 +15,7 @@ import { ASSET_PREFIX, summarizeRequests } from './desktop-updater-feed.mjs'
 
 /** The only database whose rows the first start must have written (Redux persistence). */
 export const STATE_DATABASE = 'CannaGuideStateDB'
+const CATALOG_DATABASE = 'CannaGuideDB'
 /** The one host the proxy lets through (the updater endpoint named in tauri.conf.json). */
 export const FEED_HOST = 'github.com:443'
 
@@ -108,7 +109,9 @@ function networkPhaseChecks(name, { requestsBefore, proxiedBefore, proxied, tlsE
         ),
         check(
             `${name}: TLS trust behaved as expected`,
-            scenario.trustCa ? tlsErrors.length === 0 : caRejected.length === 2,
+            scenario.trustCa
+                ? tlsErrors.length === 0
+                : tlsErrors.length === 2 && caRejected.length === 2,
             tlsErrors.join(', ') || 'no TLS errors',
         ),
     ]
@@ -132,6 +135,8 @@ export function cardChecks(name, texts) {
 }
 
 const stateRows = (keys) => keys.find((entry) => entry.name === STATE_DATABASE)?.keys.length ?? 0
+const catalog = (snapshot) =>
+    snapshot.records?.filter((entry) => entry.name === CATALOG_DATABASE) ?? []
 
 /** The saved data before and after the update flow: nothing may be lost or migrated. */
 export function dataChecks(name, before, after) {
@@ -140,6 +145,10 @@ export function dataChecks(name, before, after) {
         JSON.stringify(before.info) === JSON.stringify(after.info) &&
         JSON.stringify(before.metadata) === JSON.stringify(after.metadata)
     const unreadable = [before.error, after.error].filter(Boolean)
+    const catalogBefore = catalog(before)
+    const seededRows = catalogBefore.reduce((total, entry) => total + entry.rows, 0)
+    const catalogPreserved =
+        seededRows > 0 && JSON.stringify(catalogBefore) === JSON.stringify(catalog(after))
     return [
         check(
             `${name}: the saved data could be read`,
@@ -152,6 +161,11 @@ export function dataChecks(name, before, after) {
             `${STATE_DATABASE}: ${stateRows(before.keys)} record(s)`,
         ),
         evaluateKeptRecords(name, before.keys, after.keys),
+        check(
+            `${name}: seeded catalog values were preserved`,
+            catalogPreserved,
+            `${seededRows} seeded record(s)`,
+        ),
         check(
             `${name}: the update flow did not migrate the databases`,
             sameMetadata,
@@ -190,11 +204,12 @@ export function processChecks(name, { aliveAtEnd, stoppedOnRequest, baselineStop
 /** The start check is quiet: before the user acts, the card shows no error. */
 export function quietChecks(name, textsBefore) {
     const shown = textsBefore.find((text) => /update failed/i.test(text))
+    const visible = textsBefore.includes('App updates')
     return [
         check(
             `${name}: the start check left the card quiet`,
-            shown === undefined,
-            shown ?? 'no error text',
+            visible && shown === undefined,
+            shown ?? (visible ? 'no error text' : 'the update card was not captured'),
         ),
     ]
 }

@@ -12,7 +12,7 @@
  * Everything is synthetic and local: a throwaway CA, a signature that cannot verify, an
  * asset that is not a program. CI tests direct network isolation in a separate preflight.
  */
-import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -65,6 +65,7 @@ function judge({ options, interception, out }, baseline, observed, after) {
         mode: options['extract-and-run'] ? 'extract-and-run' : 'FUSE',
         isolatedNetwork: options['require-isolated-network'],
         ...observations,
+        baselineOnboarding: baseline.onboarding,
         baselineExit: baseline.exit,
         before: profileEvidence(baseline.snapshot),
         after: profileEvidence(after),
@@ -122,6 +123,16 @@ async function runScenario(options, work, out, log) {
     })
     try {
         return await runOnProfile({ options, scenario, interception, out, log })
+    } catch (error) {
+        writeFileSync(
+            join(out, 'network-on-failure.json'),
+            JSON.stringify({
+                requests: interception.requests,
+                proxied: interception.proxied,
+                tlsErrors: interception.tlsErrors,
+            }),
+        )
+        throw error
     } finally {
         interception.close()
     }
@@ -161,8 +172,12 @@ async function main() {
     const interrupt = onSignal(130)
     const terminate = onSignal(143)
     let work
+    let ownsLog = false
     try {
         mkdirSync(out, { recursive: true })
+        if (readdirSync(out).length > 0) throw new Error('--out must be a new or empty directory')
+        writeFileSync(logFile, '', { flag: 'wx', mode: 0o600 })
+        ownsLog = true
         work = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-')))
         process.on('SIGINT', interrupt)
         process.on('SIGTERM', terminate)
@@ -179,10 +194,12 @@ async function main() {
     } catch (error) {
         const line = `[FAIL] the qualification did not complete -- ${error.message}`
         console.error(line)
-        try {
-            appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`)
-        } catch (logError) {
-            console.error(`could not save diagnostics: ${logError.message}`)
+        if (ownsLog) {
+            try {
+                appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`)
+            } catch (logError) {
+                console.error(`could not save diagnostics: ${logError.message}`)
+            }
         }
         return 1
     } finally {

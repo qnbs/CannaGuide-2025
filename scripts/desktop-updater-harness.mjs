@@ -223,6 +223,7 @@ export function appEnvironment({ profile, proxyUrl, ca, trustCa, extractAndRun }
         XDG_STATE_HOME: join(profile, 'state'),
         XDG_RUNTIME_DIR: join(profile, 'runtime'),
         NO_AT_BRIDGE: '0',
+        GIO_USE_NETWORK_MONITOR: 'netlink',
         HTTPS_PROXY: proxyUrl,
         https_proxy: proxyUrl,
     }

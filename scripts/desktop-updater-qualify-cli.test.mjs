@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { writeFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -83,6 +83,18 @@ test('an unwritable evidence location produces a controlled qualification failur
     assert.equal(run.status, 1)
     assert.match(run.stderr, /\[FAIL\] the qualification did not complete.*ENOTDIR/)
     assert.doesNotMatch(run.stderr, /\n\s+at /)
+})
+
+test('a prior verdict is preserved and cannot be reused as the current result', () => {
+    const cli = fileURLToPath(new URL('./desktop-updater-qualify.mjs', import.meta.url))
+    const out = join(dir, 'out')
+    mkdirSync(out)
+    const report = join(out, 'report.md')
+    writeFileSync(report, 'previous run')
+    const run = spawnSync(process.execPath, [cli, ...valid], { encoding: 'utf8', timeout: 5000 })
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /--out must be a new or empty directory/)
+    assert.equal(readFileSync(report, 'utf8'), 'previous run')
 })
 
 test('the installed version must be a plain x.y.z, and the offered one is the next patch', () => {

@@ -33,7 +33,18 @@ const info = [
     { file: 'one', digest: 'unchanged' },
     { file: 'two', digest: 'unchanged' },
 ]
-const snapshot = (overrides = {}) => ({ metadata, info, keys: keys(), error: null, ...overrides })
+const records = [
+    { name: 'CannaGuideDB', file: 'one', rows: 2, digest: 'catalog' },
+    { name: STATE_DATABASE, file: 'two', rows: 2, digest: 'app-state' },
+]
+const snapshot = (overrides = {}) => ({
+    metadata,
+    info,
+    records,
+    keys: keys(),
+    error: null,
+    ...overrides,
+})
 
 const OMIT_CARD = [
     'App updates',
@@ -185,6 +196,11 @@ test('a failed manual request needs separate evidence from the startup check', (
     assert.deepEqual(failed(evaluateScenario('omit-no-ca', brokenTunnel)), [
         'omit-no-ca: TLS trust behaved as expected',
     ])
+    const extraFailure = observed('omit-no-ca')
+    extraFailure.tlsErrors.push('ECONNRESET')
+    assert.deepEqual(failed(evaluateScenario('omit-no-ca', extraFailure)), [
+        'omit-no-ca: TLS trust behaved as expected',
+    ])
 })
 
 test('a card without the error text, or without its button, fails', () => {
@@ -224,10 +240,21 @@ test('a lost record, an empty first start and a migrated database each fail', ()
 })
 
 test('records that are only added are not a loss', () => {
+    const postSave = [{ ...records[0] }, { ...records[1], rows: 3, digest: 'additional-state' }]
     assert.deepEqual(
-        failed(dataChecks('omit', snapshot(), snapshot({ keys: keys(['a', 'b', 'c']) }))),
+        failed(
+            dataChecks(
+                'omit',
+                snapshot(),
+                snapshot({ keys: keys(['a', 'b', 'c']), records: postSave }),
+            ),
+        ),
         [],
     )
+    postSave[0].digest = 'changed-catalog-value'
+    assert.deepEqual(failed(dataChecks('omit', snapshot(), snapshot({ records: postSave }))), [
+        'omit: seeded catalog values were preserved',
+    ])
 })
 
 test('a profile without databases proves nothing', () => {
@@ -279,6 +306,7 @@ test('a first start that did not stop when asked fails', () => {
 
 test('an error on the card before the user acts fails the quiet start check', () => {
     assert.deepEqual(failed(quietChecks('omit', QUIET_CARD)), [])
+    assert.deepEqual(failed(quietChecks('omit', [])), ['omit: the start check left the card quiet'])
     assert.deepEqual(failed(quietChecks('omit', ['The update failed: boom'])), [
         'omit: the start check left the card quiet',
     ])

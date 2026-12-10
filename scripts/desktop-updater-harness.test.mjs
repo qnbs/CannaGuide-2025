@@ -248,17 +248,53 @@ test('a cancelled run stops the app it started and removes the folders it tracke
     const dir = mkdtempSync(join(tmpdir(), 'cannaguide-cancel-test-'))
     cleanup.push(dir)
     const script = join(dir, 'App.AppImage')
-    writeFileSync(script, '#!/bin/sh\nexec sleep 60\n')
+    writeFileSync(script, '#!/bin/sh\nsleep 60 &\nprintf "%s\\n" "$!"\nwait\n')
     chmodSync(script, 0o755)
     const app = launchApp(script, { PATH: process.env.PATH })
     const tracked = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-tracked-test-')))
     const profile = createProfile()
-    await waitFor(() => false, 200, 50)
+    const grandchild = await waitFor(() => Number(app.output().toString().trim()), 2000, 20)
+    assert.ok(grandchild > 1)
     assert.equal(app.exited(), null)
     await emergencyCleanup()
-    assert.ok(await waitFor(() => app.exited() !== null, 5000, 50))
+    assert.deepEqual(app.exited(), { code: null, signal: 'SIGKILL' })
+    assert.ok(
+        await waitFor(
+            () => {
+                const stat = `/proc/${grandchild}/stat`
+                return !existsSync(stat) || /\) Z /.test(readFileSync(stat, 'utf8'))
+            },
+            2000,
+            50,
+        ),
+    )
     assert.equal(existsSync(tracked), false)
     assert.equal(existsSync(profile), false)
+})
+
+test('only an exit after a successful stop request counts as stopped on request', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cannaguide-stop-test-'))
+    cleanup.push(dir)
+    const script = join(dir, 'App.AppImage')
+    for (const code of [0, 7]) {
+        writeFileSync(script, `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 })
+        const app = launchApp(script, {})
+        assert.deepEqual(await waitFor(app.exited, 2000, 20), { code, signal: null })
+        assert.equal((await app.stop()).stoppedOnRequest, false)
+    }
+
+    for (const [command, signal] of [
+        ['printf ready; exec sleep 60', 'SIGTERM'],
+        ["trap '' TERM; printf ready; exec sleep 60", 'SIGKILL'],
+    ]) {
+        writeFileSync(script, `#!/bin/sh\n${command}\n`)
+        const app = launchApp(script, { PATH: '/usr/bin:/bin' })
+        assert.ok(await waitFor(() => app.output().includes('ready'), 2000, 20))
+        assert.deepEqual(await app.stop(300), {
+            stoppedOnRequest: signal === 'SIGTERM',
+            exit: { code: null, signal },
+        })
+    }
 })
 
 test('a profile read that fails keeps its reason instead of looking like an empty profile', () => {

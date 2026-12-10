@@ -10,14 +10,14 @@ import { describeApp, launchApp, requireRunning, waitFor } from './desktop-updat
 const command = (file, args, options = {}) =>
     execFileSync(file, args, { encoding: 'utf8', timeout: 5000, ...options }).trim()
 
-function expectUnreachable(host, family) {
+export function expectUnreachable(host, family, port = 443) {
     return new Promise((resolve, reject) => {
-        const socket = connect({ host, family, port: 443 })
+        const socket = connect({ host, family, port })
         socket.setTimeout(1500, () =>
             socket.destroy(new Error(`direct IPv${family} probe timed out`)),
         )
         socket.on('error', (error) => {
-            if (['ENETUNREACH', 'EHOSTUNREACH', 'EAFNOSUPPORT'].includes(error.code))
+            if (['EACCES', 'ENETUNREACH', 'EHOSTUNREACH', 'EAFNOSUPPORT'].includes(error.code))
                 return resolve()
             reject(error)
         })
@@ -27,17 +27,37 @@ function expectUnreachable(host, family) {
     })
 }
 
-async function checkLoopbackOnly() {
-    const links = JSON.parse(command('ip', ['-json', 'link', 'show']))
+export function assertIsolatedLinks(links) {
     assert.deepEqual(
-        links.map((link) => link.ifname),
-        ['lo'],
-        'the namespace must contain only loopback',
+        links.map((link) => link.ifname).sort(),
+        ['lo', 'updater0'],
+        'the namespace must contain only loopback and the synthetic link',
     )
-    assert.ok(links[0].flags.includes('UP'), 'loopback must be active')
+    assert.ok(
+        links.find((link) => link.ifname === 'lo').flags.includes('UP'),
+        'loopback must be active',
+    )
+    assert.equal(
+        links.find((link) => link.ifname === 'updater0').linkinfo?.info_kind,
+        'dummy',
+        'synthetic link must be a dummy device',
+    )
+}
+
+async function checkIsolatedNetwork() {
+    assertIsolatedLinks(JSON.parse(command('ip', ['-json', '-details', 'link', 'show'])))
     // Documentation-only addresses. Even a failed isolation check must not contact a real service.
     await expectUnreachable('192.0.2.1', 4)
     await expectUnreachable('2001:db8::1', 6)
+    command(
+        'python3',
+        [
+            '-I',
+            '-c',
+            'from gi.repository import Gio\nassert Gio.NetworkMonitor.get_default().get_network_available(), "GLib reports offline"',
+        ],
+        { env: { PATH: '/usr/bin:/bin', GIO_USE_NETWORK_MONITOR: 'netlink' } },
+    )
 }
 
 function checkSession(probe) {
@@ -114,7 +134,10 @@ async function checkFuseMount(appimage, env, probe, log) {
             100,
         )
         assert.ok(root, `AppImage mount did not supply a path (${describeApp(mount, probe)})`)
-        assert.equal(statfsSync(root).type, 0x65735546, 'AppImage mount must use FUSE')
+        assertFuseFilesystem(
+            statfsSync(root).type,
+            `AppImage mount must use FUSE (${describeApp(mount, probe)})`,
+        )
         log('AppImage mode: FUSE (verified mount)')
         logLibraries(root, log)
     } finally {
@@ -122,13 +145,17 @@ async function checkFuseMount(appimage, env, probe, log) {
     }
 }
 
+export function assertFuseFilesystem(type, message = 'AppImage mount must use FUSE') {
+    assert.equal(type, 0x65735546, message)
+}
+
 /** Run before the app creates saved state. Native CI requires FUSE and isolated network access. */
 export async function preflight({ appimage, env, probe, log, extractAndRun, isolatedNetwork }) {
     const os = readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME=(.*)$/m)?.[1]
     log(`Runtime: ${os ?? 'Linux'} / ${arch()} / ${command('getconf', ['GNU_LIBC_VERSION'])}`)
     if (isolatedNetwork) {
-        await checkLoopbackOnly()
-        log('Network: loopback-only namespace; direct IPv4 and IPv6 probes rejected')
+        await checkIsolatedNetwork()
+        log('Network: no uplink; GLib reports online; direct IPv4 and IPv6 probes rejected')
     } else {
         log('Network: proxy observations only; direct egress is not tested')
     }

@@ -25,21 +25,45 @@ const stateWritten = (profile) =>
 
 /** The first start: onboarding writes the saved state; wait until the state database has rows. */
 export async function baselinePhase(ctx) {
+    let onboarding
     const stopped = await runPhase(ctx, 'baseline', async (app) => {
         await ctx.waitForWindow(app)
-        await onboard(ctx.probe, ctx.log)
+        onboarding = await onboard(ctx.probe, ctx.log)
+        if (
+            !onboarding.includes('English') ||
+            !onboarding.some((name) => /I am 18\+/i.test(name))
+        ) {
+            throw new Error('the baseline did not exercise age consent and the English preference')
+        }
+        let lastReadError
         const written = await waitWhileRunning(
             ctx,
             app,
-            () => stateWritten(ctx.profile),
+            () => {
+                try {
+                    const hasState = stateWritten(ctx.profile)
+                    lastReadError = undefined
+                    return hasState
+                } catch (error) {
+                    if (!isTransientRead(error)) throw error
+                    lastReadError = error
+                    return false
+                }
+            },
             ctx.startWaitMs,
         )
         ctx.log(`baseline: saved state written: ${Boolean(written)}`)
-        if (!written) throw new Error('the baseline did not write the required saved state')
+        if (!written) {
+            const detail = lastReadError?.message ?? 'the state database never contained a record'
+            throw new Error(`the baseline did not write readable saved state: ${detail}`)
+        }
         await sleep(3000)
     })
-    return { snapshot: snapshotProfile(ctx.profile), ...stopped }
+    return { onboarding, snapshot: snapshotProfile(ctx.profile), ...stopped }
 }
+
+// Node SQLite reports the extended SQLite status in errcode; 5 and 6 are BUSY and LOCKED.
+const isTransientRead = (error) => error.code === 'ENOENT' || [5, 6].includes(error.errcode & 0xff)
 
 async function runPhase(ctx, phase, run) {
     const report = join(ctx.profile, `${phase}.json`)
@@ -120,7 +144,13 @@ async function updateFlow(ctx, scenario, app) {
         throw new Error('the startup updater did not reach the synthetic endpoint')
     }
     await waitWhileRunning(ctx, app, () => ctx.probe.texts().includes(scenario.button), 30_000)
-    const textsBefore = ctx.probe.texts()
+    const startupTree = ctx.probe.dump()
+    if (!Array.isArray(startupTree.nodes)) {
+        throw new Error(
+            `could not read the startup card: ${startupTree.error ?? 'missing accessibility tree'}`,
+        )
+    }
+    const textsBefore = startupTree.nodes.map(({ name, text }) => name || text).filter(Boolean)
     const requestsBefore = ctx.interception.requests.slice()
     const proxiedBefore = ctx.interception.proxied.slice()
     const action = click(ctx, scenario.button, { any: true })
@@ -129,6 +159,8 @@ async function updateFlow(ctx, scenario, app) {
     // Observe the card and the request log after the action settles, including short retries.
     await waitWhileRunning(ctx, app, () => false, 15_000)
     const texts = ctx.probe.texts()
+    if (ctx.probe.lastError())
+        throw new Error(`could not read the final card: ${ctx.probe.lastError()}`)
     writeFileSync(join(ctx.out, 'atspi-final.json'), JSON.stringify(ctx.probe.dump(), null, 1))
     return { texts, textsBefore, requestsBefore, proxiedBefore, aliveAtEnd: app.exited() === null }
 }

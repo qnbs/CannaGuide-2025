@@ -426,7 +426,8 @@ published client's smoke quit handshake, with a successful save acknowledgement 
 
 Three scenarios, each a job per Ubuntu version:
 
-- `omit`: the feed has Windows and macOS entries only. Passing means: the first start stopped
+- `omit`: the feed keeps `linux-x86_64-deb` and representative Windows/macOS entries, while
+  omitting `linux-x86_64-appimage` and `linux-x86_64`. Passing means: the first start stopped
   when asked; the start check left the card quiet (no error before the user acts); the app asked
   for the feed exactly once at startup and once after the manual check, requested no asset, used the
   proxy and only for the updater endpoint, shows the failed-update text after the manual check

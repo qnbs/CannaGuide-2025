@@ -477,7 +477,9 @@ test('both jobs qualify the built deb against the pre-install guard before the s
 })
 
 test('changes to the DEB verifier trigger Desktop Build on pull requests', () => {
-    const pullRequest = WORKFLOW.split('    pull_request:\n')[1]?.split('\n    push:\n')[0]
+    const pullRequest = WORKFLOW.split('    pull_request:\n')[1]?.split(
+        '\n    workflow_dispatch:\n',
+    )[0]
     assert.ok(pullRequest, 'the pull_request trigger exists')
     assert.match(pullRequest, /- 'scripts\/release\/desktop-deb-guard\.mjs'/)
 })

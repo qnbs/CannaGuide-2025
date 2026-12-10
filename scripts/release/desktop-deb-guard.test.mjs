@@ -130,6 +130,78 @@ test(
     },
 )
 
+test(
+    'the refusal matrix derives the immediately-below case from the declared floor',
+    { skip: skipDpkgTests },
+    (t) => {
+        const dir = scratch(t)
+        const futureScript = join(dir, 'deb-preinstall-2.40.sh')
+        const source = readFileSync(SCRIPT, 'utf8')
+        assert.ok(source.includes('2.39'))
+        writeFileSync(futureScript, source.replaceAll('2.39', '2.40'), { mode: 0o755 })
+        const deb = buildCandidate(dir, {
+            depends: 'libc6 (>= 2.40)',
+            preinst: futureScript,
+        })
+        const { checks } = qualify({
+            deb,
+            script: futureScript,
+            binary: 'cannaguide-test',
+            minGlibc: '2.40',
+        })
+        assert.ok(
+            checks.some(
+                ({ name, ok }) =>
+                    /upgrade is refused with the guard's diagnostic: glibc 2\.39 \(just below the floor\)/.test(
+                        name,
+                    ) && ok,
+            ),
+        )
+        assert.deepEqual(
+            checks.filter(({ ok }) => !ok),
+            [],
+        )
+    },
+)
+
+test(
+    'qualification fails when a 2.40 package keeps the 2.39 pre-install guard',
+    { skip: skipDpkgTests },
+    (t) => {
+        const dir = scratch(t)
+        const deb = buildCandidate(dir, { depends: 'libc6 (>= 2.40)', preinst: SCRIPT })
+        const reportPath = join(dir, 'deb-guard.json')
+        const result = spawnSync(
+            process.execPath,
+            [
+                GUARD,
+                '--deb',
+                deb,
+                '--script',
+                SCRIPT,
+                '--binary',
+                'cannaguide-test',
+                '--min-glibc',
+                '2.40',
+                '--out',
+                reportPath,
+            ],
+            { encoding: 'utf8', timeout: 60_000 },
+        )
+        assert.ifError(result.error)
+        assert.equal(result.status, 1, result.stderr || result.stdout)
+        const report = JSON.parse(readFileSync(reportPath, 'utf8'))
+        const boundary = report.checks.find(({ name }) =>
+            /upgrade is refused with the guard's diagnostic: glibc 2\.39 \(just below the floor\)/.test(
+                name,
+            ),
+        )
+        assert.ok(boundary, 'the immediately-below-floor case ran')
+        assert.equal(boundary.ok, false, boundary.detail)
+        assert.equal(report.passed, false)
+    },
+)
+
 test('the archive selector normalizes both dpkg path spellings safely', () => {
     const entry = (mode, file) => `${mode} root/root 40 2026-12-10 15:43 ${file}`
     for (const file of ['./usr/bin/cannaguide-test', 'usr/bin/cannaguide-test']) {
@@ -294,6 +366,66 @@ test('qualification records subprocess spawn errors and signals', { skip: skipDp
         ),
     )
 })
+
+test(
+    'a failed report write does not mask a qualification failure',
+    { skip: skipDpkgTests },
+    (t) => {
+        const dir = scratch(t)
+        const deb = buildCandidate(dir, {})
+        const noTools = join(dir, 'no-tools')
+        mkdirSync(noTools)
+        const result = spawnSync(
+            process.execPath,
+            [
+                GUARD,
+                '--deb',
+                deb,
+                '--script',
+                SCRIPT,
+                '--binary',
+                'cannaguide-test',
+                '--out',
+                join(dir, 'missing-directory', 'deb-guard.json'),
+            ],
+            { encoding: 'utf8', env: { ...process.env, PATH: noTools } },
+        )
+        assert.ifError(result.error)
+        assert.equal(result.status, 1, result.stderr)
+        assert.match(result.stderr, /\[desktop-deb-guard\] could not write --out report \(ENOENT\)/)
+        assert.doesNotMatch(result.stderr, /\n\s+at (main|writeReport)/)
+    },
+)
+
+test(
+    'a failed report write after successful qualification returns exit 2',
+    { skip: skipDpkgTests },
+    (t) => {
+        const dir = scratch(t)
+        const deb = buildCandidate(dir, {})
+        const result = spawnSync(
+            process.execPath,
+            [
+                GUARD,
+                '--deb',
+                deb,
+                '--script',
+                SCRIPT,
+                '--binary',
+                'cannaguide-test',
+                '--out',
+                join(dir, 'missing-directory', 'deb-guard.json'),
+            ],
+            { encoding: 'utf8', timeout: 60_000 },
+        )
+        assert.ifError(result.error)
+        assert.equal(result.status, 2, result.stderr)
+        assert.match(result.stdout, /^\[OK\]/m)
+        assert.doesNotMatch(result.stdout, /^\[FAIL\]/m)
+        assert.match(result.stderr, /\[desktop-deb-guard\] could not write --out report \(ENOENT\)/)
+        assert.doesNotMatch(result.stderr, /\n\s+at (main|writeReport)/)
+    },
+)
 
 test(
     'a failed stand-in install cannot masquerade as an allowed upgrade',

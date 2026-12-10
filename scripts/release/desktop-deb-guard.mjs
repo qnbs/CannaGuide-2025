@@ -20,14 +20,17 @@
  * `getconf` replaced through a PATH stub, and `--unpack` (no maintainer script of the package
  * other than `preinst` runs). It proves the guarded unpack behaviour. It does not run a real
  * older glibc, configure dependencies, launch the previous executable or hydrate application
- * data; the marker "profile" is a sentinel, not a migration. Those belong to the native Ubuntu
- * 22.04 negative and 24.04 positive candidate qualification.
+ * data; the marker "profile" is a sentinel, not a migration. Desktop Updater Qualification
+ * exercises the previously published AppImage on Ubuntu 22.04/24.04, not this DEB candidate;
+ * Desktop Build runs this guard on Ubuntu 24.04. Neither is a native old-glibc or full DEB
+ * configure/launch test; that candidate lifecycle qualification remains pending.
  *
  * It needs no root, installs nothing on the machine, and sends nothing anywhere.
  *
- * Usage: desktop-deb-guard.mjs --deb <file> --script <preinstall script> [--min-glibc 2.39]
- *        [--binary <name in /usr/bin>] [--out <file>]
- * Exit: 0 every check held, 1 a check failed, 2 usage error.
+ * Usage: desktop-deb-guard.mjs --deb <file> --script <preinstall script> --binary <name in /usr/bin>
+ *        [--min-glibc 2.39] [--out <file>]
+ * Exit: 0 qualification and report passed, 1 qualification failed, 2 usage error or report
+ *       output failed after an otherwise successful qualification.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -57,17 +60,24 @@ const INVALID_BINARY_NAMES = new Set(['', '.', '..'])
 const EXECUTABLE_MODE_BITS = new Set(['x', 's', 't'])
 const REQUIRED_OPTIONS = ['deb', 'script', 'binary']
 
-const REFUSED_CASES = [
-    { label: 'glibc 2.35 (Ubuntu 22.04)', stub: { output: 'glibc 2.35' } },
-    { label: 'glibc 2.38 (just below the floor)', stub: { output: 'glibc 2.38' } },
-    { label: 'unreadable glibc version', stub: { output: 'musl 1.2' } },
-    { label: 'empty glibc version', stub: { output: '' } },
-    { label: 'glibc query fails', stub: { exit: 3 } },
-    {
-        label: 'glibc query fails after a plausible answer',
-        stub: { output: 'glibc 2.99', exit: 3 },
-    },
-]
+const refusalCasesFor = (minGlibc) => {
+    const [major, minor] = minGlibc.split('.').map(Number)
+    const belowFloor = minor > 0 ? `${major}.${minor - 1}` : `${major - 1}.99`
+    return [
+        { label: 'glibc 2.35 (Ubuntu 22.04)', stub: { output: 'glibc 2.35' } },
+        {
+            label: `glibc ${belowFloor} (just below the floor)`,
+            stub: { output: `glibc ${belowFloor}` },
+        },
+        { label: 'unreadable glibc version', stub: { output: 'musl 1.2' } },
+        { label: 'empty glibc version', stub: { output: '' } },
+        { label: 'glibc query fails', stub: { exit: 3 } },
+        {
+            label: 'glibc query fails after a plausible answer',
+            stub: { output: 'glibc 2.99', exit: 3 },
+        },
+    ]
+}
 
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
@@ -426,10 +436,10 @@ const checkRefusal = (rec, fixture, db, { label, stub }) => {
     )
 }
 
-const checkRefusalMatrix = (rec, fixture) => {
+const checkRefusalMatrix = (rec, fixture, minGlibc) => {
     const db = installedDatabase(rec, fixture, 'refusals')
     if (!db) return
-    for (const refusal of REFUSED_CASES) checkRefusal(rec, fixture, db, refusal)
+    for (const refusal of refusalCasesFor(minGlibc)) checkRefusal(rec, fixture, db, refusal)
     rec.check(
         'persisted application data is untouched by the refusals',
         sha256(fixture.dataFile) === fixture.dataDigest,
@@ -515,7 +525,7 @@ const runStages = (rec, state, { deb, script, minGlibc, binary, base }) => {
     if (!dependsOk || !preinstOk || !program) return
     state.program = program.file
     const fixture = prepareFixture({ deb, base, candidate: state.candidate, program })
-    checkRefusalMatrix(rec, fixture)
+    checkRefusalMatrix(rec, fixture, minGlibc)
     checkFreshRefusal(rec, fixture)
     checkAllowedUpgrades(rec, fixture, minGlibc)
 }
@@ -583,6 +593,17 @@ const writeReport = (values, result) => {
     )
 }
 
+const safelyWriteReport = (values, result) => {
+    try {
+        writeReport(values, result)
+        return true
+    } catch (error) {
+        const code = error?.code ? ` (${error.code})` : ''
+        console.error(`[desktop-deb-guard] could not write --out report${code}`)
+        return false
+    }
+}
+
 export function main(argv = process.argv.slice(2)) {
     let values
     try {
@@ -597,7 +618,7 @@ export function main(argv = process.argv.slice(2)) {
     if (missing.length > 0) {
         console.error(`[desktop-deb-guard] needs ${missing.join(', ')} on PATH`)
         if (values.out) {
-            writeReport(values, {
+            safelyWriteReport(values, {
                 candidate: null,
                 program: null,
                 checks: [
@@ -621,8 +642,9 @@ export function main(argv = process.argv.slice(2)) {
         const note = ok || !detail ? '' : ` (${detail.trim()})`
         console.log(`${ok ? '[OK]  ' : '[FAIL]'} ${name}${note}`)
     }
-    if (values.out) writeReport(values, result)
-    return result.checks.every(({ ok }) => ok) ? 0 : 1
+    const qualificationPassed = result.checks.every(({ ok }) => ok)
+    if (values.out && !safelyWriteReport(values, result)) return qualificationPassed ? 2 : 1
+    return qualificationPassed ? 0 : 1
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

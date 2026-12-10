@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const WORKFLOW = readFileSync(resolve(REPO_ROOT, '.github/workflows/desktop-build.yml'), 'utf8')
+const CI_WORKFLOW = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8')
 const APPLE_VARS = [
     'APPLE_CERTIFICATE',
     'APPLE_CERTIFICATE_PASSWORD',
@@ -377,5 +378,20 @@ test('each Linux bundle states what a profile in the newer WebKitGTK format must
     for (const text of smokeSteps) {
         assert.match(text, /NEWER_PROFILE: \$\{\{ matrix\.newer_profile \}\}/)
         assert.match(text, /--linux-bundles "\$LINUX_BUNDLES" --newer-profile "\$NEWER_PROFILE"/)
+    }
+})
+
+test('every desktop script test runs in the CI harness step, so no negative control drops out', () => {
+    const harness = CI_WORKFLOW.split(
+        '            - name: Governance and harness regression tests\n',
+    )[1]?.split('\n            - name: ')[0]
+    assert.ok(harness, 'the governance and harness step exists')
+    const files = readdirSync(resolve(REPO_ROOT, 'scripts')).filter((file) =>
+        /^desktop-.+\.test\.mjs$/.test(file),
+    )
+    assert.ok(files.length >= 7, `found ${files.length} desktop tests`)
+    const listed = new Set(harness.match(/\.\/scripts\/[\w.-]+\.test\.mjs/g))
+    for (const file of files) {
+        assert.ok(listed.has(`./scripts/${file}`), `${file} is not run by the CI harness step`)
     }
 })

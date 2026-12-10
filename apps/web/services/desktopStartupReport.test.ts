@@ -41,6 +41,12 @@ describe('desktopStartupReport', () => {
         expect(currentStartupView(documentWith('<main id="main-content"></main>'))).toBe('app')
         // Onboarding on a first start is a Radix dialog portalled into <body>.
         expect(currentStartupView(documentWith('<div role="dialog"></div>'))).toBe('dialog')
+        // A notice that replaces the app (see startupView.test.ts for the negative cases).
+        expect(
+            currentStartupView(
+                documentWith('<main role="alert"><h1>Title</h1><button>Reload</button></main>'),
+            ),
+        ).toBe('notice')
         // The static loading placeholder from index.html is not a rendered app.
         expect(currentStartupView(documentWith('<div id="root"><div>Loading</div></div>'))).toBe(
             'none',

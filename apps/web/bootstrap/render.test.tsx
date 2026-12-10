@@ -2,6 +2,8 @@ import { fireEvent, screen } from '@testing-library/react'
 import { act, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { currentStartupView } from '@/services/startupView'
+
 const mocks = vi.hoisted(() => ({
     getT: vi.fn(() => (key: string) => {
         if (key === 'common.errorBoundary.safeRecovery') return 'Try Safe Recovery'
@@ -46,6 +48,8 @@ const expectReloadableNotice = (
     const notice = screen.getByRole('alert')
     expect(notice).toHaveTextContent(`${keyPrefix}.title`)
     expect(notice).toHaveTextContent(`${keyPrefix}.description`)
+    // The desktop startup report asks the page this question; the real notice answers it.
+    expect(currentStartupView(document)).toBe('notice')
     fireEvent.click(screen.getByRole('button', { name: 'Reload this tab' }))
     expect(reload).toHaveBeenCalledOnce()
 }

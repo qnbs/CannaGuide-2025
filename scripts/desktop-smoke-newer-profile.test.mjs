@@ -34,7 +34,7 @@ const stoppedRecord = (frontend = {}) => ({
         errorCode: 'UnknownError',
         frontendVersion: '1.2.3',
         visible: true,
-        view: 'dialog',
+        view: 'notice',
         hydration: 'fresh',
         ...frontend,
     },
@@ -64,7 +64,15 @@ test('a start that did anything else fails', () => {
     const other = evaluateStoppedStart(stoppedRecord({ errorCode: 'TypeError' }), context)
     assert.equal(statusOf(other, 'error class'), 'FAIL')
     const hidden = evaluateStoppedStart(stoppedRecord({ visible: false }), context)
-    assert.equal(statusOf(hidden, 'notice is visible'), 'FAIL')
+    assert.equal(statusOf(hidden, 'window is visible'), 'FAIL')
+    assert.equal(statusOf(hidden, 'recovery notice is rendered'), 'PASS')
+    // A visible page that reports the outcome but renders no recovery notice must fail.
+    for (const view of ['none', 'app', 'dialog', undefined]) {
+        const bare = evaluateStoppedStart(stoppedRecord({ view, visible: true }), context)
+        assert.equal(statusOf(bare, 'recovery notice is rendered'), 'FAIL', String(view))
+        assert.equal(statusOf(bare, 'window is visible'), 'PASS')
+        assert.ok(failing(bare).length > 0)
+    }
     const wrongVersion = evaluateStoppedStart(stoppedRecord({ frontendVersion: '0.0.1' }), context)
     assert.equal(statusOf(wrongVersion, 'bundled frontend version'), 'FAIL')
     assert.equal(evaluateStoppedStart(undefined, context)[0].status, 'FAIL')
@@ -101,9 +109,18 @@ test('a save, a panic or a bad exit fails the stopped start', () => {
 })
 
 test('the fixture needs data and the form it stands for', () => {
-    assert.equal(evaluateFixtureSource([{ name: 'a', rows: 3, digest: 'x' }]).status, 'PASS')
+    const state = (rows) => ({ name: 'CannaGuideStateDB', rows, digest: 'x' })
+    const other = (rows, name = 'cannaguide-crdt-v1') => ({ name, rows, digest: 'y' })
+    assert.equal(evaluateFixtureSource([state(3)]).status, 'PASS')
+    // A legitimately empty database next to the populated state database is allowed...
+    const withEmpty = evaluateFixtureSource([other(0), state(3), other(777, 'CannaGuideDB')])
+    assert.equal(withEmpty.status, 'PASS')
+    assert.match(withEmpty.detail, /empty, allowed: cannaguide-crdt-v1/)
+    // ...but missing or empty required state is not, whatever else holds rows.
     assert.equal(evaluateFixtureSource([]).status, 'FAIL')
-    assert.equal(evaluateFixtureSource([{ name: 'a', rows: 0, digest: 'x' }]).status, 'FAIL')
+    assert.equal(evaluateFixtureSource([state(0), other(5)]).status, 'FAIL')
+    assert.equal(evaluateFixtureSource([other(5), other(9, 'CannaGuideDB')]).status, 'FAIL')
+    assert.equal(evaluateFixtureSource([state(3), state(0)]).status, 'FAIL')
     const newer = [{ nameStorage: 'blob', metadataVersion: '2' }]
     const older = [{ nameStorage: 'text', metadataVersion: '1' }]
     const form = (form, converted, metadata) =>
@@ -155,7 +172,7 @@ function olderProfile(t) {
         CREATE TABLE IDBDatabaseInfo (key TEXT NOT NULL UNIQUE ON CONFLICT REPLACE, value);
         CREATE TABLE Records (objectStoreID INTEGER NOT NULL, key BLOB NOT NULL, value);
     `)
-    db.prepare('INSERT INTO IDBDatabaseInfo VALUES (?, ?)').run('DatabaseName', 'cannaguide-db')
+    db.prepare('INSERT INTO IDBDatabaseInfo VALUES (?, ?)').run('DatabaseName', 'CannaGuideStateDB')
     db.prepare('INSERT INTO IDBDatabaseInfo VALUES (?, ?)').run('MetadataVersion', '1')
     db.prepare('INSERT INTO Records VALUES (?, ?, ?)').run(
         1,

@@ -47,12 +47,21 @@ export function parseNewerProfile(text) {
 const databaseSummary = (digests) =>
     digests.map((entry) => `${entry.name}:${entry.rows} rows`).join(', ') || 'none'
 
-/** The first runs must have left real data, or a later "unchanged" proves nothing. */
+/**
+ * The persisted state the control run loads (Redux persistence, `stores/indexedDBStorage.ts`).
+ * Other databases may legitimately hold no record yet; they are still compared row for row,
+ * so an empty one that gains or loses a row fails there.
+ */
+export const REQUIRED_STATE_DATABASE = 'CannaGuideStateDB'
+
+/** The first runs must have left the saved state, or a later "unchanged" proves nothing. */
 export function evaluateFixtureSource(digests) {
+    const state = digests.filter((entry) => entry.name === REQUIRED_STATE_DATABASE)
+    const empty = digests.filter((entry) => entry.rows === 0).map((entry) => entry.name)
     return check(
         'newer profile: the earlier runs wrote IndexedDB records',
-        digests.length > 0 && digests.every((entry) => entry.rows > 0),
-        databaseSummary(digests),
+        state.length > 0 && state.every((entry) => entry.rows > 0),
+        `${databaseSummary(digests)}${empty.length > 0 ? ` (empty, allowed: ${empty.join(', ')})` : ''}`,
     )
 }
 
@@ -106,8 +115,14 @@ export function evaluateStoppedStart(record, { version, run, schema }) {
             UNREADABLE_ERROR_CLASSES.has(frontend.errorCode),
             String(frontend.errorCode),
         ),
-        check(`${run}: the notice is visible`, frontend.visible === true, String(frontend.visible)),
-        info(`${run}: rendered view`, String(frontend.view)),
+        // Read back from the page's own DOM (`currentStartupView`): a heading and a button in
+        // a `main[role=alert]`. A page that reports the outcome but renders no notice fails.
+        check(
+            `${run}: the recovery notice is rendered`,
+            frontend.view === 'notice',
+            String(frontend.view),
+        ),
+        check(`${run}: the window is visible`, frontend.visible === true, String(frontend.visible)),
         info(`${run}: hydration reported`, String(frontend.hydration)),
     ]
 }

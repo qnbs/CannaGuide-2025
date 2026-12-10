@@ -22,6 +22,9 @@ import { hasStoredItem } from '@/stores/indexedDBStorage'
 import { getStartupHydration, type StartupHydration } from '@/stores/store'
 import { isLocalOnlyMode } from './localOnlyModeService'
 import { platform } from './platformService'
+import { currentStartupView, type DesktopStartupView } from './startupView'
+
+export { currentStartupView, type DesktopStartupView }
 
 /** How the start ended; mirrors `StartupOutcome` in apps/desktop/src-tauri/src/startup.rs. */
 export type DesktopStartupOutcome =
@@ -32,9 +35,6 @@ export type DesktopStartupOutcome =
     | 'stale'
     | 'newer-snapshot'
     | 'storage-unreadable'
-
-/** `app`: the main view; `dialog`: a modal such as onboarding on a first start. */
-export type DesktopStartupView = 'app' | 'dialog' | 'none'
 
 export interface DesktopStartupReport {
     outcome: DesktopStartupOutcome
@@ -60,12 +60,6 @@ export interface DesktopStartupReport {
 }
 
 const ERROR_CODE = /^[A-Za-z][A-Za-z0-9]{0,63}$/
-
-export const currentStartupView = (doc: Document): DesktopStartupView => {
-    if (doc.getElementById('main-content')) return 'app'
-    if (doc.querySelector('[role="dialog"]')) return 'dialog'
-    return 'none'
-}
 
 /**
  * The name an error carries: an Error's, or that of a plain object with a string `name`

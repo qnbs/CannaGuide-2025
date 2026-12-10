@@ -383,7 +383,8 @@ enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linux
 - `"omit"`: the AppImage entries are left out of `latest.json`. No installed AppImage is offered
   the build; the AppImage and its signature are still published as release assets for a manual
   download. Check first, natively, that the installed app handles a feed without its platform
-  entry without an error.
+  entry safely. The qualification below checks usability, downloads, the saved profile and
+  the manual update message.
 - `"include"`: the entries are published as before. Choose this only when AppImage users on
   22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
   their first lines.
@@ -397,6 +398,52 @@ happened. That part of the matrix has not been executed.
 A manual qualification run of Desktop Build has no release tag. It passes
 `--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
 writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
+
+### Qualifying `omit`: the published AppImage against a feed without its entry
+
+`omit` is only chosen after the previously published AppImage (v1.12.2 for v1.12.3) has been
+run, natively, against a feed that has no entry for it. The workflow **Desktop Updater
+Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
+request that touches its files and on `workflow_dispatch` with the release tag) does that on
+Ubuntu 22.04 **and** 24.04. It verifies the published AppImage digest and a real FUSE mount
+before starting the app under Xvfb with a fresh synthetic profile. Missing libraries or an
+unusable FUSE mount fail the native job. The app receives an allowlisted environment and
+trusts the synthetic HTTPS endpoint through a throwaway CA supplied through `SSL_CERT_FILE`.
+The runner's trust store stays untouched.
+
+The harness, display, accessibility service, proxy and app run as the runner user inside
+a network namespace without an uplink. A dummy interface gives WebKitGTK an online state.
+A kernel routing rule blocks non-local IPv4 destinations. IPv6 has no external route.
+Preflight verifies the interface types, GLib's online state and both direct connection failures.
+The proxy records CONNECT requests and forwards the updater endpoint to the local feed.
+Runner package installation, release downloads and artifact uploads run outside that namespace.
+AT-SPI completes onboarding on the first start. The second start uses the saved
+profile to reach Settings, About and the update card. Each start ends through the
+published client's smoke quit handshake, with a successful save acknowledgement and exit 0.
+
+Three scenarios, each a job per Ubuntu version:
+
+- `omit`: the feed has Windows and macOS entries only. Passing means: the first start stopped
+  when asked; the start check left the card quiet (no error before the user acts); the app asked
+  for the feed exactly once at startup and once after the manual check, requested no asset, used the
+  proxy and only for the updater endpoint, shows the failed-update text after the manual check
+  and offers the check again, kept running, lost no saved record, did not migrate its databases,
+  and stopped when asked.
+- `control`: the same feed with Linux entries and a signature that cannot verify. The app must
+  download once and reject the signature with `Invalid encoding in minisign data` on v1.12.2.
+- `omit-no-ca`: the startup and manual attempts reach the proxy and reject the certificate,
+  yielding TLS alerts and zero HTTP requests at the feed.
+
+What the card shows on a manual check with `omit` (v1.12.2) is a technical error,
+`The update failed: None of the fallback platforms [...] were found in the response`. That is
+the expected effect of `omit` for an installed AppImage. Qualification checks that the app
+stays usable, preserves record keys, IndexedDB metadata and seeded catalog values, and
+retains the completed English onboarding. The quit handshake can append state and CRDT
+records. The evidence records their digests and row counts as well as both save acknowledgements.
+Use a new or empty output directory for each local run. The release notes give the manual migration path.
+Release evidence requires the verdicts and artifact IDs for all six FUSE jobs on the same
+qualified source head. An explicit local `--extract-and-run` run is a feasibility check.
+Qualify AM and AppMan distribution separately because they fetch release assets directly.
 
 ## No Automation
 

@@ -6,16 +6,17 @@ CI health, local audit script, and merge policy: [`.github/CI-AUDIT.md`](../CI-A
 
 ## Core CI/CD
 
-| Workflow                                                         | Trigger                             | Purpose                                                                                                                          |
-| ---------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](./ci.yml)                                             | `main` push, every PR, dispatch     | Quality + security + E2E; required check **CI Status**.                                                                          |
-| [`ci-docs.yml`](./ci-docs.yml)                                   | `push`/`PR` on `**/*.md`, `docs/**` | Docs quality gates (advisory).                                                                                                   |
-| [`deploy.yml`](./deploy.yml)                                     | After **successful CI** on `main`   | GitHub Pages (`BUILD_BASE_PATH=/CannaGuide-2025/`); trusts CI on `workflow_run`.                                                 |
-| [`deploy-cloudflare.yml`](./deploy-cloudflare.yml)               | Trusted `workflow_run` only         | Cloudflare production after CI on `main`, and PR preview publish from an artifact. The token is not available to `pull_request`. |
-| [`cloudflare-preview-build.yml`](./cloudflare-preview-build.yml) | Same-repo PR to `main`              | Secret-free preview build. Publish stays in `deploy-cloudflare.yml`.                                                             |
-| [`desktop-build.yml`](./desktop-build.yml)                       | Tag `v*`, dispatch from `main`      | Tauri desktop matrix (optional signing secrets).                                                                                 |
-| [`release-gate.yml`](./release-gate.yml)                         | Tag `v*`                            | Pre-release checks.                                                                                                              |
-| [`release-publish.yml`](./release-publish.yml)                   | Tag `v*`, dispatch from `main`      | SBOM + GitHub Release.                                                                                                           |
+| Workflow                                                                   | Trigger                             | Purpose                                                                                                                          |
+| -------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](./ci.yml)                                                       | `main` push, every PR, dispatch     | Quality + security + E2E; required check **CI Status**.                                                                          |
+| [`ci-docs.yml`](./ci-docs.yml)                                             | `push`/`PR` on `**/*.md`, `docs/**` | Docs quality gates (advisory).                                                                                                   |
+| [`deploy.yml`](./deploy.yml)                                               | After **successful CI** on `main`   | GitHub Pages (`BUILD_BASE_PATH=/CannaGuide-2025/`); trusts CI on `workflow_run`.                                                 |
+| [`deploy-cloudflare.yml`](./deploy-cloudflare.yml)                         | Trusted `workflow_run` only         | Cloudflare production after CI on `main`, and PR preview publish from an artifact. The token is not available to `pull_request`. |
+| [`cloudflare-preview-build.yml`](./cloudflare-preview-build.yml)           | Same-repo PR to `main`              | Secret-free preview build. Publish stays in `deploy-cloudflare.yml`.                                                             |
+| [`desktop-build.yml`](./desktop-build.yml)                                 | Tag `v*`, dispatch from `main`      | Tauri desktop matrix (optional signing secrets).                                                                                 |
+| [`desktop-updater-qualification.yml`](./desktop-updater-qualification.yml) | PR on its own files, dispatch       | Native qualification of the published AppImage against a synthetic update feed on Ubuntu 22.04 and 24.04.                        |
+| [`release-gate.yml`](./release-gate.yml)                                   | Tag `v*`                            | Pre-release checks.                                                                                                              |
+| [`release-publish.yml`](./release-publish.yml)                             | Tag `v*`, dispatch from `main`      | SBOM + GitHub Release.                                                                                                           |
 
 ## Maintenance & automation
 

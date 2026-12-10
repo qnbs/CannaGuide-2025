@@ -1,0 +1,153 @@
+name: Desktop Updater Qualification
+
+# Native qualification of an already PUBLISHED AppImage against a synthetic update feed
+# (GH #987, GH #995). The v1.12.3 updater policy `omit` (apps/desktop/updater-policy.json)
+# is only allowed once this workflow has passed on Ubuntu 22.04 AND 24.04 for the previously
+# published AppImage: a feed without its platform entries must leave it running, quiet in
+# the background, with a readable error on a manual check, without a download and without
+# touching its saved data. Everything is synthetic: a throwaway CA that only the app
+# process trusts (SSL_CERT_FILE), an HTTPS proxy that lets only the updater endpoint
+# through (HTTPS_PROXY), a signature that cannot verify. The app runs unprivileged in a
+# network namespace without an uplink. The runner downloads the bundle and uploads evidence outside it.
+#
+# Scenarios (scripts/desktop-updater-qualify-lib.mjs): `omit` is the qualification,
+# `control` proves the interception and the signature check work (the app downloads and
+# rejects), `omit-no-ca` proves the CA is what makes the other two meaningful.
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - '.github/workflows/desktop-updater-qualification.yml'
+            - '.node-version'
+            - 'scripts/check-node-engine.mjs'
+            - 'scripts/desktop-updater-*.mjs'
+            - 'scripts/desktop-atspi.py'
+            # The harness reads the saved data with these helpers.
+            - 'scripts/desktop-smoke-idb.mjs'
+            - 'scripts/desktop-smoke-newer-profile.mjs'
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: 'Published release whose AppImage is qualified (for example v1.12.2)'
+                required: true
+                default: v1.12.2
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+    qualify:
+        name: Updater qualification (${{ matrix.os }}, ${{ matrix.scenario }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 25
+        permissions:
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-22.04, ubuntu-24.04]
+                scenario: [omit, control, omit-no-ca]
+                include:
+                    - os: ubuntu-22.04
+                      fuse: libfuse2
+                    - os: ubuntu-24.04
+                      fuse: libfuse2t64
+        env:
+            TAG: ${{ inputs.tag || 'v1.12.2' }}
+
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              with:
+                  egress-policy: audit
+
+            - name: Checkout
+              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: .node-version
+
+            - name: Validate pinned Node.js
+              shell: bash
+              run: node ./scripts/check-node-engine.mjs --pinned
+
+            - name: Install the AppImage runtime and qualification tools
+              env:
+                  FUSE_PACKAGE: ${{ matrix.fuse }}
+              run: |
+                  set -euo pipefail
+                  sudo apt-get update
+                  # Desktop Build obtains GL/EGL transitively via the WebKitGTK development
+                  # packages. The published bundle needs the host GL/EGL loaders and Mesa.
+                  sudo apt-get install --no-install-recommends -y \
+                      libegl1 libgl1 libgles2 libgl1-mesa-dri "$FUSE_PACKAGE" \
+                      xvfb xauth x11-utils dbus-x11 libglib2.0-bin at-spi2-core \
+                      python3-gi gir1.2-atspi-2.0 openssl iproute2 binutils
+
+            - name: Download the published AppImage and verify its digest
+              env:
+                  # Only this step holds the token; the tests and the app never see it.
+                  GH_TOKEN: ${{ github.token }}
+                  QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p "$RUNNER_TEMP/published" "$RUNNER_TEMP/evidence"
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+                      --pattern '*_amd64.AppImage' --dir "$RUNNER_TEMP/published"
+                  shopt -s nullglob
+                  assets=("$RUNNER_TEMP"/published/*_amd64.AppImage)
+                  (( ${#assets[@]} == 1 )) || { echo "::error::expected exactly one AppImage"; exit 1; }
+                  file="${assets[0]}"
+                  name="$(basename "$file")"
+                  expected="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets | \
+                      jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest')"
+                  actual="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+                  printf 'tag: %s\nasset: %s\nexpected: %s\nactual: %s\nhead: %s\ntested tree: %s\nrun: %s/%s\njob: %s\n' \
+                      "$TAG" "$name" "$expected" "$actual" "$QUALIFICATION_HEAD" "$GITHUB_SHA" \
+                      "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" | tee "$RUNNER_TEMP/evidence/asset.txt"
+                  [[ "$expected" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::invalid release digest"; exit 1; }
+                  test "$expected" = "$actual" || { echo "::error::digest mismatch"; exit 1; }
+                  chmod +x "$file"
+                  echo "APPIMAGE=$file" >> "$GITHUB_ENV"
+
+            - name: Harness regression tests
+              run: node --test --test-concurrency=1 ./scripts/desktop-updater-feed.test.mjs ./scripts/desktop-updater-qualify-lib.test.mjs ./scripts/desktop-updater-harness.test.mjs ./scripts/desktop-updater-preflight.test.mjs ./scripts/desktop-updater-qualify-cli.test.mjs
+
+            - name: Qualify the updater (${{ matrix.scenario }})
+              env:
+                  SCENARIO: ${{ matrix.scenario }}
+              run: |
+                  set -euo pipefail
+                  # WebKitGTK needs a default route to report online. The dummy device has
+                  # no peer and the policy rule prohibits non-local IPv4 destinations.
+                  sudo -- /usr/bin/unshare --net --fork --kill-child -- /bin/bash -euc '
+                      /usr/sbin/ip link set lo up
+                      /usr/sbin/ip link add updater0 type dummy
+                      /usr/sbin/ip link set updater0 up
+                      /usr/sbin/ip address add 192.0.2.2/32 dev updater0
+                      /usr/sbin/ip route add default dev updater0
+                      /usr/sbin/ip rule add priority 100 prohibit
+                      exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --reset-env \
+                          --inh-caps=-all --ambient-caps=-all \
+                          /usr/bin/env "GITHUB_STEP_SUMMARY=$3" /usr/bin/dbus-run-session -- \
+                          /usr/bin/xvfb-run -a -s "-screen 0 1280x800x24" "${@:4}"
+                  ' bash "$(id -u)" "$(id -g)" "$GITHUB_STEP_SUMMARY" "$(command -v node)" \
+                      ./scripts/desktop-updater-qualify.mjs --require-isolated-network \
+                      --appimage "$APPIMAGE" --installed "${TAG#v}" --scenario "$SCENARIO" \
+                      --out "$RUNNER_TEMP/evidence/qualification" 2>&1 | tee "$RUNNER_TEMP/evidence/runner.log"
+
+            - name: Upload the evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: updater-qualification-${{ matrix.os }}-${{ matrix.scenario }}
+                  path: ${{ runner.temp }}/evidence
+                  retention-days: 14
+                  if-no-files-found: warn

@@ -12,13 +12,24 @@ import { fileURLToPath } from 'node:url'
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const WORKFLOW = readFileSync(resolve(REPO_ROOT, '.github/workflows/desktop-build.yml'), 'utf8')
 const CI_WORKFLOW = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8')
+function hasExpectedCommandOutput(result, expected) {
+    return (
+        result.status === 0 &&
+        typeof result.stdout === 'string' &&
+        result.stdout.trim() === expected
+    )
+}
+
 const hasNativeDebHookPrerequisites =
     existsSync('/bin/sh') &&
     spawnSync('dpkg', ['--compare-versions', '2.39', 'ge', '2.39']).status === 0 &&
-    spawnSync('sed', ['-n', 's/^glibc239$/ok/p'], {
-        encoding: 'utf8',
-        input: 'glibc239\n',
-    }).stdout.trim() === 'ok'
+    hasExpectedCommandOutput(
+        spawnSync('sed', ['-n', 's/^glibc239$/ok/p'], {
+            encoding: 'utf8',
+            input: 'glibc239\n',
+        }),
+        'ok',
+    )
 const APPLE_VARS = [
     'APPLE_CERTIFICATE',
     'APPLE_CERTIFICATE_PASSWORD',
@@ -48,6 +59,12 @@ function step(name) {
     const next = WORKFLOW.indexOf('\n            - name: ', start + 1)
     return WORKFLOW.slice(start, next === -1 ? undefined : next)
 }
+
+test('native DEB hook prerequisite probe rejects missing command output', () => {
+    assert.equal(hasExpectedCommandOutput({ status: 0, stdout: null }, 'ok'), false)
+    assert.equal(hasExpectedCommandOutput({ status: 1, stdout: 'ok' }, 'ok'), false)
+    assert.equal(hasExpectedCommandOutput({ status: 0, stdout: 'ok\n' }, 'ok'), true)
+})
 
 test('the desktop build uses only actions the repository policy allows', () => {
     // pnpm/action-setup is not on the allowed-actions list; referencing it made every

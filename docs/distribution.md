@@ -177,56 +177,43 @@ The v1.10.0 [desktop run 37703950695](https://github.com/qnbs/CannaGuide-2025/ac
 
 ### Linux system requirements (measured, GH #987)
 
-The AppImage and the `.deb` are built on **different runners**, and each one's floor is a CI
-measurement, not an assumption from the runner name. `scripts/release/desktop-abi-floor.mjs`
-reads every ELF file in the bundle and keeps the newest glibc, libstdc++ and GCC runtime
-version any of them asks for (`abi-floor-*.json` in the smoke evidence of every Linux build).
-Both floors were measured twice on the same source, with identical results.
+Ubuntu 24.04 LTS is the reference build and qualification system for both Linux desktop bundles.
+The minimum packaging baseline is glibc 2.39. In the `Desktop Build (Tauri v2)` workflow on
+`ubuntu-24.04`, `Measure native ABI floor` records the packaged GLIBC, GLIBCXX, CXXABI and GCC
+requirements in `abi-floor-*.json`. When the measurement writes a report, it is uploaded even if
+the measured floor fails; if measurement aborts before writing the file, no ABI report is
+available. The DEB job then runs `Qualify DEB pre-install guard` and records `deb-guard.json`; an
+ABI-floor failure skips that step. A guard failure uploads its report if it was written; an early
+guard exit before report creation, such as an empty `MAX_GLIBC`, leaves no `deb-guard.json` to
+upload. Main/release smoke
+artifacts use `desktop-smoke-x86_64-unknown-linux-gnu-*`; pull-request artifacts use
+`desktop-smoke-pr-x86_64-unknown-linux-gnu-*`. The candidate must pass the ABI and guard checks
+within its matrix ceilings (including `max_glibc` 2.39) as tracked in
+[GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987).
+The earlier Ubuntu 22.04 `.deb` split is historical.
 
-| Bundle   | Built on     | glibc         | libstdc++ (GLIBCXX / CXXABI)                   | WebKitGTK                                                            |
-| -------- | ------------ | ------------- | ---------------------------------------------- | -------------------------------------------------------------------- |
-| AppImage | Ubuntu 24.04 | 2.39 or newer | 3.4.30 / 1.3.9 (bundled libraries, GCC 13 era) | **bundled**, 2.52.6 (ELF build ID equal to the build host's package) |
-| `.deb`   | Ubuntu 22.04 | 2.34 or newer | none beyond what glibc brings                  | the system's `libwebkit2gtk-4.1`                                     |
+| Bundle   | Reference system | glibc minimum | WebKitGTK                                  |
+| -------- | ---------------- | ------------- | ------------------------------------------ |
+| AppImage | Ubuntu 24.04 LTS | 2.39          | Bundled build-host WebKitGTK 2.52 or newer |
+| `.deb`   | Ubuntu 24.04 LTS | 2.39          | System `libwebkit2gtk-4.1`                 |
 
-- **Why two runners.** The AppImage carries the build host's WebKitGTK. WebKitGTK 2.52 stores an
-  IndexedDB database name in a new format that 2.50 cannot open, so an AppImage with 2.50 could
-  not read a profile that a 2.52 runtime had touched (the cause of GH #987); Ubuntu 24.04 ships
-  2.52. The price of that build host is glibc 2.39: the Rust standard library asks for
-  `pidfd_spawnp` and `pidfd_getpid`, and every other symbol stops at glibc 2.34. A `.deb` built
-  there would install on Ubuntu 22.04 and Debian 12 and not start, so the `.deb` is built on
-  Ubuntu 22.04 and declares `Depends: libc6 (>= 2.34)`. apt then refuses to install it on a system
-  that is too old. (How the in-app updater installs a `.deb` was not tested; `dpkg -i` unpacks
-  first and reports an unmet dependency afterwards.)
-- **What the AppImage excludes.** Systems with glibc older than 2.39, among them Ubuntu 22.04 and
-  Debian 12. They keep the `.deb` (glibc 2.34 or newer) or the web app.
-- **Ceilings.** Desktop Build fails when a Linux bundle asks for more than the measured value
-  (`max_glibc`, `max_glibcxx`, `max_cxxabi`, `max_gcc` in its matrix; for the `.deb`, whose only measured
-  requirement is glibc, the libstdc++ ceilings are the base versions, so any libstdc++ requirement
-  above those base versions fails) and when the AppImage does not carry the build host's WebKitGTK 2.52 or newer
-  (`min_webkit`). A toolchain or runner change cannot raise the floor unnoticed; raise a ceiling
-  only together with this table.
-- **FUSE.** The AppImage needs FUSE 2 (`libfuse2`, `libfuse2t64` on Ubuntu 24.04) to mount
-  itself; without it, run it with `--appimage-extract-and-run`.
-- **Profiles across the two.** A profile that WebKitGTK 2.52 has written cannot be opened by a
-  WebKitGTK 2.50 runtime (a `.deb` on Ubuntu 22.04 or Debian 12). This table describes the
-  runtimes. What the app does when its store cannot be opened is the recovery work tracked in
-  [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987); no release states that
-  behaviour before it has shipped and been tested.
-  The Linux runtime smoke can check this on the packaged `.deb` with a synthetic profile that it
-  rewrites into the 2.52 form itself ([release process](release-process.md)); the original of a
-  real profile is never touched by any test. Until a release that contains the recovery work has
-  shipped, this describes what CI checks, not what a released build promises.
+- **Older Linux systems.** Ubuntu 22.04 and Debian 12 have an older glibc. Use the web app on
+  those systems. Older runners still qualify safe updater behavior of the previously published
+  AppImage.
+- **DEB upgrades.** The package declares `Depends: libc6 (>= 2.39)`. The in-app DEB updater uses
+  `dpkg -i`, so the package also checks the running glibc in its pre-install script before
+  `dpkg` can unpack and replace files. An unsupported or unrecognized runtime stops the upgrade.
+- **AppImage downloads.** Under the `omit` policy, verify `SHA256SUMS` for the published
+  `.AppImage.bin` file and keep its corresponding `.AppImage.bin.sig`. Rename the downloaded
+  executable to `.AppImage`, make it executable (`chmod +x`), and launch it on a supported system. The
+  asset name excludes it from the installed AM/AppMan selector that matches URLs ending in
+  `.AppImage`.
+- **FUSE and profiles.** FUSE 2 (`libfuse2t64` on Ubuntu 24.04) provides the normal AppImage
+  mount. Without FUSE, run the AppImage with `--appimage-extract-and-run`. WebKitGTK 2.50 cannot read IndexedDB
+  names written by 2.52. The smoke tests use synthetic profiles to verify the current runtime's
+  handling, including readable data after a clean restart. Back up your profile before changing
+  your installed package. What the app does when its store cannot be opened is the recovery work tracked in [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987); no release states that behaviour before it has shipped and been tested, and the CI coverage described here is not a guarantee of shipped behaviour. The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
 
-**What has actually been executed.** The AppImage was launched on an Ubuntu 24.04 runner and the
-`.deb` was installed through apt and launched on an Ubuntu 22.04 runner, both under Xvfb in CI
-(a native launch with a painted window, not emulation). The AppImage was launched directly, mounted
-through FUSE; the extract-and-run fallback of the smoke exists and was not needed. A FUSE launch on a
-user's machine under Firejail or a package manager is the open qualification in
-[GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955). Debian, Fedora, other distributions and
-other architectures were **not** executed: for them the table states the measured floor, not a
-tested system.
-
-**Source:** `apps/desktop/` (package `@cannaguide/desktop`)
 **CI:** [Desktop Build](../.github/workflows/desktop-build.yml) qualifies Linux, macOS and Windows. [Release Publish](../.github/workflows/release-publish.yml) handles GitHub Release assets.
 **Config:** `apps/desktop/src-tauri/tauri.conf.json` -- `frontendDist: ../../web/dist`, resolved from `src-tauri`, embeds `apps/web/dist`.
 **IPC commands:** `get_app_version`, `export_data`, `import_data`

@@ -113,8 +113,12 @@ const filesUnder = (dir) =>
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
 /** The asset name a file is published under. */
-export const assetName = (file, version, arch) => {
+export const assetName = (file, version, arch, appImageUpdater) => {
     const base = path.basename(file)
+    // Existing AM/AppMan updaters select direct releases whose URL ends in AppImage.
+    if (appImageUpdater === 'omit' && base.endsWith('.AppImage')) {
+        return `${base.replaceAll(' ', '-')}.bin`
+    }
     if (base.endsWith('.app.tar.gz')) {
         const stem = base.slice(0, -'.app.tar.gz'.length)
         return `${stem.replaceAll(' ', '-')}_${version}_${arch}.app.tar.gz`
@@ -166,7 +170,7 @@ export const planDesktopRelease = ({
             }
         }
         for (const file of shipped) {
-            const name = assetName(file, version, spec.arch)
+            const name = assetName(file, version, spec.arch, appImageUpdater)
             if (!name.includes(`_${version}_`)) {
                 problems.push(`${target}: ${path.basename(file)} does not carry version ${version}`)
             }

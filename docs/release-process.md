@@ -162,7 +162,7 @@ tag that is already on the remote.
    against every version location, then
    creates the tarball + CycloneDX SBOM.
 4. `desktop` calls `desktop-build.yml` for the resolved commit: Windows (MSI, NSIS),
-   Linux (AppImage built on Ubuntu 24.04, deb built on Ubuntu 22.04, each in its own artifact; see
+   Linux (AppImage and `.deb` built on Ubuntu 24.04, each in its own artifact; see
    [the measured system requirements](distribution.md#linux-system-requirements-measured-gh-987))
    and macOS (dmg, Apple silicon and Intel), with
    minisign-signed updater bundles. `createUpdaterArtifacts` is turned on only here,
@@ -312,20 +312,20 @@ in three rounds of two simultaneous cold launches.
 
 - **Desktop Build, every target:** the smoke runs before the bundles are uploaded, so
   `verify` and Release Publish stop on a build that does not start:
-    - **Linux:** each runner qualifies the bundle it built (`--linux-bundles`): the `.deb`
-      installed through apt on Ubuntu 22.04, and the AppImage on Ubuntu 24.04 through FUSE or,
-      without FUSE, extracted, both under Xvfb with a D-Bus session; the painted-window check is
-      required (`--require-screenshot`). Before the smoke, the step "Measure native ABI floor"
-      records the newest glibc, GLIBCXX, CXXABI and GCC (libgcc_s) version each bundle asks for, holds
-      it to the ceilings in the matrix and, in the AppImage job, fails the job unless the
-      AppImage's WebKitGTK is, by ELF build ID, the build host's package and that package is 2.52
-      or newer. After the
-      normal runs, the smoke rewrites its own temporary profile into the IndexedDB form of WebKitGTK
-      2.52 (`--newer-profile`, GH #987): the `.deb` on Ubuntu 22.04 must stop at the unreadable-data
-      notice (rendered, read back from the page's own DOM) with every record unchanged and then start normally on an untouched copy of the same
-      data, and the AppImage must read a profile in the older 2.50 form (what a WebKitGTK 2.50 runtime writes) and
-      upgrade it in place, then start on the 2.52 form. The matrix states which of the two each bundle
-      expects; the profile is synthetic, built from the smoke test's own first runs.
+    - **Linux:** Ubuntu 24.04 runners qualify the `.deb` through apt and the AppImage through
+      FUSE or the extraction fallback. Both run under Xvfb with D-Bus and require a painted window.
+      "Measure native ABI floor" records GLIBC, GLIBCXX, CXXABI and GCC requirements from the
+      packaged ELF files and enforces the matrix ceilings. It verifies the AppImage's bundled
+      WebKitGTK against the build host's ELF build ID and requires 2.52 or newer. The synthetic
+      profile smoke (`--newer-profile`) checks that both bundles can open the newer IndexedDB
+      form. "Qualify DEB pre-install guard" (`scripts/release/desktop-deb-guard.mjs`) reads the
+      built `.deb`: it must declare `libc6 (>= 2.39)` and carry a `preinst` identical to
+      `deb-preinstall.sh`. With the real `dpkg` on a private database, an older, unreadable or
+      failing glibc query must stop the upgrade before unpacking, with the installed executable,
+      package state and the synthetic data sentinel unchanged, and a fresh install must leave nothing; glibc 2.39
+      and newer must upgrade. Only `getconf` is stubbed. The result is kept as `deb-guard.json`. It is CI evidence on the candidate with a simulated
+      `getconf`; it is not a native old-glibc run, a launch of the previous version or a profile
+      migration, and no shipped release is described by it.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.
@@ -377,14 +377,15 @@ The AppImage is built on Ubuntu 24.04 and needs glibc 2.39 or newer (measured, s
 the `latest.json` entry of the installed install type (`linux-x86_64-appimage`, with
 `linux-x86_64` as the AppImage fallback) and replaces the installed AppImage, so an AppImage on
 Ubuntu 22.04 or Debian 12 that is offered this build would be replaced by a program that does
-not start there. Only the content of `latest.json` decides that, so the release manifest
-enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linuxAppImage` to
+not start there. The in-app updater uses `latest.json`. The release manifest enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linuxAppImage` to
 
 - `"omit"`: the AppImage entries are left out of `latest.json`. No installed AppImage is offered
-  the build; the AppImage and its signature are still published as release assets for a manual
-  download. Check first, natively, that the installed app handles a feed without its platform
-  entry safely. The qualification below checks usability, downloads, the saved profile and
-  the manual update message.
+  the build through the in-app updater. The same bytes and signature are published for manual
+  use as `.AppImage.bin` and `.AppImage.bin.sig`. The installed AM/AppMan selector that matches
+  download URLs ending in `.AppImage` skips this name. Verify the candidate's actual release
+  payload against that selector and validate the signatures, checksums and provenance under the
+  published names. Check natively that the installed app handles the missing platform entry,
+  including usability, requests, saved state and the manual update message.
 - `"include"`: the entries are published as before. Choose this only when AppImage users on
   22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
   their first lines.
@@ -393,16 +394,18 @@ The file starts as `"undecided"`, and `desktop-release-manifest.mjs` fails, so R
 stops before anything is public, until the choice is committed in the release PR and recorded in
 [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987). Before choosing, run the update
 from the previous release's AppImage on a clean 24.04 machine and on 22.04 and record what
-happened. That part of the matrix has not been executed.
+happened. The published v1.12.2 matrix passed on both systems in
+[Desktop Updater Qualification](https://github.com/qnbs/CannaGuide-2025/actions/runs/48565794921).
 
 A manual qualification run of Desktop Build has no release tag. It passes
 `--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
 writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
 
-### Qualifying `omit`: the published AppImage against a feed without its entry
+### Qualifying `omit`: the published AppImage with DEB retained and AppImage aliases omitted
 
 `omit` is only chosen after the previously published AppImage (v1.12.2 for v1.12.3) has been
-run, natively, against a feed that has no entry for it. The workflow **Desktop Updater
+run, natively, against a feed that retains `linux-x86_64-deb` and representative Windows and
+macOS aliases but omits `linux-x86_64-appimage` and `linux-x86_64`. The workflow **Desktop Updater
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
 request that touches its files and on `workflow_dispatch` with the release tag) does that on
 Ubuntu 22.04 **and** 24.04. It verifies the published AppImage digest and a real FUSE mount
@@ -423,7 +426,8 @@ published client's smoke quit handshake, with a successful save acknowledgement 
 
 Three scenarios, each a job per Ubuntu version:
 
-- `omit`: the feed has Windows and macOS entries only. Passing means: the first start stopped
+- `omit`: the feed keeps `linux-x86_64-deb` and representative Windows/macOS entries, while
+  omitting `linux-x86_64-appimage` and `linux-x86_64`. Passing means: the first start stopped
   when asked; the start check left the card quiet (no error before the user acts); the app asked
   for the feed exactly once at startup and once after the manual check, requested no asset, used the
   proxy and only for the updater endpoint, shows the failed-update text after the manual check

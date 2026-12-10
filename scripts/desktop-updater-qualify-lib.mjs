@@ -4,7 +4,7 @@
  * can be tested with synthetic observations. `desktop-updater-qualify.mjs` collects them.
  *
  * A scenario is one feed (see `desktop-updater-feed.mjs`) plus one user action:
- *   omit        the feed has no linux entries (the `omit` policy); one manual check
+ *   omit        the feed keeps the DEB entry but omits both AppImage aliases; one manual check
  *   control     the feed has linux entries with a signature that cannot verify; the download is
  *               started and must be rejected (proves the interception and the signature check)
  *   omit-no-ca  the omit feed, but the app does not trust the throwaway CA: no request may

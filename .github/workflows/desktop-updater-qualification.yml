@@ -7,7 +7,8 @@ name: Desktop Updater Qualification
 # the background, with a readable error on a manual check, without a download and without
 # touching its saved data. Everything is synthetic: a throwaway CA that only the app
 # process trusts (SSL_CERT_FILE), an HTTPS proxy that lets only the updater endpoint
-# through (HTTPS_PROXY), a signature that cannot verify. No hosts file, no root, no secret.
+# through (HTTPS_PROXY), a signature that cannot verify. The app runs unprivileged in a
+# loopback-only network namespace. The runner downloads the bundle and uploads evidence outside it.
 #
 # Scenarios (scripts/desktop-updater-qualify-lib.mjs): `omit` is the qualification,
 # `control` proves the interception and the signature check work (the app downloads and
@@ -17,8 +18,13 @@ on:
         branches: [main]
         paths:
             - '.github/workflows/desktop-updater-qualification.yml'
+            - '.node-version'
+            - 'scripts/check-node-engine.mjs'
             - 'scripts/desktop-updater-*.mjs'
             - 'scripts/desktop-atspi.py'
+            # The harness reads the saved data with these helpers.
+            - 'scripts/desktop-smoke-idb.mjs'
+            - 'scripts/desktop-smoke-newer-profile.mjs'
     workflow_dispatch:
         inputs:
             tag:
@@ -68,31 +74,45 @@ jobs:
               with:
                   node-version-file: .node-version
 
-            - name: Install the display, accessibility and FUSE packages
+            - name: Validate pinned Node.js
+              shell: bash
+              run: node ./scripts/check-node-engine.mjs --pinned
+
+            - name: Install the AppImage runtime and qualification tools
               env:
                   FUSE_PACKAGE: ${{ matrix.fuse }}
               run: |
+                  set -euo pipefail
                   sudo apt-get update
+                  # Desktop Build obtains GL/EGL transitively via the WebKitGTK development
+                  # packages. The published bundle needs the host GL/EGL loaders and Mesa.
                   sudo apt-get install --no-install-recommends -y \
-                      xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 openssl "$FUSE_PACKAGE"
+                      libegl1 libgl1 libgl1-mesa-dri "$FUSE_PACKAGE" \
+                      xvfb xauth x11-utils dbus-x11 libglib2.0-bin at-spi2-core \
+                      python3-gi gir1.2-atspi-2.0 openssl iproute2 binutils
 
             - name: Download the published AppImage and verify its digest
               env:
                   # Only this step holds the token; the tests and the app never see it.
                   GH_TOKEN: ${{ github.token }}
+                  QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
               run: |
                   set -euo pipefail
-                  mkdir -p "$RUNNER_TEMP/published"
+                  mkdir -p "$RUNNER_TEMP/published" "$RUNNER_TEMP/evidence"
                   gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
                       --pattern '*_amd64.AppImage' --dir "$RUNNER_TEMP/published"
-                  file="$(ls "$RUNNER_TEMP"/published/*_amd64.AppImage)"
-                  expected="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-                      --jq ".assets[] | select(.name == \"$(basename "$file")\") | .digest")"
+                  shopt -s nullglob
+                  assets=("$RUNNER_TEMP"/published/*_amd64.AppImage)
+                  (( ${#assets[@]} == 1 )) || { echo "::error::expected exactly one AppImage"; exit 1; }
+                  file="${assets[0]}"
+                  name="$(basename "$file")"
+                  expected="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets | \
+                      jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest')"
                   actual="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
-                  echo "asset:    $(basename "$file")"
-                  echo "expected: $expected"
-                  echo "actual:   $actual"
-                  test -n "$expected" || { echo "::error::the release lists no digest"; exit 1; }
+                  printf 'tag: %s\nasset: %s\nexpected: %s\nactual: %s\nhead: %s\ntested tree: %s\nrun: %s/%s\njob: %s\n' \
+                      "$TAG" "$name" "$expected" "$actual" "$QUALIFICATION_HEAD" "$GITHUB_SHA" \
+                      "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" | tee "$RUNNER_TEMP/evidence/asset.txt"
+                  [[ "$expected" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::invalid release digest"; exit 1; }
                   test "$expected" = "$actual" || { echo "::error::digest mismatch"; exit 1; }
                   chmod +x "$file"
                   echo "APPIMAGE=$file" >> "$GITHUB_ENV"
@@ -104,10 +124,19 @@ jobs:
               env:
                   SCENARIO: ${{ matrix.scenario }}
               run: |
-                  dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
-                      node ./scripts/desktop-updater-qualify.mjs \
+                  set -euo pipefail
+                  # Only bring up loopback as root. The harness and all GUI helpers run as
+                  # the runner user inside the new namespace, without the job environment.
+                  sudo -- /usr/bin/unshare --net --fork --kill-child -- /bin/bash -euc '
+                      /usr/sbin/ip link set lo up
+                      exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --reset-env \
+                          --inh-caps=-all --ambient-caps=-all \
+                          /usr/bin/env "GITHUB_STEP_SUMMARY=$3" /usr/bin/dbus-run-session -- \
+                          /usr/bin/xvfb-run -a -s "-screen 0 1280x800x24" "${@:4}"
+                  ' bash "$(id -u)" "$(id -g)" "$GITHUB_STEP_SUMMARY" "$(command -v node)" \
+                      ./scripts/desktop-updater-qualify.mjs --require-isolated-network \
                       --appimage "$APPIMAGE" --installed "${TAG#v}" --scenario "$SCENARIO" \
-                      --out "$RUNNER_TEMP/evidence"
+                      --out "$RUNNER_TEMP/evidence" 2>&1 | tee "$RUNNER_TEMP/evidence/runner.log"
 
             - name: Upload the evidence
               if: always()

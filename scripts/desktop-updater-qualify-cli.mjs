@@ -16,6 +16,7 @@ const OPTIONS = {
     installed: { type: 'string' },
     'start-wait-s': { type: 'string', default: '120' },
     'extract-and-run': { type: 'boolean', default: false },
+    'require-isolated-network': { type: 'boolean', default: false },
 }
 
 const isFile = (path) => {
@@ -30,7 +31,7 @@ const requireFile = (path) => {
     if (!path || !isFile(path)) throw new UsageError('--appimage must name an existing file')
 }
 
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
 const requireVersion = (text) => {
     if (!SEMVER.test(text ?? '')) throw new UsageError('--installed must be a version like 1.12.2')
@@ -38,8 +39,8 @@ const requireVersion = (text) => {
 
 /** The version the synthetic feed offers: the installed one with the patch number raised. */
 export const offeredVersion = (installed) => {
-    const [major, minor, patch] = installed.split('.').map(Number)
-    return `${major}.${minor}.${patch + 1}`
+    const [major, minor, patch] = installed.split('.')
+    return `${major}.${minor}.${BigInt(patch) + 1n}`
 }
 
 const requireOut = (path) => {
@@ -67,5 +68,8 @@ export function parseCli(argv) {
     requireVersion(values.installed)
     requireOut(values.out)
     requireScenario(values.scenario)
+    if (values['require-isolated-network'] && values['extract-and-run']) {
+        throw new UsageError('native CI requires FUSE; use --extract-and-run only for diagnostics')
+    }
     return { ...values, startWaitMs: waitMilliseconds(values['start-wait-s']) }
 }

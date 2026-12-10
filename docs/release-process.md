@@ -405,43 +405,42 @@ writes a `latest.json` without the AppImage entries; a release run (it has a tag
 run, natively, against a feed that has no entry for it. The workflow **Desktop Updater
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
 request that touches its files and on `workflow_dispatch` with the release tag) does that on
-Ubuntu 22.04 **and** 24.04. It downloads the published AppImage, checks its digest against the
-release, and starts it under Xvfb in an isolated synthetic profile, with no credentials in the
-app's environment. A throwaway CA that only that process trusts (`SSL_CERT_FILE`) and an HTTPS
-proxy that lets only the updater endpoint through (`HTTPS_PROXY`) stand in for GitHub: no hosts
-file, no change to the system trust store, no secret for the app. The window is driven through
-AT-SPI: a first start (onboarding, saved state written), then a second start that opens
-Settings, About, and uses the update card.
+Ubuntu 22.04 **and** 24.04. It verifies the published AppImage digest and a real FUSE mount
+before starting the app under Xvfb with a fresh synthetic profile. Missing libraries or an
+unusable FUSE mount fail the native job. The app receives an allowlisted environment and
+trusts the synthetic HTTPS endpoint through a throwaway CA supplied through `SSL_CERT_FILE`.
+The runner's trust store stays untouched.
 
-What the boundary is, and is not: the proxy is cooperative. It sees the traffic of a client that
-honours `HTTPS_PROXY`, which the updater does and each run checks, but a direct connection of
-the app to another host would be neither blocked nor recorded by the harness; the job's runner
-is hardened in audit mode only. The workflow itself installs packages with apt and reaches
-GitHub (the release download, the evidence upload).
+The harness, display, accessibility service, proxy and app run as the runner user inside
+a network namespace with only loopback. Preflight checks both IPv4 and IPv6 direct connection
+failures. The proxy records CONNECT requests and forwards the updater endpoint to the local
+feed. Runner package installation, release downloads and artifact uploads run outside that
+namespace. AT-SPI completes onboarding on the first start. The second start uses the saved
+profile to reach Settings, About and the update card. Each start ends through the
+published client's smoke quit handshake, with a successful save acknowledgement and exit 0.
 
 Three scenarios, each a job per Ubuntu version:
 
 - `omit`: the feed has Windows and macOS entries only. Passing means: the first start stopped
   when asked; the start check left the card quiet (no error before the user acts); the app asked
-  for the feed (at most the start check and one manual check), requested no asset, used only the
+  for the feed exactly once at startup and once after the manual check, requested no asset, used the
   proxy and only for the updater endpoint, shows the failed-update text after the manual check
   and offers the check again, kept running, lost no saved record, did not migrate its databases,
   and stopped when asked.
 - `control`: the same feed with Linux entries and a signature that cannot verify. The app must
-  download once and reject the signature (a minisign error; `Invalid encoding in minisign data`
-  on v1.12.2). It proves the interception and the signature check work, so a pass of `omit` is
-  not an artefact.
-- `omit-no-ca`: the `omit` feed, but the CA is not trusted. No request may reach the feed. It
-  proves the CA is what makes the other two scenarios meaningful.
+  download once and reject the signature with `Invalid encoding in minisign data` on v1.12.2.
+- `omit-no-ca`: the startup and manual attempts reach the proxy and reject the certificate,
+  yielding TLS alerts and zero HTTP requests at the feed.
 
 What the card shows on a manual check with `omit` (v1.12.2) is a technical error,
 `The update failed: None of the fallback platforms [...] were found in the response`. That is
-the accepted effect of `omit` for an installed AppImage: no crash, no download, no change to
-its data, and the background check at start stays quiet. The release notes say so and give the
-manual migration path. A local run of the same script is a feasibility check, never release
-evidence; the policy is changed to `omit` only with the run ids of the workflow on both Ubuntu
-versions. What this does not cover: AM and AppMan installs, other distributions, the real
-GitHub endpoint, and an update that is actually offered and installed.
+the expected effect of `omit` for an installed AppImage. Qualification checks that the app
+stays usable, preserves the saved record keys and IndexedDB metadata it observed, and
+retains the onboarding state. The evidence includes per-database record digests so that
+changes made during the quit save can be inspected. The release notes give the manual migration path.
+Release evidence requires the verdicts and artifact IDs for all six FUSE jobs on the same
+qualified source head. An explicit local `--extract-and-run` run is a feasibility check.
+Qualify AM and AppMan distribution separately because they fetch release assets directly.
 
 ## No Automation
 

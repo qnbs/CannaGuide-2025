@@ -11,7 +11,7 @@
  *               reach the feed (proves the CA is what makes the other two meaningful)
  */
 import { evaluateKeptRecords } from './desktop-smoke-newer-profile.mjs'
-import { summarizeRequests } from './desktop-updater-feed.mjs'
+import { ASSET_PREFIX, summarizeRequests } from './desktop-updater-feed.mjs'
 
 /** The only database whose rows the first start must have written (Redux persistence). */
 export const STATE_DATABASE = 'CannaGuideStateDB'
@@ -25,7 +25,7 @@ export const SCENARIOS = {
         trustCa: true,
         action: 'check',
         assets: 0,
-        feedRequests: [1, 2],
+        feedRequests: [2, 2],
         card: /The update failed: .*None of the fallback platforms/i,
         button: 'Check for updates',
     },
@@ -34,8 +34,8 @@ export const SCENARIOS = {
         trustCa: true,
         action: 'download',
         assets: 1,
-        feedRequests: [1, 2],
-        card: /The update failed: .*minisign/i,
+        feedRequests: [1, 1],
+        card: /The update failed: .*Invalid encoding in minisign data/i,
         button: 'Download update',
     },
     'omit-no-ca': {
@@ -44,7 +44,7 @@ export const SCENARIOS = {
         action: 'check',
         assets: 0,
         feedRequests: [0, 0],
-        card: /The update failed/i,
+        card: /The update failed: .*error sending request for url/i,
         button: 'Check for updates',
     },
 }
@@ -56,9 +56,13 @@ const inRange = (value, [low, high]) => value >= low && value <= high
 const rangeText = ([low, high]) => (low === high ? `${low}` : `${low} to ${high}`)
 
 /** What the feed server and the proxy saw: the counts one scenario may cause. */
-export function requestChecks(name, { requests, proxied }) {
+export function requestChecks(name, { requests, proxied, offeredVersion }) {
     const scenario = SCENARIOS[name]
     const { feed, asset, other } = summarizeRequests(requests)
+    const expectedAsset = `${ASSET_PREFIX}linux-x86_64-appimage-${offeredVersion}`
+    const unexpectedAsset =
+        name === 'control' &&
+        requests.some(({ path }) => path.startsWith(ASSET_PREFIX) && path !== expectedAsset)
     const refused = proxied.filter((entry) => !entry.allowed)
     return [
         check(
@@ -68,7 +72,7 @@ export function requestChecks(name, { requests, proxied }) {
         ),
         check(
             `${name}: asset requests`,
-            asset === scenario.assets,
+            asset === scenario.assets && !unexpectedAsset,
             `${asset}, expected ${scenario.assets}`,
         ),
         check(`${name}: no other request reached the server`, other === 0, `${other}`),
@@ -78,9 +82,34 @@ export function requestChecks(name, { requests, proxied }) {
             `${proxied.length} connection(s)`,
         ),
         check(
-            `${name}: no host but the updater endpoint was contacted`,
+            `${name}: no unexpected CONNECT target`,
             refused.length === 0,
             refused.map((entry) => entry.target).join(', ') || FEED_HOST,
+        ),
+    ]
+}
+
+function networkPhaseChecks(name, { requestsBefore, proxiedBefore, proxied, tlsErrors }) {
+    const scenario = SCENARIOS[name]
+    const startup = summarizeRequests(requestsBefore)
+    const expectedStartupFeed = scenario.trustCa ? 1 : 0
+    const caRejected = tlsErrors.filter((code) =>
+        /ALERT_(UNKNOWN_CA|CERTIFICATE_UNKNOWN)/.test(code),
+    )
+    return [
+        check(
+            `${name}: startup and manual traffic were both observed`,
+            startup.feed === expectedStartupFeed &&
+                startup.asset === 0 &&
+                startup.other === 0 &&
+                proxiedBefore.length === 1 &&
+                proxied.length === 2,
+            `startup: ${startup.feed} feed, ${startup.asset} asset, ${proxiedBefore.length} CONNECT; total: ${proxied.length} CONNECT`,
+        ),
+        check(
+            `${name}: TLS trust behaved as expected`,
+            scenario.trustCa ? tlsErrors.length === 0 : caRejected.length === 2,
+            tlsErrors.join(', ') || 'no TLS errors',
         ),
     ]
 }
@@ -107,7 +136,8 @@ const stateRows = (keys) => keys.find((entry) => entry.name === STATE_DATABASE)?
 /** The saved data before and after the update flow: nothing may be lost or migrated. */
 export function dataChecks(name, before, after) {
     const sameMetadata =
-        before.metadata.length > 0 &&
+        before.info?.length > 0 &&
+        JSON.stringify(before.info) === JSON.stringify(after.info) &&
         JSON.stringify(before.metadata) === JSON.stringify(after.metadata)
     const unreadable = [before.error, after.error].filter(Boolean)
     return [
@@ -138,7 +168,9 @@ export function processChecks(name, { aliveAtEnd, stoppedOnRequest, baselineStop
         check(
             `${name}: the first start stopped when asked`,
             baselineStopped,
-            baselineStopped ? 'SIGTERM' : 'it exited by itself or had to be killed',
+            baselineStopped
+                ? 'exit 0 with saved acknowledgement'
+                : 'successful save acknowledgement missing',
         ),
         check(
             `${name}: the app kept running through the update flow`,
@@ -148,7 +180,9 @@ export function processChecks(name, { aliveAtEnd, stoppedOnRequest, baselineStop
         check(
             `${name}: the app stopped when asked`,
             stoppedOnRequest,
-            stoppedOnRequest ? 'SIGTERM' : 'it had to be killed',
+            stoppedOnRequest
+                ? 'exit 0 with saved acknowledgement'
+                : 'successful save acknowledgement missing',
         ),
     ]
 }
@@ -171,6 +205,7 @@ export function evaluateScenario(name, observed) {
         ...processChecks(name, observed),
         ...quietChecks(name, observed.textsBefore),
         ...requestChecks(name, observed),
+        ...networkPhaseChecks(name, observed),
         ...cardChecks(name, observed.texts),
         ...dataChecks(name, observed.before, observed.after),
     ]

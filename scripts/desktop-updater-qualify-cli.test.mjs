@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { UsageError, offeredVersion, parseCli } from './desktop-updater-qualify-cli.mjs'
 
@@ -65,6 +67,22 @@ test('an unknown scenario or flag is refused, never defaulted', () => {
 test('a directory is not an AppImage', () => {
     const asDirectory = valid.map((value) => (value === appImage ? dir : value))
     assert.throws(() => parseCli(asDirectory), /--appimage must name an existing file/)
+})
+
+test('native qualification refuses an explicitly extracted run', () => {
+    assert.throws(
+        () => parseCli([...valid, '--require-isolated-network', '--extract-and-run']),
+        /native CI requires FUSE/,
+    )
+})
+
+test('an unwritable evidence location produces a controlled qualification failure', () => {
+    const cli = fileURLToPath(new URL('./desktop-updater-qualify.mjs', import.meta.url))
+    const args = valid.map((value) => (value === join(dir, 'out') ? join(appImage, 'out') : value))
+    const run = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 5000 })
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /\[FAIL\] the qualification did not complete.*ENOTDIR/)
+    assert.doesNotMatch(run.stderr, /\n\s+at /)
 })
 
 test('the installed version must be a plain x.y.z, and the offered one is the next patch', () => {

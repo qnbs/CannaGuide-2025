@@ -29,7 +29,11 @@ const metadata = [
     { name: 'CannaGuideDB', nameStorage: 'text', metadataVersion: '1' },
     { name: STATE_DATABASE, nameStorage: 'text', metadataVersion: '1' },
 ]
-const snapshot = (overrides = {}) => ({ metadata, keys: keys(), error: null, ...overrides })
+const info = [
+    { file: 'one', digest: 'unchanged' },
+    { file: 'two', digest: 'unchanged' },
+]
+const snapshot = (overrides = {}) => ({ metadata, info, keys: keys(), error: null, ...overrides })
 
 const OMIT_CARD = [
     'App updates',
@@ -37,6 +41,10 @@ const OMIT_CARD = [
     'Check for updates',
 ]
 const CONTROL_CARD = ['The update failed: Invalid encoding in minisign data', 'Download update']
+const NO_CA_CARD = [
+    'The update failed: error sending request for url (https://github.com)',
+    'Check for updates',
+]
 
 const QUIET_CARD = ['App updates', 'Check for updates']
 
@@ -44,6 +52,7 @@ const observed = (name, overrides = {}) => ({
     aliveAtEnd: true,
     stoppedOnRequest: true,
     baselineStopped: true,
+    offeredVersion: '1.12.3',
     textsBefore: QUIET_CARD,
     requests:
         name === 'control'
@@ -51,8 +60,11 @@ const observed = (name, overrides = {}) => ({
             : name === 'omit-no-ca'
               ? []
               : [feedRequest, feedRequest],
-    proxied: [allowed],
-    texts: name === 'control' ? CONTROL_CARD : OMIT_CARD,
+    requestsBefore: name === 'omit-no-ca' ? [] : [feedRequest],
+    proxiedBefore: [allowed],
+    proxied: [allowed, allowed],
+    tlsErrors: name === 'omit-no-ca' ? Array(2).fill('ERR_SSL_TLSV1_ALERT_UNKNOWN_CA') : [],
+    texts: { control: CONTROL_CARD, omit: OMIT_CARD, 'omit-no-ca': NO_CA_CARD }[name],
     before: snapshot(),
     after: snapshot(),
     ...overrides,
@@ -74,7 +86,7 @@ test('the scenarios are the three the qualification needs, each fully specified'
         trustCa: true,
         action: 'check',
         assets: 0,
-        feedRequests: [1, 2],
+        feedRequests: [2, 2],
         card: String(/The update failed: .*None of the fallback platforms/i),
         button: 'Check for updates',
     })
@@ -83,8 +95,8 @@ test('the scenarios are the three the qualification needs, each fully specified'
         trustCa: true,
         action: 'download',
         assets: 1,
-        feedRequests: [1, 2],
-        card: String(/The update failed: .*minisign/i),
+        feedRequests: [1, 1],
+        card: String(/The update failed: .*Invalid encoding in minisign data/i),
         button: 'Download update',
     })
     assert.deepEqual(plain(SCENARIOS['omit-no-ca']), {
@@ -93,7 +105,7 @@ test('the scenarios are the three the qualification needs, each fully specified'
         action: 'check',
         assets: 0,
         feedRequests: [0, 0],
-        card: String(/The update failed/i),
+        card: String(/The update failed: .*error sending request for url/i),
         button: 'Check for updates',
     })
 })
@@ -101,7 +113,7 @@ test('the scenarios are the three the qualification needs, each fully specified'
 test('an asset request in the omit scenario fails it', () => {
     const results = requestChecks(
         'omit',
-        observed('omit', { requests: [feedRequest, assetRequest] }),
+        observed('omit', { requests: [feedRequest, feedRequest, assetRequest] }),
     )
     assert.deepEqual(failed(results), ['omit: asset requests'])
 })
@@ -117,7 +129,9 @@ test('a polling loop fails the feed count', () => {
 test('a request to any other path fails', () => {
     const results = requestChecks(
         'omit',
-        observed('omit', { requests: [feedRequest, { method: 'GET', path: '/x', at: 3 }] }),
+        observed('omit', {
+            requests: [feedRequest, feedRequest, { method: 'GET', path: '/x', at: 3 }],
+        }),
     )
     assert.deepEqual(failed(results), ['omit: no other request reached the server'])
 })
@@ -126,7 +140,7 @@ test('a host the proxy refused fails, and so does a run that never used the prox
     const refused = { target: 'example.org:443', allowed: false, at: 2 }
     assert.deepEqual(
         failed(requestChecks('omit', observed('omit', { proxied: [allowed, refused] }))),
-        ['omit: no host but the updater endpoint was contacted'],
+        ['omit: no unexpected CONNECT target'],
     )
     assert.deepEqual(failed(requestChecks('omit', observed('omit', { proxied: [] }))), [
         'omit: the app used the proxy',
@@ -147,11 +161,30 @@ test('the control must download exactly once', () => {
         ),
         ['control: asset requests'],
     )
+    const otherAsset = { ...assetRequest, path: `${assetRequest.path}?unexpected=1` }
+    assert.deepEqual(
+        failed(
+            requestChecks('control', observed('control', { requests: [feedRequest, otherAsset] })),
+        ),
+        ['control: asset requests'],
+    )
 })
 
 test('without the CA a feed request means the interception was not what it was meant to be', () => {
     const results = requestChecks('omit-no-ca', observed('omit-no-ca', { requests: [feedRequest] }))
     assert.deepEqual(failed(results), ['omit-no-ca: feed requests'])
+})
+
+test('a failed manual request needs separate evidence from the startup check', () => {
+    const startupOnly = observed('omit', { requests: [feedRequest], proxied: [allowed] })
+    assert.deepEqual(failed(evaluateScenario('omit', startupOnly)), [
+        'omit: feed requests',
+        'omit: startup and manual traffic were both observed',
+    ])
+    const brokenTunnel = observed('omit-no-ca', { tlsErrors: ['ECONNRESET'] })
+    assert.deepEqual(failed(evaluateScenario('omit-no-ca', brokenTunnel)), [
+        'omit-no-ca: TLS trust behaved as expected',
+    ])
 })
 
 test('a card without the error text, or without its button, fails', () => {
@@ -182,6 +215,10 @@ test('a lost record, an empty first start and a migrated database each fail', ()
         })),
     })
     assert.deepEqual(failed(dataChecks('omit', snapshot(), migrated)), [
+        'omit: the update flow did not migrate the databases',
+    ])
+    const changedInfo = snapshot({ info: [{ ...info[0], digest: 'different' }, info[1]] })
+    assert.deepEqual(failed(dataChecks('omit', snapshot(), changedInfo)), [
         'omit: the update flow did not migrate the databases',
     ])
 })

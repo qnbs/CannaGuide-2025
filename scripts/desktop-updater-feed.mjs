@@ -66,8 +66,9 @@ export function feedResponse({ variant, version, currentVersion, origin }) {
 /** An HTTPS server for one variant; `requests` collects what the app asked for. */
 export function createFeedServer({ variant, version, currentVersion, origin, key, cert }) {
     const requests = []
+    const tlsErrors = []
     const server = createServer({ key, cert }, (request, response) => {
-        const path = (request.url ?? '').split('?')[0]
+        const path = request.url ?? ''
         requests.push({ method: request.method, path, at: Date.now() })
         if (path === FEED_PATH) {
             const { status, body } = feedResponse({ variant, version, currentVersion, origin })
@@ -81,13 +82,18 @@ export function createFeedServer({ variant, version, currentVersion, origin, key
             response.end()
         }
     })
-    return { server, requests }
+    server.on('tlsClientError', (error) => tlsErrors.push(error.code ?? 'unknown'))
+    return { server, requests, tlsErrors }
 }
 
 /** What the app asked for: feed requests, asset downloads and anything else. */
 export function summarizeRequests(requests) {
-    const feed = requests.filter((entry) => entry.path === FEED_PATH).length
-    const asset = requests.filter((entry) => entry.path.startsWith(ASSET_PREFIX)).length
+    const feed = requests.filter(
+        (entry) => entry.method === 'GET' && entry.path === FEED_PATH,
+    ).length
+    const asset = requests.filter(
+        (entry) => entry.method === 'GET' && entry.path.startsWith(ASSET_PREFIX),
+    ).length
     return { feed, asset, other: requests.length - feed - asset }
 }
 

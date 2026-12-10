@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { request } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { connect } from 'node:tls'
 
 import {
     ASSET_PREFIX,
@@ -55,11 +55,13 @@ test('every signature is bogus and every url points at this server', () => {
 test('request accounting counts feed, asset and other requests separately', () => {
     const at = 0
     const requests = [
-        { path: FEED_PATH, at },
-        { path: `${ASSET_PREFIX}x`, at },
-        { path: '/favicon.ico', at },
+        { method: 'GET', path: FEED_PATH, at },
+        { method: 'GET', path: `${ASSET_PREFIX}x`, at },
+        { method: 'POST', path: FEED_PATH, at },
+        { method: 'GET', path: `${FEED_PATH}?unexpected=1`, at },
+        { method: 'GET', path: '/favicon.ico', at },
     ]
-    assert.deepEqual(summarizeRequests(requests), { feed: 1, asset: 1, other: 1 })
+    assert.deepEqual(summarizeRequests(requests), { feed: 1, asset: 1, other: 3 })
 })
 
 const work = []
@@ -68,24 +70,22 @@ after(() => {
 })
 const hasOpenssl = spawnSync('openssl', ['version']).status === 0
 
-/** A GET against the server that trusts only the throwaway CA and checks the host name. */
+/** The generated CA authenticates a fixed loopback TLS socket. The HTTP request is synthetic. */
 const get = (port, ca, host, path) =>
     new Promise((resolve, reject) => {
-        const req = request(
-            { host: '127.0.0.1', port, servername: host, headers: { host }, path, ca },
-            (response) => {
-                const chunks = []
-                response.on('data', (chunk) => chunks.push(chunk))
-                response.on('end', () =>
-                    resolve({
-                        status: response.statusCode,
-                        body: Buffer.concat(chunks).toString(),
-                    }),
-                )
-            },
+        const socket = connect({ host: '127.0.0.1', port, servername: host, ca })
+        const chunks = []
+        socket.setTimeout(5000, () => socket.destroy(new Error('TLS test timed out')))
+        socket.once('secureConnect', () =>
+            socket.write(`GET ${path} HTTP/1.0\r\nHost: github.com\r\n\r\n`),
         )
-        req.on('error', reject)
-        req.end()
+        socket.on('data', (chunk) => chunks.push(chunk))
+        socket.once('error', reject)
+        socket.once('end', () => {
+            const response = Buffer.concat(chunks).toString()
+            const end = response.indexOf('\r\n\r\n')
+            resolve({ status: Number(response.split(' ')[1]), body: response.slice(end + 4) })
+        })
     })
 
 test(
@@ -97,7 +97,7 @@ test(
         work.push(dir)
         const tls = generateTlsMaterial(dir, host)
         const origin = `https://${host}`
-        const { server, requests } = createFeedServer({
+        const { server, requests, tlsErrors } = createFeedServer({
             variant: 'control',
             version: '1.12.3',
             currentVersion: '1.12.2',
@@ -129,6 +129,8 @@ test(
                 () => get(port, ca, 'example.org', FEED_PATH),
                 /altnames|hostname|does not match/i,
             )
+            assert.equal(requests.length, 3)
+            assert.ok(tlsErrors.length >= 1)
         } finally {
             await new Promise((resolve) => server.close(resolve))
         }

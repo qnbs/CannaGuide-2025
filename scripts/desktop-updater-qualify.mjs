@@ -6,11 +6,11 @@
  * card and the saved data are judged by `desktop-updater-qualify-lib.mjs`.
  *
  *   dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
- *     node scripts/desktop-updater-qualify.mjs --appimage <file> --scenario omit --out <dir>
+ *     node scripts/desktop-updater-qualify.mjs --appimage <file> --installed 1.12.2 --scenario omit --out <dir>
  *
  * Exit codes: 0 every check passed, 1 a check failed, 2 the arguments are wrong.
  * Everything is synthetic and local: a throwaway CA, a signature that cannot verify, an
- * asset that is not a program. Nothing is installed and nothing leaves the machine.
+ * asset that is not a program. CI tests direct network isolation in a separate preflight.
  */
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -30,86 +30,100 @@ import {
     createProfile,
     createWindowWaiter,
     emergencyCleanup,
-    extractMode,
     releaseDir,
     snapshotProfile,
     startInterception,
     trackDir,
 } from './desktop-updater-harness.mjs'
 import { baselinePhase, updatePhase } from './desktop-updater-phases.mjs'
+import { preflight } from './desktop-updater-preflight.mjs'
 
-const countKeys = (snapshot) =>
-    snapshot.keys.map(({ name, keys }) => ({ name, records: keys.length }))
+const profileEvidence = (snapshot) => ({
+    metadata: snapshot.metadata,
+    infoDigests: snapshot.info,
+    recordDigests: snapshot.records,
+    databases: snapshot.keys.map(({ name, keys }) => ({ name, records: keys.length })),
+    error: snapshot.error,
+})
 
-async function runScenario(options, work) {
-    const scenario = SCENARIOS[options.scenario]
-    const out = resolve(options.out)
-    mkdirSync(out, { recursive: true })
-    const log = (line) => {
-        const text = `${new Date().toISOString()} ${line}`
-        console.log(text)
-        appendFileSync(join(out, 'qualification.log'), `${text}\n`)
+/** The verdict of one run, and the observation behind it, written next to the log. */
+function judge({ options, interception, out }, baseline, observed, after) {
+    const observations = {
+        ...observed,
+        baselineStopped: baseline.stoppedOnRequest,
+        requests: interception.requests,
+        proxied: interception.proxied,
+        tlsErrors: interception.tlsErrors,
+        offeredVersion: offeredVersion(options.installed),
+        before: baseline.snapshot,
+        after,
     }
+    const results = evaluateScenario(options.scenario, observations)
+    const evidence = {
+        scenario: options.scenario,
+        installed: options.installed,
+        mode: options['extract-and-run'] ? 'extract-and-run' : 'FUSE',
+        isolatedNetwork: options['require-isolated-network'],
+        ...observations,
+        baselineExit: baseline.exit,
+        before: profileEvidence(baseline.snapshot),
+        after: profileEvidence(after),
+        results,
+    }
+    writeFileSync(join(out, 'observed.json'), JSON.stringify(evidence, null, 1))
+    return results
+}
+
+/** Both starts on one new profile; the profile is released whatever happens. */
+async function runOnProfile(run) {
+    const { options, scenario, interception, out, log } = run
+    const profile = createProfile()
+    try {
+        const probe = createProbe()
+        const extractAndRun = options['extract-and-run']
+        const ctx = {
+            appimage: options.appimage,
+            out,
+            log,
+            probe,
+            profile,
+            interception,
+            startWaitMs: options.startWaitMs,
+            env: appEnvironment({
+                profile,
+                proxyUrl: interception.proxyUrl,
+                ca: interception.ca,
+                trustCa: scenario.trustCa,
+                extractAndRun,
+            }),
+            waitForWindow: createWindowWaiter(probe, options.startWaitMs),
+        }
+        await preflight({
+            ...ctx,
+            extractAndRun,
+            isolatedNetwork: options['require-isolated-network'],
+        })
+        const baseline = await baselinePhase(ctx)
+        const observed = await updatePhase(ctx, scenario)
+        return judge(run, baseline, observed, snapshotProfile(profile))
+    } finally {
+        releaseDir(profile)
+        log('Synthetic profile removed')
+    }
+}
+
+async function runScenario(options, work, out, log) {
+    const scenario = SCENARIOS[options.scenario]
     const interception = await startInterception({
         feedVariant: scenario.feed,
         version: offeredVersion(options.installed),
         currentVersion: options.installed,
         workDir: work,
     })
-    const profile = createProfile()
-    const probe = createProbe()
-    const extractAndRun = extractMode(options['extract-and-run'])
-    log(`AppImage mode: ${extractAndRun ? 'extract-and-run' : 'FUSE'}`)
-    const ctx = {
-        appimage: options.appimage,
-        out,
-        log,
-        probe,
-        profile,
-        interception,
-        startWaitMs: options.startWaitMs,
-        env: appEnvironment({
-            profile,
-            proxyUrl: interception.proxyUrl,
-            ca: interception.ca,
-            trustCa: scenario.trustCa,
-            extractAndRun,
-        }),
-        waitForWindow: createWindowWaiter(probe, options.startWaitMs),
-    }
     try {
-        const baseline = await baselinePhase(ctx)
-        const before = baseline.snapshot
-        const observed = await updatePhase(ctx, scenario)
-        const after = snapshotProfile(profile)
-        const results = evaluateScenario(options.scenario, {
-            ...observed,
-            baselineStopped: baseline.stoppedOnRequest,
-            requests: interception.requests,
-            proxied: interception.proxied,
-            before,
-            after,
-        })
-        writeFileSync(
-            join(out, 'observed.json'),
-            JSON.stringify(
-                {
-                    scenario: options.scenario,
-                    requests: interception.requests,
-                    proxied: interception.proxied,
-                    texts: observed.texts,
-                    before: countKeys(before),
-                    after: countKeys(after),
-                    results,
-                },
-                null,
-                1,
-            ),
-        )
-        return results
+        return await runOnProfile({ options, scenario, interception, out, log })
     } finally {
         interception.close()
-        releaseDir(profile)
     }
 }
 
@@ -127,16 +141,32 @@ async function main() {
         return 2
     }
     const out = resolve(options.out)
-    mkdirSync(out, { recursive: true })
-    const work = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-')))
-    const onSignal = (signal) => () => {
-        emergencyCleanup()
-        process.exit(signal === 'SIGINT' ? 130 : 143)
+    const logFile = join(out, 'qualification.log')
+    const log = (line) => {
+        const text = `${new Date().toISOString()} ${line}`
+        console.log(text)
+        appendFileSync(logFile, `${text}\n`)
     }
-    process.once('SIGINT', onSignal('SIGINT'))
-    process.once('SIGTERM', onSignal('SIGTERM'))
+    let cancelled = false
+    const onSignal = (code) => async () => {
+        if (cancelled) return
+        cancelled = true
+        try {
+            await emergencyCleanup()
+            log('Cancelled; synthetic files removed')
+        } finally {
+            process.exit(code)
+        }
+    }
+    const interrupt = onSignal(130)
+    const terminate = onSignal(143)
+    let work
     try {
-        const results = await runScenario(options, work)
+        mkdirSync(out, { recursive: true })
+        work = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-')))
+        process.on('SIGINT', interrupt)
+        process.on('SIGTERM', terminate)
+        const results = await runScenario(options, work, out, log)
         printResults(results)
         const report = markdownReport(`Updater qualification: ${options.scenario}`, results)
         writeFileSync(join(resolve(options.out), 'report.md'), report)
@@ -149,10 +179,18 @@ async function main() {
     } catch (error) {
         const line = `[FAIL] the qualification did not complete -- ${error.message}`
         console.error(line)
-        appendFileSync(join(out, 'qualification.log'), `${new Date().toISOString()} ${line}\n`)
+        try {
+            appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`)
+        } catch (logError) {
+            console.error(`could not save diagnostics: ${logError.message}`)
+        }
         return 1
     } finally {
-        releaseDir(work)
+        if (work) releaseDir(work)
+        if (!cancelled) {
+            process.off('SIGINT', interrupt)
+            process.off('SIGTERM', terminate)
+        }
     }
 }
 

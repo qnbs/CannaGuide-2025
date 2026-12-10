@@ -22,9 +22,7 @@ import {
     describeApp,
     emergencyCleanup,
     exactly,
-    extractMode,
     launchApp,
-    scrubbedEnvironment,
     snapshotProfile,
     startInterception,
     trackDir,
@@ -139,6 +137,14 @@ const INHERITED = {
     SSL_CERT_DIR: '/etc/ssl/certs',
     SSL_CERT_FILE: '/etc/ssl/other.pem',
     APPIMAGE_EXTRACT_AND_RUN: '1',
+    GH_TOKEN: 'synthetic',
+    GITHUB_TOKEN: 'synthetic',
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'synthetic',
+    ACTIONS_RUNTIME_TOKEN: 'synthetic',
+    RUNNER_TEMP: '/unrelated',
+    SSH_AUTH_SOCK: '/unrelated',
+    LD_PRELOAD: '/unrelated',
+    CREDENTIAL: 'synthetic',
 }
 
 test('the environment sets its own proxy and trust, whatever the runner had set', () => {
@@ -160,16 +166,8 @@ test('the environment sets its own proxy and trust, whatever the runner had set'
         assert.equal(trusted.HTTPS_PROXY, 'http://127.0.0.1:9')
         assert.equal(trusted.https_proxy, 'http://127.0.0.1:9')
         assert.equal(trusted.APPIMAGE_EXTRACT_AND_RUN, undefined)
-        for (const name of [
-            'HTTP_PROXY',
-            'http_proxy',
-            'ALL_PROXY',
-            'all_proxy',
-            'NO_PROXY',
-            'no_proxy',
-            'SSL_CERT_DIR',
-        ]) {
-            assert.equal(trusted[name], undefined, name)
+        for (const [name, value] of Object.entries(INHERITED)) {
+            assert.notEqual(trusted[name], value, name)
         }
         const untrusted = appEnvironment({
             profile,
@@ -186,38 +184,6 @@ test('the environment sets its own proxy and trust, whatever the runner had set'
             if (value === undefined) delete process.env[name]
             else process.env[name] = value
         }
-    }
-})
-
-test('the app does not inherit the job credentials', () => {
-    const scrubbed = scrubbedEnvironment({
-        GH_TOKEN: 'a',
-        GITHUB_TOKEN: 'b',
-        GITHUB_REPOSITORY: 'c',
-        ACTIONS_RUNTIME_TOKEN: 'd',
-        ACTIONS_ID_TOKEN_REQUEST_URL: 'e',
-        RUNNER_TEMP: 'f',
-        MY_SECRET: 'g',
-        DB_PASSWORD: 'h',
-        PATH: '/usr/bin',
-        DISPLAY: ':99',
-        DBUS_SESSION_BUS_ADDRESS: 'unix:path=/x',
-    })
-    assert.deepEqual(Object.keys(scrubbed).sort(), ['DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'PATH'])
-    const profile = createProfile()
-    cleanup.push(profile)
-    process.env.GH_TOKEN = 'must-not-reach-the-app'
-    try {
-        const env = appEnvironment({
-            profile,
-            proxyUrl: 'http://127.0.0.1:9',
-            ca: '/x/ca.pem',
-            trustCa: true,
-            extractAndRun: false,
-        })
-        assert.equal(env.GH_TOKEN, undefined)
-    } finally {
-        delete process.env.GH_TOKEN
     }
 })
 
@@ -241,20 +207,21 @@ const fakeProbe = (apps, texts = [], error = null) => ({
     texts: () => texts,
 })
 
-test('a window that never shows is reported with how the app ended, what it printed and why the probe failed', async () => {
+test('a process exit ends window polling immediately and preserves the loader error', async () => {
     const app = fakeApp(
         { code: 1, signal: null },
         'fuse: failed to open /dev/fuse\nPermission denied',
     )
     const description = describeApp(app, fakeProbe(['other'], [], 'no gi module'))
     assert.match(description, /exit \{"code":1,"signal":null\}/)
-    assert.match(description, /accessible \[other\]/)
     assert.match(description, /probe error: no gi module/)
     assert.match(description, /fuse: failed to open \/dev\/fuse Permission denied/)
-    await assert.rejects(
-        createWindowWaiter(fakeProbe([]), 30, 5)(app),
-        /never became accessible \(exit \{"code":1/,
-    )
+    const probe = fakeProbe([])
+    let queries = 0
+    probe.accessible = () => ++queries === 1 && 'canna'
+    const exiting = { ...app, exited: () => (queries ? app.exited() : null) }
+    await assert.rejects(createWindowWaiter(probe, 3000, 5)(exiting), /app exited early.*"code":1/)
+    assert.equal(queries, 1)
 })
 
 test('a window that is accessible and shows enough text passes the wait', async () => {
@@ -262,11 +229,6 @@ test('a window that is accessible and shows enough text passes the wait', async 
     await createWindowWaiter(fakeProbe(['cannaguide-desktop'], texts), 200, 5)(fakeApp(null, ''))
     const sparse = createWindowWaiter(fakeProbe(['cannaguide-desktop'], ['a']), 30, 5)
     await assert.rejects(sparse(fakeApp(null, '')), /never became accessible/)
-})
-
-test('extract mode is on when asked and whenever the runner has no /dev/fuse', () => {
-    assert.equal(extractMode(true), true)
-    assert.equal(extractMode(false), !existsSync('/dev/fuse'))
 })
 
 test('a file that cannot be started is a controlled end of the app, not a crash of the harness', async () => {
@@ -293,7 +255,7 @@ test('a cancelled run stops the app it started and removes the folders it tracke
     const profile = createProfile()
     await waitFor(() => false, 200, 50)
     assert.equal(app.exited(), null)
-    emergencyCleanup()
+    await emergencyCleanup()
     assert.ok(await waitFor(() => app.exited() !== null, 5000, 50))
     assert.equal(existsSync(tracked), false)
     assert.equal(existsSync(profile), false)
@@ -302,7 +264,13 @@ test('a cancelled run stops the app it started and removes the folders it tracke
 test('a profile read that fails keeps its reason instead of looking like an empty profile', () => {
     const empty = createProfile()
     cleanup.push(empty)
-    assert.deepEqual(snapshotProfile(empty), { metadata: [], keys: [], error: null })
+    assert.deepEqual(snapshotProfile(empty), {
+        metadata: [],
+        info: [],
+        records: [],
+        keys: [],
+        error: null,
+    })
     const broken = createProfile()
     cleanup.push(broken)
     const folder = join(broken, 'data', 'IndexedDB', 'v1', 'origin', 'hash')
@@ -311,4 +279,63 @@ test('a profile read that fails keeps its reason instead of looking like an empt
     const snapshot = snapshotProfile(broken)
     assert.deepEqual([snapshot.metadata, snapshot.keys], [[], []])
     assert.match(snapshot.error, /./)
+})
+
+/** Writes the pieces with a pause between them, as a slow or splitting TCP sender would. */
+function askProxyInPieces(proxyUrl, pieces) {
+    const { port } = new URL(proxyUrl)
+    return new Promise((resolveAnswer, reject) => {
+        const socket = connect(Number(port), '127.0.0.1', async () => {
+            for (const piece of pieces) {
+                socket.write(piece)
+                await new Promise((pause) => setTimeout(pause, 40))
+            }
+        })
+        socket.setTimeout(PROXY_TIMEOUT_MS, () =>
+            socket.destroy(new Error('the proxy did not answer')),
+        )
+        socket.once('error', reject)
+        socket.once('data', (chunk) => {
+            socket.destroy()
+            resolveAnswer(chunk.toString('latin1').split('\r\n')[0])
+        })
+    })
+}
+
+test('a CONNECT head that arrives in pieces is read whole', async () => {
+    const running = await interception()
+    const answer = await askProxyInPieces(running.proxyUrl, [
+        'CONNECT git',
+        'hub.com:4',
+        '43 HTTP/1.1\r\nHost: github.com',
+        '\r\n\r\n',
+    ])
+    assert.match(answer, /200/)
+    assert.deepEqual(
+        running.proxied.map((entry) => [entry.target, entry.allowed]),
+        [['github.com:443', true]],
+    )
+})
+
+test('a head that never ends is refused once it is too long, and recorded as no CONNECT', async () => {
+    const running = await interception()
+    const answer = await askProxyInPieces(running.proxyUrl, [
+        'CONNECT github.com:443 HTTP/1.1\r\n',
+        'X'.repeat(9000),
+    ])
+    assert.match(answer, /403/)
+    assert.deepEqual(
+        running.proxied.map((entry) => [entry.target, entry.allowed]),
+        [['not a CONNECT request', false]],
+    )
+})
+
+test('the header limit also applies when the terminator is present', async () => {
+    const running = await interception()
+    const answer = await statusVia(
+        running.proxyUrl,
+        `CONNECT github.com:443 HTTP/1.1\r\nX: ${'x'.repeat(9000)}`,
+    )
+    assert.match(answer, /403/)
+    assert.equal(running.proxied[0].allowed, false)
 })

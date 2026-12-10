@@ -139,7 +139,7 @@ Chromium E2E is blocking inside `✅ CI Status`. Cross-browser E2E stays advisor
 - Deploy: `deploy.yml` + `lighthouserc.json`
 - Weekly: `benchmark.yml` (`continue-on-error`)
 
-## Inventory (30 workflows)
+## Inventory (31 workflows)
 
 See [workflows/README.md](workflows/README.md). Shared setup: [setup-node-ci](actions/setup-node-ci/action.yml).
 

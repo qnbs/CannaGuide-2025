@@ -20,17 +20,21 @@ const base = { version: '1.12.3', currentVersion: '1.12.2', origin: 'https://exa
 const platformsOf = (variant) =>
     Object.keys(JSON.parse(feedResponse({ ...base, variant }).body).platforms)
 
-test('omit offers a newer version with no linux entry; control adds both linux keys', () => {
+test('omit keeps non-AppImage platform entries and the DEB alias; control adds both AppImage aliases', () => {
     const omit = JSON.parse(feedResponse({ ...base, variant: 'omit' }).body)
     assert.equal(omit.version, '1.12.3')
     assert.deepEqual(
         platformsOf('omit').filter((key) => key.startsWith('linux')),
-        [],
+        ['linux-x86_64-deb'],
     )
     assert.ok(platformsOf('omit').some((key) => key.startsWith('windows')))
     assert.deepEqual(
+        platformsOf('omit').filter((key) => key.startsWith('darwin')),
+        ['darwin-x86_64', 'darwin-x86_64-app', 'darwin-aarch64', 'darwin-aarch64-app'],
+    )
+    assert.deepEqual(
         platformsOf('control').filter((key) => key.startsWith('linux')),
-        ['linux-x86_64', 'linux-x86_64-appimage'],
+        ['linux-x86_64', 'linux-x86_64-appimage', 'linux-x86_64-deb'],
     )
 })
 

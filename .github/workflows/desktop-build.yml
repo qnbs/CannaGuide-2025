@@ -31,6 +31,7 @@ on:
             - 'scripts/desktop-smoke-ci.mjs'
             - 'scripts/check-appimage-permissions.sh'
             - 'scripts/release/desktop-abi-floor.mjs'
+            - 'scripts/release/desktop-deb-guard.mjs'
             - 'scripts/prepare-appimage-launcher.sh'
             - 'scripts/desktop-smoke-profile.mjs'
             - 'scripts/desktop-smoke-idb.mjs'
@@ -294,6 +295,7 @@ jobs:
                   [[ -n "$deb" ]] || { echo "[FAIL] the .deb is missing"; exit 1; }
                   mkdir -p desktop-smoke
                   node scripts/release/desktop-deb-guard.mjs --deb "$deb" \
+                    --binary cannaguide-desktop \
                     --script apps/desktop/src-tauri/deb-preinstall.sh \
                     --min-glibc "$MAX_GLIBC" --out desktop-smoke/deb-guard.json
 
@@ -513,6 +515,7 @@ jobs:
                   [[ -n "$deb" ]] || { echo "[FAIL] the .deb is missing"; exit 1; }
                   mkdir -p desktop-smoke
                   node scripts/release/desktop-deb-guard.mjs --deb "$deb" \
+                    --binary cannaguide-desktop \
                     --script apps/desktop/src-tauri/deb-preinstall.sh \
                     --min-glibc "$MAX_GLIBC" --out desktop-smoke/deb-guard.json
 

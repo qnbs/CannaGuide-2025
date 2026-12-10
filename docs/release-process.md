@@ -322,8 +322,10 @@ in three rounds of two simultaneous cold launches.
       built `.deb`: it must declare `libc6 (>= 2.39)` and carry a `preinst` identical to
       `deb-preinstall.sh`. With the real `dpkg` on a private database, an older, unreadable or
       failing glibc query must stop the upgrade before unpacking, with the installed executable,
-      package state and user data unchanged, and a fresh install must leave nothing; glibc 2.39
-      and newer must upgrade. Only `getconf` is stubbed. The result is kept as `deb-guard.json`.
+      package state and the synthetic data sentinel unchanged, and a fresh install must leave nothing; glibc 2.39
+      and newer must upgrade. Only `getconf` is stubbed. The result is kept as `deb-guard.json`. It is CI evidence on the candidate with a simulated
+      `getconf`; it is not a native old-glibc run, a launch of the previous version or a profile
+      migration, and no shipped release is described by it.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.
@@ -399,10 +401,11 @@ A manual qualification run of Desktop Build has no release tag. It passes
 `--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
 writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
 
-### Qualifying `omit`: the published AppImage against a feed without its entry
+### Qualifying `omit`: the published AppImage with DEB retained and AppImage aliases omitted
 
 `omit` is only chosen after the previously published AppImage (v1.12.2 for v1.12.3) has been
-run, natively, against a feed that has no entry for it. The workflow **Desktop Updater
+run, natively, against a feed that retains `linux-x86_64-deb` and representative Windows and
+macOS aliases but omits `linux-x86_64-appimage` and `linux-x86_64`. The workflow **Desktop Updater
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
 request that touches its files and on `workflow_dispatch` with the release tag) does that on
 Ubuntu 22.04 **and** 24.04. It verifies the published AppImage digest and a real FUSE mount

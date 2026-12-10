@@ -3,8 +3,9 @@ name: Desktop Updater Qualification
 # Native qualification of an already PUBLISHED AppImage against a synthetic update feed
 # (GH #987, GH #995). The v1.12.3 updater policy `omit` (apps/desktop/updater-policy.json)
 # is only allowed once this workflow has passed on Ubuntu 22.04 AND 24.04 for the previously
-# published AppImage: a feed without its platform entries must leave it running, quiet in
-# the background, with a readable error on a manual check, without a download and without
+# published AppImage: a feed retaining the DEB entry and other platform aliases but omitting
+# both AppImage aliases must leave it running, quiet in the background, with a readable error
+# on a manual check, without a download and without
 # touching its saved data. Everything is synthetic: a throwaway CA that only the app
 # process trusts (SSL_CERT_FILE), an HTTPS proxy that lets only the updater endpoint
 # through (HTTPS_PROXY), a signature that cannot verify. The app runs unprivileged in a

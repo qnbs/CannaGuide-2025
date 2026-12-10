@@ -178,9 +178,13 @@ The v1.10.0 [desktop run 37703950695](https://github.com/qnbs/CannaGuide-2025/ac
 ### Linux system requirements (measured, GH #987)
 
 Ubuntu 24.04 LTS is the reference build and qualification system for both Linux desktop bundles.
-The minimum packaging baseline is glibc 2.39. Desktop Build reads the packaged ELF files and
-records the actual GLIBC, GLIBCXX, CXXABI and GCC symbol requirements in `abi-floor-*.json`.
-Compare the report from the exact candidate before publishing.
+The minimum packaging baseline is glibc 2.39. In the `Desktop Build (Tauri v2)` workflow on
+`ubuntu-24.04`, `Measure native ABI floor` records the packaged GLIBC, GLIBCXX, CXXABI and GCC
+requirements in `abi-floor-*.json`; the DEB job also runs `Qualify DEB pre-install guard` and
+records `deb-guard.json`. Both reports are uploaded as `desktop-smoke-x86_64-unknown-linux-gnu-*`
+evidence, including when a qualification step fails. The candidate must pass these checks within
+its matrix ceilings (`max_glibc` 2.39) as tracked in [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987).
+The earlier Ubuntu 22.04 `.deb` split is historical.
 
 | Bundle   | Reference system | glibc minimum | WebKitGTK                                  |
 | -------- | ---------------- | ------------- | ------------------------------------------ |
@@ -195,14 +199,14 @@ Compare the report from the exact candidate before publishing.
   `dpkg` can unpack and replace files. An unsupported or unrecognized runtime stops the upgrade.
 - **AppImage downloads.** Under the `omit` policy, verify `SHA256SUMS` for the published
   `.AppImage.bin` file and keep its corresponding `.AppImage.bin.sig`. Rename the downloaded
-  executable to `.AppImage`, make it executable, and launch it on a supported system. The
+  executable to `.AppImage`, make it executable (`chmod +x`), and launch it on a supported system. The
   asset name excludes it from the installed AM/AppMan selector that matches URLs ending in
   `.AppImage`.
 - **FUSE and profiles.** FUSE 2 (`libfuse2t64` on Ubuntu 24.04) provides the normal AppImage
-  mount. The runtime can extract when FUSE is unavailable. WebKitGTK 2.50 cannot read IndexedDB
+  mount. Without FUSE, run the AppImage with `--appimage-extract-and-run`. WebKitGTK 2.50 cannot read IndexedDB
   names written by 2.52. The smoke tests use synthetic profiles to verify the current runtime's
   handling, including readable data after a clean restart. Back up your profile before changing
-  your installed package. The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
+  your installed package. What the app does when its store cannot be opened is the recovery work tracked in [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987); no release states that behaviour before it has shipped and been tested, and the CI coverage described here is not a guarantee of shipped behaviour. The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
 
 **CI:** [Desktop Build](../.github/workflows/desktop-build.yml) qualifies Linux, macOS and Windows. [Release Publish](../.github/workflows/release-publish.yml) handles GitHub Release assets.
 **Config:** `apps/desktop/src-tauri/tauri.conf.json` -- `frontendDist: ../../web/dist`, resolved from `src-tauri`, embeds `apps/web/dist`.

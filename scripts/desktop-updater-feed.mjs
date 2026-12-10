@@ -8,7 +8,7 @@
  * "asset" that is not a program, so an update can be offered but never installed.
  *
  * Variants:
- *   omit       newer version, entries for Windows and macOS only (the `omit` updater policy)
+ *   omit       newer version, non-AppImage platform entries including the DEB alias
  *   control    the same plus linux entries pointing at this server: the app must ask for the
  *              asset and reject the signature (proves the interception, installs nothing)
  *   older      the installed version, with linux entries: no update is offered
@@ -31,10 +31,13 @@ const OTHER_PLATFORMS = [
     'windows-x86_64',
     'windows-x86_64-nsis',
     'windows-x86_64-msi',
+    'darwin-x86_64',
+    'darwin-x86_64-app',
     'darwin-aarch64',
     'darwin-aarch64-app',
 ]
 const LINUX_PLATFORMS = ['linux-x86_64', 'linux-x86_64-appimage']
+const DEB_PLATFORM = 'linux-x86_64-deb'
 // Valid base64 that is not a minisign signature: verification can only fail.
 const BOGUS_SIGNATURE = Buffer.from('synthetic signature, never valid').toString('base64')
 
@@ -52,7 +55,7 @@ export function feedResponse({ variant, version, currentVersion, origin }) {
     if (variant === 'not-found') return { status: 404, body: 'not found' }
     if (variant === 'invalid-json') return { status: 200, body: '{"version":' }
     const offered = variant === 'older' ? currentVersion : version
-    const linux = variant === 'omit' ? [] : LINUX_PLATFORMS
+    const linux = variant === 'omit' ? [DEB_PLATFORM] : [...LINUX_PLATFORMS, DEB_PLATFORM]
     const platforms = entriesFor([...OTHER_PLATFORMS, ...linux], origin, offered)
     const feed = {
         version: offered,

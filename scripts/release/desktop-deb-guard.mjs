@@ -60,15 +60,28 @@ const INVALID_BINARY_NAMES = new Set(['', '.', '..'])
 const EXECUTABLE_MODE_BITS = new Set(['x', 's', 't'])
 const REQUIRED_OPTIONS = ['deb', 'script', 'binary']
 
+const compareVersions = (left, right) => {
+    const [leftMajor, leftMinor] = left.split('.').map(Number)
+    const [rightMajor, rightMinor] = right.split('.').map(Number)
+    return leftMajor - rightMajor || leftMinor - rightMinor
+}
+
+const immediatelyBelow = (version) => {
+    const [major, minor] = version.split('.').map(Number)
+    return minor > 0 ? `${major}.${minor - 1}` : `${major - 1}.99`
+}
+
 const refusalCasesFor = (minGlibc) => {
-    const [major, minor] = minGlibc.split('.').map(Number)
-    const belowFloor = minor > 0 ? `${major}.${minor - 1}` : `${major - 1}.99`
-    return [
-        { label: 'glibc 2.35 (Ubuntu 22.04)', stub: { output: 'glibc 2.35' } },
-        {
-            label: `glibc ${belowFloor} (just below the floor)`,
-            stub: { output: `glibc ${belowFloor}` },
-        },
+    const belowFloor = immediatelyBelow(minGlibc)
+    const cases = []
+    if (compareVersions('2.35', minGlibc) < 0 && belowFloor !== '2.35') {
+        cases.push({ label: 'glibc 2.35 (Ubuntu 22.04)', stub: { output: 'glibc 2.35' } })
+    }
+    cases.push({
+        label: `glibc ${belowFloor} (just below the floor)`,
+        stub: { output: `glibc ${belowFloor}` },
+    })
+    cases.push(
         { label: 'unreadable glibc version', stub: { output: 'musl 1.2' } },
         { label: 'empty glibc version', stub: { output: '' } },
         { label: 'glibc query fails', stub: { exit: 3 } },
@@ -76,7 +89,8 @@ const refusalCasesFor = (minGlibc) => {
             label: 'glibc query fails after a plausible answer',
             stub: { output: 'glibc 2.99', exit: 3 },
         },
-    ]
+    )
+    return cases
 }
 
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
@@ -446,9 +460,11 @@ const checkRefusalMatrix = (rec, fixture, minGlibc) => {
     )
 }
 
-const checkFreshRefusal = (rec, fixture) => {
+const checkFreshRefusal = (rec, fixture, minGlibc) => {
     const db = freshDatabase(fixture.base, 'fresh')
-    const result = unpackWith(fixture, db, 'fresh install', { output: 'glibc 2.35' })
+    const belowFloor = immediatelyBelow(minGlibc)
+    const label = `fresh install on glibc ${belowFloor} (just below the floor)`
+    const result = unpackWith(fixture, db, label, { output: `glibc ${belowFloor}` })
     rec.check(
         'a fresh install is refused with the guard diagnostic',
         !result.error &&
@@ -526,7 +542,7 @@ const runStages = (rec, state, { deb, script, minGlibc, binary, base }) => {
     state.program = program.file
     const fixture = prepareFixture({ deb, base, candidate: state.candidate, program })
     checkRefusalMatrix(rec, fixture, minGlibc)
-    checkFreshRefusal(rec, fixture)
+    checkFreshRefusal(rec, fixture, minGlibc)
     checkAllowedUpgrades(rec, fixture, minGlibc)
 }
 
@@ -598,8 +614,10 @@ const safelyWriteReport = (values, result) => {
         writeReport(values, result)
         return true
     } catch (error) {
-        const code = error?.code ? ` (${error.code})` : ''
-        console.error(`[desktop-deb-guard] could not write --out report${code}`)
+        const message =
+            typeof error?.message === 'string' ? error.message : 'unknown report-write error'
+        const safeMessage = message.replace(/(['"])[^'"]*\1/g, '<redacted path>').slice(0, 200)
+        console.error(`[desktop-deb-guard] could not write --out report: ${safeMessage}`)
         return false
     }
 }

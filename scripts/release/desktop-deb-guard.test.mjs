@@ -164,6 +164,29 @@ test(
     },
 )
 
+test('glibc 2.35 is allowed when the configured floor is lower', { skip: skipDpkgTests }, (t) => {
+    const dir = scratch(t)
+    const lowerScript = join(dir, 'deb-preinstall-2.34.sh')
+    const source = readFileSync(SCRIPT, 'utf8')
+    assert.ok(source.includes('2.39'))
+    writeFileSync(lowerScript, source.replaceAll('2.39', '2.34'), { mode: 0o755 })
+    const deb = buildCandidate(dir, {
+        depends: 'libc6 (>= 2.34)',
+        preinst: lowerScript,
+    })
+    const { checks } = qualify({
+        deb,
+        script: lowerScript,
+        binary: 'cannaguide-test',
+        minGlibc: '2.34',
+    })
+    assert.ok(checks.some(({ name, ok }) => name === 'upgrade is allowed: glibc 2.35' && ok))
+    assert.deepEqual(
+        checks.filter(({ ok }) => !ok),
+        [],
+    )
+})
+
 test(
     'qualification fails when a 2.40 package keeps the 2.39 pre-install guard',
     { skip: skipDpkgTests },
@@ -372,9 +395,7 @@ test(
     { skip: skipDpkgTests },
     (t) => {
         const dir = scratch(t)
-        const deb = buildCandidate(dir, {})
-        const noTools = join(dir, 'no-tools')
-        mkdirSync(noTools)
+        const deb = buildCandidate(dir, { depends: 'libc6 (>= 2.40)', preinst: SCRIPT })
         const result = spawnSync(
             process.execPath,
             [
@@ -385,14 +406,24 @@ test(
                 SCRIPT,
                 '--binary',
                 'cannaguide-test',
+                '--min-glibc',
+                '2.40',
                 '--out',
                 join(dir, 'missing-directory', 'deb-guard.json'),
             ],
-            { encoding: 'utf8', env: { ...process.env, PATH: noTools } },
+            { encoding: 'utf8', timeout: 60_000 },
         )
         assert.ifError(result.error)
         assert.equal(result.status, 1, result.stderr)
-        assert.match(result.stderr, /\[desktop-deb-guard\] could not write --out report \(ENOENT\)/)
+        assert.match(
+            result.stdout,
+            /\[FAIL\] upgrade is refused with the guard's diagnostic: glibc 2\.39 \(just below the floor\)/,
+        )
+        assert.match(
+            result.stderr,
+            /could not write --out report: ENOENT: no such file or directory/,
+        )
+        assert.doesNotMatch(result.stderr, /missing-directory/)
         assert.doesNotMatch(result.stderr, /\n\s+at (main|writeReport)/)
     },
 )
@@ -422,7 +453,11 @@ test(
         assert.equal(result.status, 2, result.stderr)
         assert.match(result.stdout, /^\[OK\]/m)
         assert.doesNotMatch(result.stdout, /^\[FAIL\]/m)
-        assert.match(result.stderr, /\[desktop-deb-guard\] could not write --out report \(ENOENT\)/)
+        assert.match(
+            result.stderr,
+            /could not write --out report: ENOENT: no such file or directory/,
+        )
+        assert.doesNotMatch(result.stderr, /missing-directory/)
         assert.doesNotMatch(result.stderr, /\n\s+at (main|writeReport)/)
     },
 )

@@ -180,9 +180,10 @@ The v1.10.0 [desktop run 37703950695](https://github.com/qnbs/CannaGuide-2025/ac
 Ubuntu 24.04 LTS is the reference build and qualification system for both Linux desktop bundles.
 The minimum packaging baseline is glibc 2.39. In the `Desktop Build (Tauri v2)` workflow on
 `ubuntu-24.04`, `Measure native ABI floor` records the packaged GLIBC, GLIBCXX, CXXABI and GCC
-requirements in `abi-floor-*.json`. The report is uploaded even if that measurement fails. The
-DEB job then runs `Qualify DEB pre-install guard` and records `deb-guard.json`; an ABI-floor
-failure skips that step, while a guard failure still uploads its report. Main/release smoke
+requirements in `abi-floor-*.json`. When the measurement writes a report, it is uploaded even if
+the measured floor fails; if measurement aborts before writing the file, no ABI report is
+available. The DEB job then runs `Qualify DEB pre-install guard` and records `deb-guard.json`; an
+ABI-floor failure skips that step, while a guard failure still uploads its report. Main/release smoke
 artifacts use `desktop-smoke-x86_64-unknown-linux-gnu-*`; pull-request artifacts use
 `desktop-smoke-pr-x86_64-unknown-linux-gnu-*`. The candidate must pass the ABI and guard checks
 within its matrix ceilings (including `max_glibc` 2.39) as tracked in

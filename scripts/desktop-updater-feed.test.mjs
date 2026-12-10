@@ -11,7 +11,6 @@ import {
     FEED_PATH,
     VARIANTS,
     createFeedServer,
-    evaluateRequests,
     feedResponse,
     generateTlsMaterial,
     summarizeRequests,
@@ -20,7 +19,6 @@ import {
 const base = { version: '1.12.3', currentVersion: '1.12.2', origin: 'https://example.invalid' }
 const platformsOf = (variant) =>
     Object.keys(JSON.parse(feedResponse({ ...base, variant }).body).platforms)
-const status = (checks, fragment) => checks.find((entry) => entry.name.includes(fragment))?.status
 
 test('omit offers a newer version with no linux entry; control adds both linux keys', () => {
     const omit = JSON.parse(feedResponse({ ...base, variant: 'omit' }).body)
@@ -62,26 +60,6 @@ test('request accounting counts feed, asset and other requests separately', () =
         { path: '/favicon.ico', at },
     ]
     assert.deepEqual(summarizeRequests(requests), { feed: 1, asset: 1, other: 1 })
-})
-
-test('the oracle: omit wants no asset and no polling, control wants exactly one asset', () => {
-    const feed = { path: FEED_PATH, at: 0 }
-    const asset = { path: `${ASSET_PREFIX}x`, at: 0 }
-    const failing = (checks) => checks.filter((entry) => entry.status === 'FAIL').length
-    assert.equal(failing(evaluateRequests('omit', [feed])), 0)
-    assert.equal(status(evaluateRequests('omit', []), 'asked for the feed'), 'FAIL')
-    assert.equal(status(evaluateRequests('omit', [feed, feed, feed]), 'no polling loop'), 'FAIL')
-    assert.equal(status(evaluateRequests('omit', [feed, asset]), 'asset requests'), 'FAIL')
-    assert.equal(failing(evaluateRequests('control', [feed, asset])), 0)
-    assert.equal(status(evaluateRequests('control', [feed]), 'asset requests'), 'FAIL')
-    assert.equal(
-        status(evaluateRequests('control', [feed, asset, asset]), 'asset requests'),
-        'FAIL',
-    )
-    assert.equal(
-        status(evaluateRequests('omit', [feed, { path: '/x', at: 0 }]), 'no other'),
-        'FAIL',
-    )
 })
 
 const work = []

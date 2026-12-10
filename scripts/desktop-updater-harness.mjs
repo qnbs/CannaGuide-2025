@@ -6,10 +6,12 @@
  *
  * The app trusts the throwaway CA only through SSL_CERT_FILE and reaches the feed only
  * through HTTPS_PROXY, both set on the one child process: no hosts file, no system store,
- * no root.
+ * no root. The proxy is cooperative: it sees the traffic of a client that honours
+ * HTTPS_PROXY (the updater does, which the run checks), and a direct connection of the app
+ * to another host is neither blocked nor recorded here.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -35,9 +37,38 @@ export async function waitFor(read, timeoutMs, stepMs = 1500) {
     return value
 }
 
+const liveGroups = new Set()
+const liveDirs = new Set()
+
+/** A folder that `releaseDir` removes, or `emergencyCleanup` when the run is cancelled. */
+export function trackDir(dir) {
+    liveDirs.add(dir)
+    return dir
+}
+
+export function releaseDir(dir) {
+    rmSync(dir, { recursive: true, force: true })
+    liveDirs.delete(dir)
+}
+
+const killGroup = (pid, signal) => {
+    try {
+        process.kill(-pid, signal)
+    } catch {
+        // the group is already gone
+    }
+}
+
+/** On SIGINT or SIGTERM: no AppImage keeps running and no profile or work folder is left behind. */
+export function emergencyCleanup() {
+    for (const pid of liveGroups) killGroup(pid, 'SIGKILL')
+    liveGroups.clear()
+    for (const dir of [...liveDirs]) releaseDir(dir)
+}
+
 /** A new empty profile folder with the XDG layout the app writes into. */
 export function createProfile() {
-    const root = mkdtempSync(join(tmpdir(), SMOKE_PROFILE_PREFIX))
+    const root = trackDir(mkdtempSync(join(tmpdir(), SMOKE_PROFILE_PREFIX)))
     for (const dir of ['home', 'data', 'config', 'cache', 'state']) {
         mkdirSync(join(root, dir), { recursive: true })
     }
@@ -106,10 +137,29 @@ export async function startInterception({ feedVariant, version, currentVersion, 
     }
 }
 
+const INHERITED_NETWORK_SETTINGS = [
+    'NO_PROXY',
+    'no_proxy',
+    'ALL_PROXY',
+    'all_proxy',
+    'HTTP_PROXY',
+    'http_proxy',
+    'SSL_CERT_FILE',
+    'SSL_CERT_DIR',
+    'APPIMAGE_EXTRACT_AND_RUN',
+]
+// The job's or the developer's credentials: the app under test never needs them.
+const SECRET_NAME =
+    /^(?:GH_|GITHUB_|ACTIONS_|RUNNER_|INPUT_)|TOKEN|SECRET|PASSWORD|CREDENTIAL|API_?KEY/i
+
+/** The environment without credentials, so the app under test cannot inherit the job's token. */
+export const scrubbedEnvironment = (env) =>
+    Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_NAME.test(name)))
+
 /** The environment of the app: an isolated profile, the proxy and, if trusted, the CA. */
 export function appEnvironment({ profile, proxyUrl, ca, trustCa, extractAndRun }) {
     const env = {
-        ...process.env,
+        ...scrubbedEnvironment(process.env),
         HOME: join(profile, 'home'),
         XDG_DATA_HOME: join(profile, 'data'),
         XDG_CONFIG_HOME: join(profile, 'config'),
@@ -118,29 +168,10 @@ export function appEnvironment({ profile, proxyUrl, ca, trustCa, extractAndRun }
         HTTPS_PROXY: proxyUrl,
         https_proxy: proxyUrl,
     }
-    for (const name of [
-        'NO_PROXY',
-        'no_proxy',
-        'ALL_PROXY',
-        'all_proxy',
-        'HTTP_PROXY',
-        'http_proxy',
-    ]) {
-        delete env[name]
-    }
-    for (const name of ['SSL_CERT_FILE', 'SSL_CERT_DIR', 'APPIMAGE_EXTRACT_AND_RUN'])
-        delete env[name]
+    for (const name of INHERITED_NETWORK_SETTINGS) delete env[name]
     if (trustCa) env.SSL_CERT_FILE = ca
     if (extractAndRun) env.APPIMAGE_EXTRACT_AND_RUN = '1'
     return env
-}
-
-const killGroup = (child, signal) => {
-    try {
-        process.kill(-child.pid, signal)
-    } catch {
-        // the group is already gone
-    }
 }
 
 /** Starts the AppImage in its own process group; `stop()` asks first and kills only if ignored. */
@@ -152,19 +183,26 @@ export function launchApp(appImage, env) {
     })
     const output = []
     let exit = null
+    if (child.pid) liveGroups.add(child.pid)
     child.stdout.on('data', (chunk) => output.push(chunk))
     child.stderr.on('data', (chunk) => output.push(chunk))
+    // A file that cannot be started ends the run the same way as one that exits.
+    child.on('error', (error) => {
+        exit = { code: null, signal: null, error: error.message }
+    })
     child.on('exit', (code, signal) => {
         exit = { code, signal }
+        liveGroups.delete(child.pid)
     })
     return {
         output: () => Buffer.concat(output),
         exited: () => exit,
         async stop(graceMs = 15_000) {
             if (exit) return { stoppedOnRequest: false, exit }
-            killGroup(child, 'SIGTERM')
+            killGroup(child.pid, 'SIGTERM')
             const stopped = await waitFor(() => exit !== null, graceMs, 500)
-            if (!stopped) killGroup(child, 'SIGKILL')
+            if (!stopped) killGroup(child.pid, 'SIGKILL')
+            liveGroups.delete(child.pid)
             await sleep(500)
             return { stoppedOnRequest: Boolean(stopped), exit }
         },
@@ -173,6 +211,7 @@ export function launchApp(appImage, env) {
 
 /** The AT-SPI commands of `desktop-atspi.py`, each one a short-lived python process. */
 export function createProbe(appPattern = 'canna') {
+    let lastError = null
     const run = (...args) => {
         const result = spawnSync('python3', ['-I', PROBE, ...args], {
             encoding: 'utf8',
@@ -181,12 +220,18 @@ export function createProbe(appPattern = 'canna') {
         try {
             return JSON.parse(result.stdout)
         } catch {
-            return { error: (result.stderr || result.stdout || 'no output').slice(0, 300) }
+            lastError = (result.stderr || result.stdout || 'no output').slice(0, 300)
+            return { error: lastError }
         }
     }
+    const apps = () => {
+        const result = run('apps')
+        return Array.isArray(result) ? result : []
+    }
     return {
-        accessible: () =>
-            run('apps').find?.((name) => new RegExp(appPattern, 'i').test(name)) ?? null,
+        apps,
+        lastError: () => lastError,
+        accessible: () => apps().find((name) => new RegExp(appPattern, 'i').test(name)) ?? null,
         texts: () => run('texts', appPattern).texts ?? [],
         dump: () => run('dump', appPattern, '6000'),
         showing: () => (run('dump', appPattern, '6000').nodes ?? []).filter((node) => node.showing),
@@ -194,6 +239,30 @@ export function createProbe(appPattern = 'canna') {
             run('act', appPattern, role, name, ...(any ? ['any'] : [])),
     }
 }
+
+/** Why a window did not show: how the app ended, what AT-SPI sees and the end of its output. */
+export function describeApp(app, probe) {
+    const exit = app.exited()
+    const tail = app.output().toString('utf8').slice(-600).replace(/\s+/g, ' ')
+    const failure = probe.lastError() ?? 'none'
+    return `exit ${exit ? JSON.stringify(exit) : 'none'}; accessible [${probe.apps().join(', ')}]; probe error: ${failure}; output: ${tail}`
+}
+
+/** Waits for the app's window: accessible through AT-SPI and showing some text. */
+export function createWindowWaiter(probe, timeoutMs, stepMs = 2000) {
+    return async (app) => {
+        const up = () => app.exited() === null && probe.accessible()
+        const name = await waitFor(up, timeoutMs, stepMs)
+        const shown = name
+            ? await waitFor(() => probe.texts().length >= 5, timeoutMs, stepMs)
+            : false
+        if (!shown)
+            throw new Error(`the app window never became accessible (${describeApp(app, probe)})`)
+    }
+}
+
+/** FUSE where the runner offers it, the AppImage's own extract-and-run where it does not. */
+export const extractMode = (requested) => requested || !existsSync('/dev/fuse')
 
 const escapePattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const exactly = (text) => `^${escapePattern(text)}$`
@@ -229,11 +298,11 @@ export async function onboard(probe, log, maxSteps = 14) {
     return chosen
 }
 
-/** The databases of a profile as the smoke tests read them; empty while the app has written none yet. */
+/** The databases of a profile as the smoke tests read them; a failed read keeps its reason. */
 export function snapshotProfile(profile) {
     try {
-        return { metadata: readMetadata(profile), keys: recordKeys(profile) }
-    } catch {
-        return { metadata: [], keys: [] }
+        return { metadata: readMetadata(profile), keys: recordKeys(profile), error: null }
+    } catch (error) {
+        return { metadata: [], keys: [], error: error.message }
     }
 }

@@ -12,12 +12,12 @@
  * Everything is synthetic and local: a throwaway CA, a signature that cannot verify, an
  * asset that is not a program. Nothing is installed and nothing leaves the machine.
  */
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { parseCli } from './desktop-updater-qualify-cli.mjs'
+import { offeredVersion, parseCli } from './desktop-updater-qualify-cli.mjs'
 import {
     SCENARIOS,
     evaluateScenario,
@@ -28,9 +28,13 @@ import {
     appEnvironment,
     createProbe,
     createProfile,
+    createWindowWaiter,
+    emergencyCleanup,
+    extractMode,
+    releaseDir,
     snapshotProfile,
     startInterception,
-    waitFor,
+    trackDir,
 } from './desktop-updater-harness.mjs'
 import { baselinePhase, updatePhase } from './desktop-updater-phases.mjs'
 
@@ -48,12 +52,14 @@ async function runScenario(options, work) {
     }
     const interception = await startInterception({
         feedVariant: scenario.feed,
-        version: options.version,
-        currentVersion: options.current,
+        version: offeredVersion(options.installed),
+        currentVersion: options.installed,
         workDir: work,
     })
     const profile = createProfile()
     const probe = createProbe()
+    const extractAndRun = extractMode(options['extract-and-run'])
+    log(`AppImage mode: ${extractAndRun ? 'extract-and-run' : 'FUSE'}`)
     const ctx = {
         appimage: options.appimage,
         out,
@@ -67,26 +73,18 @@ async function runScenario(options, work) {
             proxyUrl: interception.proxyUrl,
             ca: interception.ca,
             trustCa: scenario.trustCa,
-            extractAndRun: options['extract-and-run'],
+            extractAndRun,
         }),
-        waitForWindow: async (app) => {
-            const name = await waitFor(
-                () => app.exited() === null && probe.accessible(),
-                options.startWaitMs,
-                2000,
-            )
-            const shown = name
-                ? await waitFor(() => probe.texts().length >= 5, options.startWaitMs, 2000)
-                : false
-            if (!shown) throw new Error('the app window never became accessible')
-        },
+        waitForWindow: createWindowWaiter(probe, options.startWaitMs),
     }
     try {
-        const before = await baselinePhase(ctx)
+        const baseline = await baselinePhase(ctx)
+        const before = baseline.snapshot
         const observed = await updatePhase(ctx, scenario)
         const after = snapshotProfile(profile)
         const results = evaluateScenario(options.scenario, {
             ...observed,
+            baselineStopped: baseline.stoppedOnRequest,
             requests: interception.requests,
             proxied: interception.proxied,
             before,
@@ -111,7 +109,7 @@ async function runScenario(options, work) {
         return results
     } finally {
         interception.close()
-        rmSync(profile, { recursive: true, force: true })
+        releaseDir(profile)
     }
 }
 
@@ -128,9 +126,11 @@ async function main() {
         console.error(`usage error: ${error.message}`)
         return 2
     }
-    const work = mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-'))
+    const out = resolve(options.out)
+    mkdirSync(out, { recursive: true })
+    const work = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-')))
     const onSignal = (signal) => () => {
-        rmSync(work, { recursive: true, force: true })
+        emergencyCleanup()
         process.exit(signal === 'SIGINT' ? 130 : 143)
     }
     process.once('SIGINT', onSignal('SIGINT'))
@@ -147,10 +147,12 @@ async function main() {
         )
         return failures(results).length === 0 ? 0 : 1
     } catch (error) {
-        console.error(`[FAIL] the qualification did not complete -- ${error.message}`)
+        const line = `[FAIL] the qualification did not complete -- ${error.message}`
+        console.error(line)
+        appendFileSync(join(out, 'qualification.log'), `${new Date().toISOString()} ${line}\n`)
         return 1
     } finally {
-        rmSync(work, { recursive: true, force: true })
+        releaseDir(work)
     }
 }
 

@@ -383,7 +383,8 @@ enforces a recorded decision: `apps/desktop/updater-policy.json` must set `linux
 - `"omit"`: the AppImage entries are left out of `latest.json`. No installed AppImage is offered
   the build; the AppImage and its signature are still published as release assets for a manual
   download. Check first, natively, that the installed app handles a feed without its platform
-  entry without an error.
+  entry without a crash, a download or a change to its saved data (a manual check shows a
+  failed-update message; see the qualification section below).
 - `"include"`: the entries are published as before. Choose this only when AppImage users on
   22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
   their first lines.
@@ -405,31 +406,42 @@ run, natively, against a feed that has no entry for it. The workflow **Desktop U
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
 request that touches its files and on `workflow_dispatch` with the release tag) does that on
 Ubuntu 22.04 **and** 24.04. It downloads the published AppImage, checks its digest against the
-release, and starts it under Xvfb in an isolated synthetic profile. A throwaway CA that only
-that process trusts (`SSL_CERT_FILE`) and an HTTPS proxy that lets only the updater endpoint
-through (`HTTPS_PROXY`) stand in for GitHub; no hosts file, no root, no secret, and nothing
-leaves the runner. The window is driven through AT-SPI: first run (onboarding, saved state
-written), then a second run that opens Settings, About, and uses the update card.
+release, and starts it under Xvfb in an isolated synthetic profile, with no credentials in the
+app's environment. A throwaway CA that only that process trusts (`SSL_CERT_FILE`) and an HTTPS
+proxy that lets only the updater endpoint through (`HTTPS_PROXY`) stand in for GitHub: no hosts
+file, no change to the system trust store, no secret for the app. The window is driven through
+AT-SPI: a first start (onboarding, saved state written), then a second start that opens
+Settings, About, and uses the update card.
+
+What the boundary is, and is not: the proxy is cooperative. It sees the traffic of a client that
+honours `HTTPS_PROXY`, which the updater does and each run checks, but a direct connection of
+the app to another host would be neither blocked nor recorded by the harness; the job's runner
+is hardened in audit mode only. The workflow itself installs packages with apt and reaches
+GitHub (the release download, the evidence upload).
 
 Three scenarios, each a job per Ubuntu version:
 
-- `omit`: the feed has Windows and macOS entries only. Passing means: the app asked for the
-  feed (at most the start check and one manual check), requested no asset, contacted no other
-  host, shows the failed-update text and offers the check again, kept running, lost no saved
-  record, and did not migrate its databases.
+- `omit`: the feed has Windows and macOS entries only. Passing means: the first start stopped
+  when asked; the start check left the card quiet (no error before the user acts); the app asked
+  for the feed (at most the start check and one manual check), requested no asset, used only the
+  proxy and only for the updater endpoint, shows the failed-update text after the manual check
+  and offers the check again, kept running, lost no saved record, did not migrate its databases,
+  and stopped when asked.
 - `control`: the same feed with Linux entries and a signature that cannot verify. The app must
-  download once and reject the signature (`Invalid encoding in minisign data`). It proves the
-  interception and the signature check work, so a pass of `omit` is not an artefact.
+  download once and reject the signature (a minisign error; `Invalid encoding in minisign data`
+  on v1.12.2). It proves the interception and the signature check work, so a pass of `omit` is
+  not an artefact.
 - `omit-no-ca`: the `omit` feed, but the CA is not trusted. No request may reach the feed. It
   proves the CA is what makes the other two scenarios meaningful.
 
 What the card shows on a manual check with `omit` (v1.12.2) is a technical error,
-`The update failed: None of the fallback platforms [...] were found in the response`, and the
-background check at start stays quiet. The release notes say so and give the manual migration
-path. A local run of the same script is a feasibility check, never release evidence; the policy
-is changed to `omit` only with the run ids of the workflow on both Ubuntu versions.
-What this does not cover: AM and AppMan installs, other distributions, the real GitHub
-endpoint, and an update that is actually offered and installed.
+`The update failed: None of the fallback platforms [...] were found in the response`. That is
+the accepted effect of `omit` for an installed AppImage: no crash, no download, no change to
+its data, and the background check at start stays quiet. The release notes say so and give the
+manual migration path. A local run of the same script is a feasibility check, never release
+evidence; the policy is changed to `omit` only with the run ids of the workflow on both Ubuntu
+versions. What this does not cover: AM and AppMan installs, other distributions, the real
+GitHub endpoint, and an update that is actually offered and installed.
 
 ## No Automation
 

@@ -15,7 +15,8 @@
  *   not-found  404
  *   invalid-json  200 with a truncated body
  *
- * The server records every request; `evaluateRequests` judges the counts of one click.
+ * The server records every request; `summarizeRequests` counts them and
+ * `desktop-updater-qualify-lib.mjs` judges the counts of a scenario.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -88,28 +89,6 @@ export function summarizeRequests(requests) {
     const feed = requests.filter((entry) => entry.path === FEED_PATH).length
     const asset = requests.filter((entry) => entry.path.startsWith(ASSET_PREFIX)).length
     return { feed, asset, other: requests.length - feed - asset }
-}
-
-const check = (name, ok, detail) => ({ name, status: ok ? 'PASS' : 'FAIL', detail })
-
-/**
- * The request counts one click on "check for updates" may cause. A feed request is bounded
- * (one retry at most); the asset is fetched only when the feed offers one (the control), and
- * once; nothing else is ever requested.
- */
-export function evaluateRequests(variant, requests) {
-    const { feed, asset, other } = summarizeRequests(requests)
-    const wantsAsset = variant === 'control'
-    return [
-        check(`feed ${variant}: the app asked for the feed`, feed >= 1, `${feed} request(s)`),
-        check(`feed ${variant}: no polling loop`, feed <= 2, `${feed} request(s)`),
-        check(
-            `feed ${variant}: asset requests`,
-            wantsAsset ? asset >= 1 && asset <= 1 : asset === 0,
-            `${asset} request(s), expected ${wantsAsset ? 'exactly 1' : 'none'}`,
-        ),
-        check(`feed ${variant}: no other request`, other === 0, `${other} request(s)`),
-    ]
 }
 
 /** A throwaway CA and a leaf certificate for `host`, written to `dir` with the openssl CLI. */

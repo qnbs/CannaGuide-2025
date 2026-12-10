@@ -109,7 +109,13 @@ export function dataChecks(name, before, after) {
     const sameMetadata =
         before.metadata.length > 0 &&
         JSON.stringify(before.metadata) === JSON.stringify(after.metadata)
+    const unreadable = [before.error, after.error].filter(Boolean)
     return [
+        check(
+            `${name}: the saved data could be read`,
+            unreadable.length === 0,
+            unreadable.join('; ') || 'both snapshots read',
+        ),
         check(
             `${name}: the first start wrote the saved state`,
             stateRows(before.keys) > 0,
@@ -126,9 +132,14 @@ export function dataChecks(name, before, after) {
     ]
 }
 
-/** The app must still be running when the flow ends, and must go when it is asked to. */
-export function processChecks(name, { aliveAtEnd, stoppedOnRequest }) {
+/** Both starts: the app must stop when asked, and the second must still be running when the flow ends. */
+export function processChecks(name, { aliveAtEnd, stoppedOnRequest, baselineStopped }) {
     return [
+        check(
+            `${name}: the first start stopped when asked`,
+            baselineStopped,
+            baselineStopped ? 'SIGTERM' : 'it exited by itself or had to be killed',
+        ),
         check(
             `${name}: the app kept running through the update flow`,
             aliveAtEnd,
@@ -142,10 +153,23 @@ export function processChecks(name, { aliveAtEnd, stoppedOnRequest }) {
     ]
 }
 
+/** The start check is quiet: before the user acts, the card shows no error. */
+export function quietChecks(name, textsBefore) {
+    const shown = textsBefore.find((text) => /update failed/i.test(text))
+    return [
+        check(
+            `${name}: the start check left the card quiet`,
+            shown === undefined,
+            shown ?? 'no error text',
+        ),
+    ]
+}
+
 /** Every check of one scenario, in the order a reader follows the run. */
 export function evaluateScenario(name, observed) {
     return [
         ...processChecks(name, observed),
+        ...quietChecks(name, observed.textsBefore),
         ...requestChecks(name, observed),
         ...cardChecks(name, observed.texts),
         ...dataChecks(name, observed.before, observed.after),

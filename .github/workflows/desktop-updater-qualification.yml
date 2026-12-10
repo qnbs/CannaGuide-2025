@@ -51,7 +51,6 @@ jobs:
                       fuse: libfuse2t64
         env:
             TAG: ${{ inputs.tag || 'v1.12.2' }}
-            GH_TOKEN: ${{ github.token }}
 
         steps:
             - name: Harden runner
@@ -78,6 +77,9 @@ jobs:
                       xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 openssl "$FUSE_PACKAGE"
 
             - name: Download the published AppImage and verify its digest
+              env:
+                  # Only this step holds the token; the tests and the app never see it.
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   mkdir -p "$RUNNER_TEMP/published"
@@ -90,12 +92,13 @@ jobs:
                   echo "asset:    $(basename "$file")"
                   echo "expected: $expected"
                   echo "actual:   $actual"
-                  test -n "$expected" && test "$expected" = "$actual"
+                  test -n "$expected" || { echo "::error::the release lists no digest"; exit 1; }
+                  test "$expected" = "$actual" || { echo "::error::digest mismatch"; exit 1; }
                   chmod +x "$file"
                   echo "APPIMAGE=$file" >> "$GITHUB_ENV"
 
             - name: Harness regression tests
-              run: node --test --test-concurrency=1 ./scripts/desktop-updater-feed.test.mjs ./scripts/desktop-updater-qualify-lib.test.mjs
+              run: node --test --test-concurrency=1 ./scripts/desktop-updater-feed.test.mjs ./scripts/desktop-updater-qualify-lib.test.mjs ./scripts/desktop-updater-harness.test.mjs ./scripts/desktop-updater-qualify-cli.test.mjs
 
             - name: Qualify the updater (${{ matrix.scenario }})
               env:
@@ -103,7 +106,7 @@ jobs:
               run: |
                   dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
                       node ./scripts/desktop-updater-qualify.mjs \
-                      --appimage "$APPIMAGE" --scenario "$SCENARIO" \
+                      --appimage "$APPIMAGE" --installed "${TAG#v}" --scenario "$SCENARIO" \
                       --out "$RUNNER_TEMP/evidence"
 
             - name: Upload the evidence
@@ -112,5 +115,5 @@ jobs:
               with:
                   name: updater-qualification-${{ matrix.os }}-${{ matrix.scenario }}
                   path: ${{ runner.temp }}/evidence
-                  retention-days: 30
+                  retention-days: 14
                   if-no-files-found: warn

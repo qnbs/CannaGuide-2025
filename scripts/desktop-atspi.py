@@ -121,7 +121,8 @@ def main(argv):
     if command == 'apps':
         print(json.dumps(cmd_apps(argv[2:])))
         return 0
-    if command not in ('dump', 'texts', 'find', 'act') or len(argv) < 3:
+    needed = {'dump': 3, 'texts': 3, 'find': 5, 'act': 5}.get(command)
+    if needed is None or len(argv) < needed:
         print('usage: desktop-atspi.py apps|dump|texts|find|act <app-regex> ...', file=sys.stderr)
         return 2
     app_name, app = find_app(argv[2])

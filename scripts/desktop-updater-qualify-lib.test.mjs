@@ -11,6 +11,7 @@ import {
     failures,
     markdownReport,
     processChecks,
+    quietChecks,
     requestChecks,
     scenarioNames,
 } from './desktop-updater-qualify-lib.mjs'
@@ -28,7 +29,7 @@ const metadata = [
     { name: 'CannaGuideDB', nameStorage: 'text', metadataVersion: '1' },
     { name: STATE_DATABASE, nameStorage: 'text', metadataVersion: '1' },
 ]
-const snapshot = (overrides = {}) => ({ metadata, keys: keys(), ...overrides })
+const snapshot = (overrides = {}) => ({ metadata, keys: keys(), error: null, ...overrides })
 
 const OMIT_CARD = [
     'App updates',
@@ -37,9 +38,13 @@ const OMIT_CARD = [
 ]
 const CONTROL_CARD = ['The update failed: Invalid encoding in minisign data', 'Download update']
 
+const QUIET_CARD = ['App updates', 'Check for updates']
+
 const observed = (name, overrides = {}) => ({
     aliveAtEnd: true,
     stoppedOnRequest: true,
+    baselineStopped: true,
+    textsBefore: QUIET_CARD,
     requests:
         name === 'control'
             ? [feedRequest, assetRequest]
@@ -61,11 +66,36 @@ test('every scenario passes on the observation it expects', () => {
     }
 })
 
-test('the scenarios are the three the qualification needs', () => {
+test('the scenarios are the three the qualification needs, each fully specified', () => {
     assert.deepEqual(scenarioNames(), ['omit', 'control', 'omit-no-ca'])
-    assert.equal(SCENARIOS.omit.assets, 0)
-    assert.equal(SCENARIOS.control.assets, 1)
-    assert.equal(SCENARIOS['omit-no-ca'].trustCa, false)
+    const plain = (scenario) => ({ ...scenario, card: String(scenario.card) })
+    assert.deepEqual(plain(SCENARIOS.omit), {
+        feed: 'omit',
+        trustCa: true,
+        action: 'check',
+        assets: 0,
+        feedRequests: [1, 2],
+        card: String(/The update failed: .*None of the fallback platforms/i),
+        button: 'Check for updates',
+    })
+    assert.deepEqual(plain(SCENARIOS.control), {
+        feed: 'control',
+        trustCa: true,
+        action: 'download',
+        assets: 1,
+        feedRequests: [1, 2],
+        card: String(/The update failed: .*minisign/i),
+        button: 'Download update',
+    })
+    assert.deepEqual(plain(SCENARIOS['omit-no-ca']), {
+        feed: 'omit',
+        trustCa: false,
+        action: 'check',
+        assets: 0,
+        feedRequests: [0, 0],
+        card: String(/The update failed/i),
+        button: 'Check for updates',
+    })
 })
 
 test('an asset request in the omit scenario fails it', () => {
@@ -169,16 +199,62 @@ test('a profile without databases proves nothing', () => {
 })
 
 test('an app that died, or had to be killed, fails', () => {
-    assert.deepEqual(failed(processChecks('omit', { aliveAtEnd: false, stoppedOnRequest: true })), [
-        'omit: the app kept running through the update flow',
-    ])
-    assert.deepEqual(failed(processChecks('omit', { aliveAtEnd: true, stoppedOnRequest: false })), [
-        'omit: the app stopped when asked',
-    ])
+    assert.deepEqual(
+        failed(
+            processChecks('omit', {
+                aliveAtEnd: false,
+                stoppedOnRequest: true,
+                baselineStopped: true,
+            }),
+        ),
+        ['omit: the app kept running through the update flow'],
+    )
+    assert.deepEqual(
+        failed(
+            processChecks('omit', {
+                aliveAtEnd: true,
+                stoppedOnRequest: false,
+                baselineStopped: true,
+            }),
+        ),
+        ['omit: the app stopped when asked'],
+    )
 })
 
 test('the report is a markdown table and keeps a pipe in a detail from breaking it', () => {
     const report = markdownReport('omit on Ubuntu', [{ name: 'x', status: 'FAIL', detail: 'a|b' }])
     assert.match(report, /^### omit on Ubuntu/)
     assert.match(report, /\| FAIL \| x \| a\/b \|/)
+})
+
+test('a first start that did not stop when asked fails', () => {
+    assert.deepEqual(
+        failed(
+            processChecks('omit', {
+                aliveAtEnd: true,
+                stoppedOnRequest: true,
+                baselineStopped: false,
+            }),
+        ),
+        ['omit: the first start stopped when asked'],
+    )
+})
+
+test('an error on the card before the user acts fails the quiet start check', () => {
+    assert.deepEqual(failed(quietChecks('omit', QUIET_CARD)), [])
+    assert.deepEqual(failed(quietChecks('omit', ['The update failed: boom'])), [
+        'omit: the start check left the card quiet',
+    ])
+    const results = evaluateScenario(
+        'omit',
+        observed('omit', { textsBefore: ['The update failed: boom'] }),
+    )
+    assert.deepEqual(failed(results), ['omit: the start check left the card quiet'])
+})
+
+test('a snapshot that could not be read fails with its reason, not as an empty database', () => {
+    const broken = snapshot({ metadata: [], keys: [], error: 'database disk image is malformed' })
+    const results = dataChecks('omit', snapshot(), broken)
+    assert.ok(failed(results).includes('omit: the saved data could be read'))
+    assert.match(results.find((entry) => entry.name.endsWith('could be read')).detail, /malformed/)
 })

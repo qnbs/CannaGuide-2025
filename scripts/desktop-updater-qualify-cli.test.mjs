@@ -4,14 +4,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 
-import { UsageError, parseCli } from './desktop-updater-qualify-cli.mjs'
+import { UsageError, offeredVersion, parseCli } from './desktop-updater-qualify-cli.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'cannaguide-qualify-cli-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 const appImage = join(dir, 'App.AppImage')
 writeFileSync(appImage, 'not a program')
 
-const valid = ['--appimage', appImage, '--scenario', 'omit', '--out', join(dir, 'out')]
+const valid = [
+    '--appimage',
+    appImage,
+    '--installed',
+    '1.12.2',
+    '--scenario',
+    'omit',
+    '--out',
+    join(dir, 'out'),
+]
 
 test('valid arguments give the options with the wait in milliseconds', () => {
     const options = parseCli(valid)
@@ -26,10 +35,21 @@ test('each wrong argument is a usage error that names the problem', () => {
     assert.throws(() => parseCli(without('--appimage')), /--appimage/)
     assert.throws(() => parseCli(without('--out')), /--out/)
     assert.throws(() => parseCli(without('--scenario')), /--scenario/)
+    assert.throws(() => parseCli(without('--installed')), /--installed/)
     assert.throws(() => parseCli([...valid, '--start-wait-s', '3']), /--start-wait-s/)
     assert.throws(() => parseCli([...valid, '--start-wait-s', 'soon']), /--start-wait-s/)
     assert.throws(
-        () => parseCli(['--appimage', join(dir, 'missing'), '--scenario', 'omit', '--out', 'x']),
+        () =>
+            parseCli([
+                '--appimage',
+                join(dir, 'missing'),
+                '--installed',
+                '1.12.2',
+                '--scenario',
+                'omit',
+                '--out',
+                'x',
+            ]),
         UsageError,
     )
 })
@@ -40,4 +60,18 @@ test('an unknown scenario or flag is refused, never defaulted', () => {
         /--scenario must be one of omit, control, omit-no-ca/,
     )
     assert.throws(() => parseCli([...valid, '--unknown']))
+})
+
+test('a directory is not an AppImage', () => {
+    const asDirectory = valid.map((value) => (value === appImage ? dir : value))
+    assert.throws(() => parseCli(asDirectory), /--appimage must name an existing file/)
+})
+
+test('the installed version must be a plain x.y.z, and the offered one is the next patch', () => {
+    for (const bad of ['v1.12.2', '1.12', '1.12.2-rc1', 'latest', '']) {
+        const args = valid.map((value) => (value === '1.12.2' ? bad : value))
+        assert.throws(() => parseCli(args), /--installed must be a version like 1.12.2/, bad)
+    }
+    assert.equal(offeredVersion('1.12.2'), '1.12.3')
+    assert.equal(offeredVersion('2.0.9'), '2.0.10')
 })

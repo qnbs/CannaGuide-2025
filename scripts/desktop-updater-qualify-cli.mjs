@@ -2,7 +2,7 @@
  * The command line of `desktop-updater-qualify.mjs`: validated, never defaulted past a wrong
  * value. A problem is a UsageError (exit code 2), not a failed qualification.
  */
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
 import { scenarioNames } from './desktop-updater-qualify-lib.mjs'
@@ -13,14 +13,33 @@ const OPTIONS = {
     appimage: { type: 'string' },
     scenario: { type: 'string' },
     out: { type: 'string' },
-    version: { type: 'string', default: '1.12.3' },
-    current: { type: 'string', default: '1.12.2' },
+    installed: { type: 'string' },
     'start-wait-s': { type: 'string', default: '120' },
     'extract-and-run': { type: 'boolean', default: false },
 }
 
+const isFile = (path) => {
+    try {
+        return statSync(path).isFile()
+    } catch {
+        return false
+    }
+}
+
 const requireFile = (path) => {
-    if (!path || !existsSync(path)) throw new UsageError('--appimage must name an existing file')
+    if (!path || !isFile(path)) throw new UsageError('--appimage must name an existing file')
+}
+
+const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
+
+const requireVersion = (text) => {
+    if (!SEMVER.test(text ?? '')) throw new UsageError('--installed must be a version like 1.12.2')
+}
+
+/** The version the synthetic feed offers: the installed one with the patch number raised. */
+export const offeredVersion = (installed) => {
+    const [major, minor, patch] = installed.split('.').map(Number)
+    return `${major}.${minor}.${patch + 1}`
 }
 
 const requireOut = (path) => {
@@ -45,6 +64,7 @@ const waitMilliseconds = (seconds) => {
 export function parseCli(argv) {
     const { values } = parseArgs({ args: argv, options: OPTIONS, strict: true })
     requireFile(values.appimage)
+    requireVersion(values.installed)
     requireOut(values.out)
     requireScenario(values.scenario)
     return { ...values, startWaitMs: waitMilliseconds(values['start-wait-s']) }

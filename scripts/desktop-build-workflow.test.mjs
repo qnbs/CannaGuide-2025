@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -229,12 +231,7 @@ test('every desktop build is launched before its bundles are kept, on PRs too', 
     assert.match(orchestrator, /return passed \? 0 : 1/)
 })
 
-test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured and launched where built', () => {
-    // GH #987: the AppImage carries the build host's WebKitGTK. 22.04 ships 2.50, which
-    // cannot open the IndexedDB name format that WebKitGTK 2.52 writes; 24.04 ships 2.52.
-    // The Rust std of a 24.04 build needs glibc 2.39 (pidfd_spawnp), which would stop the
-    // deb on Ubuntu 22.04 and Debian 12, so the deb keeps the older runner. Both floors are
-    // measurements kept with the evidence, not guesses.
+test('both Linux bundles are built, measured and launched on Ubuntu 24.04', () => {
     const linuxEntry =
         /- platform: (ubuntu-[0-9.]+)\n\s+target: x86_64-unknown-linux-gnu\n(?:\s+artifact: \S+\n)?(?:\s+bundles: \S+\n)?\s+linux_bundles: (\S+)\n/g
     const entries = [...WORKFLOW.matchAll(linuxEntry)].map((match) => [match[1], match[2]])
@@ -242,11 +239,11 @@ test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured 
         entries,
         [
             ['ubuntu-24.04', 'appimage'],
-            ['ubuntu-22.04', 'deb'],
+            ['ubuntu-24.04', 'deb'],
             ['ubuntu-24.04', 'appimage'],
-            ['ubuntu-22.04', 'deb'],
+            ['ubuntu-24.04', 'deb'],
         ],
-        'build and pr-smoke, in the same split',
+        'build and pr-smoke, on the same reference system',
     )
     assert.equal((WORKFLOW.match(/platform: ubuntu-/g) ?? []).length, 4, 'no other Linux runner')
 
@@ -259,8 +256,7 @@ test('the AppImage is built on Ubuntu 24.04 and the deb on 22.04, each measured 
     }
     assert.match(step('Upload artifacts'), /name: \$\{\{ matrix\.artifact \}\}/)
 
-    // The two Linux builds must not share a Rust cache: build scripts compiled against
-    // glibc 2.39 do not run on 22.04.
+    // The separate Linux package jobs retain distinct Rust caches.
     const caches = WORKFLOW.split('- name: Rust cache\n').slice(1)
     assert.equal(caches.length, 2)
     for (const cache of caches) {
@@ -351,13 +347,44 @@ test('the ABI ceilings are the same in both jobs and the deb declares its libc6 
     )
 })
 
-test('each Linux bundle states what a profile in the newer WebKitGTK format must do', () => {
-    // The .deb runs on the system WebKitGTK of Ubuntu 22.04, which cannot read the 2.52
-    // format; the AppImage carries 2.52. Both jobs must pass the same expectation to the
-    // smoke driver, which runs the fixture only where one is given.
+test('the DEB pre-install hook refuses incompatible and unknown glibc and permits rollback', (t) => {
+    const config = JSON.parse(
+        readFileSync(resolve(REPO_ROOT, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8'),
+    )
+    const script = resolve(
+        REPO_ROOT,
+        'apps/desktop/src-tauri',
+        config.bundle.linux.deb.preInstallScript,
+    )
+    const dir = mkdtempSync(resolve(tmpdir(), 'cannaguide-deb-preinstall-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    writeFileSync(resolve(dir, 'getconf'), '#!/bin/sh\nprintf "%s\\n" "$TEST_GLIBC"\n', {
+        mode: 0o700,
+    })
+    for (const [runtime, action, expected] of [
+        ['glibc 2.35', 'upgrade', 1],
+        ['glibc 2.39', 'upgrade', 0],
+        ['glibc 2.40', 'install', 0],
+        ['glibc invalid', 'install', 1],
+        ['', 'upgrade', 1],
+        ['glibc 2.35', 'abort-upgrade', 0],
+    ]) {
+        const result = spawnSync('/bin/sh', [script, action], {
+            env: { PATH: `${dir}:/usr/bin:/bin`, TEST_GLIBC: runtime },
+            encoding: 'utf8',
+            timeout: 5000,
+        })
+        assert.ifError(result.error)
+        assert.equal(result.status, expected, `${action}: ${runtime}`)
+        if (expected === 1) assert.match(result.stderr, /stopped before replacing installed files/)
+    }
+})
+
+test('each Linux bundle opens a profile in the newer WebKitGTK format', () => {
+    // Both jobs pass the configured expectation to the synthetic profile smoke driver.
     for (const [bundle, expected] of [
         ['appimage', 'opens'],
-        ['deb', 'stops'],
+        ['deb', 'opens'],
     ]) {
         const found = [
             ...WORKFLOW.matchAll(
@@ -394,4 +421,19 @@ test('every desktop script test runs in the CI harness step, so no negative cont
     for (const file of files) {
         assert.ok(listed.has(`./scripts/${file}`), `${file} is not run by the CI harness step`)
     }
+})
+
+test('both jobs qualify the built deb against the pre-install guard before the smoke', () => {
+    const jobs = WORKFLOW.split('- name: Qualify DEB pre-install guard\n').slice(1)
+    assert.equal(jobs.length, 2, 'build and pr-smoke')
+    for (const block of jobs) {
+        const step = block.split('\n            - name: ')[0]
+        assert.match(step, /if: runner\.os == 'Linux' && matrix\.linux_bundles == 'deb'/)
+        assert.match(step, /scripts\/release\/desktop-deb-guard\.mjs --deb "\$deb"/)
+        assert.match(step, /--script apps\/desktop\/src-tauri\/deb-preinstall\.sh/)
+        assert.match(step, /--min-glibc "\$MAX_GLIBC"/)
+    }
+    const guard = WORKFLOW.indexOf('- name: Qualify DEB pre-install guard\n')
+    const smoke = WORKFLOW.indexOf('- name: Runtime smoke\n')
+    assert.ok(guard < smoke, 'the guard is proven before the smoke installs the package')
 })

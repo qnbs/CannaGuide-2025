@@ -24,7 +24,7 @@ const LAYOUT = {
         'msi/CannaGuide 2025_VER_x64_en-US.msi': true,
         'nsis/CannaGuide 2025_VER_x64-setup.exe': true,
     },
-    // The AppImage and the .deb are built on different runners, each in its own artifact.
+    // Both Linux packages have their own build artifact.
     'desktop-x86_64-unknown-linux-gnu-appimage': {
         'appimage/CannaGuide 2025_VER_amd64.AppImage': true,
     },
@@ -326,7 +326,7 @@ test('deb and MSI installs get their own updater entry; the base entry stays the
 
 test('the AppImage updater entry needs a recorded policy: undecided fails, omit drops it, include keeps it', (t) => {
     // GH #987: the 24.04 AppImage needs glibc 2.39; the updater would replace an installed
-    // AppImage on 22.04 or Debian 12 with it. Only latest.json decides, so the release must say.
+    // AppImage on 22.04 or Debian 12 with it. The policy also protects direct AM selection.
     const { artifactsDir, pubkey } = makeArtifacts(t)
     // null stands for a missing or unreadable policy file (the default parameter would turn
     // undefined into 'include').
@@ -346,10 +346,11 @@ test('the AppImage updater entry needs a recorded policy: undecided fails, omit 
     )
     assert.ok(platforms['linux-x86_64-deb'], 'the deb entry stays')
     assert.ok(platforms['windows-x86_64'] && platforms['darwin-aarch64'], 'other platforms stay')
-    // The AppImage and its signature are still published for a manual download.
+    // AM/AppMan's installed selector can only select a URL ending in AppImage.
     const names = omitted.assets.map(({ name }) => name)
-    assert.ok(names.includes(`CannaGuide-2025_${VERSION}_amd64.AppImage`))
-    assert.ok(names.includes(`CannaGuide-2025_${VERSION}_amd64.AppImage.sig`))
+    assert.ok(!names.some((name) => /\.AppImage$/i.test(name)))
+    assert.ok(names.includes(`CannaGuide-2025_${VERSION}_amd64.AppImage.bin`))
+    assert.ok(names.includes(`CannaGuide-2025_${VERSION}_amd64.AppImage.bin.sig`))
     assert.ok(plan(artifactsDir, pubkey, VERSION, 'include').latest.platforms['linux-x86_64'])
 })
 
@@ -382,6 +383,21 @@ test('a qualification run may omit an unset AppImage updater policy; a release n
     const latest = JSON.parse(readFileSync(path.join(root, 'qual', 'latest.json'), 'utf8'))
     assert.equal(latest.platforms['linux-x86_64-appimage'], undefined)
     assert.ok(latest.platforms['linux-x86_64-deb'])
+    const name = `CannaGuide-2025_${VERSION}_amd64.AppImage.bin`
+    const sums = readFileSync(path.join(root, 'qual', 'SHA256SUMS'), 'utf8')
+    const appImage = path.join(
+        artifactsDir,
+        'desktop-x86_64-unknown-linux-gnu-appimage',
+        'appimage',
+        `CannaGuide 2025_${VERSION}_amd64.AppImage`,
+    )
+    assert.deepEqual(readFileSync(path.join(root, 'qual', name)), readFileSync(appImage))
+    assert.deepEqual(
+        readFileSync(path.join(root, 'qual', `${name}.sig`)),
+        readFileSync(`${appImage}.sig`),
+    )
+    assert.ok(sums.includes(`  ${name}\n`))
+    assert.ok(sums.includes(`  ${name}.sig\n`))
 })
 
 test('an unsigned deb fails the release, like any updater bundle', (t) => {

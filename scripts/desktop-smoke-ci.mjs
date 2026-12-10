@@ -25,6 +25,7 @@
  *
  * Usage: node scripts/desktop-smoke-ci.mjs --target <triple> --bundle-dir <dir>
  *        [--evidence <dir>] [--linux-bundles deb|appimage|deb,appimage]
+ *        [--newer-profile stops|opens]
  * Exit: 0 every launch passed, 1 a launch or install failed, 2 usage error.
  */
 import { spawnSync } from 'node:child_process'
@@ -43,6 +44,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
+import { parseNewerProfile } from './desktop-smoke-newer-profile.mjs'
 import { isDisposableRunner, removeAppFolder } from './desktop-smoke-profile.mjs'
 
 const PROGRAM = 'cannaguide-desktop.exe'
@@ -218,7 +220,8 @@ export function parseLinuxBundles(text) {
 /** True when a bundle this run qualifies was not found. */
 const lacks = (wanted, found) => wanted && !found
 
-function linux({ bundle, target, version, evidence, linuxBundles = ALL_LINUX_BUNDLES }) {
+/** The smoke tools, then the bundles this run qualifies; null (after a [FAIL] line) if either is missing. */
+function prepareLinux({ bundle, linuxBundles }) {
     if (
         !ok(
             run('sudo', [
@@ -237,17 +240,20 @@ function linux({ bundle, target, version, evidence, linuxBundles = ALL_LINUX_BUN
         )
     ) {
         console.log('[FAIL] could not install the smoke tools')
-        return false
+        return null
     }
     const deb = linuxBundles.deb ? findIn(join(bundle, 'deb'), /\.deb$/) : null
     const appimage = linuxBundles.appimage ? findIn(join(bundle, 'appimage'), /\.AppImage$/) : null
     if (lacks(linuxBundles.deb, deb) || lacks(linuxBundles.appimage, appimage)) {
         console.log(`[FAIL] a bundle this run qualifies is missing in ${bundle}`)
-        return false
+        return null
     }
-    // A virtual display and its own session bus per run; the window check must pass.
-    const wrap = ['dbus-run-session', '--', 'xvfb-run', '-a', '-s', '-screen 0 1280x800x24']
-    const common = [
+    return { deb, appimage }
+}
+
+/** The arguments both Linux bundles are started with. */
+function linuxSmokeArgs({ version, target, evidence, newerProfile }) {
+    return [
         '--expect-version',
         version,
         '--expect-target',
@@ -255,7 +261,24 @@ function linux({ bundle, target, version, evidence, linuxBundles = ALL_LINUX_BUN
         '--evidence',
         evidence,
         '--require-screenshot',
+        ...(newerProfile ? ['--newer-profile', newerProfile] : []),
     ]
+}
+
+function linux({
+    bundle,
+    target,
+    version,
+    evidence,
+    linuxBundles = ALL_LINUX_BUNDLES,
+    newerProfile,
+}) {
+    const bundles = prepareLinux({ bundle, linuxBundles })
+    if (!bundles) return false
+    const { deb, appimage } = bundles
+    // A virtual display and its own session bus per run; the window check must pass.
+    const wrap = ['dbus-run-session', '--', 'xvfb-run', '-a', '-s', '-screen 0 1280x800x24']
+    const common = linuxSmokeArgs({ version, target, evidence, newerProfile })
     const debPassed = deb ? smokeDeb({ deb, target, common, wrap }) : true
     const appimagePassed = appimage
         ? smokeAppImage({ appimage, target, common, wrap, evidence })
@@ -446,6 +469,7 @@ function windows({ bundle, target, version, evidence }) {
 export function main(argv = process.argv.slice(2)) {
     let values
     let linuxBundles
+    let newerProfile
     try {
         ;({ values } = parseArgs({
             args: argv,
@@ -454,6 +478,7 @@ export function main(argv = process.argv.slice(2)) {
                 'bundle-dir': { type: 'string' },
                 evidence: { type: 'string', default: 'desktop-smoke' },
                 'linux-bundles': { type: 'string', default: 'deb,appimage' },
+                'newer-profile': { type: 'string', default: '' },
             },
             strict: true,
             allowPositionals: false,
@@ -462,6 +487,15 @@ export function main(argv = process.argv.slice(2)) {
             throw new Error('--target and --bundle-dir are required')
         // Empty means unspecified (a Windows or macOS matrix entry has no Linux bundles).
         linuxBundles = parseLinuxBundles(values['linux-bundles'] || 'deb,appimage')
+        newerProfile = parseNewerProfile(values['newer-profile'])
+        // A Windows or macOS run has no Linux bundle to expect anything of.
+        if (newerProfile && !/-linux-/.test(values.target)) {
+            throw new Error('--newer-profile applies to Linux targets only')
+        }
+        // One expectation per run: a .deb and an AppImage run on different WebKitGTK.
+        if (newerProfile && linuxBundles.deb && linuxBundles.appimage) {
+            throw new Error('--newer-profile needs exactly one of --linux-bundles deb or appimage')
+        }
     } catch (error) {
         console.error(`[desktop-smoke-ci] ${error.message}`)
         return 2
@@ -484,6 +518,7 @@ export function main(argv = process.argv.slice(2)) {
         version,
         evidence: values.evidence,
         linuxBundles,
+        newerProfile,
     }
     const byPlatform = { linux, darwin: macos, win32: windows }
     const platformRun = byPlatform[process.platform]

@@ -69,12 +69,14 @@ impl StartupOutcome {
 }
 
 /// What is on screen when the start ends: the main view, a dialog (onboarding on a
-/// first start), or nothing.
+/// first start), a notice that replaces the app (another tab owns the data, the store is
+/// unreadable), or nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum StartupView {
     App,
     Dialog,
+    Notice,
     None,
 }
 
@@ -306,6 +308,17 @@ mod tests {
         format!(
             r#"{{"outcome":"newer-snapshot","frontendVersion":"1.12.1","view":"dialog","visible":true,"hydration":"backup","localOnly":true,"savedSnapshotPresent":false,"serviceWorkerControlled":false,"serviceWorkerRegistered":false{extra}}}"#
         )
+    }
+
+    #[test]
+    fn a_notice_is_a_view_of_its_own() {
+        let json = report_json("").replace(r#""view":"dialog""#, r#""view":"notice""#);
+        let report: FrontendReport = serde_json::from_str(&json).unwrap();
+        assert_eq!(report.view, StartupView::Notice);
+        assert!(serde_json::from_str::<FrontendReport>(
+            &report_json("").replace(r#""view":"dialog""#, r#""view":"banner""#)
+        )
+        .is_err());
     }
 
     #[test]

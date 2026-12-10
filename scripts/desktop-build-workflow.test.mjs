@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const WORKFLOW = readFileSync(resolve(REPO_ROOT, '.github/workflows/desktop-build.yml'), 'utf8')
+const CI_WORKFLOW = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8')
 const APPLE_VARS = [
     'APPLE_CERTIFICATE',
     'APPLE_CERTIFICATE_PASSWORD',
@@ -213,8 +214,9 @@ test('every desktop build is launched before its bundles are kept, on PRs too', 
     // Fail closed, checked on the branches themselves:
     // - Intel macOS without Rosetta returns failure right after saying so;
     assert.match(fn('macos'), /\[FAIL\] Rosetta 2 unavailable[^\n]*\n[^\n]*\n\s*return false/)
-    // - the Linux harness arguments carry --require-screenshot;
-    assert.match(fn('linux'), /const common = \[[^\]]*'--require-screenshot'[^\]]*\]/)
+    // - the Linux harness arguments carry --require-screenshot, and both bundles get those;
+    assert.match(fn('linuxSmokeArgs'), /return \[[^\]]*'--require-screenshot'[^\]]*\]/)
+    assert.match(fn('linux'), /const common = linuxSmokeArgs\(/)
     // - a failed NSIS or MSI install, or NSIS uninstall, returns on the very next line:
     //   the sequence stops, so nothing this run did not install is launched (marking the
     //   run failed and carrying on would not be enough).
@@ -347,4 +349,49 @@ test('the ABI ceilings are the same in both jobs and the deb declares its libc6 
         config.bundle.linux.deb.depends.includes(`libc6 (>= ${debGlibc})`),
         `the deb depends on libc6 (>= ${debGlibc})`,
     )
+})
+
+test('each Linux bundle states what a profile in the newer WebKitGTK format must do', () => {
+    // The .deb runs on the system WebKitGTK of Ubuntu 22.04, which cannot read the 2.52
+    // format; the AppImage carries 2.52. Both jobs must pass the same expectation to the
+    // smoke driver, which runs the fixture only where one is given.
+    for (const [bundle, expected] of [
+        ['appimage', 'opens'],
+        ['deb', 'stops'],
+    ]) {
+        const found = [
+            ...WORKFLOW.matchAll(
+                new RegExp(
+                    `linux_bundles: ${bundle}\\n(?:\\s+#[^\\n]*\\n|\\s+(?:max|min)_\\w+: '[^']+'\\n)*\\s+newer_profile: (\\w+)`,
+                    'g',
+                ),
+            ),
+        ].map((match) => match[1])
+        assert.deepEqual(found, [expected, expected], `${bundle}: build and pr-smoke`)
+    }
+    // In each Runtime smoke step the binding and the driver argument go together: without
+    // the binding the driver gets an empty value and silently skips the run.
+    const smokeSteps = WORKFLOW.split('            - name: Runtime smoke\n')
+        .slice(1)
+        .map((rest) => rest.split('\n            - name: ')[0])
+    assert.equal(smokeSteps.length, 2, 'the build job and the PR job each smoke the bundles')
+    for (const text of smokeSteps) {
+        assert.match(text, /NEWER_PROFILE: \$\{\{ matrix\.newer_profile \}\}/)
+        assert.match(text, /--linux-bundles "\$LINUX_BUNDLES" --newer-profile "\$NEWER_PROFILE"/)
+    }
+})
+
+test('every desktop script test runs in the CI harness step, so no negative control drops out', () => {
+    const harness = CI_WORKFLOW.split(
+        '            - name: Governance and harness regression tests\n',
+    )[1]?.split('\n            - name: ')[0]
+    assert.ok(harness, 'the governance and harness step exists')
+    const files = readdirSync(resolve(REPO_ROOT, 'scripts')).filter((file) =>
+        /^desktop-.+\.test\.mjs$/.test(file),
+    )
+    assert.ok(files.length >= 7, `found ${files.length} desktop tests`)
+    const listed = new Set(harness.match(/\.\/scripts\/[\w.-]+\.test\.mjs/g))
+    for (const file of files) {
+        assert.ok(listed.has(`./scripts/${file}`), `${file} is not run by the CI harness step`)
+    }
 })

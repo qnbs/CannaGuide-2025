@@ -319,7 +319,13 @@ in three rounds of two simultaneous cold launches.
       records the newest glibc, GLIBCXX, CXXABI and GCC (libgcc_s) version each bundle asks for, holds
       it to the ceilings in the matrix and, in the AppImage job, fails the job unless the
       AppImage's WebKitGTK is, by ELF build ID, the build host's package and that package is 2.52
-      or newer.
+      or newer. After the
+      normal runs, the smoke rewrites its own temporary profile into the IndexedDB form of WebKitGTK
+      2.52 (`--newer-profile`, GH #987): the `.deb` on Ubuntu 22.04 must stop at the unreadable-data
+      notice (rendered, read back from the page's own DOM) with every record unchanged and then start normally on an untouched copy of the same
+      data, and the AppImage must read a profile in the older 2.50 form (what a WebKitGTK 2.50 runtime writes) and
+      upgrade it in place, then start on the 2.52 form. The matrix states which of the two each bundle
+      expects; the profile is synthetic, built from the smoke test's own first runs.
     - **Windows:** the NSIS install, then its silent uninstaller, then the MSI install on the
       clean machine, each exit code checked. The MSI program is taken from the MSI's own log
       (`INSTALLDIR`): with an NSIS install present, the MSI reuses that folder.

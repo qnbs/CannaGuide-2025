@@ -398,6 +398,39 @@ A manual qualification run of Desktop Build has no release tag. It passes
 `--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
 writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
 
+### Qualifying `omit`: the published AppImage against a feed without its entry
+
+`omit` is only chosen after the previously published AppImage (v1.12.2 for v1.12.3) has been
+run, natively, against a feed that has no entry for it. The workflow **Desktop Updater
+Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
+request that touches its files and on `workflow_dispatch` with the release tag) does that on
+Ubuntu 22.04 **and** 24.04. It downloads the published AppImage, checks its digest against the
+release, and starts it under Xvfb in an isolated synthetic profile. A throwaway CA that only
+that process trusts (`SSL_CERT_FILE`) and an HTTPS proxy that lets only the updater endpoint
+through (`HTTPS_PROXY`) stand in for GitHub; no hosts file, no root, no secret, and nothing
+leaves the runner. The window is driven through AT-SPI: first run (onboarding, saved state
+written), then a second run that opens Settings, About, and uses the update card.
+
+Three scenarios, each a job per Ubuntu version:
+
+- `omit`: the feed has Windows and macOS entries only. Passing means: the app asked for the
+  feed (at most the start check and one manual check), requested no asset, contacted no other
+  host, shows the failed-update text and offers the check again, kept running, lost no saved
+  record, and did not migrate its databases.
+- `control`: the same feed with Linux entries and a signature that cannot verify. The app must
+  download once and reject the signature (`Invalid encoding in minisign data`). It proves the
+  interception and the signature check work, so a pass of `omit` is not an artefact.
+- `omit-no-ca`: the `omit` feed, but the CA is not trusted. No request may reach the feed. It
+  proves the CA is what makes the other two scenarios meaningful.
+
+What the card shows on a manual check with `omit` (v1.12.2) is a technical error,
+`The update failed: None of the fallback platforms [...] were found in the response`, and the
+background check at start stays quiet. The release notes say so and give the manual migration
+path. A local run of the same script is a feasibility check, never release evidence; the policy
+is changed to `omit` only with the run ids of the workflow on both Ubuntu versions.
+What this does not cover: AM and AppMan installs, other distributions, the real GitHub
+endpoint, and an update that is actually offered and installed.
+
 ## No Automation
 
 This project does **not** use release-please, semantic-release, or similar tools.

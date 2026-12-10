@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+    FEED_HOST,
+    SCENARIOS,
+    STATE_DATABASE,
+    cardChecks,
+    dataChecks,
+    evaluateScenario,
+    failures,
+    markdownReport,
+    processChecks,
+    requestChecks,
+    scenarioNames,
+} from './desktop-updater-qualify-lib.mjs'
+import { FEED_PATH } from './desktop-updater-feed.mjs'
+
+const feedRequest = { method: 'GET', path: FEED_PATH, at: 1 }
+const assetRequest = { method: 'GET', path: '/asset/linux-x86_64-appimage-1.12.3', at: 2 }
+const allowed = { target: FEED_HOST, allowed: true, at: 1 }
+
+const keys = (stateKeys = ['a', 'b']) => [
+    { name: 'CannaGuideDB', file: 'one', keys: ['k1', 'k2'] },
+    { name: STATE_DATABASE, file: 'two', keys: stateKeys },
+]
+const metadata = [
+    { name: 'CannaGuideDB', nameStorage: 'text', metadataVersion: '1' },
+    { name: STATE_DATABASE, nameStorage: 'text', metadataVersion: '1' },
+]
+const snapshot = (overrides = {}) => ({ metadata, keys: keys(), ...overrides })
+
+const OMIT_CARD = [
+    'App updates',
+    'The update failed: None of the fallback platforms ["linux-x86_64-appimage"] were found',
+    'Check for updates',
+]
+const CONTROL_CARD = ['The update failed: Invalid encoding in minisign data', 'Download update']
+
+const observed = (name, overrides = {}) => ({
+    aliveAtEnd: true,
+    stoppedOnRequest: true,
+    requests:
+        name === 'control'
+            ? [feedRequest, assetRequest]
+            : name === 'omit-no-ca'
+              ? []
+              : [feedRequest, feedRequest],
+    proxied: [allowed],
+    texts: name === 'control' ? CONTROL_CARD : OMIT_CARD,
+    before: snapshot(),
+    after: snapshot(),
+    ...overrides,
+})
+
+const failed = (results) => failures(results).map((result) => result.name)
+
+test('every scenario passes on the observation it expects', () => {
+    for (const name of scenarioNames()) {
+        assert.deepEqual(failed(evaluateScenario(name, observed(name))), [], name)
+    }
+})
+
+test('the scenarios are the three the qualification needs', () => {
+    assert.deepEqual(scenarioNames(), ['omit', 'control', 'omit-no-ca'])
+    assert.equal(SCENARIOS.omit.assets, 0)
+    assert.equal(SCENARIOS.control.assets, 1)
+    assert.equal(SCENARIOS['omit-no-ca'].trustCa, false)
+})
+
+test('an asset request in the omit scenario fails it', () => {
+    const results = requestChecks(
+        'omit',
+        observed('omit', { requests: [feedRequest, assetRequest] }),
+    )
+    assert.deepEqual(failed(results), ['omit: asset requests'])
+})
+
+test('a polling loop fails the feed count', () => {
+    const results = requestChecks(
+        'omit',
+        observed('omit', { requests: [feedRequest, feedRequest, feedRequest] }),
+    )
+    assert.deepEqual(failed(results), ['omit: feed requests'])
+})
+
+test('a request to any other path fails', () => {
+    const results = requestChecks(
+        'omit',
+        observed('omit', { requests: [feedRequest, { method: 'GET', path: '/x', at: 3 }] }),
+    )
+    assert.deepEqual(failed(results), ['omit: no other request reached the server'])
+})
+
+test('a host the proxy refused fails, and so does a run that never used the proxy', () => {
+    const refused = { target: 'example.org:443', allowed: false, at: 2 }
+    assert.deepEqual(
+        failed(requestChecks('omit', observed('omit', { proxied: [allowed, refused] }))),
+        ['omit: no host but the updater endpoint was contacted'],
+    )
+    assert.deepEqual(failed(requestChecks('omit', observed('omit', { proxied: [] }))), [
+        'omit: the app used the proxy',
+    ])
+})
+
+test('the control must download exactly once', () => {
+    assert.deepEqual(
+        failed(requestChecks('control', observed('control', { requests: [feedRequest] }))),
+        ['control: asset requests'],
+    )
+    assert.deepEqual(
+        failed(
+            requestChecks(
+                'control',
+                observed('control', { requests: [feedRequest, assetRequest, assetRequest] }),
+            ),
+        ),
+        ['control: asset requests'],
+    )
+})
+
+test('without the CA a feed request means the interception was not what it was meant to be', () => {
+    const results = requestChecks('omit-no-ca', observed('omit-no-ca', { requests: [feedRequest] }))
+    assert.deepEqual(failed(results), ['omit-no-ca: feed requests'])
+})
+
+test('a card without the error text, or without its button, fails', () => {
+    assert.deepEqual(failed(cardChecks('omit', ['App updates', 'Check for updates'])), [
+        'omit: the card reports the failed update',
+    ])
+    assert.deepEqual(failed(cardChecks('omit', [OMIT_CARD[1]])), [
+        'omit: the card offers "Check for updates" again',
+    ])
+    assert.deepEqual(failed(cardChecks('control', OMIT_CARD)), [
+        'control: the card reports the failed update',
+        'control: the card offers "Download update" again',
+    ])
+})
+
+test('a lost record, an empty first start and a migrated database each fail', () => {
+    const lost = snapshot({ keys: keys(['a']) })
+    assert.deepEqual(failed(dataChecks('omit', snapshot(), lost)), ['omit: no record was lost'])
+    const empty = snapshot({ keys: keys([]) })
+    assert.deepEqual(failed(dataChecks('omit', empty, empty)), [
+        'omit: the first start wrote the saved state',
+    ])
+    const migrated = snapshot({
+        metadata: metadata.map((entry) => ({
+            ...entry,
+            nameStorage: 'blob',
+            metadataVersion: '2',
+        })),
+    })
+    assert.deepEqual(failed(dataChecks('omit', snapshot(), migrated)), [
+        'omit: the update flow did not migrate the databases',
+    ])
+})
+
+test('records that are only added are not a loss', () => {
+    assert.deepEqual(
+        failed(dataChecks('omit', snapshot(), snapshot({ keys: keys(['a', 'b', 'c']) }))),
+        [],
+    )
+})
+
+test('a profile without databases proves nothing', () => {
+    const none = { metadata: [], keys: [] }
+    assert.equal(failed(dataChecks('omit', none, none)).length > 0, true)
+})
+
+test('an app that died, or had to be killed, fails', () => {
+    assert.deepEqual(failed(processChecks('omit', { aliveAtEnd: false, stoppedOnRequest: true })), [
+        'omit: the app kept running through the update flow',
+    ])
+    assert.deepEqual(failed(processChecks('omit', { aliveAtEnd: true, stoppedOnRequest: false })), [
+        'omit: the app stopped when asked',
+    ])
+})
+
+test('the report is a markdown table and keeps a pipe in a detail from breaking it', () => {
+    const report = markdownReport('omit on Ubuntu', [{ name: 'x', status: 'FAIL', detail: 'a|b' }])
+    assert.match(report, /^### omit on Ubuntu/)
+    assert.match(report, /\| FAIL \| x \| a\/b \|/)
+})

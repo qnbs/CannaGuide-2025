@@ -1,0 +1,116 @@
+name: Desktop Updater Qualification
+
+# Native qualification of an already PUBLISHED AppImage against a synthetic update feed
+# (GH #987, GH #995). The v1.12.3 updater policy `omit` (apps/desktop/updater-policy.json)
+# is only allowed once this workflow has passed on Ubuntu 22.04 AND 24.04 for the previously
+# published AppImage: a feed without its platform entries must leave it running, quiet in
+# the background, with a readable error on a manual check, without a download and without
+# touching its saved data. Everything is synthetic: a throwaway CA that only the app
+# process trusts (SSL_CERT_FILE), an HTTPS proxy that lets only the updater endpoint
+# through (HTTPS_PROXY), a signature that cannot verify. No hosts file, no root, no secret.
+#
+# Scenarios (scripts/desktop-updater-qualify-lib.mjs): `omit` is the qualification,
+# `control` proves the interception and the signature check work (the app downloads and
+# rejects), `omit-no-ca` proves the CA is what makes the other two meaningful.
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - '.github/workflows/desktop-updater-qualification.yml'
+            - 'scripts/desktop-updater-*.mjs'
+            - 'scripts/desktop-atspi.py'
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: 'Published release whose AppImage is qualified (for example v1.12.2)'
+                required: true
+                default: v1.12.2
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+    qualify:
+        name: Updater qualification (${{ matrix.os }}, ${{ matrix.scenario }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 25
+        permissions:
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-22.04, ubuntu-24.04]
+                scenario: [omit, control, omit-no-ca]
+                include:
+                    - os: ubuntu-22.04
+                      fuse: libfuse2
+                    - os: ubuntu-24.04
+                      fuse: libfuse2t64
+        env:
+            TAG: ${{ inputs.tag || 'v1.12.2' }}
+            GH_TOKEN: ${{ github.token }}
+
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              with:
+                  egress-policy: audit
+
+            - name: Checkout
+              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: .node-version
+
+            - name: Install the display, accessibility and FUSE packages
+              env:
+                  FUSE_PACKAGE: ${{ matrix.fuse }}
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install --no-install-recommends -y \
+                      xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 openssl "$FUSE_PACKAGE"
+
+            - name: Download the published AppImage and verify its digest
+              run: |
+                  set -euo pipefail
+                  mkdir -p "$RUNNER_TEMP/published"
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+                      --pattern '*_amd64.AppImage' --dir "$RUNNER_TEMP/published"
+                  file="$(ls "$RUNNER_TEMP"/published/*_amd64.AppImage)"
+                  expected="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+                      --jq ".assets[] | select(.name == \"$(basename "$file")\") | .digest")"
+                  actual="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+                  echo "asset:    $(basename "$file")"
+                  echo "expected: $expected"
+                  echo "actual:   $actual"
+                  test -n "$expected" && test "$expected" = "$actual"
+                  chmod +x "$file"
+                  echo "APPIMAGE=$file" >> "$GITHUB_ENV"
+
+            - name: Harness regression tests
+              run: node --test --test-concurrency=1 ./scripts/desktop-updater-feed.test.mjs ./scripts/desktop-updater-qualify-lib.test.mjs
+
+            - name: Qualify the updater (${{ matrix.scenario }})
+              env:
+                  SCENARIO: ${{ matrix.scenario }}
+              run: |
+                  dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
+                      node ./scripts/desktop-updater-qualify.mjs \
+                      --appimage "$APPIMAGE" --scenario "$SCENARIO" \
+                      --out "$RUNNER_TEMP/evidence"
+
+            - name: Upload the evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: updater-qualification-${{ matrix.os }}-${{ matrix.scenario }}
+                  path: ${{ runner.temp }}/evidence
+                  retention-days: 30
+                  if-no-files-found: warn

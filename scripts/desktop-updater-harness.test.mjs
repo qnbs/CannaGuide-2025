@@ -23,11 +23,19 @@ import {
     emergencyCleanup,
     exactly,
     launchApp,
+    onboard,
     snapshotProfile,
     startInterception,
     trackDir,
     waitFor,
 } from './desktop-updater-harness.mjs'
+
+import {
+    requireBaselineOnboarding,
+    startupCardTexts,
+    waitForBaselineState,
+} from './desktop-updater-phases.mjs'
+import { STATE_DATABASE } from './desktop-updater-qualify-lib.mjs'
 
 const cleanup = []
 after(() => {
@@ -244,6 +252,97 @@ test('a file that cannot be started is a controlled end of the app, not a crash 
     }
 })
 
+test('onboarding records only actions that the accessibility probe performed', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const nodes = [{ role: 'dialog' }, { role: 'push button', name: 'English' }]
+    for (const acted of [false, true]) {
+        const probe = { showing: () => nodes, act: () => ({ found: 1, acted }) }
+        const result = onboard(probe, () => {}, 1)
+        t.mock.timers.tick(2500)
+        assert.deepEqual(await result, acted ? ['English'] : [])
+    }
+})
+
+test('the baseline requires both the age and language actions', () => {
+    const ageConsent = 'I am 18+ years old'
+    assert.doesNotThrow(() => requireBaselineOnboarding([ageConsent, 'English']))
+    for (const actions of [[ageConsent], ['English']]) {
+        assert.throws(
+            () => requireBaselineOnboarding(actions),
+            /age consent and the English preference/,
+        )
+    }
+})
+
+const baselineContext = { profile: 'synthetic', startWaitMs: 0, log: () => {} }
+
+test('the baseline retries transient reads until the required state database has records', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const observations = [
+        Object.assign(new Error('database disappeared'), { code: 'ENOENT' }),
+        Object.assign(new Error('database is busy'), { errcode: 5 | (2 << 8) }),
+        Object.assign(new Error('database is locked'), { errcode: 6 }),
+        [
+            { name: STATE_DATABASE, keys: [] },
+            { name: 'other-db', keys: [1] },
+        ],
+        [{ name: STATE_DATABASE, keys: [1] }],
+    ]
+    const ctx = { ...baselineContext, startWaitMs: 30_000 }
+    const saved = waitForBaselineState(ctx, fakeApp(null, ''), () => {
+        assert.ok(observations.length, 'unexpected extra read')
+        const observation = observations.shift()
+        if (observation instanceof Error) throw observation
+        return observation
+    })
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+        await new Promise(setImmediate)
+        t.mock.timers.tick(1500)
+    }
+    await saved
+    assert.equal(observations.length, 0)
+})
+
+test('the baseline fails closed on empty, persistently unreadable or corrupt state', async () => {
+    const app = fakeApp(null, '')
+    await assert.rejects(
+        waitForBaselineState(baselineContext, app, () => [{ name: STATE_DATABASE, keys: [] }]),
+        /state database never contained a record/,
+    )
+    const busy = Object.assign(new Error('locked until timeout'), { errcode: 6 })
+    const corrupt = Object.assign(new Error('malformed database'), { errcode: 11 })
+    await assert.rejects(
+        waitForBaselineState(baselineContext, app, () => {
+            throw busy
+        }),
+        /did not write readable saved state: locked until timeout/,
+    )
+    await assert.rejects(
+        waitForBaselineState(baselineContext, app, () => {
+            throw corrupt
+        }),
+        (error) => error === corrupt,
+    )
+})
+
+test('startup evidence retains hidden button names and text fallback and rejects unreadable trees', () => {
+    assert.deepEqual(
+        startupCardTexts({
+            nodes: [
+                { name: 'Retry', text: 'button', showing: false },
+                { name: '', text: 'No update available', showing: true },
+                { name: '', text: '', showing: true },
+            ],
+        }),
+        ['Retry', 'No update available'],
+    )
+    assert.throws(
+        () => startupCardTexts({ error: 'probe timed out' }),
+        /startup card: probe timed out/,
+    )
+    assert.throws(() => startupCardTexts({ nodes: null }), /missing accessibility tree/)
+})
+
 test('a cancelled run stops the app it started and removes the folders it tracked', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cannaguide-cancel-test-'))
     cleanup.push(dir)
@@ -262,7 +361,12 @@ test('a cancelled run stops the app it started and removes the folders it tracke
         await waitFor(
             () => {
                 const stat = `/proc/${grandchild}/stat`
-                return !existsSync(stat) || /\) Z /.test(readFileSync(stat, 'utf8'))
+                try {
+                    return /\) Z /.test(readFileSync(stat, 'utf8'))
+                } catch (error) {
+                    if (error.code === 'ENOENT') return true
+                    throw error
+                }
             },
             2000,
             50,

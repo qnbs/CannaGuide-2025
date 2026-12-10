@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { writeFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -92,9 +92,35 @@ test('a prior verdict is preserved and cannot be reused as the current result', 
     const report = join(out, 'report.md')
     writeFileSync(report, 'previous run')
     const run = spawnSync(process.execPath, [cli, ...valid], { encoding: 'utf8', timeout: 5000 })
-    assert.equal(run.status, 1)
-    assert.match(run.stderr, /--out must be a new or empty directory/)
+    assert.equal(run.status, 2)
+    assert.match(run.stderr, /usage error: --out must be a new or empty directory/)
     assert.equal(readFileSync(report, 'utf8'), 'previous run')
+})
+
+test('failed network diagnostics preserve the original preflight error', () => {
+    const cli = fileURLToPath(new URL('./desktop-updater-qualify.mjs', import.meta.url))
+    const out = join(dir, 'missing-display')
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    writeFileSync(
+        join(bin, 'xdpyinfo'),
+        '#!/bin/sh\nmkdir "$UPDATER_TEST_OUT/network-on-failure.json"\nexit 7\n',
+        { mode: 0o700 },
+    )
+    const run = spawnSync(process.execPath, [cli, ...valid.slice(0, -1), out], {
+        env: {
+            PATH: [bin, process.env.PATH].join(delimiter),
+            UPDATER_TEST_OUT: out,
+        },
+        encoding: 'utf8',
+        timeout: 30_000,
+    })
+    assert.ifError(run.error)
+    assert.equal(run.signal, null)
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /could not save network diagnostics:.*EISDIR/)
+    assert.match(run.stderr, /\[FAIL\] the qualification did not complete --.*xdpyinfo/)
+    assert.match(readFileSync(join(out, 'qualification.log'), 'utf8'), /xdpyinfo/)
 })
 
 test('the installed version must be a plain x.y.z, and the offered one is the next patch', () => {

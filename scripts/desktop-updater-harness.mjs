@@ -7,7 +7,7 @@
  * The app trusts the throwaway CA only through SSL_CERT_FILE and reaches the feed only
  * through HTTPS_PROXY, both set on the one child process: no hosts file, no system store,
  * no root. The proxy records CONNECT requests. Native CI separately restricts direct
- * network access by running the app, probe and test servers in a loopback-only namespace.
+ * network access by running the app, probe and test servers in a namespace without an uplink.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -361,7 +361,7 @@ const ONBOARDING_ORDER = [
 ]
 const NOT_A_CHOICE = /under 18|deutsch|espanol|francais|nederlands|^back$/i
 
-/** Clicks through first-run dialogs by accessible name until none is on screen; returns what it chose. */
+/** Clicks through first-run dialogs and returns the names of actions that ran. */
 export async function onboard(probe, log, maxSteps = 14) {
     const chosen = []
     for (let index = 0; index < maxSteps; index += 1) {
@@ -375,9 +375,9 @@ export async function onboard(probe, log, maxSteps = 14) {
                 Boolean,
             ) ?? buttons[0]
         if (!pick) break
-        log(`onboarding: ${pick.name}`)
-        chosen.push(pick.name)
-        probe.act('^push button$', exactly(pick.name))
+        const { acted } = probe.act('^push button$', exactly(pick.name))
+        log(`onboarding: ${pick.name}, acted ${Boolean(acted)}`)
+        if (acted) chosen.push(pick.name)
         await sleep(2500)
     }
     return chosen

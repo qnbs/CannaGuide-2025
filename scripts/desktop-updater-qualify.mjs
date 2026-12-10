@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { offeredVersion, parseCli } from './desktop-updater-qualify-cli.mjs'
+import { UsageError, offeredVersion, parseCli } from './desktop-updater-qualify-cli.mjs'
 import {
     SCENARIOS,
     evaluateScenario,
@@ -124,14 +124,16 @@ async function runScenario(options, work, out, log) {
     try {
         return await runOnProfile({ options, scenario, interception, out, log })
     } catch (error) {
-        writeFileSync(
-            join(out, 'network-on-failure.json'),
-            JSON.stringify({
-                requests: interception.requests,
-                proxied: interception.proxied,
-                tlsErrors: interception.tlsErrors,
-            }),
-        )
+        saveDiagnostics('network diagnostics', () => {
+            writeFileSync(
+                join(out, 'network-on-failure.json'),
+                JSON.stringify({
+                    requests: interception.requests,
+                    proxied: interception.proxied,
+                    tlsErrors: interception.tlsErrors,
+                }),
+            )
+        })
         throw error
     } finally {
         interception.close()
@@ -143,21 +145,23 @@ const printResults = (results) => {
         console.log(`[${result.status}] ${result.name} -- ${result.detail}`)
 }
 
-async function main() {
-    let options
+function saveDiagnostics(label, write) {
     try {
-        options = parseCli(process.argv.slice(2))
+        write()
     } catch (error) {
-        console.error(`usage error: ${error.message}`)
-        return 2
+        console.error(`could not save ${label}: ${error.message}`)
     }
-    const out = resolve(options.out)
+}
+
+function openEvidenceLog(out) {
+    mkdirSync(out, { recursive: true })
+    if (readdirSync(out).length > 0) throw new UsageError('--out must be a new or empty directory')
     const logFile = join(out, 'qualification.log')
-    const log = (line) => {
-        const text = `${new Date().toISOString()} ${line}`
-        console.log(text)
-        appendFileSync(logFile, `${text}\n`)
-    }
+    writeFileSync(logFile, '', { flag: 'wx', mode: 0o600 })
+    return logFile
+}
+
+async function runQualification(options, out, log) {
     let cancelled = false
     const onSignal = (code) => async () => {
         if (cancelled) return
@@ -171,43 +175,59 @@ async function main() {
     }
     const interrupt = onSignal(130)
     const terminate = onSignal(143)
-    let work
-    let ownsLog = false
+    const work = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-')))
     try {
-        mkdirSync(out, { recursive: true })
-        if (readdirSync(out).length > 0) throw new Error('--out must be a new or empty directory')
-        writeFileSync(logFile, '', { flag: 'wx', mode: 0o600 })
-        ownsLog = true
-        work = trackDir(mkdtempSync(join(tmpdir(), 'cannaguide-updater-qualify-')))
         process.on('SIGINT', interrupt)
         process.on('SIGTERM', terminate)
         const results = await runScenario(options, work, out, log)
         printResults(results)
         const report = markdownReport(`Updater qualification: ${options.scenario}`, results)
-        writeFileSync(join(resolve(options.out), 'report.md'), report)
+        writeFileSync(join(out, 'report.md'), report)
         if (process.env.GITHUB_STEP_SUMMARY)
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`)
         console.log(
             `scenario ${options.scenario}: ${failures(results).length} failed of ${results.length} checks`,
         )
         return failures(results).length === 0 ? 0 : 1
-    } catch (error) {
-        const line = `[FAIL] the qualification did not complete -- ${error.message}`
-        console.error(line)
-        if (ownsLog) {
-            try {
-                appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`)
-            } catch (logError) {
-                console.error(`could not save diagnostics: ${logError.message}`)
-            }
-        }
-        return 1
     } finally {
-        if (work) releaseDir(work)
+        releaseDir(work)
         if (!cancelled) {
             process.off('SIGINT', interrupt)
             process.off('SIGTERM', terminate)
         }
+    }
+}
+
+async function main() {
+    let options
+    try {
+        options = parseCli(process.argv.slice(2))
+    } catch (error) {
+        console.error(`usage error: ${error.message}`)
+        return 2
+    }
+    const out = resolve(options.out)
+    let logFile
+    try {
+        logFile = openEvidenceLog(out)
+        return await runQualification(options, out, (line) => {
+            const text = `${new Date().toISOString()} ${line}`
+            console.log(text)
+            appendFileSync(logFile, `${text}\n`)
+        })
+    } catch (error) {
+        if (error instanceof UsageError) {
+            console.error(`usage error: ${error.message}`)
+            return 2
+        }
+        const line = `[FAIL] the qualification did not complete -- ${error.message}`
+        console.error(line)
+        if (logFile) {
+            saveDiagnostics('diagnostics', () =>
+                appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`),
+            )
+        }
+        return 1
     }
 }
 

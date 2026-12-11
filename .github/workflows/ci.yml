@@ -387,12 +387,16 @@ jobs:
               run: |
                   GREP_ERRORS="${RUNNER_TEMP}/zero-any-grep-$$.err"
                   trap 'rm -f "${GREP_ERRORS}"' EXIT
+                  if ! : > "${GREP_ERRORS}"; then
+                    echo "[FAIL] Could not create grep diagnostics file" >&2
+                    exit 1
+                  fi
                   MATCHES=''
                   if MATCHES=$(grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" 2>"${GREP_ERRORS}"); then
                     :
                   else
                     STATUS=$?
-                    if [ "${STATUS}" -ne 1 ]; then
+                    if [ "${STATUS}" -ne 1 ] || [ ! -f "${GREP_ERRORS}" ] || [ -s "${GREP_ERRORS}" ]; then
                       cat "${GREP_ERRORS}" >&2
                       exit "${STATUS}"
                     fi

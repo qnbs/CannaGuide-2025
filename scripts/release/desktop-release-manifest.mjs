@@ -64,7 +64,8 @@ export const DESKTOP_TARGETS = {
         fallback: 'appimage',
         // Built as separate Ubuntu 24.04 artifacts (GH #987): the AppImage carries the
         // build host's WebKitGTK 2.52, while the .deb uses the system's WebKitGTK 4.1.
-        // Both packages have the measured glibc 2.39 floor and are qualified independently.
+        // Both packages have the measured glibc 2.39 floor. Native package qualification is a
+        // separate release gate, and signed updater qualification remains pending.
         artifacts: [
             'desktop-x86_64-unknown-linux-gnu-appimage',
             'desktop-x86_64-unknown-linux-gnu-deb',

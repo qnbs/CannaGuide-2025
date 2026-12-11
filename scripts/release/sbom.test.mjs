@@ -211,6 +211,63 @@ test('desktop CycloneDX 1.5 converts newer author arrays to the supported author
     )
 })
 
+test('desktop CycloneDX 1.5 preserves email-only authors and compares duplicate source components', () => {
+    const web = pnpmWeb({ spec: '1.5' })
+    web.components[0].authors = [{ email: 'author@example.test' }]
+    const bom = mergeDesktopSbom(cargoDesktop(), web, {
+        version: VERSION,
+        serialNumber: SERIAL,
+        timestamp: '2026-11-19T00:00:00.000Z',
+    })
+    const component = bom.components.find(
+        (entry) => entry['bom-ref'] === web.components[0]['bom-ref'],
+    )
+    assert.equal(component.author, 'author@example.test')
+
+    const cargo = cargoDesktop({ count: 1 })
+    const conflictingWeb = pnpmWeb({ spec: '1.5' })
+    const shared = {
+        type: 'library',
+        name: 'duplicate',
+        version: '1.0.0',
+        purl: 'pkg:npm/duplicate@1.0.0',
+        'bom-ref': 'duplicate-ref',
+        authors: [{ name: 'Author', phone: '+1 555 0100' }],
+    }
+    cargo.components[0] = shared
+    conflictingWeb.components[0] = {
+        ...shared,
+        authors: [{ name: 'Author', phone: '+1 555 0101' }],
+    }
+    assert.throws(
+        () =>
+            mergeDesktopSbom(cargo, conflictingWeb, {
+                version: VERSION,
+                serialNumber: SERIAL,
+                timestamp: '2026-11-19T00:00:00.000Z',
+            }),
+        /conflicting components share bom-ref duplicate-ref/,
+    )
+})
+
+test('desktop CycloneDX 1.7 retains structured author metadata', () => {
+    const cargo = cargoDesktop()
+    cargo.specVersion = '1.7'
+    const web = pnpmWeb({ spec: '1.7' })
+    const authors = [{ name: 'Package Author', email: 'author@example.test', phone: '+1 555 0100' }]
+    web.components[0].authors = authors
+    const bom = mergeDesktopSbom(cargo, web, {
+        version: VERSION,
+        serialNumber: SERIAL,
+        timestamp: '2026-11-19T00:00:00.000Z',
+    })
+    const component = bom.components.find(
+        (entry) => entry['bom-ref'] === web.components[0]['bom-ref'],
+    )
+    assert.deepEqual(component.authors, authors)
+    assert.equal('author' in component, false)
+})
+
 test('desktop validation ties the crate count to Cargo.lock and requires crate licenses', () => {
     const check = (bom, cargoLockPackages) =>
         validateSbom(bom, { product: 'desktop', version: VERSION, cargoLockPackages }).errors

@@ -63,11 +63,13 @@ const workflowCount = readdirSync(join(ROOT, '.github/workflows')).filter((f) =>
 // --- assertions ----------------------------------------------------------
 // 1. Release badge: public latest release is tracked separately from unreleased package metadata.
 const relBadge = /release-v([0-9]+\.[0-9]+\.[0-9]+)-/.exec(readme)?.[1]
-const listedReleases = [
-    ...readme.matchAll(
-        /^\| \[(v[0-9]+\.[0-9]+\.[0-9]+)\]\(https:\/\/github\.com\/qnbs\/CannaGuide-2025\/releases\/tag\/v[0-9]+\.[0-9]+\.[0-9]+\) \|/gm,
-    ),
-]
+const listedReleases = [...readme.matchAll(/^\| \[(v[0-9]+\.[0-9]+\.[0-9]+)\]\(([^)]+)\) \|/gm)]
+for (const [, version, url] of listedReleases) {
+    const expectedUrl = `https://github.com/qnbs/CannaGuide-2025/releases/tag/${version}`
+    if (url !== expectedUrl) {
+        fail(`published release ${version} links to "${url}", expected "${expectedUrl}"`)
+    }
+}
 if (!relBadge) {
     fail('release badge not found in README')
 } else if (listedReleases.length === 0) {

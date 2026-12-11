@@ -192,6 +192,25 @@ test('the desktop SBOM is the crate graph plus the bundled frontend', () => {
     assert.equal(stats.byType.npm, 121)
 })
 
+test('desktop CycloneDX 1.5 converts newer author arrays to the supported author field', () => {
+    const web = pnpmWeb({ spec: '1.5' })
+    web.components[0].authors = [{ name: 'Package Author' }]
+    const bom = mergeDesktopSbom(cargoDesktop(), web, {
+        version: VERSION,
+        serialNumber: SERIAL,
+        timestamp: '2026-11-19T00:00:00.000Z',
+    })
+    const component = bom.components.find(
+        (entry) => entry['bom-ref'] === web.components[0]['bom-ref'],
+    )
+    assert.equal(component.author, 'Package Author')
+    assert.equal('authors' in component, false)
+    assert.deepEqual(
+        validateSbom(bom, { product: 'desktop', version: VERSION, cargoLockPackages: 534 }).errors,
+        [],
+    )
+})
+
 test('desktop validation ties the crate count to Cargo.lock and requires crate licenses', () => {
     const check = (bom, cargoLockPackages) =>
         validateSbom(bom, { product: 'desktop', version: VERSION, cargoLockPackages }).errors

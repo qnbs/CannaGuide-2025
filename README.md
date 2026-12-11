@@ -7,7 +7,7 @@
 [![CI](https://github.com/qnbs/CannaGuide-2025/actions/workflows/ci.yml/badge.svg)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/qnbs/CannaGuide-2025/actions/workflows/codeql.yml/badge.svg)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/codeql.yml)
 [![Deploy](https://github.com/qnbs/CannaGuide-2025/actions/workflows/deploy.yml/badge.svg)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/deploy.yml)
-[![Release](https://img.shields.io/badge/release-v1.12.3-brightgreen)](https://github.com/qnbs/CannaGuide-2025/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.12.2-brightgreen)](https://github.com/qnbs/CannaGuide-2025/releases/latest)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/qnbs/CannaGuide-2025?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/qnbs/CannaGuide-2025)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -206,7 +206,7 @@ Security policy and reporting: [SECURITY.md](SECURITY.md). Release procedure: [d
 | [v1.11.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.11.0) | 2026-10-27 | Web/PWA release                                                                                                                        |
 | [v1.10.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.10.0) | 2026-10-07 | Semantic colour tokens and accessibility fixes across the nine themes                                                                  |
 
-Web deployments follow `main` and may serve changes listed under **Unreleased** in the [Changelog](CHANGELOG.md) while still reporting version 1.12.2. Desktop installers and updater assets change with a separately published release. See [Distribution targets](docs/distribution.md) for deployment verification. Planned work is tracked in the [roadmap](ROADMAP.md) and in the open epics:
+Web deployments follow `main` and report the app version in `apps/web/package.json`. Desktop installers and updater assets change with a separately published release; the badge and table above identify the latest published desktop release. See [Distribution targets](docs/distribution.md) for deployment verification. Planned work is tracked in the [roadmap](ROADMAP.md) and in the open epics:
 
 - the WorldScript → CannaGuide adaptation programme ([#876](https://github.com/qnbs/CannaGuide-2025/issues/876));
 - the end-to-end AI audit ([#738](https://github.com/qnbs/CannaGuide-2025/issues/738));

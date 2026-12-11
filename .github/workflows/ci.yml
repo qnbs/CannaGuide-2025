@@ -385,19 +385,23 @@ jobs:
 
             - name: Zero-any enforcement
               run: |
-                  if COUNT=$(grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any" | awk 'END { print NR }'); then
+                  GREP_ERRORS="${RUNNER_TEMP}/zero-any-grep-$$.err"
+                  trap 'rm -f "${GREP_ERRORS}"' EXIT
+                  MATCHES=''
+                  if MATCHES=$(grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" 2>"${GREP_ERRORS}"); then
                     :
                   else
                     STATUS=$?
-                    if [ "${STATUS}" -eq 1 ]; then
-                      COUNT=0
-                    else
+                    if [ "${STATUS}" -ne 1 ]; then
+                      cat "${GREP_ERRORS}" >&2
                       exit "${STATUS}"
                     fi
                   fi
+                  FILTERED=$(printf '%s\n' "${MATCHES}" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any" || true)
+                  COUNT=$(printf '%s\n' "${FILTERED}" | awk 'NF { count++ } END { print count+0 }')
                   echo "Found ${COUNT} any-usage(s) in app source"
                   if [ "$COUNT" -gt 0 ]; then
-                    grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any"
+                    printf '%s\n' "${FILTERED}"
                     echo "[FAIL] any usage detected in app source -- strict mode requires zero any"
                     exit 1
                   fi

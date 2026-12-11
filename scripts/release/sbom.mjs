@@ -118,12 +118,17 @@ const mergeDependencies = (lists) => {
     return [...byRef].map(([ref, deps]) => ({ ref, dependsOn: [...deps] }))
 }
 
-/**
- * The desktop SBOM: the crate graph of cannaguide-desktop with the bundled
- * frontend (the web app and its production dependencies) as a dependency of
- * the application. Both inputs must use the same spec version.
- */
-export const mergeDesktopSbom = (cargoBom, webBom, { version, serialNumber, timestamp }) => {
+/** CycloneDX 1.5 uses `author` (string); newer pnpm SBOMs emit `authors` (objects). */
+const componentForCycloneDx15 = (component) => {
+    const { authors = [], ...compatible } = component
+    if (!Array.isArray(authors) || authors.length === 0) return compatible
+    const names = [compatible.author, ...authors.map((author) => author?.name)]
+        .filter((name) => typeof name === 'string' && name.trim())
+        .map((name) => name.trim())
+    return names.length > 0 ? { ...compatible, author: [...new Set(names)].join(', ') } : compatible
+}
+
+const validateDesktopInputs = (cargoBom, webBom, version) => {
     const root = cargoBom?.metadata?.component
     if (root?.name !== DESKTOP_CRATE) {
         throw new Error(
@@ -138,69 +143,32 @@ export const mergeDesktopSbom = (cargoBom, webBom, { version, serialNumber, time
             `[FAIL] spec versions differ: cargo ${cargoBom.specVersion}, web ${webBom?.specVersion}`,
         )
     }
-    const webRoot = finalizeWebSbom(webBom, { version }).metadata.component
-    const rootRef = root['bom-ref']
-    const webRef = webRoot['bom-ref']
-    if (!rootRef || !webRef) throw new Error('[FAIL] a root component has no bom-ref')
+    return root
+}
 
+const mergeComponents = (cargoComponents, webRoot, webComponents) => {
     const components = []
-    const refs = new Set()
-    for (const component of [
-        ...(cargoBom.components ?? []),
-        webRoot,
-        ...(webBom.components ?? []),
-    ]) {
+    const byRef = new Map()
+    for (const source of [...cargoComponents, webRoot, ...webComponents]) {
+        const component = componentForCycloneDx15(source)
         const ref = component['bom-ref']
-        if (!ref)
+        if (!ref) {
             throw new Error(`[FAIL] component ${component.name ?? '<unnamed>'} has no bom-ref`)
-        if (refs.has(ref)) {
-            const previous = components.find((item) => item['bom-ref'] === ref)
+        }
+        const previous = byRef.get(ref)
+        if (previous) {
             if (JSON.stringify(previous) !== JSON.stringify(component)) {
                 throw new Error(`[FAIL] conflicting components share bom-ref ${ref}`)
             }
             continue
         }
-        refs.add(ref)
+        byRef.set(ref, component)
         components.push(component)
     }
-
-    return {
-        bomFormat: 'CycloneDX',
-        specVersion: cargoBom.specVersion,
-        serialNumber: serialNumber ?? `urn:uuid:${randomUUID()}`,
-        version: 1,
-        metadata: {
-            timestamp: timestamp ?? new Date().toISOString(),
-            tools: {
-                components: [
-                    ...toolComponents(cargoBom.metadata?.tools),
-                    ...toolComponents(webBom.metadata?.tools),
-                ],
-            },
-            supplier: SUPPLIER,
-            component: {
-                ...root,
-                type: 'application',
-                description: 'CannaGuide 2025 desktop app (Tauri)',
-                supplier: SUPPLIER,
-            },
-        },
-        components,
-        dependencies: mergeDependencies([
-            cargoBom.dependencies ?? [],
-            webBom.dependencies ?? [],
-            [{ ref: rootRef, dependsOn: [webRef] }],
-        ]),
-    }
+    return components
 }
 
-/** Every reason the SBOM must not be published, plus the counts that were checked. */
-export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
-    const errors = []
-    const fail = (message) => errors.push(message)
-    const limits = LIMITS[product]
-    if (!limits) return { errors: [`unknown product: ${product}`], stats: {} }
-
+const validateSbomIdentity = (bom, { product, version }, fail) => {
     if (bom?.bomFormat !== 'CycloneDX') fail('bomFormat is not CycloneDX')
     if (!SPEC_VERSIONS.has(bom?.specVersion)) fail(`unsupported specVersion ${bom?.specVersion}`)
     if (!SERIAL.test(bom?.serialNumber ?? '')) fail('serialNumber is not a urn:uuid')
@@ -215,8 +183,10 @@ export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
     if (product === 'desktop' && root?.name !== DESKTOP_CRATE) {
         fail(`root name ${root?.name} is not ${DESKTOP_CRATE}`)
     }
+    return root
+}
 
-    const components = Array.isArray(bom?.components) ? bom.components : []
+const collectComponentStats = (components, root, limits, fail) => {
     const refs = new Set(root?.['bom-ref'] ? [root['bom-ref']] : [])
     const byType = {}
     const licensed = {}
@@ -238,55 +208,137 @@ export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
         byType[type] = (byType[type] ?? 0) + 1
         if (hasLicense(component)) licensed[type] = (licensed[type] ?? 0) + 1
     }
+    return { refs, byType, licensed }
+}
 
-    for (const entry of bom?.dependencies ?? []) {
+const validateDependencyReferences = (dependencies, refs, fail) => {
+    for (const entry of dependencies) {
         if (!refs.has(entry.ref)) fail(`dependency entry for unknown ref ${entry.ref}`)
         for (const dep of entry.dependsOn ?? []) {
             if (!refs.has(dep)) fail(`${entry.ref} depends on unknown ref ${dep}`)
         }
     }
+}
 
+const validateWebCoverage = (byType, licensed, limits, stats, fail) => {
+    const npm = byType.npm ?? 0
+    if (npm < limits.minComponents) fail(`only ${npm} npm components (< ${limits.minComponents})`)
+    const licenseShare = share(licensed.npm ?? 0, npm)
+    stats.licenseShare = licenseShare
+    if (licenseShare < limits.minLicenseShare) {
+        fail(`license coverage ${licenseShare.toFixed(2)} < ${limits.minLicenseShare}`)
+    }
+}
+
+const validateCargoLockCoverage = (cargo, cargoLockPackages, limits, stats, fail) => {
+    if (!Number.isInteger(cargoLockPackages) || cargoLockPackages <= 0) {
+        fail('the Cargo.lock package count is required for the desktop SBOM')
+        return
+    }
+    stats.cargoLockPackages = cargoLockPackages
+    if (cargo > cargoLockPackages) {
+        fail(`${cargo} cargo components, but Cargo.lock has ${cargoLockPackages}`)
+    }
+    if (share(cargo, cargoLockPackages) < limits.minCargoShareOfLock) {
+        fail(`${cargo} cargo components cover too little of Cargo.lock (${cargoLockPackages})`)
+    }
+}
+
+const validateDesktopCoverage = ({
+    components,
+    byType,
+    licensed,
+    cargoLockPackages,
+    version,
+    limits,
+    stats,
+    fail,
+}) => {
+    const cargo = byType.cargo ?? 0
+    const npm = byType.npm ?? 0
+    validateCargoLockCoverage(cargo, cargoLockPackages, limits, stats, fail)
+    const cargoLicenseShare = share(licensed.cargo ?? 0, cargo)
+    stats.cargoLicenseShare = cargoLicenseShare
+    if (cargoLicenseShare < limits.minCargoLicenseShare) {
+        fail(
+            `cargo license coverage ${cargoLicenseShare.toFixed(2)} < ${limits.minCargoLicenseShare}`,
+        )
+    }
+    if (!components.some((component) => component.purl === `${WEB_PURL_PREFIX}${version}`)) {
+        fail('the bundled web app component is missing')
+    }
+    if (npm < limits.minNpmComponents) {
+        fail(`only ${npm} npm components of the bundled frontend (< ${limits.minNpmComponents})`)
+    }
+}
+
+/**
+ * The desktop SBOM: the crate graph of cannaguide-desktop with the bundled
+ * frontend (the web app and its production dependencies) as a dependency of
+ * the application. Both inputs must use the same spec version.
+ */
+export const mergeDesktopSbom = (cargoBom, webBom, { version, serialNumber, timestamp }) => {
+    const root = validateDesktopInputs(cargoBom, webBom, version)
+    const webRoot = finalizeWebSbom(webBom, { version }).metadata.component
+    const rootRef = root['bom-ref']
+    const webRef = webRoot['bom-ref']
+    if (!rootRef || !webRef) throw new Error('[FAIL] a root component has no bom-ref')
+    const components = mergeComponents(cargoBom.components ?? [], webRoot, webBom.components ?? [])
+
+    return {
+        bomFormat: 'CycloneDX',
+        specVersion: cargoBom.specVersion,
+        serialNumber: serialNumber ?? `urn:uuid:${randomUUID()}`,
+        version: 1,
+        metadata: {
+            timestamp: timestamp ?? new Date().toISOString(),
+            tools: {
+                components: [
+                    ...toolComponents(cargoBom.metadata?.tools),
+                    ...toolComponents(webBom.metadata?.tools),
+                ],
+            },
+            supplier: SUPPLIER,
+            component: {
+                ...componentForCycloneDx15(root),
+                type: 'application',
+                description: 'CannaGuide 2025 desktop app (Tauri)',
+                supplier: SUPPLIER,
+            },
+        },
+        components,
+        dependencies: mergeDependencies([
+            cargoBom.dependencies ?? [],
+            webBom.dependencies ?? [],
+            [{ ref: rootRef, dependsOn: [webRef] }],
+        ]),
+    }
+}
+
+/** Every reason the SBOM must not be published, plus the counts that were checked. */
+export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
+    const errors = []
+    const fail = (message) => errors.push(message)
+    const limits = LIMITS[product]
+    if (!limits) return { errors: [`unknown product: ${product}`], stats: {} }
+    const root = validateSbomIdentity(bom, { product, version }, fail)
+    const components = Array.isArray(bom?.components) ? bom.components : []
+    const { refs, byType, licensed } = collectComponentStats(components, root, limits, fail)
+    validateDependencyReferences(bom?.dependencies ?? [], refs, fail)
     const stats = { components: components.length, byType, licensed }
     if (product === 'web') {
-        const npm = byType.npm ?? 0
-        if (npm < limits.minComponents)
-            fail(`only ${npm} npm components (< ${limits.minComponents})`)
-        const licenseShare = share(licensed.npm ?? 0, npm)
-        stats.licenseShare = licenseShare
-        if (licenseShare < limits.minLicenseShare) {
-            fail(`license coverage ${licenseShare.toFixed(2)} < ${limits.minLicenseShare}`)
-        }
+        validateWebCoverage(byType, licensed, limits, stats, fail)
     } else {
-        const cargo = byType.cargo ?? 0
-        const npm = byType.npm ?? 0
-        if (!Number.isInteger(cargoLockPackages) || cargoLockPackages <= 0) {
-            fail('the Cargo.lock package count is required for the desktop SBOM')
-        } else {
-            stats.cargoLockPackages = cargoLockPackages
-            if (cargo > cargoLockPackages) {
-                fail(`${cargo} cargo components, but Cargo.lock has ${cargoLockPackages}`)
-            }
-            if (share(cargo, cargoLockPackages) < limits.minCargoShareOfLock) {
-                fail(
-                    `${cargo} cargo components cover too little of Cargo.lock (${cargoLockPackages})`,
-                )
-            }
-        }
-        const cargoLicenseShare = share(licensed.cargo ?? 0, cargo)
-        stats.cargoLicenseShare = cargoLicenseShare
-        if (cargoLicenseShare < limits.minCargoLicenseShare) {
-            fail(
-                `cargo license coverage ${cargoLicenseShare.toFixed(2)} < ${limits.minCargoLicenseShare}`,
-            )
-        }
-        if (!components.some((c) => c.purl === `${WEB_PURL_PREFIX}${version}`)) {
-            fail('the bundled web app component is missing')
-        }
-        if (npm < limits.minNpmComponents) {
-            fail(
-                `only ${npm} npm components of the bundled frontend (< ${limits.minNpmComponents})`,
-            )
-        }
+        validateDesktopCoverage({
+            components,
+            byType,
+            licensed,
+            cargoLockPackages,
+            version,
+            limits,
+            stats,
+            fail,
+        })
     }
     return { errors, stats }
 }

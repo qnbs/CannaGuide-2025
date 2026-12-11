@@ -118,10 +118,10 @@ gh attestation verify cannaguide-vX.Y.Z-dist.tar.gz --repo qnbs/CannaGuide-2025
 
 ```bash
 # View product identity, dependency count and components without a declared license
-jq '{product: .metadata.component, componentCount: (.components | length), \
+jq '{product: .metadata.component, componentCount: (.components | length),
      unknownLicenses: [.components[] | select((.licenses // []) | length == 0) | {name, purl}]}' \
   cannaguide-sbom.cyclonedx.json
-jq '{product: .metadata.component, componentCount: (.components | length), \
+jq '{product: .metadata.component, componentCount: (.components | length),
      unknownLicenses: [.components[] | select((.licenses // []) | length == 0) | {name, purl}]}' \
   cannaguide-desktop-sbom.cyclonedx.json
 

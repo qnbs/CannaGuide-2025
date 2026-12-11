@@ -186,6 +186,11 @@ test('validation rejects inherited product names and direct web development depe
         npm('@vitest/coverage-v8'),
         npm('eslint-plugin-react'),
     )
+    const pnpmScopedTypes = npm('react')
+    pnpmScopedTypes.group = '@types'
+    pnpmScopedTypes.purl = 'pkg:npm/%40types/react@1.0.0'
+    pnpmScopedTypes['bom-ref'] = pnpmScopedTypes.purl
+    bom.components.push(pnpmScopedTypes)
     const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
     for (const name of [
         '@testing-library/react',
@@ -195,6 +200,7 @@ test('validation rejects inherited product names and direct web development depe
     ]) {
         assert.ok(errors.includes(`dev tool in the product SBOM: ${name}`))
     }
+    assert.ok(errors.includes('dev tool in the product SBOM: @types/react'))
 })
 
 test('validation reports null desktop components without throwing', () => {

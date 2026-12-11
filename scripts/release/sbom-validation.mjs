@@ -59,6 +59,13 @@ const validateComponentName = (component, fail) => {
     return component.name
 }
 
+const npmComponentName = (component, name) => {
+    const scope = component.group
+    if (!scope?.startsWith('@')) return name
+    if (name.startsWith(`${scope}/`)) return name
+    return `${scope}/${name}`
+}
+
 const validateComponentRef = (component, name, refs, fail) => {
     const ref = component['bom-ref']
     if (!ref) fail(`component ${name} has no bom-ref`)
@@ -79,7 +86,8 @@ const inspectComponent = (component, refs, limits, fail) => {
     const name = validateComponentName(component, fail)
     if (!name) return null
     validateComponentRef(component, name, refs, fail)
-    if (isDevTool(name)) fail(`dev tool in the product SBOM: ${name}`)
+    const packageName = npmComponentName(component, name)
+    if (isDevTool(packageName)) fail(`dev tool in the product SBOM: ${packageName}`)
     return componentType(component, name, limits, fail)
 }
 

@@ -426,22 +426,24 @@ not start there. The in-app updater uses `latest.json`. The release manifest enf
   22.04 and Debian 12 must reinstall, the owner accepts that, and the release notes say so in
   their first lines.
 
-The file starts as `"undecided"`, and `desktop-release-manifest.mjs` fails, so Release Publish
-stops before anything is public, until the choice is committed in the release PR and recorded in
-[GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987). Before choosing, run the update
-from the previous release's AppImage on a clean 24.04 machine and on 22.04 and record what
-happened. The published v1.12.2 matrix passed on both systems in
-[Desktop Updater Qualification](https://github.com/qnbs/CannaGuide-2025/actions/runs/48565794921).
+For v1.12.3 the owner selected `"omit"`; the checked-in policy omits both AppImage aliases from
+the proposed updater manifest. This is a transitional source-policy decision for the draft, not
+public-release authorization. Keep the signed DEB entry in the proposed draft manifest only
+subject to successful actual signed newer-version updater qualification: the old client's refusal,
+authorization and retry behavior, plus a real modern-client update and semantic profile readback.
+If any mandatory DEB scenario is unsafe or unknown, publication is blocked pending a new explicit
+DEB policy decision. Windows and macOS updater entries remain in the manifest and retain their
+qualification requirements. The published v1.12.2 AppImage matrix passed on Ubuntu 22.04 and
+24.04 in [Desktop Updater Qualification](https://github.com/qnbs/CannaGuide-2025/actions/runs/48565794921).
 
-A manual qualification run of Desktop Build has no release tag. It passes
-`--undecided-updater-policy omit`, so it stays green while the file says `"undecided"` and
-writes a `latest.json` without the AppImage entries; a release run (it has a tag) never does.
+A tagless qualification run may still pass `--undecided-updater-policy omit` when no policy has
+been selected. Release runs continue to fail closed if the policy is unset or invalid.
 
 ### Qualifying `omit`: the published AppImage with DEB retained and AppImage aliases omitted
 
-`omit` is only chosen after the previously published AppImage (v1.12.2 for v1.12.3) has been
-run, natively, against a feed that retains `linux-x86_64-deb` and representative Windows and
-macOS aliases but omits `linux-x86_64-appimage` and `linux-x86_64`. The workflow **Desktop Updater
+For v1.12.3, `omit` is selected after the previously published AppImage (v1.12.2) passed a
+native run against a feed that retains `linux-x86_64-deb` and representative Windows and macOS
+aliases while omitting both AppImage aliases. The workflow **Desktop Updater
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
 request that touches its files and on `workflow_dispatch` with the release tag) does that on
 Ubuntu 22.04 **and** 24.04. It verifies the published AppImage digest and a real FUSE mount
@@ -462,7 +464,7 @@ published client's smoke quit handshake, with a successful save acknowledgement 
 
 Three scenarios, each a job per Ubuntu version:
 
-- `omit`: the feed keeps `linux-x86_64-deb` and representative Windows/macOS entries, while
+- `omit`: the proposed draft feed keeps `linux-x86_64-deb` and representative Windows/macOS entries, while
   omitting `linux-x86_64-appimage` and `linux-x86_64`. Passing means: the first start stopped
   when asked; the start check left the card quiet (no error before the user acts); the app asked
   for the feed exactly once at startup and once after the manual check, requested no asset, used the

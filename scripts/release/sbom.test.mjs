@@ -289,9 +289,17 @@ test('validation still rejects testing tools that are transitive in the producti
     )
 })
 
-test('desktop validation rejects type declarations directly required by the bundled frontend', () => {
+test('desktop validation follows the bundled frontend actual bom-ref for direct dependencies', () => {
     const bom = desktop()
-    const webEntry = bom.dependencies.find((entry) => entry.ref === webRef)
+    const webRoot = bom.components.find((component) => component.purl === webRef)
+    const previousWebRef = webRoot['bom-ref']
+    const webRootRef = 'bundled-web-root-ref'
+    webRoot['bom-ref'] = webRootRef
+    for (const entry of bom.dependencies) {
+        if (entry.ref === previousWebRef) entry.ref = webRootRef
+        entry.dependsOn = entry.dependsOn.map((ref) => (ref === previousWebRef ? webRootRef : ref))
+    }
+    const webEntry = bom.dependencies.find((entry) => entry.ref === webRootRef)
     const scopedTool = npm('desktop-direct-regression')
     scopedTool.group = '@types'
     scopedTool.purl = 'pkg:npm/%40types/desktop-direct-regression@1.0.0'
@@ -300,12 +308,45 @@ test('desktop validation rejects type declarations directly required by the bund
     webEntry.dependsOn.push(scopedTool['bom-ref'])
     bom.dependencies.push({ ref: scopedTool['bom-ref'], dependsOn: [] })
 
-    assert.ok(
+    assert.deepEqual(
         validateSbom(bom, {
             product: 'desktop',
             version: VERSION,
             cargoLockPackages: 534,
-        }).errors.includes('dev tool in the product SBOM: @types/desktop-direct-regression'),
+        }).errors,
+        ['dev tool in the product SBOM: @types/desktop-direct-regression'],
+    )
+})
+
+test('desktop validation rejects missing or ambiguous bundled frontend identity', () => {
+    const missingIdentity = desktop()
+    const missingRoot = missingIdentity.components.find((component) => component.purl === webRef)
+    missingRoot.purl = 'pkg:npm/%40cannaguide/other@1.12.3'
+    assert.ok(
+        validateSbom(missingIdentity, {
+            product: 'desktop',
+            version: VERSION,
+            cargoLockPackages: 534,
+        }).errors.includes(
+            `expected exactly one bundled web component with purl ${webRef}, found 0`,
+        ),
+    )
+
+    const ambiguousIdentity = desktop()
+    const webRoot = ambiguousIdentity.components.find((component) => component.purl === webRef)
+    const duplicateRef = 'second-bundled-web-root-ref'
+    ambiguousIdentity.components.push({ ...webRoot, 'bom-ref': duplicateRef })
+    ambiguousIdentity.dependencies
+        .find((entry) => entry.ref === ambiguousIdentity.metadata.component['bom-ref'])
+        .dependsOn.push(duplicateRef)
+    assert.ok(
+        validateSbom(ambiguousIdentity, {
+            product: 'desktop',
+            version: VERSION,
+            cargoLockPackages: 534,
+        }).errors.includes(
+            `expected exactly one bundled web component with purl ${webRef}, found 2`,
+        ),
     )
 })
 

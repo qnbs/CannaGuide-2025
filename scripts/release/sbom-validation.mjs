@@ -202,18 +202,32 @@ const validateDevTool = (component, directRefs, fail) => {
     fail(`dev tool in the product SBOM: ${packageName}`)
 }
 
-const productDirectRefs = (dependencies, root, product) => {
+const findBundledWebRoot = (componentsByRef, root, fail) => {
+    const expectedPurl = `${WEB_PURL_PREFIX}${root?.version}`
+    const matches = [...componentsByRef.values()].filter(
+        (component) => purlIdentity(component.purl) === expectedPurl,
+    )
+    if (matches.length !== 1) {
+        fail(
+            `expected exactly one bundled web component with purl ${expectedPurl}, found ${matches.length}`,
+        )
+        return null
+    }
+    return matches[0]
+}
+
+const productDirectRefs = ({ dependencies, root, product, componentsByRef, fail }) => {
     const dependencyMap = indexDependencyEntries(dependencies)
     const directRefs = new Set(dependencyMap.get(root?.['bom-ref']) ?? [])
     if (product === 'desktop') {
-        const webRootRef = `${WEB_PURL_PREFIX}${root?.version}`
-        for (const ref of dependencyMap.get(webRootRef) ?? []) directRefs.add(ref)
+        const webRoot = findBundledWebRoot(componentsByRef, root, fail)
+        for (const ref of dependencyMap.get(webRoot?.['bom-ref']) ?? []) directRefs.add(ref)
     }
     return directRefs
 }
 
 const validateDevTools = ({ componentsByRef, dependencies, root, product, fail }) => {
-    const directRefs = productDirectRefs(dependencies, root, product)
+    const directRefs = productDirectRefs({ dependencies, root, product, componentsByRef, fail })
     for (const component of componentsByRef.values()) validateDevTool(component, directRefs, fail)
 }
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 export const WEB_PURL_PREFIX = 'pkg:npm/%40cannaguide/web@'
 export const DESKTOP_CRATE = 'cannaguide-desktop'
+export const desktopRootPurl = (version) => `pkg:cargo/${DESKTOP_CRATE}@${version}`
 export const SUPPLIER = { name: 'qnbs', url: ['https://github.com/qnbs/CannaGuide-2025'] }
 
 const webPackage = JSON.parse(
@@ -54,10 +55,13 @@ export const LIMITS = {
 
 export const purlType = (purl) => /^pkg:([a-z0-9.+-]+)\//i.exec(purl ?? '')?.[1]?.toLowerCase()
 
+export const purlIdentity = (purl) => (typeof purl === 'string' ? purl.split('?', 1)[0] : '')
+
 export const hasLicense = (component) =>
     Array.isArray(component.licenses) &&
     component.licenses.some(
-        (entry) => entry?.expression || entry?.license?.id || entry?.license?.name,
+        (entry) =>
+            entry?.expression || entry?.license?.id || entry?.license?.name || entry?.license?.url,
     )
 
 export const share = (part, whole) => (whole === 0 ? 0 : part / whole)

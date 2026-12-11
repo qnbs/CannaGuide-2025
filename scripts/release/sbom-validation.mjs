@@ -1,9 +1,11 @@
 import {
     DESKTOP_CRATE,
+    desktopRootPurl,
     LIMITS,
     WEB_PURL_PREFIX,
     hasLicense,
     isDevTool,
+    purlIdentity,
     purlType,
     share,
 } from './sbom-shared.mjs'
@@ -21,32 +23,30 @@ const validateBomFormat = (bom, fail) => {
     if (!SERIAL.test(bom?.serialNumber ?? '')) fail('serialNumber is not a urn:uuid')
 }
 
-const validateRootPresence = (root, fail) => {
-    if (!root) fail('metadata.component is missing')
-}
-
-const validateRootApplication = (root, version, fail) => {
-    if (!root) return
-    if (root.type !== 'application') fail(`root type is ${root.type}, not application`)
-    if (root.version !== version) fail(`root version ${root.version} is not ${version}`)
-}
-
 const validateWebRoot = (root, version, fail) => {
     if (root?.purl !== `${WEB_PURL_PREFIX}${version}`) {
         fail(`root purl ${root?.purl} is not ${WEB_PURL_PREFIX}${version}`)
     }
 }
 
-const validateDesktopRoot = (root, _version, fail) => {
+const validateDesktopRoot = (root, version, fail) => {
     if (root?.name !== DESKTOP_CRATE) fail(`root name ${root?.name} is not ${DESKTOP_CRATE}`)
+    const expectedPurl = desktopRootPurl(version)
+    if (purlIdentity(root?.purl) !== expectedPurl) {
+        fail(`root purl ${root?.purl} is not ${expectedPurl}`)
+    }
 }
 
 const PRODUCT_ROOT_VALIDATORS = { web: validateWebRoot, desktop: validateDesktopRoot }
 
 const validateProductRoot = (bom, product, version, fail) => {
     const root = bom?.metadata?.component
-    validateRootPresence(root, fail)
-    validateRootApplication(root, version, fail)
+    if (!root) {
+        fail('metadata.component is missing')
+        return root
+    }
+    if (root.type !== 'application') fail(`root type is ${root.type}, not application`)
+    if (root.version !== version) fail(`root version ${root.version} is not ${version}`)
     PRODUCT_ROOT_VALIDATORS[product](root, version, fail)
     return root
 }
@@ -60,10 +60,21 @@ const validateComponentName = (component, fail) => {
 }
 
 const npmComponentName = (component, name) => {
+    if (purlType(component?.purl) !== 'npm') return null
     const scope = component.group
-    if (!scope?.startsWith('@')) return name
+    if (typeof scope !== 'string') return name
+    if (!scope.startsWith('@')) return name
     if (name.startsWith(`${scope}/`)) return name
     return `${scope}/${name}`
+}
+
+const isValidNpmGroup = (group) => typeof group === 'string' && /^@[a-z0-9._-]+$/i.test(group)
+
+const validateNpmGroup = (component, name, type, fail) => {
+    if (type !== 'npm') return
+    const group = component.group
+    if (group === undefined) return
+    if (!isValidNpmGroup(group)) fail(`component ${name} has an invalid npm group`)
 }
 
 const validateComponentRef = (component, name, refs, fail) => {
@@ -75,7 +86,7 @@ const validateComponentRef = (component, name, refs, fail) => {
 
 const componentType = (component, name, limits, fail) => {
     const type = purlType(component.purl)
-    if (!type || !limits.purlTypes.includes(type)) {
+    if (!limits.purlTypes.includes(type)) {
         fail(`component ${name} has purl type ${type ?? 'none'}`)
         return null
     }
@@ -86,26 +97,37 @@ const inspectComponent = (component, refs, limits, fail) => {
     const name = validateComponentName(component, fail)
     if (!name) return null
     validateComponentRef(component, name, refs, fail)
-    const packageName = npmComponentName(component, name)
-    if (isDevTool(packageName)) fail(`dev tool in the product SBOM: ${packageName}`)
-    return componentType(component, name, limits, fail)
+    const type = componentType(component, name, limits, fail)
+    validateNpmGroup(component, name, type, fail)
+    return type
 }
 
 const collectComponentStats = (components, root, limits, fail) => {
     const refs = new Set(root?.['bom-ref'] ? [root['bom-ref']] : [])
+    const componentsByRef = new Map()
     const byType = {}
     const licensed = {}
     for (const component of components) {
         const type = inspectComponent(component, refs, limits, fail)
         if (!type) continue
+        componentsByRef.set(component['bom-ref'], component)
         byType[type] = (byType[type] ?? 0) + 1
         if (hasLicense(component)) licensed[type] = (licensed[type] ?? 0) + 1
     }
-    return { refs, byType, licensed }
+    return { refs, componentsByRef, byType, licensed }
 }
 
 const validateReference = (reference, owner, refs, fail) => {
     if (!refs.has(reference)) fail(`${owner} depends on unknown ref ${reference}`)
+}
+
+const dependencyEntryRef = (entry, fail) => {
+    const ref = entry?.ref
+    if (typeof ref !== 'string' || ref.length === 0) {
+        fail('dependency entry has no ref')
+        return null
+    }
+    return ref
 }
 
 const validateDependencyEntry = (entry, refs, fail) => {
@@ -113,21 +135,69 @@ const validateDependencyEntry = (entry, refs, fail) => {
         fail('dependency entry is missing')
         return
     }
-    if (typeof entry.ref !== 'string') {
-        fail('dependency entry has no ref')
-        return
-    }
-    if (entry.ref.length === 0) {
-        fail('dependency entry has no ref')
-        return
-    }
-    if (!refs.has(entry.ref)) fail(`dependency entry for unknown ref ${entry.ref}`)
-    for (const dependency of entry.dependsOn ?? [])
-        validateReference(dependency, entry.ref, refs, fail)
+    const ref = dependencyEntryRef(entry, fail)
+    if (!ref) return
+    if (!refs.has(ref)) fail(`dependency entry for unknown ref ${ref}`)
+    for (const dependency of entry.dependsOn ?? []) validateReference(dependency, ref, refs, fail)
 }
 
 const validateDependencyReferences = (dependencies, refs, fail) => {
     for (const entry of dependencies) validateDependencyEntry(entry, refs, fail)
+}
+
+const indexDependencyEntries = (dependencies) =>
+    new Map(dependencies.map((entry) => [entry?.ref, entry?.dependsOn ?? []]))
+
+const reachableDependencyRefs = (dependencies, root) => {
+    const dependencyMap = indexDependencyEntries(dependencies)
+    const reachable = new Set()
+    const pending = [root?.['bom-ref']].filter(Boolean)
+    while (pending.length > 0) {
+        const ref = pending.pop()
+        if (reachable.has(ref)) continue
+        reachable.add(ref)
+        pending.push(...(dependencyMap.get(ref) ?? []))
+    }
+    return reachable
+}
+
+const isReachableComponent = (component, reachable) => {
+    const ref = component?.['bom-ref']
+    return !ref || reachable.has(ref)
+}
+
+const validateComponentReachability = (components, reachable, fail) => {
+    for (const component of components) {
+        if (!isReachableComponent(component, reachable)) {
+            fail(`component ${component.name ?? '<unnamed>'} is unreachable from the product root`)
+        }
+    }
+}
+
+const isTransitiveTypeDeclaration = (component, packageName, directRefs) =>
+    packageName.startsWith('@types/') && !directRefs.has(component['bom-ref'])
+
+const validateDevTool = (component, directRefs, fail) => {
+    const packageName = npmComponentName(component, component.name)
+    if (!packageName || !isDevTool(packageName)) return
+    if (isTransitiveTypeDeclaration(component, packageName, directRefs)) return
+    fail(`dev tool in the product SBOM: ${packageName}`)
+}
+
+const validateDevTools = (componentsByRef, dependencies, root, fail) => {
+    const rootEntry = dependencies.find((entry) => entry?.ref === root?.['bom-ref'])
+    const directRefs = new Set(Array.isArray(rootEntry?.dependsOn) ? rootEntry.dependsOn : [])
+    for (const component of componentsByRef.values()) validateDevTool(component, directRefs, fail)
+}
+
+const validateRootDependencies = (rootEntry, fail) => {
+    if (!rootEntry) {
+        fail('dependency graph has no entry for the root component')
+        return
+    }
+    if (!Array.isArray(rootEntry.dependsOn) || rootEntry.dependsOn.length === 0) {
+        fail('root component has no direct dependencies')
+    }
 }
 
 const validateDependencyGraph = (dependencies, root, fail) => {
@@ -145,10 +215,7 @@ const validateDependencyGraph = (dependencies, root, fail) => {
         return dependencies
     }
     const rootEntry = dependencies.find((entry) => entry?.ref === rootRef)
-    if (!rootEntry) fail('dependency graph has no entry for the root component')
-    else if (!Array.isArray(rootEntry.dependsOn) || rootEntry.dependsOn.length === 0) {
-        fail('root component has no direct dependencies')
-    }
+    validateRootDependencies(rootEntry, fail)
     return dependencies
 }
 
@@ -179,6 +246,13 @@ const validateCargoLockCoverage = ({ cargo, cargoLockPackages, limits, stats, fa
 const hasBundledWeb = (components, version) =>
     components.some((component) => component?.purl === `${WEB_PURL_PREFIX}${version}`)
 
+const validateBundledWebCoverage = ({ components, version, npm, limits, fail }) => {
+    if (!hasBundledWeb(components, version)) fail('the bundled web app component is missing')
+    if (npm < limits.minNpmComponents) {
+        fail(`only ${npm} npm components of the bundled frontend (< ${limits.minNpmComponents})`)
+    }
+}
+
 const validateDesktopCoverage = ({
     components,
     byType,
@@ -199,10 +273,7 @@ const validateDesktopCoverage = ({
             `cargo license coverage ${cargoLicenseShare.toFixed(2)} < ${limits.minCargoLicenseShare}`,
         )
     }
-    if (!hasBundledWeb(components, version)) fail('the bundled web app component is missing')
-    if (npm < limits.minNpmComponents) {
-        fail(`only ${npm} npm components of the bundled frontend (< ${limits.minNpmComponents})`)
-    }
+    validateBundledWebCoverage({ components, version, npm, limits, fail })
 }
 
 const PRODUCT_COVERAGE_VALIDATORS = { web: validateWebCoverage, desktop: validateDesktopCoverage }
@@ -220,6 +291,8 @@ export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
     const componentStats = collectComponentStats(components, root, limits, fail)
     const dependencies = validateDependencyGraph(bom?.dependencies, root, fail)
     validateDependencyReferences(dependencies, componentStats.refs, fail)
+    validateComponentReachability(components, reachableDependencyRefs(dependencies, root), fail)
+    validateDevTools(componentStats.componentsByRef, dependencies, root, fail)
     const stats = {
         components: components.length,
         byType: componentStats.byType,

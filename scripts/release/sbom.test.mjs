@@ -94,6 +94,10 @@ const cargoDesktop = ({ count = 500, unlicensed = 0, version = VERSION } = {}) =
         components,
         dependencies: [
             { ref: rootCrateRef, dependsOn: components.slice(0, 3).map((c) => c['bom-ref']) },
+            ...components.map((component, index) => ({
+                ref: component['bom-ref'],
+                dependsOn: index + 3 < components.length ? [components[index + 3]['bom-ref']] : [],
+            })),
         ],
     }
 }
@@ -129,8 +133,11 @@ test('validation fails closed on what the old whole-checkout scan contained', ()
         { type: 'library', name: 'github.com/snyk/cli', purl: 'pkg:golang/github.com/snyk/cli@1' },
         { type: 'library', name: 'actions/checkout', purl: 'pkg:github/actions/checkout@v7' },
         { type: 'file', name: 'deno.lock' },
-        npm('vitest'),
     )
+    const vitest = npm('vitest')
+    bom.components.push(vitest)
+    bom.dependencies.find((entry) => entry.ref === webRef).dependsOn.push(vitest['bom-ref'])
+    bom.dependencies.push({ ref: vitest['bom-ref'], dependsOn: [] })
     const { errors } = validateSbom(bom, { product: 'web', version: VERSION })
     assert.ok(errors.some((e) => /github\.com\/snyk\/cli has purl type golang/.test(e)))
     assert.ok(errors.some((e) => /actions\/checkout has purl type github/.test(e)))
@@ -160,7 +167,7 @@ test('validation rejects a missing, empty, or disconnected dependency graph', ()
     const validate = (dependencies) =>
         validateSbom({ ...bom, dependencies }, { product: 'web', version: VERSION }).errors
 
-    assert.ok(validate(undefined).includes('dependency graph is missing or invalid'))
+    assert.ok(validate().includes('dependency graph is missing or invalid'))
     assert.ok(validate([]).includes('dependency graph is empty'))
     assert.ok(
         validate([{ ref: webRef, dependsOn: [] }]).includes(
@@ -175,32 +182,118 @@ test('validation rejects a missing, empty, or disconnected dependency graph', ()
     assert.ok(validate([...bom.dependencies, null]).includes('dependency entry is missing'))
 })
 
+test('validation rejects components disconnected from the product dependency root', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const orphan = npm('orphan-graph-regression')
+    bom.components.push(orphan)
+    bom.dependencies.push({ ref: orphan['bom-ref'], dependsOn: [] })
+
+    assert.ok(
+        validateSbom(bom, { product: 'web', version: VERSION }).errors.includes(
+            'component orphan-graph-regression is unreachable from the product root',
+        ),
+    )
+})
+
 test('validation rejects inherited product names and direct web development dependencies', () => {
     const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
     const invalidProduct = validateSbom(bom, { product: 'toString', version: VERSION })
     assert.deepEqual(invalidProduct.errors, ['unknown product: toString'])
 
-    bom.components.push(
+    const tools = [
         npm('@testing-library/react'),
-        npm('@types/react'),
         npm('@vitest/coverage-v8'),
         npm('eslint-plugin-react'),
-    )
-    const pnpmScopedTypes = npm('react')
+    ]
+    const pnpmScopedTypes = npm('scope-reconstruction-regression')
     pnpmScopedTypes.group = '@types'
-    pnpmScopedTypes.purl = 'pkg:npm/%40types/react@1.0.0'
+    pnpmScopedTypes.purl = 'pkg:npm/%40types/scope-reconstruction-regression@1.0.0'
     pnpmScopedTypes['bom-ref'] = pnpmScopedTypes.purl
-    bom.components.push(pnpmScopedTypes)
+    tools.push(pnpmScopedTypes)
+    bom.components.push(...tools)
+    const rootEntry = bom.dependencies.find((entry) => entry.ref === webRef)
+    rootEntry.dependsOn.push(...tools.map((component) => component['bom-ref']))
+    bom.dependencies.push(
+        ...tools.map((component) => ({ ref: component['bom-ref'], dependsOn: [] })),
+    )
     const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
-    for (const name of [
-        '@testing-library/react',
-        '@types/react',
-        '@vitest/coverage-v8',
-        'eslint-plugin-react',
-    ]) {
+    for (const name of ['@testing-library/react', '@vitest/coverage-v8', 'eslint-plugin-react']) {
         assert.ok(errors.includes(`dev tool in the product SBOM: ${name}`))
     }
-    assert.ok(errors.includes('dev tool in the product SBOM: @types/react'))
+    assert.ok(
+        errors.includes('dev tool in the product SBOM: @types/scope-reconstruction-regression'),
+    )
+})
+
+test('validation permits pnpm production-transitive @types/trusted-types from dompurify', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const productionParent = bom.components[0]
+    const previousParentRef = productionParent['bom-ref']
+    const parentEntry = bom.dependencies.find((entry) => entry.ref === previousParentRef)
+    const rootEntry = bom.dependencies.find((entry) => entry.ref === webRef)
+    rootEntry.dependsOn = rootEntry.dependsOn.filter((ref) => ref !== previousParentRef)
+    productionParent.name = 'dompurify'
+    productionParent.version = '3.5.1'
+    productionParent.purl = 'pkg:npm/dompurify@3.5.1'
+    productionParent['bom-ref'] = productionParent.purl
+    parentEntry.ref = productionParent['bom-ref']
+
+    const pnpmScopedTypes = npm('trusted-types')
+    pnpmScopedTypes.group = '@types'
+    pnpmScopedTypes.version = '2.0.7'
+    pnpmScopedTypes.purl = 'pkg:npm/%40types/trusted-types@2.0.7'
+    pnpmScopedTypes['bom-ref'] = pnpmScopedTypes.purl
+    bom.components.push(pnpmScopedTypes)
+    parentEntry.dependsOn.push(pnpmScopedTypes['bom-ref'])
+    bom.dependencies.push({ ref: pnpmScopedTypes['bom-ref'], dependsOn: [] })
+
+    assert.ok(!rootEntry.dependsOn.includes(pnpmScopedTypes['bom-ref']))
+    assert.ok(parentEntry.dependsOn.includes(pnpmScopedTypes['bom-ref']))
+    const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
+    assert.ok(!errors.includes('dev tool in the product SBOM: @types/trusted-types'))
+})
+
+test('validation still rejects testing tools that are transitive in the production graph', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const rootEntry = bom.dependencies.find((entry) => entry.ref === webRef)
+    const productionParentRef = rootEntry.dependsOn[0]
+    const productionParent = bom.dependencies.find((entry) => entry.ref === productionParentRef)
+    const transitiveTool = npm('vitest')
+    bom.components.push(transitiveTool)
+    productionParent.dependsOn.push(transitiveTool['bom-ref'])
+    bom.dependencies.push({ ref: transitiveTool['bom-ref'], dependsOn: [] })
+
+    assert.ok(!rootEntry.dependsOn.includes(transitiveTool['bom-ref']))
+    assert.ok(
+        validateSbom(bom, { product: 'web', version: VERSION }).errors.includes(
+            'dev tool in the product SBOM: vitest',
+        ),
+    )
+})
+
+test('npm scope matching ignores non-npm groups and rejects malformed npm groups safely', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const rootEntry = bom.dependencies.find((entry) => entry.ref === webRef)
+    const nonNpm = {
+        type: 'library',
+        group: '@types',
+        name: 'trusted-types',
+        version: '2.0.7',
+        purl: 'pkg:cargo/trusted-types@2.0.7',
+        'bom-ref': 'pkg:cargo/trusted-types@2.0.7',
+    }
+    const malformedNpm = { ...npm('react'), group: { scope: '@types' } }
+    bom.components.push(nonNpm, malformedNpm)
+    rootEntry.dependsOn.push(nonNpm['bom-ref'], malformedNpm['bom-ref'])
+    bom.dependencies.push(
+        { ref: nonNpm['bom-ref'], dependsOn: [] },
+        { ref: malformedNpm['bom-ref'], dependsOn: [] },
+    )
+
+    const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
+    assert.ok(errors.includes('component trusted-types has purl type cargo'))
+    assert.ok(errors.includes('component react has an invalid npm group'))
+    assert.ok(!errors.includes('dev tool in the product SBOM: @types/trusted-types'))
 })
 
 test('validation reports null desktop components without throwing', () => {
@@ -263,6 +356,28 @@ test('the desktop SBOM is the crate graph plus the bundled frontend', () => {
     assert.deepEqual(errors, [])
     assert.equal(stats.byType.cargo, 500)
     assert.equal(stats.byType.npm, 121)
+})
+
+test('desktop validation requires a Cargo root PURL for the crate and release version', () => {
+    const bom = desktop()
+    const expectedPurl = 'pkg:cargo/cannaguide-desktop@1.12.1'
+    assert.deepEqual(
+        validateSbom(bom, { product: 'desktop', version: VERSION, cargoLockPackages: 534 }).errors,
+        [],
+    )
+
+    for (const purl of [
+        'pkg:cargo/another-crate@1.12.1?download_url=file://.',
+        'pkg:cargo/cannaguide-desktop@1.12.0?download_url=file://.',
+    ]) {
+        bom.metadata.component.purl = purl
+        const errors = validateSbom(bom, {
+            product: 'desktop',
+            version: VERSION,
+            cargoLockPackages: 534,
+        }).errors
+        assert.ok(errors.includes(`root purl ${purl} is not ${expectedPurl}`))
+    }
 })
 
 test('desktop CycloneDX 1.5 converts newer author arrays to the supported author field', () => {
@@ -345,9 +460,7 @@ test('desktop validation ties the crate count to Cargo.lock and requires crate l
     const check = (bom, cargoLockPackages) =>
         validateSbom(bom, { product: 'desktop', version: VERSION, cargoLockPackages }).errors
 
-    assert.ok(
-        check(desktop(), undefined).some((e) => /Cargo\.lock package count is required/.test(e)),
-    )
+    assert.ok(check(desktop()).some((e) => /Cargo\.lock package count is required/.test(e)))
     assert.ok(
         check(desktop(), 400).some((e) => /500 cargo components, but Cargo\.lock has 400/.test(e)),
     )
@@ -368,9 +481,14 @@ test('merge refuses another crate, another version or mixed spec versions', () =
     const other = cargoDesktop()
     other.metadata.component.name = 'something-else'
     assert.throws(() => merge(other, pnpmWeb({ spec: '1.5' })), /not the cannaguide-desktop/)
+    const wrongRootVersion = cargoDesktop()
+    wrongRootVersion.metadata.component.version = '1.12.0'
+    assert.throws(() => merge(wrongRootVersion, pnpmWeb({ spec: '1.5' })), /release is 1\.12\.1/)
+    const wrongRootPurl = cargoDesktop()
+    wrongRootPurl.metadata.component.purl = 'pkg:cargo/not-cannaguide@1.12.1'
     assert.throws(
-        () => merge(cargoDesktop({ version: '1.12.0' }), pnpmWeb({ spec: '1.5' })),
-        /release is 1\.12\.1/,
+        () => merge(wrongRootPurl, pnpmWeb({ spec: '1.5' })),
+        /desktop root PURL pkg:cargo\/not-cannaguide@1\.12\.1 is not pkg:cargo\/cannaguide-desktop@1\.12\.1/,
     )
     assert.throws(() => merge(cargoDesktop(), pnpmWeb({ spec: '1.7' })), /spec versions differ/)
 })
@@ -390,6 +508,21 @@ test('license inventory lists declared identifiers and makes missing values expl
     assert.match(inventory, /NOASSERTION/)
     assert.match(inventory, /does not contain full license texts/)
     assert.match(inventory, /\| PWA \| web \| 1\.12\.1 \|/)
+})
+
+test('URL-only license declarations count as references, not license compatibility proof', () => {
+    const web = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    web.components[0].licenses = [{ license: { url: 'https://licenses.example.test/custom' } }]
+    const validation = validateSbom(web, { product: 'web', version: VERSION })
+    assert.deepEqual(validation.errors, [])
+    assert.ok(validation.stats.licenseShare > 0.8)
+
+    const inventory = createLicenseInventory(web, desktop())
+    assert.match(inventory, /URL: https:\/\/licenses\.example\.test\/custom/)
+    assert.match(
+        inventory,
+        /URL references are not treated as SPDX identifiers or proof of license compatibility/,
+    )
 })
 
 test('license inventory uses deterministic code-unit field ordering', () => {

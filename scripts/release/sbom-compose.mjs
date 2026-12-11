@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { DESKTOP_CRATE, SUPPLIER, WEB_PURL_PREFIX } from './sbom-shared.mjs'
+import {
+    DESKTOP_CRATE,
+    desktopRootPurl,
+    purlIdentity,
+    SUPPLIER,
+    WEB_PURL_PREFIX,
+} from './sbom-shared.mjs'
 
 /** The PWA SBOM: pnpm's output, named and typed as the shipped application. */
 export const finalizeWebSbom = (bom, { version }) => {
@@ -70,11 +76,15 @@ const componentForSpec = (component, specVersion) => {
     return author ? { ...compatible, author } : compatible
 }
 
-const validateDesktopCrate = (root) => {
+const validateDesktopCrate = (root, version) => {
     if (root?.name !== DESKTOP_CRATE) {
         throw new Error(
             `[FAIL] not the ${DESKTOP_CRATE} SBOM: ${root?.name ?? 'no root component'}`,
         )
+    }
+    const expectedPurl = desktopRootPurl(version)
+    if (purlIdentity(root.purl) !== expectedPurl) {
+        throw new Error(`[FAIL] desktop root PURL ${root.purl} is not ${expectedPurl}`)
     }
 }
 
@@ -94,7 +104,7 @@ const validateMatchingSpecs = (cargoBom, webBom) => {
 
 const validateDesktopInputs = (cargoBom, webBom, version) => {
     const root = cargoBom?.metadata?.component
-    validateDesktopCrate(root)
+    validateDesktopCrate(root, version)
     validateDesktopVersion(root, version)
     validateMatchingSpecs(cargoBom, webBom)
     return root

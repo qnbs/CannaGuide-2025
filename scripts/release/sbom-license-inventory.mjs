@@ -1,5 +1,9 @@
 const licenseLabel = (entry) =>
-    entry?.expression ?? entry?.license?.id ?? entry?.license?.name ?? 'NOASSERTION'
+    entry?.expression ??
+    entry?.license?.id ??
+    entry?.license?.name ??
+    (entry?.license?.url ? `URL: ${entry.license.url}` : null) ??
+    'NOASSERTION'
 
 const markdownCell = (value) =>
     String(value ?? '')
@@ -45,7 +49,7 @@ export const createLicenseInventory = (webBom, desktopBom) => {
     return [
         '# CannaGuide third-party dependency license inventory',
         '',
-        'This inventory lists license identifiers and expressions declared by the product SBOMs. It does not contain full license texts or replace review of each dependency license. `NOASSERTION` means the component SBOM contains no declared license. The project `LICENSE` file is included in the PWA distribution archive.',
+        'This inventory lists license identifiers, expressions and URL references declared by the product SBOMs. URL references are not treated as SPDX identifiers or proof of license compatibility. The inventory does not contain full license texts or replace review of each dependency license. `NOASSERTION` means the component SBOM contains no declared license. The project `LICENSE` file is included in the PWA distribution archive.',
         '',
         '| Product | Component | Version | Package URL | Declared license |',
         '| --- | --- | --- | --- | --- |',

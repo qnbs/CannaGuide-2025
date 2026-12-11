@@ -94,8 +94,10 @@ const COMMANDS = {
 
 export const main = (argv) => {
     const [command, ...rest] = argv
+    if (!Object.hasOwn(COMMANDS, command)) {
+        throw new Error(`[FAIL] unknown command: ${command ?? '(none)'}`)
+    }
     const handler = COMMANDS[command]
-    if (!handler) throw new Error(`[FAIL] unknown command: ${command ?? '(none)'}`)
     return handler(parseArgs(rest))
 }
 

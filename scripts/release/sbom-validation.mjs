@@ -1,9 +1,9 @@
 import {
     DESKTOP_CRATE,
-    DEV_TOOLS,
     LIMITS,
     WEB_PURL_PREFIX,
     hasLicense,
+    isDevTool,
     purlType,
     share,
 } from './sbom-shared.mjs'
@@ -79,7 +79,7 @@ const inspectComponent = (component, refs, limits, fail) => {
     const name = validateComponentName(component, fail)
     if (!name) return null
     validateComponentRef(component, name, refs, fail)
-    if (DEV_TOOLS.has(name)) fail(`dev tool in the product SBOM: ${name}`)
+    if (isDevTool(name)) fail(`dev tool in the product SBOM: ${name}`)
     return componentType(component, name, limits, fail)
 }
 
@@ -101,6 +101,18 @@ const validateReference = (reference, owner, refs, fail) => {
 }
 
 const validateDependencyEntry = (entry, refs, fail) => {
+    if (!entry) {
+        fail('dependency entry is missing')
+        return
+    }
+    if (typeof entry.ref !== 'string') {
+        fail('dependency entry has no ref')
+        return
+    }
+    if (entry.ref.length === 0) {
+        fail('dependency entry has no ref')
+        return
+    }
     if (!refs.has(entry.ref)) fail(`dependency entry for unknown ref ${entry.ref}`)
     for (const dependency of entry.dependsOn ?? [])
         validateReference(dependency, entry.ref, refs, fail)
@@ -108,6 +120,28 @@ const validateDependencyEntry = (entry, refs, fail) => {
 
 const validateDependencyReferences = (dependencies, refs, fail) => {
     for (const entry of dependencies) validateDependencyEntry(entry, refs, fail)
+}
+
+const validateDependencyGraph = (dependencies, root, fail) => {
+    if (!Array.isArray(dependencies)) {
+        fail('dependency graph is missing or invalid')
+        return []
+    }
+    if (dependencies.length === 0) {
+        fail('dependency graph is empty')
+        return dependencies
+    }
+    const rootRef = root?.['bom-ref']
+    if (!rootRef) {
+        fail('root component has no bom-ref')
+        return dependencies
+    }
+    const rootEntry = dependencies.find((entry) => entry?.ref === rootRef)
+    if (!rootEntry) fail('dependency graph has no entry for the root component')
+    else if (!Array.isArray(rootEntry.dependsOn) || rootEntry.dependsOn.length === 0) {
+        fail('root component has no direct dependencies')
+    }
+    return dependencies
 }
 
 const validateWebCoverage = ({ byType, licensed, limits, stats, fail }) => {
@@ -135,7 +169,7 @@ const validateCargoLockCoverage = ({ cargo, cargoLockPackages, limits, stats, fa
 }
 
 const hasBundledWeb = (components, version) =>
-    components.some((component) => component.purl === `${WEB_PURL_PREFIX}${version}`)
+    components.some((component) => component?.purl === `${WEB_PURL_PREFIX}${version}`)
 
 const validateDesktopCoverage = ({
     components,
@@ -169,13 +203,15 @@ const PRODUCT_COVERAGE_VALIDATORS = { web: validateWebCoverage, desktop: validat
 export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
     const errors = []
     const fail = (message) => errors.push(message)
+    if (!Object.hasOwn(LIMITS, product))
+        return { errors: [`unknown product: ${product}`], stats: {} }
     const limits = LIMITS[product]
-    if (!limits) return { errors: [`unknown product: ${product}`], stats: {} }
     validateBomFormat(bom, fail)
     const root = validateProductRoot(bom, product, version, fail)
     const components = Array.isArray(bom?.components) ? bom.components : []
     const componentStats = collectComponentStats(components, root, limits, fail)
-    validateDependencyReferences(bom?.dependencies ?? [], componentStats.refs, fail)
+    const dependencies = validateDependencyGraph(bom?.dependencies, root, fail)
+    validateDependencyReferences(dependencies, componentStats.refs, fail)
     const stats = {
         components: components.length,
         byType: componentStats.byType,

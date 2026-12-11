@@ -25,18 +25,17 @@ export const finalizeWebSbom = (bom, { version }) => {
     }
 }
 
-const toolComponents = (tools) => {
-    if (!tools) return []
-    if (Array.isArray(tools)) {
-        return tools.map(({ name, version, vendor }) => ({
-            type: 'application',
-            name,
-            ...(version ? { version } : {}),
-            ...(vendor ? { publisher: vendor } : {}),
-        }))
-    }
-    return Array.isArray(tools.components) ? tools.components : []
-}
+const toolComponents = (tools) =>
+    Array.isArray(tools)
+        ? tools.map(({ name, version, vendor }) => ({
+              type: 'application',
+              name,
+              ...(version ? { version } : {}),
+              ...(vendor ? { publisher: vendor } : {}),
+          }))
+        : Array.isArray(tools?.components)
+          ? tools.components
+          : []
 
 const mergeDependency = (byRef, entry) => {
     if (!entry?.ref) return
@@ -51,24 +50,24 @@ const mergeDependencies = (lists) => {
     return [...byRef].map(([ref, dependencies]) => ({ ref, dependsOn: [...dependencies] }))
 }
 
-const authorLabel = (author) => {
-    const name = typeof author?.name === 'string' ? author.name.trim() : ''
-    const email = typeof author?.email === 'string' ? author.email.trim() : ''
-    const url = typeof author?.url === 'string' ? author.url.trim() : ''
-    if (name)
-        return [name, email ? `<${email}>` : '', url ? `(${url})` : ''].filter(Boolean).join(' ')
-    return email || url
+const textValue = (value) => (typeof value === 'string' ? value.trim() : '')
+
+const authorLabel = (author) =>
+    [author?.name, author?.email, author?.url].map(textValue).filter(Boolean).join(' ')
+
+const authorNames = (component) => {
+    const authors = Array.isArray(component.authors) ? component.authors.map(authorLabel) : []
+    const values = [component.author, ...authors].map(textValue).filter(Boolean)
+    return [...new Set(values)].join(', ')
 }
 
 /** CycloneDX 1.5 uses `author` (string); newer pnpm SBOMs emit `authors` (objects). */
 const componentForSpec = (component, specVersion) => {
-    if (specVersion !== '1.5') return component
-    const { authors = [], ...compatible } = component
-    if (!Array.isArray(authors) || authors.length === 0) return compatible
-    const names = [compatible.author, ...authors.map(authorLabel)]
-        .filter((name) => typeof name === 'string' && name.trim())
-        .map((name) => name.trim())
-    return names.length > 0 ? { ...compatible, author: [...new Set(names)].join(', ') } : compatible
+    const { authors, ...compatible } = component
+    if (specVersion !== '1.5' || !Array.isArray(authors)) return component
+    if (authors.length === 0) return compatible
+    const author = authorNames(component)
+    return author ? { ...compatible, author } : compatible
 }
 
 const validateDesktopCrate = (root) => {
@@ -108,14 +107,12 @@ const addComponent = (source, components, byRef, specVersion) => {
         throw new Error(`[FAIL] component ${component.name ?? '<unnamed>'} has no bom-ref`)
     }
     const previous = byRef.get(ref)
-    if (!previous) {
-        byRef.set(ref, source)
-        components.push(component)
-        return
-    }
-    if (JSON.stringify(previous) !== JSON.stringify(source)) {
+    if (previous && JSON.stringify(previous) !== JSON.stringify(source)) {
         throw new Error(`[FAIL] conflicting components share bom-ref ${ref}`)
     }
+    if (previous) return
+    byRef.set(ref, source)
+    components.push(component)
 }
 
 const mergeComponents = (cargoComponents, webRoot, webComponents, specVersion) => {

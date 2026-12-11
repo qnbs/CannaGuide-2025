@@ -401,7 +401,7 @@ jobs:
                       exit "${STATUS}"
                     fi
                   fi
-                  FILTERED=$(printf '%s\n' "${MATCHES}" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any" || true)
+                  FILTERED=$(printf '%s\n' "${MATCHES}" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
                   COUNT=$(printf '%s\n' "${FILTERED}" | awk 'NF { count++ } END { print count+0 }')
                   echo "Found ${COUNT} any-usage(s) in app source"
                   if [ "$COUNT" -gt 0 ]; then

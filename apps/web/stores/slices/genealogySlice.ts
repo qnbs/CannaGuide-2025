@@ -230,7 +230,7 @@ export const isGenealogyStateCorrupt = (state: unknown): boolean => {
     )
         return true
 
-    // Spot-check: any cached tree root must have id+name+type
+    // Spot-check: cached tree roots must have id+name+type
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- narrowing after object check
     const trees = s.computedTrees as Record<string, unknown>
     for (const tree of Object.values(trees)) {

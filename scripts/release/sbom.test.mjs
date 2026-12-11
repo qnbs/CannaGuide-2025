@@ -8,6 +8,7 @@ import {
     countCargoLockPackages,
     createLicenseInventory,
     finalizeWebSbom,
+    main,
     mergeDesktopSbom,
     validateSbom,
     WEB_PURL_PREFIX,
@@ -16,6 +17,7 @@ import {
 const VERSION = '1.12.1'
 const SERIAL = 'urn:uuid:00000000-0000-4000-8000-000000000000'
 const SCRIPT = path.join(import.meta.dirname, 'sbom.mjs')
+const SBOM_GENERATOR = path.join(import.meta.dirname, 'generate-sboms.sh')
 
 const npm = (name, { licensed = true } = {}) => ({
     type: 'library',
@@ -151,6 +153,71 @@ test('validation checks identity, version, serial number and dependency referenc
             'root type is library, not application',
         ),
     )
+})
+
+test('validation rejects a missing, empty, or disconnected dependency graph', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const validate = (dependencies) =>
+        validateSbom({ ...bom, dependencies }, { product: 'web', version: VERSION }).errors
+
+    assert.ok(validate(undefined).includes('dependency graph is missing or invalid'))
+    assert.ok(validate([]).includes('dependency graph is empty'))
+    assert.ok(
+        validate([{ ref: webRef, dependsOn: [] }]).includes(
+            'root component has no direct dependencies',
+        ),
+    )
+    assert.ok(
+        validate(bom.dependencies.filter((entry) => entry.ref !== webRef)).includes(
+            'dependency graph has no entry for the root component',
+        ),
+    )
+    assert.ok(validate([...bom.dependencies, null]).includes('dependency entry is missing'))
+})
+
+test('validation rejects inherited product names and direct web development dependencies', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const invalidProduct = validateSbom(bom, { product: 'toString', version: VERSION })
+    assert.deepEqual(invalidProduct.errors, ['unknown product: toString'])
+
+    bom.components.push(
+        npm('@testing-library/react'),
+        npm('@types/react'),
+        npm('@vitest/coverage-v8'),
+        npm('eslint-plugin-react'),
+    )
+    const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
+    for (const name of [
+        '@testing-library/react',
+        '@types/react',
+        '@vitest/coverage-v8',
+        'eslint-plugin-react',
+    ]) {
+        assert.ok(errors.includes(`dev tool in the product SBOM: ${name}`))
+    }
+})
+
+test('validation reports null desktop components without throwing', () => {
+    const bom = desktop()
+    bom.components.push(null)
+    const result = validateSbom(bom, {
+        product: 'desktop',
+        version: VERSION,
+        cargoLockPackages: 534,
+    })
+    assert.ok(result.errors.includes('a component has no name'))
+})
+
+test('the SBOM generator accepts the stable and prerelease versions supported by releases', () => {
+    const script = readFileSync(SBOM_GENERATOR, 'utf8')
+    const pattern = /! "\$1" =~ (.+?) \]\]/.exec(script)?.[1]
+    assert.ok(pattern, 'generator validates its version argument')
+    const accepts = (version) =>
+        spawnSync('bash', ['-c', '[[ "$2" =~ $1 ]]', '--', pattern, version]).status === 0
+
+    assert.equal(accepts('1.12.3'), true)
+    assert.equal(accepts('1.12.4-rc.1'), true)
+    assert.equal(accepts('v1.12.3'), false)
 })
 
 test('validation requires enough components and license coverage', () => {
@@ -317,6 +384,23 @@ test('license inventory lists declared identifiers and makes missing values expl
     assert.match(inventory, /NOASSERTION/)
     assert.match(inventory, /does not contain full license texts/)
     assert.match(inventory, /\| PWA \| web \| 1\.12\.1 \|/)
+})
+
+test('license inventory uses deterministic code-unit field ordering', () => {
+    const web = {
+        metadata: { component: null },
+        components: [npm('z-package'), npm('a-package'), npm('A-package')],
+    }
+    const inventory = createLicenseInventory(web, {})
+    const names = inventory
+        .split('\n')
+        .filter((line) => line.startsWith('| PWA |'))
+        .map((line) => line.split(' | ')[1])
+    assert.deepEqual(names, ['A-package', 'a-package', 'z-package'])
+})
+
+test('the SBOM CLI rejects inherited object properties as commands', () => {
+    assert.throws(() => main(['toString']), /unknown command: toString/)
 })
 
 test('the CLI writes, validates and exits non-zero on an invalid SBOM', (t) => {

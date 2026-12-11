@@ -23,12 +23,15 @@ const componentRows = (product, bom) => {
     })
 }
 
-const sortRows = (rows) =>
-    rows.sort((a, b) =>
-        `${a.product}\0${a.name}\0${a.version}\0${a.purl}`.localeCompare(
-            `${b.product}\0${b.name}\0${b.version}\0${b.purl}`,
-        ),
-    )
+const compareText = (left, right) => (left > right) - (left < right)
+
+const compareRows = (left, right) =>
+    compareText(left.product, right.product) ||
+    compareText(left.name, right.name) ||
+    compareText(left.version, right.version) ||
+    compareText(left.purl, right.purl)
+
+const sortRows = (rows) => rows.sort(compareRows)
 
 const renderRow = (row) =>
     `| ${markdownCell(row.product)} | ${markdownCell(row.name)} | ${markdownCell(row.version)} | ${markdownCell(row.purl)} | ${markdownCell(row.licenses.join(', '))} |`

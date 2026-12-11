@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs'
+
 export const WEB_PURL_PREFIX = 'pkg:npm/%40cannaguide/web@'
 export const DESKTOP_CRATE = 'cannaguide-desktop'
 export const SUPPLIER = { name: 'qnbs', url: ['https://github.com/qnbs/CannaGuide-2025'] }
+
+const webPackage = JSON.parse(
+    readFileSync(new URL('../../apps/web/package.json', import.meta.url), 'utf8'),
+)
+const webProductionDependencies = webPackage.dependencies ?? {}
 
 /** Build, lint and test tools: never part of a shipped product. */
 export const DEV_TOOLS = new Set([
@@ -15,7 +22,24 @@ export const DEV_TOOLS = new Set([
     'typescript-eslint',
     '@stryker-mutator/core',
     'lint-staged',
+    ...Object.keys(webPackage.devDependencies ?? {}).filter(
+        (name) => !Object.hasOwn(webProductionDependencies, name),
+    ),
 ])
+
+const DEV_TOOL_PREFIXES = [
+    '@playwright/',
+    '@stryker-mutator/',
+    '@testing-library/',
+    '@types/',
+    '@vitejs/',
+    '@vitest/',
+    '@typescript-eslint/',
+    'eslint-plugin-',
+]
+
+export const isDevTool = (name) =>
+    DEV_TOOLS.has(name) || DEV_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix))
 
 /** The thresholds a release SBOM must meet, per product. */
 export const LIMITS = {

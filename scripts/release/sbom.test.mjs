@@ -195,6 +195,21 @@ test('validation rejects components disconnected from the product dependency roo
     )
 })
 
+test('validation rejects duplicate dependency refs and combines their edges safely', () => {
+    const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
+    const scopedTool = npm('duplicate-root-regression')
+    scopedTool.group = '@types'
+    scopedTool.purl = 'pkg:npm/%40types/duplicate-root-regression@1.0.0'
+    scopedTool['bom-ref'] = scopedTool.purl
+    bom.components.push(scopedTool)
+    bom.dependencies.push({ ref: scopedTool['bom-ref'], dependsOn: [] })
+    bom.dependencies.push({ ref: webRef, dependsOn: [scopedTool['bom-ref']] })
+
+    const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
+    assert.ok(errors.includes(`duplicate dependency entry ${webRef}`))
+    assert.ok(errors.includes('dev tool in the product SBOM: @types/duplicate-root-regression'))
+})
+
 test('validation rejects inherited product names and direct web development dependencies', () => {
     const bom = finalizeWebSbom(pnpmWeb(), { version: VERSION })
     const invalidProduct = validateSbom(bom, { product: 'toString', version: VERSION })
@@ -231,12 +246,14 @@ test('validation permits pnpm production-transitive @types/trusted-types from do
     const previousParentRef = productionParent['bom-ref']
     const parentEntry = bom.dependencies.find((entry) => entry.ref === previousParentRef)
     const rootEntry = bom.dependencies.find((entry) => entry.ref === webRef)
-    rootEntry.dependsOn = rootEntry.dependsOn.filter((ref) => ref !== previousParentRef)
     productionParent.name = 'dompurify'
     productionParent.version = '3.5.1'
     productionParent.purl = 'pkg:npm/dompurify@3.5.1'
     productionParent['bom-ref'] = productionParent.purl
     parentEntry.ref = productionParent['bom-ref']
+    rootEntry.dependsOn = rootEntry.dependsOn.map((ref) =>
+        ref === previousParentRef ? productionParent['bom-ref'] : ref,
+    )
 
     const pnpmScopedTypes = npm('trusted-types')
     pnpmScopedTypes.group = '@types'
@@ -248,9 +265,10 @@ test('validation permits pnpm production-transitive @types/trusted-types from do
     bom.dependencies.push({ ref: pnpmScopedTypes['bom-ref'], dependsOn: [] })
 
     assert.ok(!rootEntry.dependsOn.includes(pnpmScopedTypes['bom-ref']))
+    assert.ok(rootEntry.dependsOn.includes(productionParent['bom-ref']))
     assert.ok(parentEntry.dependsOn.includes(pnpmScopedTypes['bom-ref']))
     const errors = validateSbom(bom, { product: 'web', version: VERSION }).errors
-    assert.ok(!errors.includes('dev tool in the product SBOM: @types/trusted-types'))
+    assert.deepEqual(errors, [])
 })
 
 test('validation still rejects testing tools that are transitive in the production graph', () => {
@@ -268,6 +286,26 @@ test('validation still rejects testing tools that are transitive in the producti
         validateSbom(bom, { product: 'web', version: VERSION }).errors.includes(
             'dev tool in the product SBOM: vitest',
         ),
+    )
+})
+
+test('desktop validation rejects type declarations directly required by the bundled frontend', () => {
+    const bom = desktop()
+    const webEntry = bom.dependencies.find((entry) => entry.ref === webRef)
+    const scopedTool = npm('desktop-direct-regression')
+    scopedTool.group = '@types'
+    scopedTool.purl = 'pkg:npm/%40types/desktop-direct-regression@1.0.0'
+    scopedTool['bom-ref'] = scopedTool.purl
+    bom.components.push(scopedTool)
+    webEntry.dependsOn.push(scopedTool['bom-ref'])
+    bom.dependencies.push({ ref: scopedTool['bom-ref'], dependsOn: [] })
+
+    assert.ok(
+        validateSbom(bom, {
+            product: 'desktop',
+            version: VERSION,
+            cargoLockPackages: 534,
+        }).errors.includes('dev tool in the product SBOM: @types/desktop-direct-regression'),
     )
 })
 
@@ -513,12 +551,16 @@ test('license inventory lists declared identifiers and makes missing values expl
 test('URL-only license declarations count as references, not license compatibility proof', () => {
     const web = finalizeWebSbom(pnpmWeb(), { version: VERSION })
     web.components[0].licenses = [{ license: { url: 'https://licenses.example.test/custom' } }]
+    web.components[1].licenses = [
+        { license: { id: 'MIT', url: 'https://licenses.example.test/mit' } },
+    ]
     const validation = validateSbom(web, { product: 'web', version: VERSION })
     assert.deepEqual(validation.errors, [])
     assert.ok(validation.stats.licenseShare > 0.8)
 
     const inventory = createLicenseInventory(web, desktop())
     assert.match(inventory, /URL: https:\/\/licenses\.example\.test\/custom/)
+    assert.match(inventory, /MIT, URL: https:\/\/licenses\.example\.test\/mit/)
     assert.match(
         inventory,
         /URL references are not treated as SPDX identifiers or proof of license compatibility/,

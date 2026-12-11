@@ -141,12 +141,30 @@ const validateDependencyEntry = (entry, refs, fail) => {
     for (const dependency of entry.dependsOn ?? []) validateReference(dependency, ref, refs, fail)
 }
 
-const validateDependencyReferences = (dependencies, refs, fail) => {
-    for (const entry of dependencies) validateDependencyEntry(entry, refs, fail)
+const validateUniqueDependencyRef = (ref, seen, fail) => {
+    if (typeof ref !== 'string' || ref.length === 0) return
+    if (seen.has(ref)) fail(`duplicate dependency entry ${ref}`)
+    else seen.add(ref)
 }
 
-const indexDependencyEntries = (dependencies) =>
-    new Map(dependencies.map((entry) => [entry?.ref, entry?.dependsOn ?? []]))
+const validateDependencyReferences = (dependencies, refs, fail) => {
+    const seen = new Set()
+    for (const entry of dependencies) {
+        validateDependencyEntry(entry, refs, fail)
+        validateUniqueDependencyRef(entry?.ref, seen, fail)
+    }
+}
+
+const indexDependencyEntries = (dependencies) => {
+    const byRef = new Map()
+    for (const entry of dependencies) {
+        const ref = entry?.ref
+        const targets = byRef.get(ref) ?? []
+        targets.push(...(entry?.dependsOn ?? []))
+        byRef.set(ref, targets)
+    }
+    return byRef
+}
 
 const reachableDependencyRefs = (dependencies, root) => {
     const dependencyMap = indexDependencyEntries(dependencies)
@@ -184,9 +202,18 @@ const validateDevTool = (component, directRefs, fail) => {
     fail(`dev tool in the product SBOM: ${packageName}`)
 }
 
-const validateDevTools = (componentsByRef, dependencies, root, fail) => {
-    const rootEntry = dependencies.find((entry) => entry?.ref === root?.['bom-ref'])
-    const directRefs = new Set(Array.isArray(rootEntry?.dependsOn) ? rootEntry.dependsOn : [])
+const productDirectRefs = (dependencies, root, product) => {
+    const dependencyMap = indexDependencyEntries(dependencies)
+    const directRefs = new Set(dependencyMap.get(root?.['bom-ref']) ?? [])
+    if (product === 'desktop') {
+        const webRootRef = `${WEB_PURL_PREFIX}${root?.version}`
+        for (const ref of dependencyMap.get(webRootRef) ?? []) directRefs.add(ref)
+    }
+    return directRefs
+}
+
+const validateDevTools = ({ componentsByRef, dependencies, root, product, fail }) => {
+    const directRefs = productDirectRefs(dependencies, root, product)
     for (const component of componentsByRef.values()) validateDevTool(component, directRefs, fail)
 }
 
@@ -292,7 +319,13 @@ export const validateSbom = (bom, { product, version, cargoLockPackages }) => {
     const dependencies = validateDependencyGraph(bom?.dependencies, root, fail)
     validateDependencyReferences(dependencies, componentStats.refs, fail)
     validateComponentReachability(components, reachableDependencyRefs(dependencies, root), fail)
-    validateDevTools(componentStats.componentsByRef, dependencies, root, fail)
+    validateDevTools({
+        componentsByRef: componentStats.componentsByRef,
+        dependencies,
+        root,
+        product,
+        fail,
+    })
     const stats = {
         components: components.length,
         byType: componentStats.byType,

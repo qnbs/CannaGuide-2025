@@ -1,9 +1,10 @@
-const licenseLabel = (entry) =>
-    entry?.expression ??
-    entry?.license?.id ??
-    entry?.license?.name ??
-    (entry?.license?.url ? `URL: ${entry.license.url}` : null) ??
-    'NOASSERTION'
+const licenseLabels = (entry) =>
+    [
+        entry?.expression,
+        entry?.license?.id,
+        entry?.license?.name,
+        entry?.license?.url ? `URL: ${entry.license.url}` : null,
+    ].filter(Boolean)
 
 const markdownCell = (value) =>
     String(value ?? '')
@@ -14,9 +15,8 @@ const componentRows = (product, bom) => {
     const components = [bom?.metadata?.component, ...(bom?.components ?? [])].filter(Boolean)
     return components.map((component) => {
         const licenses = Array.isArray(component.licenses) ? component.licenses : []
-        const values = licenses.length
-            ? [...new Set(licenses.map(licenseLabel))].sort()
-            : ['NOASSERTION']
+        const declared = licenses.flatMap(licenseLabels)
+        const values = [...new Set(declared.length ? declared : ['NOASSERTION'])].sort()
         return {
             product,
             name: component.name ?? '(unnamed)',

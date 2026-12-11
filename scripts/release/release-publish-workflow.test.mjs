@@ -9,6 +9,11 @@ const WORKFLOW = readFileSync(
     path.join(import.meta.dirname, '../../.github/workflows/release-publish.yml'),
     'utf8',
 )
+const CI_WORKFLOW = readFileSync(
+    path.join(import.meta.dirname, '../../.github/workflows/ci.yml'),
+    'utf8',
+)
+const SBOM_SCRIPT = readFileSync(path.join(import.meta.dirname, './generate-sboms.sh'), 'utf8')
 const GUARD = 'Refuse attestations for a commit this run did not build'
 
 /** The text of one job, from its key to the next top-level job. */
@@ -19,12 +24,24 @@ const job = (name) => {
     return WORKFLOW.slice(start, next === -1 ? undefined : start + 1 + next)
 }
 
-/** The dedented `run: |` script of one step. */
-const runScript = (text, name) => {
+/** The full YAML block for one named step. */
+const stepBlock = (text, name) => {
     const start = text.indexOf(`- name: ${name}\n`)
     assert.notEqual(start, -1, `missing step ${name}`)
-    const step = text.slice(start, text.indexOf('\n            - name: ', start + 1))
-    const body = step.slice(step.indexOf('run: |\n') + 'run: |\n'.length)
+    const next = text.slice(start + 1).search(/\n {12}- name: /)
+    return text.slice(start, next === -1 ? undefined : start + 1 + next)
+}
+
+/** The dedented `run: |` script of one step. */
+const runScript = (text, name) => {
+    const step = stepBlock(text, name)
+    const runAt = step.indexOf('run: ')
+    assert.notEqual(runAt, -1, `step ${name} has no run command`)
+    const runStart = runAt + 'run: '.length
+    if (!step.startsWith('|\n', runStart)) {
+        return step.slice(runStart, step.indexOf('\n', runStart)).trim()
+    }
+    const body = step.slice(runStart + '|\n'.length)
     return body
         .split('\n')
         .map((line) => line.replace(/^ {18}/, ''))
@@ -42,6 +59,95 @@ test('the release job checks the run commit before every attestation', () => {
     for (const { index } of attestations) assert.ok(guardAt < index, 'attestation before the guard')
     assert.match(release, /RUN_COMMIT: \$\{\{ github\.sha \}\}/)
     assert.match(release, /RELEASE_COMMIT: \$\{\{ needs\.build\.outputs\.commit \}\}/)
+})
+
+test('release assets carry separate product SBOMs and attest both products', () => {
+    const release = job('release')
+    const build = job('build')
+    const rustInstallAt = build.indexOf('- name: Install Rust stable for desktop SBOM generation')
+    const sbomGenerateAt = build.indexOf('- name: Generate and validate product SBOMs')
+    assert.notEqual(rustInstallAt, -1, 'release build must install Rust for the Cargo SBOM')
+    assert.notEqual(sbomGenerateAt, -1, 'release build must generate product SBOMs')
+    assert.ok(
+        rustInstallAt < sbomGenerateAt,
+        'Rust must be installed before product SBOM generation',
+    )
+
+    const uploadSboms = stepBlock(build, 'Upload product SBOMs artifact')
+    const downloadSboms = stepBlock(release, 'Download product SBOMs')
+    const pwaAttestation = stepBlock(release, 'Generate SBOM attestation')
+    const desktopAttestation = stepBlock(release, 'Generate desktop SBOM attestation')
+    const licenseAttestation = stepBlock(release, 'Generate license inventory provenance')
+    const createRelease = runScript(release, 'Create GitHub Release')
+    const sbomCommand = runScript(build, 'Generate and validate product SBOMs')
+
+    assert.match(SBOM_SCRIPT, /cargo_cyclonedx_sha256='[a-f0-9]{64}'/)
+    assert.match(SBOM_SCRIPT, /cyclonedx_cli_sha256='[a-f0-9]{64}'/)
+    assert.match(
+        sbomCommand,
+        /^bash scripts\/release\/generate-sboms\.sh "\$\{RELEASE_VERSION#v\}"$/m,
+    )
+    assert.match(
+        SBOM_SCRIPT,
+        /^pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1\.7 --prod \\\n\s+--filter @cannaguide\/web --sbom-supplier qnbs --sbom-type application \\\n\s+--out "\$\{raw\}\/web-1\.7\.json"$/m,
+    )
+    assert.match(
+        SBOM_SCRIPT,
+        /^pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1\.5 --prod \\\n\s+--filter @cannaguide\/web --sbom-supplier qnbs --sbom-type application \\\n\s+--out "\$\{raw\}\/web-1\.5\.json"$/m,
+    )
+    assert.match(
+        SBOM_SCRIPT,
+        /^cargo cyclonedx --manifest-path apps\/desktop\/src-tauri\/Cargo\.toml \\\n\s+--format json --spec-version 1\.5 --target all \\\n\s+--override-filename cannaguide-desktop-cargo-sbom$/m,
+    )
+    assert.match(
+        SBOM_SCRIPT,
+        /^node scripts\/release\/sbom\.mjs validate \\\n\s+--file cannaguide-desktop-sbom\.cyclonedx\.json --product desktop \\\n\s+--version "\$\{release_version\}" --cargo-lock apps\/desktop\/src-tauri\/Cargo\.lock$/m,
+    )
+    assert.match(
+        SBOM_SCRIPT,
+        /^node scripts\/release\/sbom\.mjs license-inventory \\\n\s+--web cannaguide-sbom\.cyclonedx\.json \\\n\s+--desktop cannaguide-desktop-sbom\.cyclonedx\.json \\\n\s+--out cannaguide-third-party-license-inventory\.md$/m,
+    )
+    assert.match(
+        CI_WORKFLOW,
+        /^              run: bash scripts\/release\/generate-sboms\.sh "\$\{RELEASE_VERSION\}"$/m,
+    )
+    assert.match(runScript(build, 'Create release tarball'), /-C "\$\{GITHUB_WORKSPACE\}" LICENSE/)
+    assert.match(uploadSboms, /name: release-sboms/)
+    assert.match(uploadSboms, /cannaguide-sbom\.cyclonedx\.json/)
+    assert.match(uploadSboms, /cannaguide-desktop-sbom\.cyclonedx\.json/)
+    assert.match(uploadSboms, /cannaguide-third-party-license-inventory\.md/)
+    assert.match(downloadSboms, /name: release-sboms/)
+    assert.match(downloadSboms, /path: sboms/)
+    assert.match(pwaAttestation, /subject-path: \$\{\{ needs\.build\.outputs\.tarball-name \}\}/)
+    assert.match(pwaAttestation, /sbom-path: sboms\/cannaguide-sbom\.cyclonedx\.json/)
+    assert.match(desktopAttestation, /desktop-release\/\*\.msi/)
+    assert.match(desktopAttestation, /desktop-release\/\*\.exe/)
+    assert.match(
+        desktopAttestation,
+        /desktop-release\/\*\.AppImage\n\s+desktop-release\/\*\.AppImage\.bin/,
+    )
+    assert.match(desktopAttestation, /desktop-release\/\*\.app\.tar\.gz/)
+    assert.match(desktopAttestation, /sbom-path: sboms\/cannaguide-desktop-sbom\.cyclonedx\.json/)
+    assert.doesNotMatch(desktopAttestation, /desktop-release\/\*\.AppImage\*/)
+    assert.match(
+        createRelease,
+        /APPIMAGE_POLICY=\$\(jq -er '\.linuxAppImage' apps\/desktop\/updater-policy\.json\)/,
+    )
+    assert.match(
+        createRelease,
+        /APPIMAGE_FEED_NOTES='The updater feed omits both AppImage aliases\.'/,
+    )
+    assert.match(createRelease, /APPIMAGE_FEED_NOTES='The updater feed includes the AppImage entry/)
+    assert.match(createRelease, /release AppImage policy must be explicitly set to omit or include/)
+    assert.match(
+        licenseAttestation,
+        /subject-path: sboms\/cannaguide-third-party-license-inventory\.md/,
+    )
+    assert.match(
+        createRelease,
+        /ASSETS=\([^\n]*sboms\/cannaguide-sbom\.cyclonedx\.json[^\n]*sboms\/cannaguide-desktop-sbom\.cyclonedx\.json/,
+    )
+    assert.doesNotMatch(downloadSboms, /sbom-action@[^\n]*\n[^\n]*path: \./)
 })
 
 test('the guard passes only when the run commit is the release commit', () => {

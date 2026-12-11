@@ -6,7 +6,7 @@
 // so the doc-truth work (WS-TRUTH) cannot silently decay every release.
 //
 // Checks (all deterministic, read from the working tree):
-//   1. README release badge     == package.json version
+//   1. README release badge     == first (latest) release listed in the published releases table
 //   2. README TypeScript badge   == native CLI alias major (or root devDep `typescript`)
 //   3. README Vite badge         == apps/web devDep `vite` major
 //   4. README coverage badge     == apps/web/vite.config.ts `lines` threshold
@@ -61,10 +61,21 @@ const workflowCount = readdirSync(join(ROOT, '.github/workflows')).filter((f) =>
 ).length
 
 // --- assertions ----------------------------------------------------------
-// 1. Release badge
+// 1. Release badge: public latest release is tracked separately from unreleased package metadata.
 const relBadge = /release-v([0-9]+\.[0-9]+\.[0-9]+)-/.exec(readme)?.[1]
-if (relBadge !== rootPkg.version) {
-    fail(`release badge: README "v${relBadge}" != package.json "${rootPkg.version}"`)
+const listedReleases = [...readme.matchAll(/^\| \[(v[0-9]+\.[0-9]+\.[0-9]+)\]\(([^)]+)\) \|/gm)]
+for (const [, version, url] of listedReleases) {
+    const expectedUrl = `https://github.com/qnbs/CannaGuide-2025/releases/tag/${version}`
+    if (url !== expectedUrl) {
+        fail(`published release ${version} links to "${url}", expected "${expectedUrl}"`)
+    }
+}
+if (!relBadge) {
+    fail('release badge not found in README')
+} else if (listedReleases.length === 0) {
+    fail('published release table not found in README')
+} else if (relBadge !== listedReleases[0][1].slice(1)) {
+    fail(`release badge: README "v${relBadge}" != latest listed release "${listedReleases[0][1]}"`)
 }
 
 // A missing/renamed badge is exactly the drift this gate exists to catch, so each check

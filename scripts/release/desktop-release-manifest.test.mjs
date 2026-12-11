@@ -354,6 +354,43 @@ test('the AppImage updater entry needs a recorded policy: undecided fails, omit 
     assert.ok(plan(artifactsDir, pubkey, VERSION, 'include').latest.platforms['linux-x86_64'])
 })
 
+test('the selected repository policy omits both AppImage aliases and retains signed manual assets', (t) => {
+    const { root, artifactsDir, pubkey } = makeArtifacts(t)
+    const config = path.join(root, 'tauri.conf.json')
+    writeFileSync(config, JSON.stringify({ plugins: { updater: { pubkey } } }))
+    const out = path.join(root, 'out')
+    const policy = path.join(import.meta.dirname, '../../apps/desktop/updater-policy.json')
+
+    assert.equal(
+        main([
+            '--artifacts',
+            artifactsDir,
+            '--out',
+            out,
+            '--version',
+            VERSION,
+            '--tag',
+            TAG,
+            '--tauri-config',
+            config,
+            '--updater-policy',
+            policy,
+        ]),
+        0,
+    )
+
+    const latest = JSON.parse(readFileSync(path.join(out, 'latest.json'), 'utf8'))
+    const platforms = latest.platforms
+    assert.equal(platforms['linux-x86_64-appimage'], undefined)
+    assert.equal(platforms['linux-x86_64'], undefined)
+    assert.ok(platforms['linux-x86_64-deb'])
+    assert.ok(platforms['windows-x86_64'] && platforms['darwin-aarch64'])
+    const imageName = `CannaGuide-2025_${VERSION}_amd64.AppImage.bin`
+    const sums = readFileSync(path.join(out, 'SHA256SUMS'), 'utf8')
+    assert.ok(sums.includes(`  ${imageName}\n`))
+    assert.ok(sums.includes(`  ${imageName}.sig\n`))
+})
+
 test('a qualification run may omit an unset AppImage updater policy; a release never does', (t) => {
     const { root, artifactsDir, pubkey } = makeArtifacts(t)
     const config = path.join(root, 'tauri.conf.json')

@@ -62,10 +62,10 @@ export const DESKTOP_TARGETS = {
         installers: [/\.AppImage$/, /\.deb$/],
         updaters: { appimage: /\.AppImage$/, deb: /\.deb$/ },
         fallback: 'appimage',
-        // Built on different runners, so each in its own artifact (GH #987): the AppImage
-        // carries the build host's WebKitGTK and needs 2.52, so it is built on Ubuntu 24.04;
-        // the .deb uses the system's WebKitGTK and is built on Ubuntu 22.04, which keeps
-        // its native floor (glibc) low enough for the systems the project told to use it.
+        // Built as separate Ubuntu 24.04 artifacts (GH #987): the AppImage carries the
+        // build host's WebKitGTK 2.52, while the .deb uses the system's WebKitGTK 4.1.
+        // Both packages have the measured glibc 2.39 floor. Native package qualification is a
+        // separate release gate, and signed updater qualification remains pending.
         artifacts: [
             'desktop-x86_64-unknown-linux-gnu-appimage',
             'desktop-x86_64-unknown-linux-gnu-deb',

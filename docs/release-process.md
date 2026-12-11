@@ -441,12 +441,18 @@ been selected. Release runs continue to fail closed if the policy is unset or in
 
 ### Qualifying `omit`: the published AppImage with DEB retained and AppImage aliases omitted
 
-For v1.12.3, `omit` is selected after the previously published AppImage (v1.12.2) passed a
-native run against a feed that retains `linux-x86_64-deb` and representative Windows and macOS
-aliases while omitting both AppImage aliases. The workflow **Desktop Updater
+For v1.12.3, the owner-selected `omit` policy is in effect. The previously published v1.12.2
+AppImage passed the synthetic mixed-feed qualification matrix in [run 48630139039](https://github.com/qnbs/CannaGuide-2025/actions/runs/48630139039)
+and [run 48647664247](https://github.com/qnbs/CannaGuide-2025/actions/runs/48647664247): all Ubuntu
+22.04 and 24.04 `omit`, `omit-no-ca` and control jobs passed, with the DEB and representative
+Windows and macOS aliases retained while both AppImage aliases were omitted. This establishes
+old-client containment against the synthetic feed. It does not qualify actual signed v1.12.3
+draft bytes or the DEB updater lifecycle; both remain mandatory before public release. The
+workflow **Desktop Updater
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
-request that touches its files and on `workflow_dispatch` with the release tag) does that on
-Ubuntu 22.04 **and** 24.04. It verifies the published AppImage digest and a real FUSE mount
+request that touches its files and on `workflow_dispatch` with the release tag) exercises this
+synthetic old-client matrix on Ubuntu 22.04 **and** 24.04. It verifies the published AppImage
+digest and a real FUSE mount
 before starting the app under Xvfb with a fresh synthetic profile. Missing libraries or an
 unusable FUSE mount fail the native job. The app receives an allowlisted environment and
 trusts the synthetic HTTPS endpoint through a throwaway CA supplied through `SSL_CERT_FILE`.

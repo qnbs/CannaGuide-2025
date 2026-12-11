@@ -443,15 +443,21 @@ been selected. Release runs continue to fail closed if the policy is unset or in
 
 For v1.12.3, the owner-selected `omit` policy is in effect. The previously published v1.12.2
 AppImage passed the synthetic mixed-feed qualification matrix in [run 48630139039](https://github.com/qnbs/CannaGuide-2025/actions/runs/48630139039)
-and [run 48647664247](https://github.com/qnbs/CannaGuide-2025/actions/runs/48647664247): all Ubuntu
-22.04 and 24.04 `omit`, `omit-no-ca` and control jobs passed, with the DEB and representative
-Windows and macOS aliases retained while both AppImage aliases were omitted. This establishes
-old-client containment against the synthetic feed. It does not qualify actual signed v1.12.3
-draft bytes or the DEB updater lifecycle; both remain mandatory before public release. The
-workflow **Desktop Updater
+and [run 48647664247](https://github.com/qnbs/CannaGuide-2025/actions/runs/48647664247): all six
+jobs per run passed (Ubuntu 22.04 and 24.04 across `omit`, `omit-no-ca` and `control`). In
+`omit`, the synthetic feed retains the DEB and representative Windows/macOS entries while
+omitting both AppImage aliases;
+the client requests no asset. `omit-no-ca` uses the same feed configuration without trusting the
+throwaway CA, so TLS fails before any feed or asset HTTP request. The `control` feed includes
+both AppImage aliases and serves a deliberately invalid synthetic signature; v1.12.2 downloads
+one synthetic AppImage and rejects it with `Invalid encoding in minisign data`, proving the
+interception and signature check. These runs establish old-client containment for `omit` and
+the corresponding TLS/signature controls against a synthetic feed. They do not qualify actual
+signed v1.12.3 draft bytes or the DEB updater lifecycle; both remain mandatory before public
+release. The workflow **Desktop Updater
 Qualification** (`.github/workflows/desktop-updater-qualification.yml`; it runs on a pull
 request that touches its files and on `workflow_dispatch` with the release tag) exercises this
-synthetic old-client matrix on Ubuntu 22.04 **and** 24.04. It verifies the published AppImage
+synthetic scenario matrix on Ubuntu 22.04 **and** 24.04. It verifies the published AppImage
 digest and a real FUSE mount
 before starting the app under Xvfb with a fresh synthetic profile. Missing libraries or an
 unusable FUSE mount fail the native job. The app receives an allowlisted environment and

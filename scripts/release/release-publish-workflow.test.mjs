@@ -9,6 +9,11 @@ const WORKFLOW = readFileSync(
     path.join(import.meta.dirname, '../../.github/workflows/release-publish.yml'),
     'utf8',
 )
+const CI_WORKFLOW = readFileSync(
+    path.join(import.meta.dirname, '../../.github/workflows/ci.yml'),
+    'utf8',
+)
+const SBOM_SCRIPT = readFileSync(path.join(import.meta.dirname, './generate-sboms.sh'), 'utf8')
 const GUARD = 'Refuse attestations for a commit this run did not build'
 
 /** The text of one job, from its key to the next top-level job. */
@@ -42,6 +47,54 @@ test('the release job checks the run commit before every attestation', () => {
     for (const { index } of attestations) assert.ok(guardAt < index, 'attestation before the guard')
     assert.match(release, /RUN_COMMIT: \$\{\{ github\.sha \}\}/)
     assert.match(release, /RELEASE_COMMIT: \$\{\{ needs\.build\.outputs\.commit \}\}/)
+})
+
+test('release assets carry separate product SBOMs and attest both products', () => {
+    const release = job('release')
+    const build = job('build')
+
+    assert.ok(
+        build.indexOf('- name: Install Rust stable for desktop SBOM generation') <
+            build.indexOf('- name: Generate and validate product SBOMs'),
+    )
+    assert.match(SBOM_SCRIPT, /cargo_cyclonedx_sha256='[a-f0-9]{64}'/)
+    assert.match(SBOM_SCRIPT, /cyclonedx_cli_sha256='[a-f0-9]{64}'/)
+    assert.match(
+        build,
+        /name: release-sboms[\s\S]*cannaguide-sbom\.cyclonedx\.json[\s\S]*cannaguide-desktop-sbom\.cyclonedx\.json/,
+    )
+    assert.match(build, /cannaguide-third-party-license-inventory\.md/)
+    assert.match(SBOM_SCRIPT, /pnpm sbom[\s\S]*--prod[\s\S]*--filter @cannaguide\/web/)
+    assert.match(SBOM_SCRIPT, /cargo cyclonedx[\s\S]*--target all/)
+    assert.match(SBOM_SCRIPT, /cyclonedx validate[\s\S]*--fail-on-errors/)
+    assert.match(SBOM_SCRIPT, /sbom\.mjs license-inventory/)
+    assert.match(SBOM_SCRIPT, /--cargo-lock apps\/desktop\/src-tauri\/Cargo\.lock/)
+    assert.match(CI_WORKFLOW, /Validate release product SBOMs[\s\S]*generate-sboms\.sh/)
+    assert.match(runScript(build, 'Create release tarball'), /-C "\$\{GITHUB_WORKSPACE\}" LICENSE/)
+    assert.match(release, /name: release-sboms[\s\S]*path: sboms/)
+    assert.match(
+        release,
+        /subject-path: \$\{\{ needs\.build\.outputs\.tarball-name \}\}[\s\S]*sboms\/cannaguide-sbom\.cyclonedx\.json/,
+    )
+    assert.match(
+        release,
+        /subject-path: \|\s+desktop-release\/\*\.msi[\s\S]*desktop-release\/\*\.app\.tar\.gz[\s\S]*sboms\/cannaguide-desktop-sbom\.cyclonedx\.json/,
+    )
+    assert.match(release, /desktop-release\/\*\.AppImage\n\s+desktop-release\/\*\.AppImage\.bin/)
+    assert.doesNotMatch(release, /desktop-release\/\*\.AppImage\*/)
+    assert.match(
+        release,
+        /APPIMAGE_POLICY=\$\(jq -er '\.linuxAppImage' apps\/desktop\/updater-policy\.json\)/,
+    )
+    assert.match(release, /APPIMAGE_FEED_NOTES='The updater feed omits both AppImage aliases\.'/)
+    assert.match(release, /APPIMAGE_FEED_NOTES='The updater feed includes the AppImage entry/)
+    assert.match(release, /release AppImage policy must be explicitly set to omit or include/)
+    assert.match(release, /subject-path: sboms\/cannaguide-third-party-license-inventory\.md/)
+    assert.match(
+        release,
+        /ASSETS=\([^\n]*sboms\/cannaguide-sbom\.cyclonedx\.json[^\n]*sboms\/cannaguide-desktop-sbom\.cyclonedx\.json/,
+    )
+    assert.doesNotMatch(release, /sbom-action@[^\n]*\n[^\n]*path: \./)
 })
 
 test('the guard passes only when the run commit is the release commit', () => {

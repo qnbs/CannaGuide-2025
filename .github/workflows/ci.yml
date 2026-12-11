@@ -385,7 +385,16 @@ jobs:
 
             - name: Zero-any enforcement
               run: |
-                  COUNT=$(grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any" | wc -l)
+                  if COUNT=$(grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any" | awk 'END { print NR }'); then
+                    :
+                  else
+                    STATUS=$?
+                    if [ "${STATUS}" -eq 1 ]; then
+                      COUNT=0
+                    else
+                      exit "${STATUS}"
+                    fi
+                  fi
                   echo "Found ${COUNT} any-usage(s) in app source"
                   if [ "$COUNT" -gt 0 ]; then
                     grep -rn ": any\b\|as any\b\|<any>" apps/web/services/ apps/web/stores/ apps/web/components/ apps/web/hooks/ apps/web/utils/ apps/web/workers/ --include="*.ts" --include="*.tsx" | grep -v "\.d\.ts:" | grep -v "\.test\." | grep -v "^\s*//" | grep -v "// .*any"
@@ -623,7 +632,7 @@ jobs:
         needs: changes
         if: needs.changes.outputs.code == 'true'
         runs-on: ubuntu-latest
-        timeout-minutes: 10
+        timeout-minutes: 15
         steps:
             - name: Harden runner
               uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -639,6 +648,24 @@ jobs:
             - name: Setup Node + install dependencies
               id: setup
               uses: ./.github/actions/setup-node-ci
+
+            - name: Read release version
+              id: release-version
+              if: always() && steps.setup.outcome == 'success'
+              run: echo "version=$(jq -er '.version' apps/web/package.json)" >> "$GITHUB_OUTPUT"
+
+            - name: Setup Rust stable for the desktop SBOM
+              id: rust
+              if: always() && steps.release-version.outcome == 'success'
+              uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+              with:
+                  toolchain: stable
+
+            - name: Validate release product SBOMs
+              if: always() && steps.release-version.outcome == 'success' && steps.rust.outcome == 'success'
+              env:
+                  RELEASE_VERSION: ${{ steps.release-version.outputs.version }}
+              run: bash scripts/release/generate-sboms.sh "${RELEASE_VERSION}"
 
             # Every scan below is guarded with `always() && setup succeeded` so
             # that ONE failing control no longer hides the rest. These are

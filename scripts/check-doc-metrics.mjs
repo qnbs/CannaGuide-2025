@@ -28,6 +28,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
+import { hasCanonicalReleaseBadge } from './release/readme-release-badge.mjs'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const README = join(ROOT, 'README.md')
 
@@ -62,29 +64,7 @@ const workflowCount = readdirSync(join(ROOT, '.github/workflows')).filter((f) =>
 
 // --- assertions ----------------------------------------------------------
 // 1. Release badge: Shields reads GitHub's latest stable release independently of the tree.
-const releaseBadge =
-    '[![Release](https://img.shields.io/github/v/release/qnbs/CannaGuide-2025)](https://github.com/qnbs/CannaGuide-2025/releases/latest)'
-const releaseBadgeLabel = /^(?:(?:github|latest|stable)\s+)*release(?:\s+(?:badge|version))?$/i
-const releaseBadgeSource =
-    /img\.shields\.io\/(?:github\/(?:v\/)?release(?:-pre)?\/|badge\/(?:latest(?:%20|_|-))?(?:stable(?:%20|_|-))?release-)/i
-// Consume comments and fenced examples in source order so delimiters inside them stay inert.
-const hiddenBadgeMarkup = new RegExp(
-    [
-        /<!--.*?(?:-->|(?![\s\S]))/,
-        /^ {0,3}(?<backticks>`{3,})(?!`)[^`\n]*\n.*?(?:^ {0,3}\k<backticks>`*[ \t]*$|(?![\s\S]))/,
-        /^ {0,3}(?<tildes>~{3,})(?!~)[^\n]*\n.*?(?:^ {0,3}\k<tildes>~*[ \t]*$|(?![\s\S]))/,
-    ]
-        .map((pattern) => pattern.source)
-        .join('|'),
-    'gms',
-)
-const badgeMarkup = readme.replace(hiddenBadgeMarkup, (block) => block.replace(/[^\n]/g, ' '))
-const images = badgeMarkup.matchAll(/!\[([^\]\n]*)\](?:\(([^)\n]*)\)|\[[^\]\n]*\])?|<img\b[^>]*>/gi)
-const releaseBadges = [...images].filter(([markup, markdownLabel, markdownSource]) => {
-    const label = markdownLabel ?? /\balt=["']([^"']*)["']/i.exec(markup)?.[1] ?? ''
-    return releaseBadgeLabel.test(label.trim()) || releaseBadgeSource.test(markdownSource ?? markup)
-})
-if (releaseBadges.length !== 1 || !badgeMarkup.split('\n').includes(releaseBadge)) {
+if (!(await hasCanonicalReleaseBadge(readme))) {
     fail('README must have exactly one canonical stable release badge linking to releases/latest')
 }
 const listedReleases = [...readme.matchAll(/^\| \[(v[0-9]+\.[0-9]+\.[0-9]+)\]\(([^)]+)\) \|/gm)]

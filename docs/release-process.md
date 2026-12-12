@@ -248,7 +248,11 @@ tag that is already on the remote.
    `scripts/release/desktop-release-manifest.mjs`, which **fails closed** when a target,
    installer or updater bundle is missing, an updater signature is missing or does not
    verify against the `tauri.conf.json` pubkey, or an installer carries another
-   version. It writes normalized asset names, `latest.json` and `SHA256SUMS`. `latest.json` has an entry per install type (`windows-x86_64-nsis`, `-msi`, `linux-x86_64-appimage`, `-deb`, `darwin-*-app`), because `tauri-plugin-updater` looks up `{os}-{arch}-{bundle_type}` before `{os}-{arch}`; the base keys point to NSIS, AppImage and the app bundle. Every one of these bundles needs a signature that verifies.
+   version. It writes normalized asset names, `latest.json` and `SHA256SUMS`. The updater
+   looks up `{os}-{arch}-{bundle_type}` before `{os}-{arch}`. The manifest publishes
+   entries for the approved installation types and omits both AppImage aliases under
+   the [AppImage omit policy](#release-gate-the-appimage-updater-after-the-move-to-ubuntu-2404).
+   Published updater bundles require verified signatures, including the manual AppImage.
 5. `release` first checks that the run's own commit is the release commit: the
    attestation actions sign the run's commit (the OIDC `sha` claim), so a manual run
    from `main` for an older tag would attest a commit that did not build the assets.
@@ -281,10 +285,11 @@ strands every installation on its version. A rotation ships the new public key i
 update signed with the old key. `minisign.test.mjs` pins the key ID, so a swap is a
 deliberate change.
 
-**Platform signing:** the updater signature (`TAURI_SIGNING_PRIVATE_KEY`) is
-required. Windows Authenticode and macOS Developer ID / notarization run only where
-the certificates are provisioned; unsigned installers trigger OS warnings and are
-documented as such in the release notes.
+**Platform signing:** The updater signature (`TAURI_SIGNING_PRIVATE_KEY`) is required.
+Commercial platform signing is currently unavailable and its absence does not block publication.
+Document platform signing and any expected OS warnings in the release notes. v1.12.4 Windows
+installers lack Authenticode signing, and the macOS apps are signed ad hoc without Developer ID
+or notarization.
 
 **Update channels:** the updater reads `releases/latest/download/latest.json`.
 GitHub's `latest` is the newest published release that is neither a draft nor a
@@ -327,14 +332,14 @@ app to save first (`tauri://before-quit`). The app exits when the save has finis
 registered before the slower startup work. While an update installs, no quit path may end the process: a new quit, and the confirmation or timeout of a quit that started before the install, are held, because the install ends in a restart (or the Windows installer) with its own final save. If the install fails, the held quit goes on (`QuitGate::install_failed`). After the last state comparison, only the confirmation's round trip remains before the exit; an edit in that window is not covered, for quit as for restart. Before, the tray quit exited after a fixed
 250 ms and the close button did not wait at all.
 
-**Manual acceptance of a real update** (CI cannot install and relaunch a desktop app;
-deferred by the owner, not yet done). 1.12.1 is the first version with a working
-updater (1.12.0 does not start, so its updater never runs), so the first qualification
-needs two updater-capable builds:
+**Manual acceptance of a real update.** Use two updater-capable builds for each applicable
+install type. For v1.12.4, the [qualification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651903160)
+covers a real signed DEB update from v1.12.2 and retains the Windows and macOS predecessor-update
+deferrals. Use the approved release scope to determine which paths require acceptance.
 
-1. Install the published 1.12.1 (the baseline) on each platform and create some data.
-2. Publish the next release (1.12.2 or later) through this process, or, without
-   publishing, build a test bundle with a higher version and serve its `latest.json`
+1. Install the approved baseline on each applicable platform and create some data.
+2. Provide the signed candidate and its feed through the qualification setup, or
+   build a test bundle with a higher version and serve its `latest.json`
    from a local server that a test build of the baseline points to
    (`plugins.updater.endpoints` through an extra `--config` overlay).
 3. In the installed app use Settings > About: check, download, install. The app must
@@ -343,7 +348,8 @@ needs two updater-capable builds:
    the blocked notice instead of contacting the server, and that tray Quit, the close
    button and Cmd+Q keep a change made just before quitting.
 
-Later releases repeat steps 1 and 3 from the previous release.
+For each release, record the baseline, the update result and the recovery outcome for every
+path required by the approved scope.
 
 **CI Status Guard:** The build job queries the GitHub Checks API and
 requires the CI Status check on the resolved tag commit to be

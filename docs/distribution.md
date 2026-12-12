@@ -153,17 +153,15 @@ Some PRs show a failing check **Workers Builds: cannaguide-2025** from the Cloud
 
 Desktop is a separate Tauri v2 wrapper around the shared web frontend. It runs no service worker: the bundle is local and updates come from the signed updater, and a worker left by an older build is removed ([#931](https://github.com/qnbs/CannaGuide-2025/issues/931)). Platform-specific code uses `platformService.ts` (`isTauri`, `isPwa`, `isBrowser`) and native plugins. Source availability and a configured build matrix do not establish current installer availability or platform qualification.
 
-The [latest published desktop release](https://github.com/qnbs/CannaGuide-2025/releases/latest)
-is v1.12.2. GitHub lists Windows x64 EXE/MSI, macOS Apple silicon and Intel DMG,
-Linux amd64 AppImage and DEB, signed updater bundles and `latest.json`. The web
+The [v1.12.4 desktop release](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.4)
+includes Windows x64 EXE/MSI, macOS Apple silicon and Intel DMG, Linux amd64
+`.AppImage.bin` and `.deb`, signed updater bundles and `latest.json`. The web
 hosts follow `main` independently. Use the build commit in `version.json` to
 identify the deployed source. The version string can stay the same between releases.
 
-The published v1.12.2 AppImage has an embedded launcher mode defect. [PR #961](https://github.com/qnbs/CannaGuide-2025/pull/961)
-fixes packaging before signing on `main`. The release still contains the affected AppImage,
-and both AppImage updater entries point to it. The Linux DEB entry points to its own asset.
-Track a replacement release and ordinary FUSE startup
-qualification in [#955](https://github.com/qnbs/CannaGuide-2025/issues/955).
+v1.12.4 includes the launcher packaging fix from [#961](https://github.com/qnbs/CannaGuide-2025/pull/961).
+The published AppImage was qualified for manual, non-root FUSE startup on a supported runtime.
+Both AppImage updater aliases are omitted. See the [v1.12.4 verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651998595).
 
 **Historical delivery evidence checked 2026-10-24:**
 
@@ -212,7 +210,9 @@ The earlier Ubuntu 22.04 `.deb` split is historical.
   mount. Without FUSE, run the AppImage with `--appimage-extract-and-run`. WebKitGTK 2.50 cannot read IndexedDB
   names written by 2.52. The smoke tests use synthetic profiles to verify the current runtime's
   handling, including readable data after a clean restart. Back up your profile before changing
-  your installed package. What the app does when its store cannot be opened is the recovery work tracked in [GH #987](https://github.com/qnbs/CannaGuide-2025/issues/987); no release states that behaviour before it has shipped and been tested, and the CI coverage described here is not a guarantee of shipped behaviour. The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
+  your installed package. In v1.12.4, an unreadable profile triggers a recovery notice with a
+  Reload button and blocks saves until a compatible runtime can read the profile.
+  The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
 
 **CI:** [Desktop Build](../.github/workflows/desktop-build.yml) qualifies Linux, macOS and Windows. [Release Publish](../.github/workflows/release-publish.yml) handles GitHub Release assets.
 **Config:** `apps/desktop/src-tauri/tauri.conf.json` -- `frontendDist: ../../web/dist`, resolved from `src-tauri`, embeds `apps/web/dist`.
@@ -255,7 +255,11 @@ Capabilities are organized into 10 separate JSON files in `apps/desktop/src-taur
 
 ### Auto-Updater Setup
 
-The updater plugin is configured to require signature verification. A working published update channel has **not** been qualified. On 2026-10-24, the configured `releases/latest/download/latest.json` URL redirected to v1.10.0 and returned HTTP 404. Do not treat this as an available update or disable signature verification to bypass it.
+The updater plugin requires signature verification. The v1.12.4 feed contains Windows,
+macOS and DEB entries. The update from a v1.12.2 DEB was verified on Ubuntu 24.04,
+and refusal, cancellation and retry were verified on Ubuntu 22.04. Windows and macOS package
+smokes passed. Real signed updates from their predecessor installs remain deferred.
+AppImage users install the new version manually. See the [qualification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651903160).
 
 **Future updater signing gates (no key creation or rotation is authorized by this document):**
 
@@ -266,20 +270,12 @@ The updater plugin is configured to require signature verification. A working pu
 
 Before publishing desktop updates, agree the version/channel and stable bundle identity, qualify each intended OS/architecture, verify signed artifacts against the configured public key, validate the manifest/platform URLs, and prove installation/startup and recovery. Native OS code signing and Tauri updater signing are distinct. See the [Tauri configuration reference](https://v2.tauri.app/reference/config/#frontenddist) and [updater contract](https://v2.tauri.app/plugin/updater/). Historical assets must not be offered as newly qualified builds.
 
-### Code Signing (Future)
+### Platform signing
 
-**macOS:**
-
-- Requires Apple Developer Program membership ($99/year)
-- `signingIdentity`: Developer ID Application certificate
-- `entitlements`: Custom entitlements file (hardened runtime)
-- `providerShortName`: Team ID
-
-**Windows:**
-
-- Requires EV code signing certificate (~$300-500/year)
-- `certificateThumbprint`: Certificate SHA-1 thumbprint
-- `timestampUrl`: `http://timestamp.digicert.com`
+The v1.12.4 Windows installers lack Authenticode signing. The macOS apps are signed ad hoc
+and lack Developer ID signing and notarization. Windows and macOS may display security warnings.
+Commercial platform signing is currently unavailable to the project. The release process requires
+minisign updater signatures and documents the platform signing limitations.
 
 ## Paused CI workflows — reactivation
 

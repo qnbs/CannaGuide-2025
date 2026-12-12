@@ -6,7 +6,7 @@
 // so the doc-truth work (WS-TRUTH) cannot silently decay every release.
 //
 // Checks (all deterministic, read from the working tree):
-//   1. README release badge     == first (latest) release listed in the published releases table
+//   1. README release badge uses the stable GitHub release endpoint and links to releases/latest
 //   2. README TypeScript badge   == native CLI alias major (or root devDep `typescript`)
 //   3. README Vite badge         == apps/web devDep `vite` major
 //   4. README coverage badge     == apps/web/vite.config.ts `lines` threshold
@@ -61,8 +61,14 @@ const workflowCount = readdirSync(join(ROOT, '.github/workflows')).filter((f) =>
 ).length
 
 // --- assertions ----------------------------------------------------------
-// 1. Release badge: public latest release is tracked separately from unreleased package metadata.
-const relBadge = /release-v([0-9]+\.[0-9]+\.[0-9]+)-/.exec(readme)?.[1]
+// 1. Release badge: Shields reads GitHub's latest stable release independently of the tree.
+const releaseBadge =
+    '[![Release](https://img.shields.io/github/v/release/qnbs/CannaGuide-2025)](https://github.com/qnbs/CannaGuide-2025/releases/latest)'
+if (!readme.split('\n').includes(releaseBadge)) {
+    fail(
+        'README release badge must use the dynamic stable release badge and link to releases/latest',
+    )
+}
 const listedReleases = [...readme.matchAll(/^\| \[(v[0-9]+\.[0-9]+\.[0-9]+)\]\(([^)]+)\) \|/gm)]
 for (const [, version, url] of listedReleases) {
     const expectedUrl = `https://github.com/qnbs/CannaGuide-2025/releases/tag/${version}`
@@ -70,12 +76,8 @@ for (const [, version, url] of listedReleases) {
         fail(`published release ${version} links to "${url}", expected "${expectedUrl}"`)
     }
 }
-if (!relBadge) {
-    fail('release badge not found in README')
-} else if (listedReleases.length === 0) {
+if (listedReleases.length === 0) {
     fail('published release table not found in README')
-} else if (relBadge !== listedReleases[0][1].slice(1)) {
-    fail(`release badge: README "v${relBadge}" != latest listed release "${listedReleases[0][1]}"`)
 }
 
 // A missing/renamed badge is exactly the drift this gate exists to catch, so each check
@@ -105,9 +107,9 @@ for (const m of assertPresent([...readme.matchAll(/Vite-(\d+)-/g)], 'Vite badge'
     }
 }
 
-// 4. Coverage badge ("coverage-NN%25%20lines")
+// 4. Coverage threshold badge ("coverage%20threshold-NN%25%20lines")
 for (const m of assertPresent(
-    [...readme.matchAll(/[Cc]overage-(\d+)%25%20lines/g)],
+    [...readme.matchAll(/coverage%20threshold-(\d+)%25%20lines/g)],
     'coverage badge',
 )) {
     if (m[1] !== coverageLines) {

@@ -7,7 +7,7 @@
 [![CI](https://github.com/qnbs/CannaGuide-2025/actions/workflows/ci.yml/badge.svg)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/qnbs/CannaGuide-2025/actions/workflows/codeql.yml/badge.svg)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/codeql.yml)
 [![Deploy](https://github.com/qnbs/CannaGuide-2025/actions/workflows/deploy.yml/badge.svg)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/deploy.yml)
-[![Release](https://img.shields.io/badge/release-v1.12.2-brightgreen)](https://github.com/qnbs/CannaGuide-2025/releases/latest)
+[![Release](https://img.shields.io/github/v/release/qnbs/CannaGuide-2025)](https://github.com/qnbs/CannaGuide-2025/releases/latest)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/qnbs/CannaGuide-2025?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/qnbs/CannaGuide-2025)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -15,7 +15,7 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://v2.tauri.app/)
-[![Coverage](https://img.shields.io/badge/coverage-43%25%20lines-yellow)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/ci.yml)
+[![Coverage threshold](https://img.shields.io/badge/coverage%20threshold-43%25%20lines-yellow)](https://github.com/qnbs/CannaGuide-2025/actions/workflows/ci.yml)
 [![PWA](https://img.shields.io/badge/PWA-offline--first-blueviolet)](https://qnbs.github.io/CannaGuide-2025/)
 
 **[Open the web app](https://qnbs.github.io/CannaGuide-2025/)** · **[Download the desktop app](https://github.com/qnbs/CannaGuide-2025/releases/latest)** · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Ask DeepWiki](https://deepwiki.com/qnbs/CannaGuide-2025)
@@ -83,18 +83,18 @@ Before changing browsers, hosts or desktop installers, export a ZIP archive from
 
 Download the installer for your platform from the **[latest release](https://github.com/qnbs/CannaGuide-2025/releases/latest)**:
 
-| Platform | File                                                   | First launch                                                                                                                                                                    |
-| -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows  | `…_x64-setup.exe` (recommended) or `…_x64_en-US.msi`   | SmartScreen warns about an unknown publisher: _More info → Run anyway_.                                                                                                         |
-| macOS    | `…_aarch64.dmg` (Apple silicon) or `…_x64.dmg` (Intel) | The app is not notarized. If macOS blocks it, open _System Settings → Privacy & Security → Open Anyway_.                                                                        |
-| Linux    | `…_amd64.AppImage` or `…_amd64.deb`                    | See the AppImage notice below. On compatible Debian-based systems, install the release DEB from its download folder with `sudo apt install ./CannaGuide-2025_1.12.2_amd64.deb`. |
+| Platform | File                                                   | First launch                                                                                                                       |
+| -------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | `…_x64-setup.exe` (recommended) or `…_x64_en-US.msi`   | The installers lack Authenticode signing. Windows may show a SmartScreen warning.                                                  |
+| macOS    | `…_aarch64.dmg` (Apple silicon) or `…_x64.dmg` (Intel) | The apps are signed ad hoc and lack Developer ID signing and notarization. Gatekeeper may block the first launch.                  |
+| Linux    | `…_amd64.AppImage.bin` or `…_amd64.deb`                | Both bundles require glibc 2.39 or newer. Ubuntu 24.04 LTS is the reference system. Use the web app on Ubuntu 22.04 and Debian 12. |
 
-- **Updates:** from v1.12.1 on, use **Settings > About** to check for, download and install an update. Updates are signed with minisign and verified before installation. Before restarting, the app waits up to 10 seconds for its final save. A save that takes longer is tracked in [#883](https://github.com/qnbs/CannaGuide-2025/issues/883). Update checks are skipped offline and in Local-Only Mode.
+- **DEB installation.** From the download folder, run `sudo apt install ./CannaGuide-2025_1.12.4_amd64.deb` for v1.12.4. Use the exact downloaded filename for later versions.
+- **Manual AppImage installation.** Download the `.AppImage.bin` and its matching `.sig`. Verify the original filename against `SHA256SUMS`, keep the signature, remove the trailing `.bin`, make the resulting `.AppImage` executable with `chmod +x` and launch it as your user. Normal mounting uses FUSE 2. See [Linux system requirements](docs/distribution.md#linux-system-requirements-measured-gh-987) for the extraction mode and profile compatibility.
+- **In-app updates.** v1.12.4 offers signed updates for Windows, macOS and compatible DEB installations through **Settings > About**. The update from a v1.12.2 DEB was verified on Ubuntu 24.04. Real predecessor updates on Windows and macOS remain deferred. v1.12.4 omits both AppImage entries from the feed, so AppImage users must update manually. The app verifies the minisign updater signature before installation, skips update checks offline and in Local-Only Mode, and waits up to 10 seconds for its final save before restarting ([#883](https://github.com/qnbs/CannaGuide-2025/issues/883)).
 - **Coming from v1.12.0?** Those desktop builds exit at startup, so they cannot update themselves. Install the current installer manually. The app uses the same data folder.
 
-**Linux AppImage notice:** The published v1.12.2 AppImage has a launcher permission defect. If it fails to start, try the published `.deb` on a compatible Debian-based system, or use the web app. Back up any data you can still access before switching. The packaging fix is on `main` ([#961](https://github.com/qnbs/CannaGuide-2025/pull/961)); the public AppImage and updater assets still require a corrected release ([#955](https://github.com/qnbs/CannaGuide-2025/issues/955)).
-
-The installers are not code-signed with a Windows or Apple developer certificate yet, which is why the operating systems warn on first launch.
+Back up your data before switching desktop bundles or runtimes. See the [v1.12.4 verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651998595) for the published release evidence.
 
 ---
 
@@ -104,7 +104,7 @@ The installers are not code-signed with a Windows or Apple developer certificate
 - **No crash reporting, no analytics.** Errors are written to your browser's console and stay on your device; the app sends error reports nowhere.
 - **Local storage.** Plant data lives in IndexedDB on your device. Cloud features may include relevant app data in requests to your selected provider. Use explicit JSON snapshots or ZIP backups to move saved data.
 - **BYOK.** Cloud AI uses _your_ provider key, encrypted at rest with AES-GCM (Web Crypto). Requests go from your device directly to the provider you choose; nothing passes through a CannaGuide server.
-- **App and system permissions are separate.** The web deployment asks for notification permission only after you choose to enable notifications in Settings or Plants. Tauri uses native permission in the integrated source. The notification changes are in [#970](https://github.com/qnbs/CannaGuide-2025/pull/970) and are pending a desktop release. The [AI history on exit issue](https://github.com/qnbs/CannaGuide-2025/issues/678) remains open; do not rely on it to erase every AI record at shutdown.
+- **App and system permissions are separate.** The web and desktop apps ask for notification permission only after you choose to enable notifications in Settings or Plants. Desktop uses native permission. The notification changes in [#970](https://github.com/qnbs/CannaGuide-2025/pull/970) shipped in v1.12.4. The [AI history on exit issue](https://github.com/qnbs/CannaGuide-2025/issues/678) remains open; do not rely on it to erase every AI record at shutdown.
 - **Cloud sync is disabled.** The retained sync implementation is not offered until it has a product and security decision (see [SECURITY.md](SECURITY.md)).
 
 ### Legal
@@ -200,13 +200,14 @@ Security policy and reporting: [SECURITY.md](SECURITY.md). Release procedure: [d
 
 | Version                                                                 | Date       | Highlights                                                                                                                             |
 | ----------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [v1.12.4](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.4) | 2026-12-12 | Desktop profile recovery, opt-in notifications, a qualified Linux DEB update path, and separate web and desktop SBOMs                  |
 | [v1.12.2](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.2) | 2026-11-25 | Desktop without a service worker, no new writes at the quit deadline, MQTT 5.16.1 security fixes, Local-Only fixes, no crash reporting |
 | [v1.12.1](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.1) | 2026-11-18 | Desktop recovery: the apps start again, one instance per user, safe quit and update, and every installer is launched before release    |
 | [v1.12.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.0) | 2026-11-18 | First desktop release with installers for all platforms. The desktop apps do not start, so use v1.12.1.                                |
 | [v1.11.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.11.0) | 2026-10-27 | Web/PWA release                                                                                                                        |
 | [v1.10.0](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.10.0) | 2026-10-07 | Semantic colour tokens and accessibility fixes across the nine themes                                                                  |
 
-Web deployments follow `main` and report the app version in `apps/web/package.json`. Desktop installers and updater assets change with a separately published release; the badge and table above identify the latest published desktop release. See [Distribution targets](docs/distribution.md) for deployment verification. Planned work is tracked in the [roadmap](ROADMAP.md) and in the open epics:
+Web deployments follow `main` and report the app version in `apps/web/package.json`. The release badge links to the latest published stable desktop release. See [Distribution targets](docs/distribution.md) for deployment verification. Planned work is tracked in the [roadmap](ROADMAP.md) and in the open epics:
 
 - the WorldScript → CannaGuide adaptation programme ([#876](https://github.com/qnbs/CannaGuide-2025/issues/876));
 - the end-to-end AI audit ([#738](https://github.com/qnbs/CannaGuide-2025/issues/738));

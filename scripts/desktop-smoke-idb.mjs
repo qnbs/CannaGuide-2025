@@ -167,7 +167,7 @@ function tableDigest(root, query) {
 }
 
 const RECORDS_QUERY = `SELECT typeof(objectStoreID) AS c0, objectStoreID AS v0,
-    typeof(key) AS c1, key AS v1, typeof(value) AS c2, value AS v2 FROM Records`
+    typeof(key) AS c1, CAST(key AS BLOB) AS v1, typeof(value) AS c2, CAST(value AS BLOB) AS v2 FROM Records`
 const INFO_QUERY = `SELECT typeof(key) AS c0, key AS v0, typeof(value) AS c1, value AS v1
     FROM IDBDatabaseInfo`
 
@@ -185,11 +185,32 @@ const versionValue = (storage, version) => {
     return String(version)
 }
 
+// WebKit stores serialized string keys as SQLite TEXT with embedded NULs.
+// Match the actual bytes, including the key type and UTF-16 code unit count.
+function requireRecoveryEntries(db) {
+    const lookup = db.prepare(`SELECT objectStoreID FROM Records NOT INDEXED
+        WHERE CAST(key AS BLOB) COLLATE BINARY = ? AND length(CAST(value AS BLOB)) > 0`)
+    const stores = new Set()
+    for (const suffix of ['', '-backup', '-revision']) {
+        const name = 'cannaguide-redux-storage' + suffix
+        const key = Buffer.alloc(6 + name.length * 2)
+        key[1] = 0x60
+        key.writeUInt32LE(name.length, 2)
+        key.write(name, 6, 'utf16le')
+        const rows = lookup.all(key)
+        if (rows.length !== 1 || rows[0].objectStoreID == null) {
+            throw new Error('D08 requires a snapshot, backup and revision')
+        }
+        stores.add(rows[0].objectStoreID)
+    }
+    if (stores.size !== 1) throw new Error('D08 recovery entries must share one store')
+}
+
 /**
- * Rewrites the name and the version of every database of a smoke profile; the Records
- * rows are not touched. Returns how many databases were rewritten.
+ * Rewrite metadata without changing Records. With only, restrict the operation
+ * to the named database. Return the number of matching databases rewritten.
  */
-function rewriteMetadata(root, { nameAs, version, only }) {
+function rewriteMetadata(root, { nameAs, version, only, validate }) {
     assertSmokeProfile(root)
     let converted = 0
     for (const file of findIndexedDbFiles(root)) {
@@ -200,6 +221,7 @@ function rewriteMetadata(root, { nameAs, version, only }) {
             if (name === undefined || current === undefined) continue
             const text = textOf(name.value)
             if (only !== undefined && text !== only) continue
+            validate?.(db)
             const write = db.prepare('UPDATE IDBDatabaseInfo SET value = ? WHERE key = ?')
             write.run(
                 nameAs === 'blob' ? new Uint8Array(Buffer.from(text, 'utf16le')) : text,
@@ -217,7 +239,7 @@ function rewriteMetadata(root, { nameAs, version, only }) {
 
 // D08 fault injection on a disposable smoke profile. No claim about a future WebKit format.
 export const injectUnsupportedVersion = (root, only) =>
-    rewriteMetadata(root, { nameAs: 'blob', version: 3, only })
+    rewriteMetadata(root, { nameAs: 'blob', version: 3, only, validate: requireRecoveryEntries })
 
 /** The form WebKitGTK 2.52 stores: the name as a UTF-16LE BLOB, MetadataVersion 2. */
 export const convertToNewerFormat = (root) => rewriteMetadata(root, { nameAs: 'blob', version: 2 })
@@ -242,7 +264,7 @@ export function restoreProfile(root, backupFolder) {
 }
 
 const KEYS_QUERY = `SELECT typeof(objectStoreID) AS c0, objectStoreID AS v0,
-    typeof(key) AS c1, key AS v1 FROM Records`
+    typeof(key) AS c1, CAST(key AS BLOB) AS v1 FROM Records`
 
 /** Per database, a hash of every record's store and key (with the key's storage class), not its value. */
 export const recordKeys = (root) =>

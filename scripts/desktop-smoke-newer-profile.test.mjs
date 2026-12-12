@@ -256,6 +256,24 @@ for (const [title, mutateInfo] of Object.entries(METADATA_MUTATIONS)) {
     })
 }
 
+test(
+    'opens: require a real unsupported state fixture and reject any stopped write',
+    onLinux,
+    async (t) => {
+        const profile = olderProfile(t)
+        const { starts } = recordingStarts(profile, { changeRecords: true })
+        const results = []
+        const stop = starts.stopped
+        starts.stopped = async (ctx, run) => {
+            assert.equal(readMetadata(profile)[0].metadataVersion, '3')
+            return stop(ctx, run)
+        }
+        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
+        assert.equal(statusOf(results, 'every record is unchanged'), 'FAIL')
+        assert.equal(readMetadata(profile)[0].metadataVersion, '2')
+    },
+)
+
 test('opens: the older form is read, then the newer; no option: no run', onLinux, async (t) => {
     const profile = olderProfile(t)
     const { calls, starts } = recordingStarts(profile)
@@ -264,6 +282,8 @@ test('opens: the older form is read, then the newer; no option: no run', onLinux
     assert.deepEqual(calls, [
         { run: 'restart-older-format', stopped: false, form: 'text' },
         { run: 'restart-newer-format', stopped: false, form: 'blob' },
+        { run: 'unsupported-format', stopped: true, form: 'blob' },
+        { run: 'restart-control', stopped: false, form: 'blob' },
     ])
     assert.equal(statusOf(results, 'older profile: fixture is in'), 'PASS')
     assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS')

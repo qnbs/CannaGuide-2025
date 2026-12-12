@@ -189,7 +189,7 @@ const versionValue = (storage, version) => {
  * Rewrites the name and the version of every database of a smoke profile; the Records
  * rows are not touched. Returns how many databases were rewritten.
  */
-function rewriteMetadata(root, { nameAs, version }) {
+function rewriteMetadata(root, { nameAs, version, only }) {
     assertSmokeProfile(root)
     let converted = 0
     for (const file of findIndexedDbFiles(root)) {
@@ -199,6 +199,7 @@ function rewriteMetadata(root, { nameAs, version }) {
             const current = metadataRow(db, 'MetadataVersion')
             if (name === undefined || current === undefined) continue
             const text = textOf(name.value)
+            if (only !== undefined && text !== only) continue
             const write = db.prepare('UPDATE IDBDatabaseInfo SET value = ? WHERE key = ?')
             write.run(
                 nameAs === 'blob' ? new Uint8Array(Buffer.from(text, 'utf16le')) : text,
@@ -213,6 +214,10 @@ function rewriteMetadata(root, { nameAs, version }) {
     }
     return converted
 }
+
+// D08 fault injection on a disposable smoke profile. No claim about a future WebKit format.
+export const injectUnsupportedVersion = (root, only) =>
+    rewriteMetadata(root, { nameAs: 'blob', version: 3, only })
 
 /** The form WebKitGTK 2.52 stores: the name as a UTF-16LE BLOB, MetadataVersion 2. */
 export const convertToNewerFormat = (root) => rewriteMetadata(root, { nameAs: 'blob', version: 2 })

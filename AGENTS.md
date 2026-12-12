@@ -195,6 +195,7 @@ git diff --name-only "$(git merge-base origin/main HEAD)"...HEAD | wc -l
 
 ### Releases & Git tags (Cloud Agent)
 
+- **Before a release tag:** follow the [pre-tag admission procedure](docs/release-process.md#pre-tag-admission). Run the tagless desktop matrix and require the protected-profile stop, visible recovery, no writes and readable control. Check the reviewed receipt against the integrated commit before either tag entrypoint. A startup event or a job triggered by an existing tag cannot establish pre-tag readiness.
 - **Tag push blocked:** Repository ruleset **Tag Protection** (`refs/tags/v*`) rejects tag creation by the Cloud Agent token (`GH013`). The agent cannot push `vX.Y.Z` tags.
 - **Authority, not capability:** a tag or GitHub Release needs an explicit owner decision for that one release, given in the session. A token that could push a tag is not that decision. Without it, prepare the release PR and stop.
 - **One publication path:** with the owner's go, one signed annotated tag is pushed by an identity that Tag Protection admits -- the owner, or an agent session running under the owner's own credentials and acting on that explicit go (the Cloud Agent token above cannot) -- on the qualified `main` SHA; that tag push starts Release Gate, Release Publish and Desktop Build. Do not also dispatch **Release Publish** for a tag that does not exist yet: the dispatch creates the tag via `RELEASE_PAT`, and the resulting tag push starts a second publisher in the same concurrency group.

@@ -201,11 +201,9 @@ The earlier Ubuntu 22.04 `.deb` split is historical.
 - **DEB upgrades.** The package declares `Depends: libc6 (>= 2.39)`. The in-app DEB updater uses
   `dpkg -i`, so the package also checks the running glibc in its pre-install script before
   `dpkg` can unpack and replace files. An unsupported or unrecognized runtime stops the upgrade.
-- **AppImage downloads.** Under the `omit` policy, verify `SHA256SUMS` for the published
-  `.AppImage.bin` file and keep its corresponding `.AppImage.bin.sig`. Rename the downloaded
-  executable to `.AppImage`, make it executable (`chmod +x`), and launch it on a supported system. The
-  asset name excludes it from the installed AM/AppMan selector that matches URLs ending in
-  `.AppImage`.
+- **AppImage downloads.** Under the `omit` policy, use the [manual verification steps below](#verify-and-install-the-v1124-appimage).
+  The published `.AppImage.bin` name excludes it from the installed AM/AppMan selector
+  that matches URLs ending in `.AppImage`.
 - **FUSE and profiles.** FUSE 2 (`libfuse2t64` on Ubuntu 24.04) provides the normal AppImage
   mount. Without FUSE, run the AppImage with `--appimage-extract-and-run`. WebKitGTK 2.50 cannot read IndexedDB
   names written by 2.52. The smoke tests use synthetic profiles to verify the current runtime's
@@ -213,6 +211,56 @@ The earlier Ubuntu 22.04 `.deb` split is historical.
   your installed package. In v1.12.4, an unreadable profile triggers a recovery notice with a
   Reload button and blocks saves until a compatible runtime can read the profile.
   The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
+
+### Verify and install the v1.12.4 AppImage
+
+Download `CannaGuide-2025_1.12.4_amd64.AppImage.bin`, its matching `.AppImage.bin.sig`, and
+`SHA256SUMS` into the same directory. The checksum checks the download against the published
+manifest. Authenticating the publisher requires the updater signature and a trusted copy of
+the project's updater public key. This is the manual updater signature check. OS code signing
+is a separate mechanism.
+
+Use Node.js 24 and a clean, independently trusted checkout of the signed v1.12.2 source at
+`a37e9a8f207df0fe0867fcaffcd8d98f8b4cc945`. If establishing trust from the tag, verify it
+with `git verify-tag v1.12.2` against the project's SSH signing key you already trust.
+The [v1.12.2 Tauri configuration](https://github.com/qnbs/CannaGuide-2025/blob/a37e9a8f207df0fe0867fcaffcd8d98f8b4cc945/apps/desktop/src-tauri/tauri.conf.json)
+contains the same updater public key used to qualify v1.12.4. The project verifier reads
+Tauri's Base64-wrapped minisign public key and signature directly.
+
+Set `trusted_source` to the absolute path of that checkout and run the following from the
+download directory.
+
+```bash
+trusted_source=/path/to/trusted/cannaguide-v1.12.2
+asset=CannaGuide-2025_1.12.4_amd64.AppImage.bin
+node --input-type=module - "$trusted_source" "$asset" <<'NODE'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const [source, asset] = process.argv.slice(2)
+const { verifyMinisign } = await import(pathToFileURL(join(source, 'scripts/release/minisign.mjs')))
+const config = JSON.parse(readFileSync(join(source, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8'))
+const bytes = readFileSync(asset)
+const checksums = readFileSync('SHA256SUMS', 'utf8').split(/\r?\n/)
+const sha256 = createHash('sha256').update(bytes).digest('hex')
+assert.deepEqual(
+    checksums.filter((line) => line.endsWith(`  ${asset}`)),
+    [`${sha256}  ${asset}`],
+    'SHA256SUMS must contain one matching checksum for the downloaded AppImage',
+)
+const result = verifyMinisign(bytes, readFileSync(`${asset}.sig`, 'utf8'), config.plugins.updater.pubkey)
+assert.equal(result.ok, true, result.reason)
+console.log(`Verified SHA-256 and updater signature for ${asset}`)
+NODE
+```
+
+Only after the command reports success, keep the signature, remove the trailing `.bin`,
+make the resulting file executable (`chmod +x`), and run it as your user on a supported system.
+
+### Desktop build and CI
 
 **CI:** [Desktop Build](../.github/workflows/desktop-build.yml) qualifies Linux, macOS and Windows. [Release Publish](../.github/workflows/release-publish.yml) handles GitHub Release assets.
 **Config:** `apps/desktop/src-tauri/tauri.conf.json` -- `frontendDist: ../../web/dist`, resolved from `src-tauri`, embeds `apps/web/dist`.
@@ -256,10 +304,16 @@ Capabilities are organized into 10 separate JSON files in `apps/desktop/src-taur
 ### Auto-Updater Setup
 
 The updater plugin requires signature verification. The v1.12.4 feed contains Windows,
-macOS and DEB entries. The update from a v1.12.2 DEB was verified on Ubuntu 24.04,
-and refusal, cancellation and retry were verified on Ubuntu 22.04. Windows and macOS package
-smokes passed. Real signed updates from their predecessor installs remain deferred.
-AppImage users install the new version manually. See the [qualification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651903160).
+macOS and DEB entries. On Ubuntu 24.04, qualification covered the signed v1.12.2 DEB update
+with Polkit authorization, package configuration and automatic restart, independent profile
+and backup readback, and a persisted edit across the manual AppImage-to-DEB transition.
+On Ubuntu 22.04, qualification covered cancellation, refusal before package replacement,
+retry and predecessor recovery. Ubuntu 22.04 and Debian 12 remain outside the v1.12.4 desktop
+runtime requirements. See the [signed qualification](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651903160)
+and [incident acceptance](https://github.com/qnbs/CannaGuide-2025/issues/987#issuecomment-7652004006).
+
+Windows and macOS package smokes passed. Real signed updates from their predecessor installs
+remain deferred. AppImage users install the new version manually.
 
 **Future updater signing gates (no key creation or rotation is authorized by this document):**
 

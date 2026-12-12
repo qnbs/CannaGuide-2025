@@ -6,7 +6,7 @@
 // so the doc-truth work (WS-TRUTH) cannot silently decay every release.
 //
 // Checks (all deterministic, read from the working tree):
-//   1. README release badge uses the stable GitHub release endpoint and links to releases/latest
+//   1. README has one release badge using the stable GitHub source and latest release destination
 //   2. README TypeScript badge   == native CLI alias major (or root devDep `typescript`)
 //   3. README Vite badge         == apps/web devDep `vite` major
 //   4. README coverage badge     == apps/web/vite.config.ts `lines` threshold
@@ -64,10 +64,16 @@ const workflowCount = readdirSync(join(ROOT, '.github/workflows')).filter((f) =>
 // 1. Release badge: Shields reads GitHub's latest stable release independently of the tree.
 const releaseBadge =
     '[![Release](https://img.shields.io/github/v/release/qnbs/CannaGuide-2025)](https://github.com/qnbs/CannaGuide-2025/releases/latest)'
-if (!readme.split('\n').includes(releaseBadge)) {
-    fail(
-        'README release badge must use the dynamic stable release badge and link to releases/latest',
-    )
+const releaseBadgeLabel = /^(?:(?:github|latest|stable)\s+)*release(?:\s+(?:badge|version))?$/i
+const releaseBadgeSource =
+    /img\.shields\.io\/(?:github\/(?:v\/)?release(?:-pre)?\/|badge\/(?:latest(?:%20|_|-))?(?:stable(?:%20|_|-))?release-)/i
+const images = readme.matchAll(/!\[([^\]\n]*)\](?:\(([^)\n]*)\)|\[[^\]\n]*\])?|<img\b[^>]*>/gi)
+const releaseBadges = [...images].filter(([markup, markdownLabel, markdownSource]) => {
+    const label = markdownLabel ?? /\balt=["']([^"']*)["']/i.exec(markup)?.[1] ?? ''
+    return releaseBadgeLabel.test(label.trim()) || releaseBadgeSource.test(markdownSource ?? markup)
+})
+if (releaseBadges.length !== 1 || !readme.split('\n').includes(releaseBadge)) {
+    fail('README must have exactly one canonical stable release badge linking to releases/latest')
 }
 const listedReleases = [...readme.matchAll(/^\| \[(v[0-9]+\.[0-9]+\.[0-9]+)\]\(([^)]+)\) \|/gm)]
 for (const [, version, url] of listedReleases) {

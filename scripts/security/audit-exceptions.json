@@ -4,17 +4,17 @@
             "ghsa": "GHSA-jmr9-qjv8-65gv",
             "package": "extract-zip",
             "patched": "2.0.2",
-            "expiry": "2026-12-15",
+            "expiry": "2026-12-22",
             "reachability": "Dev-only via @lhci/cli 0.15.1 -> lighthouse 12.6.1 -> puppeteer-core 24.40.0 -> @puppeteer/browsers 2.13.0 -> extract-zip 2.0.1. Reached only when Lighthouse runs (the CI Lighthouse job, or `lighthouse:ci` run by hand); not imported by the browser PWA or the desktop shell. Exploitation needs a malicious zip consumed by extract-zip during a browser download.",
-            "reason": "Renewed 2026-11-04 after a re-analysis: npm still has no extract-zip 2.0.2 (latest 2.0.1). The only removal path, @lhci/cli 0.16.0 -> lighthouse 13.6.0 -> puppeteer-core 25.16.0 (latest), drops extract-zip but pins chromium-bidi 157.0.8090-0, whose bundled mapper embeds Zod 4.6.5, below the GHSA-mrhx-c7xc-m3w5 floor 4.6.6. The repo's chromium-bidi@14.0.0 patch does not apply to it, so the bump would replace two dev-only extract-zip findings with an unpatched bundled Zod finding. Recheck when extract-zip 2.0.2 is published, or when a puppeteer-core release past the 24 h quarantine ships a chromium-bidi that embeds Zod >= 4.6.6."
+            "reason": "Owner-approved one-time extension on 2026-12-12, through 2026-12-22 inclusive UTC. npm still lists extract-zip 2.0.1 as latest and neither advisory lists a published fix. LHCI 0.16.0 and 0.16.1 use Lighthouse 13.6.0 with Puppeteer ^25.16.0. LHCI 0.17.0 uses Lighthouse 13.8.0 with Puppeteer ^26.1.0. Both supported upgrade paths select chromium-bidi 157.0.8090-0, whose published mapper embeds Zod 4.6.5. GHSA-mrhx-c7xc-m3w5 is fixed in 4.6.6. The existing patch for chromium-bidi 14.0.0 does not apply to the candidate artifact. Recheck #594 when a supported chain removes extract-zip and independently verifies a fixed bundled mapper, or when extract-zip 2.0.2 is published."
         },
         {
             "ghsa": "GHSA-7pqw-9j4j-h8q3",
             "package": "extract-zip",
             "patched": "2.0.2",
-            "expiry": "2026-12-15",
+            "expiry": "2026-12-22",
             "reachability": "Dev-only via @lhci/cli 0.15.1 -> lighthouse 12.6.1 -> puppeteer-core 24.40.0 -> @puppeteer/browsers 2.13.0 -> extract-zip 2.0.1. Reached only when Lighthouse runs (the CI Lighthouse job, or `lighthouse:ci` run by hand); not imported by the browser PWA or the desktop shell. Exploitation needs a malicious zip consumed by extract-zip during a browser download.",
-            "reason": "Renewed 2026-11-04 after a re-analysis: npm still has no extract-zip 2.0.2 (latest 2.0.1). The only removal path, @lhci/cli 0.16.0 -> lighthouse 13.6.0 -> puppeteer-core 25.16.0 (latest), drops extract-zip but pins chromium-bidi 157.0.8090-0, whose bundled mapper embeds Zod 4.6.5, below the GHSA-mrhx-c7xc-m3w5 floor 4.6.6. The repo's chromium-bidi@14.0.0 patch does not apply to it, so the bump would replace two dev-only extract-zip findings with an unpatched bundled Zod finding. Recheck when extract-zip 2.0.2 is published, or when a puppeteer-core release past the 24 h quarantine ships a chromium-bidi that embeds Zod >= 4.6.6."
+            "reason": "Owner-approved one-time extension on 2026-12-12, through 2026-12-22 inclusive UTC. npm still lists extract-zip 2.0.1 as latest and neither advisory lists a published fix. LHCI 0.16.0 and 0.16.1 use Lighthouse 13.6.0 with Puppeteer ^25.16.0. LHCI 0.17.0 uses Lighthouse 13.8.0 with Puppeteer ^26.1.0. Both supported upgrade paths select chromium-bidi 157.0.8090-0, whose published mapper embeds Zod 4.6.5. GHSA-mrhx-c7xc-m3w5 is fixed in 4.6.6. The existing patch for chromium-bidi 14.0.0 does not apply to the candidate artifact. Recheck #594 when a supported chain removes extract-zip and independently verifies a fixed bundled mapper, or when extract-zip 2.0.2 is published."
         }
     ]
 }

@@ -40,6 +40,17 @@ test('ignores badge syntax in code, comments, and raw preformatted text', async 
     }
 })
 
+test('excludes raw HTML badges inside preformatted examples', async () => {
+    const example = `<pre><a href="${latest}"><img src="${source}" alt="Release"></a></pre>`
+    assert.deepEqual(
+        [
+            await hasCanonicalReleaseBadge(`${badge}\n\n${example}`),
+            await hasCanonicalReleaseBadge(example),
+        ],
+        [true, false],
+    )
+})
+
 test('counts full, collapsed, and shortcut reference images after resolution', async () => {
     for (const reference of ['![build][release]', '![release][]', '![release]']) {
         const duplicate = `${reference}\n\n[release]: ${staticBadge}`

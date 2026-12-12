@@ -18,7 +18,8 @@ const attribute = (node, name) =>
 
 function* releaseBadges(node, href = '') {
     const tag = node.name?.toLowerCase()
-    if (tag === 'template') return
+    // Treat preformatted blocks as examples, even when they contain renderable HTML images.
+    if (tag === 'template' || tag === 'pre') return
     const destination = tag === 'a' ? attribute(node, 'href') : href
     if (tag === 'img') {
         const alt = attribute(node, 'alt')

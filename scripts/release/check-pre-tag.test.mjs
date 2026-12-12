@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { checkReceipt } from './check-pre-tag.mjs'
 
@@ -59,4 +64,40 @@ for (const [name, change] of Object.entries({
         change(r)
         assert.throws(() => checkReceipt(r, { ...identity, now }))
     })
+}
+
+for (const [command, status, signal] of [
+    ['exit 2', 2, null],
+    ['kill -TERM $$', null, 'SIGTERM'],
+]) {
+    test(
+        'propagates Git failure without admission: ' + command,
+        { skip: process.platform === 'win32' },
+        (t) => {
+            const dir = mkdtempSync(join(tmpdir(), 'pre-tag-test-'))
+            t.after(() => rmSync(dir, { recursive: true, force: true }))
+            writeFileSync(
+                join(dir, 'git'),
+                `#!/bin/sh
+case "$1" in
+    rev-parse) echo abc ;;
+    status) exit 0 ;;
+    ls-remote) ${command} ;;
+    *) exit 99 ;;
+esac
+`,
+                { mode: 0o700 },
+            )
+            const script = fileURLToPath(new URL('./check-pre-tag.mjs', import.meta.url))
+            const child = spawnSync(process.execPath, [script, 'v1.12.4', 'missing.json'], {
+                env: { ...process.env, PATH: dir },
+                encoding: 'utf8',
+                timeout: 10000,
+            })
+            assert.ifError(child.error)
+            assert.equal(child.signal, signal)
+            assert.equal(child.status, status)
+            assert.doesNotMatch(child.stdout, /PRE_TAG_GO/)
+        },
+    )
 }

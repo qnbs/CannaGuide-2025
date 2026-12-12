@@ -46,10 +46,23 @@ export function checkReceipt(receipt, { sha, tree, tag, now }) {
     }
 }
 
+function git(...args) {
+    try {
+        return execFileSync('git', args, { encoding: 'utf8' }).trim()
+    } catch (error) {
+        if (error.signal) {
+            process.kill(process.pid, error.signal)
+        } else if (Number.isInteger(error.status) && error.status > 0) {
+            process.exit(error.status)
+        }
+        // Spawn errors and signals without a terminating default must also fail closed.
+        throw error
+    }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const [tag, file] = process.argv.slice(2)
     assert.match(tag ?? '', /^v\d+\.\d+\.\d+$/)
-    const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
     const sha = git('rev-parse', 'HEAD')
     assert.equal(git('status', '--porcelain'), '', 'dirty checkout')
     assert.equal(git('ls-remote', '--exit-code', 'origin', 'refs/heads/main').split(/\s/)[0], sha)

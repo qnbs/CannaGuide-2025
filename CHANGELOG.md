@@ -4,6 +4,14 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ---
 
+## [1.12.4] - 2026-12-12
+
+### Fixed
+
+- **Desktop recovery ([#987](https://github.com/qnbs/CannaGuide-2025/issues/987)).** When the desktop runtime cannot open saved data, the recovery notice and Reload button now render synchronously before startup reports the stop. Previously, the window could stay on “Preparing your guide…” even though saving had stopped. Reopen the profile with a compatible runtime and keep the data folder intact.
+
+This candidate includes the changes listed under 1.12.3, which was held back during qualification. The Linux desktop baseline remains Ubuntu 24.04 with glibc 2.39. Automatic AppImage updates remain paused.
+
 ## [1.12.3] - 2026-12-11
 
 ### Security

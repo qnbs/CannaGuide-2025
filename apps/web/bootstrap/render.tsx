@@ -1,4 +1,5 @@
 import React from 'react'
+import { flushSync } from 'react-dom'
 import ReactDOM from 'react-dom/client'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
@@ -125,12 +126,16 @@ export const renderNewerSnapshotNotice = (reload: () => void): void => {
  */
 export const renderUnreadableStorageNotice = (reload: () => void): void => {
     const translate = getT()
-    renderTabNotice(
-        String(translate('common.unreadableStorage.title')),
-        String(translate('common.unreadableStorage.description')),
-        String(translate('common.staleTab.reload')),
-        reload,
-    )
+    // Hydration can fail while the shell is still pending. Commit the terminal
+    // notice before reporting startup, even if no further app render occurs.
+    flushSync(() => {
+        renderTabNotice(
+            String(translate('common.unreadableStorage.title')),
+            String(translate('common.unreadableStorage.description')),
+            String(translate('common.staleTab.reload')),
+            reload,
+        )
+    })
 }
 
 /** This page cannot check for other tabs' saves and holds no writer lock (GH #669). */

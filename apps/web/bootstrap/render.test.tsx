@@ -138,6 +138,23 @@ describe('renderUnreadableStorageNotice', () => {
         ;({ renderUnreadableStorageNotice } = await import('./render'))
     })
 
+    it('commits recovery before returning even with a pending shell render (#987)', async () => {
+        const { getAppRoot } = await import('./render')
+        document.body.innerHTML = '<div id="root">Preparing your guide...</div>'
+        const reload = vi.fn()
+
+        act(() => {
+            getAppRoot().render(<main id="main-content">Shell</main>)
+            renderUnreadableStorageNotice(reload)
+            // Check before act drains the pending React work on our behalf.
+            expect(currentStartupView(document)).toBe('notice')
+        })
+
+        expect(currentStartupView(document)).toBe('notice')
+        fireEvent.click(screen.getByRole('button', { name: 'Reload this tab' }))
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
     it('says the saved data cannot be opened, not that this is a first run, and lets the user reload (GH #987)', () => {
         expectReloadableNotice(renderUnreadableStorageNotice, 'common.unreadableStorage')
     })

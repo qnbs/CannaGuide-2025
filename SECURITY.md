@@ -172,8 +172,8 @@ On **2026-10-24**, the prepared correction lockfile passed production audits at 
 and low thresholds with zero reported advisories. The complete audit still failed on
 Zod 3 (high) and postcss-selector-parser 6 (moderate). Zod 3 occurs in Socket patch tooling
 and Chromium BiDi, whose shipped mapper also bundles Zod code. An external dependency
-override alone cannot replace those bytes. The extract-zip exceptions were renewed on
-**2026-11-04** until **2026-12-15** (see below). See [the 2026-10-24 checkpoint](docs/toolchain-update.md#current-head-ci-and-follow-up-evidence--2026-10-24)
+override alone cannot replace those bytes. The current extract-zip exceptions expire on
+**2026-12-22 inclusive UTC**, as recorded in [audit-exceptions.json](scripts/security/audit-exceptions.json). See [the 2026-10-24 checkpoint](docs/toolchain-update.md#current-head-ci-and-follow-up-evidence--2026-10-24)
 for the boundary between local proof, CI qualification and deployment.
 
 On **2026-10-26**, the postcss-selector-parser 6 finding was remediated with the
@@ -182,15 +182,22 @@ On **2026-10-26**, the postcss-selector-parser 6 finding was remediated with the
 the real Typography consumer and checks flat-selector parse time against a same-size
 benign control. Zod 3 remains open.
 
-On **2026-11-04**, the two dev-only extract-zip exceptions (GHSA-jmr9-qjv8-65gv,
-GHSA-7pqw-9j4j-h8q3) were renewed until **2026-12-15** after a fresh analysis. npm still has
-no extract-zip 2.0.2. The only path that drops extract-zip, `@lhci/cli` 0.16.0 -> Lighthouse
-13.6.0 -> `puppeteer-core` 25.16.0 (the latest release), pins `chromium-bidi@157.0.8090-0`,
-whose bundled mapper embeds Zod 4.6.5, below the GHSA-mrhx-c7xc-m3w5 floor of 4.6.6. The
-existing `chromium-bidi@14.0.0` patch does not apply to that version, so the bump would trade
-two dev-only findings for an unpatched bundled one. extract-zip is reached only when Lighthouse
-runs (the CI Lighthouse job, or `lighthouse:ci` run by hand), never in the PWA or the desktop app. Recheck triggers: extract-zip 2.0.2 published, or a `puppeteer-core` release past the
-24-hour quarantine with a `chromium-bidi` that embeds Zod 4.6.6 or newer.
+The **2026-11-04** renewal of the two dev-only extract-zip exceptions (GHSA-jmr9-qjv8-65gv
+and GHSA-7pqw-9j4j-h8q3) set their prior expiry to **2026-12-15**. The current one-time
+extension expires on **2026-12-22 inclusive UTC**. The binding source for the active records is
+[audit-exceptions.json](scripts/security/audit-exceptions.json).
+
+At the **2026-12-12** recheck, npm still listed 2.0.1 as the latest extract-zip release.
+`@lhci/cli` 0.16.0 and 0.16.1 use Lighthouse 13.6.0 with `puppeteer-core` ^25.16.0.
+LHCI 0.17.0 uses Lighthouse 13.8.0 with Puppeteer ^26.1.0. Puppeteer 25.16.0 through
+25.19.0 and Puppeteer 26.1.0 pin `chromium-bidi@157.0.8090-0`. Its published mapper
+embeds Zod 4.6.5, below the 4.6.6 fix for
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+The existing patch targets `chromium-bidi@14.0.0`.
+The installed extract-zip path is limited to Lighthouse tooling, including the CI job
+and manual `lighthouse:ci` runs. Recheck when extract-zip 2.0.2 is published or a supported
+LHCI chain past the 24-hour quarantine removes extract-zip and ships a verified fixed BiDi mapper.
+See the [qualification record for #594](https://github.com/qnbs/CannaGuide-2025/issues/594#issuecomment-7657664359).
 
 After merging an override, confirm in GitHub **Security → Dependabot** that the related alert moves to **resolved** (or dismiss with justification if a false positive).
 

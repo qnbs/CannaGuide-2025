@@ -532,7 +532,7 @@ const GLOBAL_ROOT_INVARIANTS = [
 const REVIEW_COVERAGE = [
     [
         'two independent exact-head reviews preferred',
-        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head\./m,
+        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews on the exact current head from the providers (?:in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)|listed below)\./m,
     ],
     [
         'bounded low-risk fallback and high-risk protection',
@@ -548,7 +548,7 @@ const REVIEW_RUNBOOK_COVERAGE = [
     ['exact full-SHA review receipts', /full 40-character current head SHA/],
     [
         'structured Codex receipt allowlist',
-        /only supported issue-comment receipts?[\s\S]{0,300}codex-review-state:v1/,
+        /Issue-comment receipts are limited[\s\S]{0,300}codex-review-state:v1/,
     ],
     [
         'exact-head CodeRabbit coverage receipt',

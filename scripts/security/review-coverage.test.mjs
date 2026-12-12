@@ -4,59 +4,14 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { evaluateReviewCoverage } from './review-coverage-policy.mjs'
+import { HEAD, receipt, review } from './review-coverage.fixtures.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const runbook = readFileSync(path.join(ROOT, 'docs/PR-REVIEW-LOOP.md'), 'utf8')
-const HEAD = 'a'.repeat(40)
 const OTHER = 'b'.repeat(40)
 const NOW = '2026-11-16T12:00:00.000Z'
 const DOC_FILES = ['docs/quickstart.md']
 const HIGH_FILES = ['docs/PR-REVIEW-LOOP.md']
-
-function review(
-    login,
-    state = 'COMMENTED',
-    commit = HEAD,
-    submitted = '2026-11-16T10:00:00Z',
-    pullNumber = 857,
-) {
-    return {
-        id: 100,
-        pull_request_url: `https://api.github.com/repos/qnbs/CannaGuide-2025/pulls/${pullNumber}`,
-        user: { login, type: 'Bot' },
-        state,
-        body: 'Reviewed.',
-        commit_id: commit,
-        submitted_at: submitted,
-    }
-}
-
-function receipt({
-    login = 'chatgpt-codex-connector[bot]',
-    type = 'Bot',
-    commit = HEAD,
-    status = 'completed',
-    hasAnyFindings = false,
-    hasUnresolvedFindings = false,
-    createdAt = '2026-11-16T10:00:00Z',
-    pullNumber = 857,
-} = {}) {
-    const state = {
-        code_review: {
-            commit_sha: commit,
-            has_any_findings: hasAnyFindings,
-            has_unresolved_findings: hasUnresolvedFindings,
-            status,
-        },
-    }
-    return {
-        id: 200,
-        issue_url: `https://api.github.com/repos/qnbs/CannaGuide-2025/issues/${pullNumber}`,
-        user: { login, type },
-        created_at: createdAt,
-        body: `<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify(state)} -->`,
-    }
-}
 
 function evaluate(overrides = {}) {
     return evaluateReviewCoverage({
@@ -121,7 +76,7 @@ test('a blank COMMENTED review needs a new inline comment to count', () => {
 test('a later thread reply does not hide a real review on the same head', () => {
     const real = { ...review('coderabbitai[bot]', 'CHANGES_REQUESTED'), id: 302 }
     const reply = {
-        ...review('coderabbitai[bot]', 'COMMENTED', HEAD, '2026-11-16T11:00:00Z'),
+        ...review('coderabbitai[bot]', 'COMMENTED', HEAD, { submitted: '2026-11-16T11:00:00Z' }),
         id: 303,
         body: '',
     }
@@ -164,9 +119,9 @@ test('a receipt with a short or stale SHA, pending state, or missing findings st
 test('formal reviews require a trusted bot, exact head, submitted completed state, and dedupe per bot', () => {
     const reviews = [
         review('coderabbitai[bot]', 'COMMENTED'),
-        review('coderabbitai[bot]', 'APPROVED', HEAD, '2026-11-16T11:00:00Z'),
+        review('coderabbitai[bot]', 'APPROVED', HEAD, { submitted: '2026-11-16T11:00:00Z' }),
         review('codeant-ai[bot]', 'COMMENTED', OTHER),
-        review('sourcery-ai[bot]', 'PENDING', HEAD, null),
+        review('sourcery-ai[bot]', 'PENDING', HEAD, { submitted: null }),
         review('greptile-apps[bot]', 'APPROVED'),
         review('codeant-ai', 'APPROVED'),
     ]
@@ -180,7 +135,7 @@ test('dismissed, pending, unknown, and non-bot review records do not qualify', (
     const result = evaluate({
         reviews: [
             review('chatgpt-codex-connector[bot]', 'DISMISSED'),
-            review('codeant-ai[bot]', 'PENDING', HEAD, null),
+            review('codeant-ai[bot]', 'PENDING', HEAD, { submitted: null }),
             review('sourcery-ai[bot]', 'UNKNOWN'),
             {
                 ...review('codeant-ai[bot]', 'APPROVED'),
@@ -228,13 +183,13 @@ test('only low-risk work gets a one-review fallback after one evidenced bounded 
     }
     const lowRisk = evaluate({
         pullNumber: 860,
-        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, '2026-11-16T10:00:00Z', 860)],
+        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, { pullNumber: 860 })],
         secondReviewRequest: reviewRequest,
     })
     const highRisk = evaluate({
         pullNumber: 860,
         changedFiles: HIGH_FILES,
-        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, '2026-11-16T10:00:00Z', 860)],
+        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, { pullNumber: 860 })],
         secondReviewRequest: reviewRequest,
     })
     assert.equal(lowRisk.risk, 'low')
@@ -308,7 +263,7 @@ test('high-risk coverage counts an exact-head Codex receipt with one formal revi
     const result = evaluate({
         pullNumber: 860,
         changedFiles: HIGH_FILES,
-        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, '2026-11-16T10:00:00Z', 860)],
+        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, { pullNumber: 860 })],
         issueComments: [receipt({ pullNumber: 860 })],
     })
     assert.equal(result.satisfied, true)
@@ -349,7 +304,7 @@ test('PR #857 transition requires two formal reviews and rejects receipts and fa
 test('secondReviewRequest fails when pullNumber mismatches the evidence pull', () => {
     const result = evaluate({
         pullNumber: 860,
-        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, '2026-11-16T10:00:00Z', 860)],
+        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, { pullNumber: 860 })],
         secondReviewRequest: {
             provider: 'codeant-ai[bot]',
             pullNumber: 857,
@@ -525,7 +480,7 @@ test('a CodeRabbit marker never double-counts a formal review or overrides a dis
     const both = evaluate({
         pullNumber: 866,
         changedFiles: HIGH_FILES,
-        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, '2026-11-16T10:00:00Z', 866)],
+        reviews: [review('coderabbitai[bot]', 'COMMENTED', HEAD, { pullNumber: 866 })],
         issueComments: [coderabbitSummary()],
     })
     assert.deepEqual(
@@ -537,7 +492,7 @@ test('a CodeRabbit marker never double-counts a formal review or overrides a dis
     const dismissed = evaluate({
         pullNumber: 866,
         changedFiles: HIGH_FILES,
-        reviews: [review('coderabbitai[bot]', 'DISMISSED', HEAD, '2026-11-16T10:00:00Z', 866)],
+        reviews: [review('coderabbitai[bot]', 'DISMISSED', HEAD, { pullNumber: 866 })],
         issueComments: [receipt({ pullNumber: 866 }), coderabbitSummary()],
     })
     assert.deepEqual(
@@ -708,7 +663,10 @@ test('a head-equivalence proof that is incomplete, inconsistent, or for other co
 })
 
 test('a dismissed CodeRabbit review on the reviewed head blocks the equivalent-head marker', () => {
-    const dismissed = review('coderabbitai[bot]', 'DISMISSED', PRIOR, '2026-11-16T10:45:00Z', 868)
+    const dismissed = review('coderabbitai[bot]', 'DISMISSED', PRIOR, {
+        submitted: '2026-11-16T10:45:00Z',
+        pullNumber: 868,
+    })
     const result = evaluateEquivalent({ reviews: [dismissed] })
     assert.equal(result.satisfied, false)
     assert.deepEqual(
@@ -719,11 +677,17 @@ test('a dismissed CodeRabbit review on the reviewed head blocks the equivalent-h
 
 test('a later thread reply does not hide a dismissal on the reviewed head', () => {
     const dismissed = {
-        ...review('coderabbitai[bot]', 'DISMISSED', PRIOR, '2026-11-16T10:45:00Z', 868),
+        ...review('coderabbitai[bot]', 'DISMISSED', PRIOR, {
+            submitted: '2026-11-16T10:45:00Z',
+            pullNumber: 868,
+        }),
         id: 305,
     }
     const reply = {
-        ...review('coderabbitai[bot]', 'COMMENTED', PRIOR, '2026-11-16T10:50:00Z', 868),
+        ...review('coderabbitai[bot]', 'COMMENTED', PRIOR, {
+            submitted: '2026-11-16T10:50:00Z',
+            pullNumber: 868,
+        }),
         id: 306,
         body: '',
     }

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 
 import { claudeRunToVerify } from './review-coverage-policy.mjs'
+import { CUBIC_APP_ID } from './review-provider-receipts.mjs'
 
 const OWNER = 'qnbs'
 const REPO = 'CannaGuide-2025'
@@ -115,8 +116,57 @@ export function readClaudeRuns(
     }
 }
 
-function ghRunOrNull(pathSuffix) {
-    const result = runChild('gh', ['api', pathSuffix], { maxBuffer: GH_MAX_BUFFER })
+/**
+ * cubic's check runs on the exact head, reduced to the fields the policy checks. cubic
+ * leaves a check run and no review object when it finds nothing, so this is where a clean
+ * pass is visible. The policy re-checks the App id; a read that fails or returns something
+ * else yields no runs, which proves nothing and counts for nothing.
+ */
+export function readCubicCheckRuns(repo, headSha, fetchRuns = ghRunOrNull) {
+    const pages = fetchRuns(
+        `${repo}/commits/${headSha}/check-runs?app_id=${CUBIC_APP_ID}&filter=all&per_page=100`,
+        ['--paginate', '--slurp'],
+    )
+    return cubicRunsFromPages(pages)
+        .sort((a, b) => a.id - b.id)
+        .map(cubicCheckEvidence)
+}
+
+function cubicRunsFromPages(pages) {
+    if (!completeCheckPages(pages)) return []
+    const count = pages[0].total_count
+    const runs = pages.flatMap((page) => page.check_runs)
+    if (runs.length !== count) return []
+    if (!runs.every(hasCheckRunId)) return []
+    return new Set(runs.map(({ id }) => id)).size === count ? runs : []
+}
+
+function completeCheckPages(pages) {
+    if (!Array.isArray(pages) || pages.length === 0) return false
+    const count = pages[0]?.total_count
+    // The total must equal the number of collected runs, which also validates its type and range.
+    return pages.every((page) => page?.total_count === count && Array.isArray(page?.check_runs))
+}
+
+function hasCheckRunId(run) {
+    return isPlainObject(run) && Number.isSafeInteger(run.id) && run.id > 0
+}
+
+function cubicCheckEvidence(run) {
+    return {
+        id: run.id,
+        app: { id: run.app?.id, slug: run.app?.slug },
+        head_sha: run.head_sha,
+        status: run.status,
+        conclusion: run.conclusion,
+        started_at: run.started_at,
+        completed_at: run.completed_at,
+        output: { title: run.output?.title, summary: run.output?.summary },
+    }
+}
+
+function ghRunOrNull(pathSuffix, flags = []) {
+    const result = runChild('gh', ['api', pathSuffix, ...flags], { maxBuffer: GH_MAX_BUFFER })
     if (!result || result.error || result.status !== 0) return null
     try {
         return JSON.parse(result.stdout)
@@ -387,6 +437,7 @@ function main() {
     // confirmation pass, so a head that moves or a review dismissed meanwhile voids the
     // snapshot instead of reaching the policy.
     const claudeRuns = readClaudeRuns(repo, reviews, headSha, pullNumber)
+    const checkRuns = readCubicCheckRuns(repo, headSha)
 
     // A second read catches reviews being dismissed and receipt comments being
     // edited while the first paginated snapshot was in flight. The final PR
@@ -394,6 +445,7 @@ function main() {
     const confirmedReviews = ghApiPages(`${pullPath}/reviews`)
     const confirmedComments = ghApiPages(`${repo}/issues/${pullNumber}/comments`)
     const confirmedReviewComments = ghApiPages(`${pullPath}/comments`)
+    const confirmedCheckRuns = readCubicCheckRuns(repo, headSha)
     const recheckedHeadSha = assertPullUnchanged(pullPath, before)
     assertSourceBranchMatchesPull(before)
     const confirmed = filterEvidenceForPull(
@@ -402,7 +454,10 @@ function main() {
         confirmedComments,
         confirmedReviewComments,
     )
-    assertEvidenceUnchanged({ reviews, issueComments, reviewComments }, confirmed)
+    assertEvidenceUnchanged(
+        { reviews, issueComments, reviewComments, checkRuns },
+        { ...confirmed, checkRuns: confirmedCheckRuns },
+    )
 
     const evidence = {
         pullNumber,
@@ -413,6 +468,7 @@ function main() {
         issueComments,
         reviewComments,
         claudeRuns,
+        checkRuns,
         now: new Date().toISOString(),
         ...supplement,
     }

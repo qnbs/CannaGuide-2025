@@ -16,14 +16,14 @@ const ROOT = path.resolve(import.meta.dirname, '../..')
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8')
 
 const REVIEW_GATE =
-    '**Review coverage:** Prefer two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head.'
+    '**Review coverage:** Prefer two independent qualified reviews on the exact current head from the providers in [the review runbook](docs/PR-REVIEW-LOOP.md).'
 const REVIEW_SENTENCE = [
     REVIEW_GATE,
     'Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback.',
     'No third review is required once two qualified reviews cover the current head.',
     'The PR #857 transition uses the pre-change policy until it is merged.',
     'The only receipt allowed is a structured Codex receipt with a full 40-character current head SHA and a verified bot author.',
-    'The only supported issue-comment receipt uses the codex-review-state:v1 marker, and the GitHub API author type must be Bot.',
+    'Issue-comment receipts are limited to the exact markers, including codex-review-state:v1, and the GitHub API author type must be Bot.',
     'The CodeRabbit receipt needs `coderabbitai[bot]`, author type Bot, and a final_review_risk_coverage marker whose `sourceCommitId` and `coveredCommitId` both equal the full current head SHA and whose `kind` is `reviewed`.',
     'A marker on an earlier head needs review-head-equivalence.mjs: every later commit is a two-parent merge of the base, each is a clean automatic merge (`git merge-tree --write-tree` yields its tree), and the changed lines have the same SHA-256 on both heads.',
 ].join('\n')

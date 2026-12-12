@@ -2,11 +2,25 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import {
+    API_ROOT,
+    CODEANT_LOGIN,
+    COPILOT_LOGIN,
+    codeAntEvidence,
+    compareLatest,
+    copilotReviewed,
+    cubicEvidence,
+    isPlainObject,
+    isReviewBot,
+    timestamp,
+} from './review-provider-receipts.mjs'
+
 const REVIEWERS = new Map([
     ['coderabbitai[bot]', 'CodeRabbit'],
     ['codeant-ai[bot]', 'CodeAnt'],
     ['chatgpt-codex-connector[bot]', 'Codex'],
     ['sourcery-ai[bot]', 'Sourcery'],
+    ['copilot-pull-request-reviewer[bot]', 'Copilot'],
 ])
 const COMPLETED_REVIEW_STATES = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'])
 const UNAVAILABLE_RESULTS = new Set(['rate_limited', 'timed_out', 'skipped', 'silent'])
@@ -15,7 +29,6 @@ const DIGEST = /^[0-9a-f]{64}$/
 const HEAD_EQUIVALENCE_VERSION = 2
 /** Pulls in this repository target `main`; a proof against any other base does not count. */
 const HEAD_EQUIVALENCE_BASE_REF = 'origin/main'
-const API_ROOT = 'https://api.github.com/repos/qnbs/CannaGuide-2025'
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
 /** Until merged, PR #857 stays on formal-review-only coverage (no receipt or low-risk fallback). */
@@ -27,26 +40,6 @@ const TRUST_BOUNDARY_DOC_PATHS = new Set([
     'docs/release-process.md',
     'docs/HOUSEKEEPING.md',
 ])
-
-function isPlainObject(value) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function timestamp(value) {
-    const parsed = Date.parse(value ?? '')
-    return Number.isFinite(parsed) ? parsed : null
-}
-
-function compareLatest(a, b, dateField) {
-    const timeA = timestamp(a[dateField]) ?? timestamp(a.created_at) ?? 0
-    const timeB = timestamp(b[dateField]) ?? timestamp(b.created_at) ?? 0
-    if (timeA !== timeB) return timeA - timeB
-    return Number(a.id ?? 0) - Number(b.id ?? 0)
-}
-
-function isReviewBot(user, login) {
-    return user?.login === login && user?.type === 'Bot'
-}
 
 function parseCodexReceipt(comment, headSha, pullNumber) {
     if (
@@ -427,27 +420,46 @@ function isThreadReplyOnly(review, reviewComments) {
 
 const list = (value) => (Array.isArray(value) ? value : [])
 
+function isFormalReviewCandidate(review, { headSha, pullNumber, reviewComments }) {
+    const login = review?.user?.login
+    if (!REVIEWERS.has(login) || !isReviewBot(review.user, login)) return false
+    if (
+        review.commit_id !== headSha ||
+        review.pull_request_url !== `${API_ROOT}/pulls/${pullNumber}`
+    ) {
+        return false
+    }
+    if (login === COPILOT_LOGIN) return pullNumber !== TRANSITION_PULL_NUMBER
+    return !isThreadReplyOnly(review, reviewComments)
+}
+
+function isLaterFormalReview(review, current) {
+    if (!current) return true
+    if (review.user.login === COPILOT_LOGIN) return Number(review.id) > Number(current.id)
+    return compareLatest(review, current, 'submitted_at') > 0
+}
+
+function completedFormalReview(review) {
+    if (!COMPLETED_REVIEW_STATES.has(review.state)) return false
+    if (!timestamp(review.submitted_at)) return false
+    return review.user.login !== COPILOT_LOGIN || copilotReviewed(review)
+}
+
 /** The latest formal review per qualified bot on this head, and the bots whose latest was dismissed. */
-function formalReviews(reviews, headSha, pullNumber, reviewComments) {
+function formalReviews(reviews, scope) {
     const reviewsByLogin = new Map()
     for (const review of reviews) {
-        const login = review?.user?.login
-        const onThisHead =
-            REVIEWERS.has(login) &&
-            review.commit_id === headSha &&
-            review.pull_request_url === `${API_ROOT}/pulls/${pullNumber}`
-        if (!onThisHead || !isReviewBot(review.user, login)) continue
-        if (isThreadReplyOnly(review, reviewComments)) continue
-        const current = reviewsByLogin.get(login)
-        if (!current || compareLatest(review, current, 'submitted_at') > 0) {
+        if (!isFormalReviewCandidate(review, scope)) continue
+        const { login } = review.user
+        if (isLaterFormalReview(review, reviewsByLogin.get(login)))
             reviewsByLogin.set(login, review)
-        }
     }
+
     const formal = new Map()
     const blockedByDismissal = new Set()
     for (const [login, review] of reviewsByLogin) {
         if (review.state === 'DISMISSED') blockedByDismissal.add(login)
-        else if (COMPLETED_REVIEW_STATES.has(review.state) && timestamp(review.submitted_at)) {
+        else if (completedFormalReview(review)) {
             formal.set(login, {
                 provider: REVIEWERS.get(login),
                 login,
@@ -458,7 +470,12 @@ function formalReviews(reviews, headSha, pullNumber, reviewComments) {
             })
         }
     }
-    return { formal, blockedByDismissal }
+    return { formal, blockedByDismissal, reviewsByLogin }
+}
+
+function addReceipt(qualified, blockedByDismissal, receipt) {
+    if (!receipt || qualified.has(receipt.login)) return
+    if (!blockedByDismissal.has(receipt.login)) qualified.set(receipt.login, receipt)
 }
 
 /** The latest comment by one bot on this pull request that carries a marker. */
@@ -547,37 +564,13 @@ function claudeSummary(qualified) {
         : null
 }
 
-/** Evaluate operator-collected GitHub API evidence. This is not a required CI check. */
-export function evaluateReviewCoverage(evidence) {
-    const headSha = evidence?.headSha
-    const pullNumber = evidence?.pullNumber
-    const files = list(evidence?.changedFiles)
-    const now = timestamp(evidence?.now) ?? Date.now()
-    const highRiskFiles = files.filter((file) => typeof file !== 'string' || !lowRiskFile(file))
-    const risk = files.length > 0 && highRiskFiles.length === 0 ? 'low' : 'high'
-    const validHead =
-        Number.isInteger(pullNumber) &&
-        pullNumber >= 1 &&
-        SHA.test(headSha ?? '') &&
-        evidence?.recheckedHeadSha === headSha
-    if (!validHead) {
-        return {
-            status: 'invalid_or_changed_head',
-            headSha: headSha ?? null,
-            risk,
-            qualifiedReviewers: [],
-            requiredReviews: 2,
-            satisfied: false,
-        }
-    }
-
+function qualifiedEvidence(evidence, { headSha, pullNumber, now }) {
     const reviewComments = list(evidence.reviewComments)
     const issueComments = list(evidence.issueComments)
-    const { formal, blockedByDismissal } = formalReviews(
+    const scope = { headSha, pullNumber, reviewComments }
+    const { formal, blockedByDismissal, reviewsByLogin } = formalReviews(
         list(evidence.reviews),
-        headSha,
-        pullNumber,
-        reviewComments,
+        scope,
     )
     const codexMarker = latestMarkerComment(
         issueComments,
@@ -603,15 +596,90 @@ export function evaluateReviewCoverage(evidence) {
         : null
 
     const qualified = new Map(formal)
-    for (const issued of [receipt, codeRabbitReceipt]) {
-        if (issued && !formal.has(issued.login) && !blockedByDismissal.has(issued.login)) {
-            qualified.set(issued.login, issued)
-        }
+    const transitionPull = pullNumber === TRANSITION_PULL_NUMBER
+    const codeAnt = transitionPull
+        ? { reason: 'outside_transition_provider_rules' }
+        : codeAntEvidence({ issueComments, reviewComments }, { headSha, pullNumber, now })
+    const cubic = transitionPull
+        ? { reason: 'outside_transition_provider_rules' }
+        : cubicEvidence(
+              {
+                  checkRuns: list(evidence.checkRuns),
+                  reviews: list(evidence.reviews),
+                  reviewComments,
+              },
+              { headSha, pullNumber, now },
+          )
+    for (const issued of [receipt, codeRabbitReceipt, codeAnt.receipt, cubic.receipt]) {
+        addReceipt(qualified, blockedByDismissal, issued)
     }
     const claude = claudeEntry(evidence, headSha, pullNumber, qualified)
     if (claude) qualified.set(CLAUDE_KEY, claude)
 
-    const transitionPull = pullNumber === TRANSITION_PULL_NUMBER
+    return {
+        qualified,
+        formal,
+        blockedByDismissal,
+        reviewsByLogin,
+        transitionPull,
+        codeAnt,
+        cubic,
+        receipt,
+        equivalence,
+    }
+}
+
+function providerEvidenceSummary({
+    qualified,
+    blockedByDismissal,
+    reviewsByLogin,
+    codeAnt,
+    cubic,
+}) {
+    const codeAntRejection = blockedByDismissal.has(CODEANT_LOGIN)
+        ? 'dismissed_review'
+        : codeAnt.reason
+    const copilotRejection = reviewsByLogin.has(COPILOT_LOGIN)
+        ? 'review_dismissed_or_without_successful_overview'
+        : 'no_current_head_review'
+    return {
+        CodeAnt: qualified.get(CODEANT_LOGIN)?.source ?? codeAntRejection,
+        cubic: cubic.receipt?.source ?? cubic.reason,
+        Copilot: qualified.get(COPILOT_LOGIN)?.source ?? copilotRejection,
+    }
+}
+
+function reviewerSummary({ provider, login, source, coverage, runId }) {
+    return { provider, login, source, ...(coverage ? { coverage, runId } : {}) }
+}
+
+/** Evaluate operator-collected GitHub API evidence. This is not a required CI check. */
+export function evaluateReviewCoverage(evidence) {
+    const headSha = evidence?.headSha
+    const pullNumber = evidence?.pullNumber
+    const files = list(evidence?.changedFiles)
+    const now = timestamp(evidence?.now) ?? Date.now()
+    const highRiskFiles = files.filter((file) => typeof file !== 'string' || !lowRiskFile(file))
+    const risk = files.length > 0 && highRiskFiles.length === 0 ? 'low' : 'high'
+    const validHead =
+        Number.isInteger(pullNumber) &&
+        pullNumber >= 1 &&
+        SHA.test(headSha ?? '') &&
+        evidence?.recheckedHeadSha === headSha
+    if (!validHead) {
+        return {
+            status: 'invalid_or_changed_head',
+            headSha: headSha ?? null,
+            risk,
+            qualifiedReviewers: [],
+            requiredReviews: 2,
+            satisfied: false,
+        }
+    }
+
+    const outcome = qualifiedEvidence(evidence, { headSha, pullNumber, now })
+    const { qualified, formal, transitionPull, receipt, equivalence } = outcome
+
     const { eligibleCount, requiredReviews, fallback } = coverageRequirement(evidence, {
         pullNumber,
         headSha,
@@ -628,16 +696,13 @@ export function evaluateReviewCoverage(evidence) {
         risk,
         highRiskFiles,
         transitionPull,
-        qualifiedReviewers: [...qualified.values()].map(({ provider, login, source }) => ({
-            provider,
-            login,
-            source,
-        })),
+        qualifiedReviewers: [...qualified.values()].map(reviewerSummary),
         formalReviewers: [...formal.values()].map(({ provider, login, state }) => ({
             provider,
             login,
             state,
         })),
+        providerEvidence: providerEvidenceSummary(outcome),
         receiptFindings: receiptSummary(receipt),
         equivalentHead: equivalentHeadSummary(qualified, equivalence),
         claudeReview: claudeSummary(qualified),

@@ -9,6 +9,7 @@ import {
     changedFilesFromPullFiles,
     filterEvidenceForPull,
     readClaudeRuns,
+    readCubicCheckRuns,
     readEvidenceSupplement,
     runChild,
 } from './collect-review-evidence.mjs'
@@ -150,6 +151,10 @@ function runCollector(t, overrides = {}, argv = [String(PULL), '--expect-head', 
     const cli = join(scriptDir, 'collect-review-evidence.mjs')
     copyFileSync(CLI, cli)
     copyFileSync(POLICY, join(scriptDir, 'review-coverage-policy.mjs'))
+    copyFileSync(
+        new URL('./review-provider-receipts.mjs', import.meta.url),
+        join(scriptDir, 'review-provider-receipts.mjs'),
+    )
     const responses = {
         [PULL_PATH]: { values: [pullMetadata(), pullMetadata(), pullMetadata()] },
         [SOURCE_REF_PATH]: {
@@ -187,7 +192,7 @@ if (response.exit) {
     process.stderr.write('fixture private diagnostic')
     process.exit(response.exit)
 }
-const paginated = route.endsWith('/reviews') || route.endsWith('/comments')
+const paginated = route.endsWith('/reviews') || route.endsWith('/comments') || route.includes('/check-runs?')
 if (paginated && process.argv.slice(4).join(' ') !== '--paginate --slurp') process.exit(91)
 const countFile = process.env.CANNAGUIDE_REVIEW_REQUESTS
 const counts = fs.existsSync(countFile) ? JSON.parse(fs.readFileSync(countFile)) : {}
@@ -225,6 +230,29 @@ test('CLI preserves an insufficient-coverage result and its exit status', CLI_TE
     const result = runCollector(t, { [`${PULL_PATH}/reviews`]: { values: [[[]], [[]]] } })
     assert.equal(result.status, 1)
     assert.equal(JSON.parse(result.stdout).status, 'insufficient_coverage')
+})
+
+test('CLI rejects a changed Cubic check history during the confirmation read', CLI_TEST, (t) => {
+    const path = `repos/qnbs/CannaGuide-2025/commits/${HEAD}/check-runs?app_id=1082092&filter=all&per_page=100`
+    const result = runCollector(t, {
+        [path]: {
+            values: [
+                [{ total_count: 1, check_runs: [{ id: 1, status: 'completed' }] }],
+                [
+                    {
+                        total_count: 2,
+                        check_runs: [
+                            { id: 1, status: 'completed' },
+                            { id: 2, status: 'queued' },
+                        ],
+                    },
+                ],
+            ],
+        },
+    })
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /Review evidence changed/)
+    assert.equal(result.stdout, '')
 })
 
 test('CLI does not count a bot reply in a thread as a review', CLI_TEST, (t) => {
@@ -537,4 +565,71 @@ test('readClaudeRuns verifies the latest review run with its receipt artifact', 
         ),
         {},
     )
+})
+
+test('readCubicCheckRuns keeps only the fields the policy checks and fails closed on a bad read', () => {
+    const head = 'a'.repeat(40)
+    const calls = []
+    const runs = readCubicCheckRuns('repos/qnbs/CannaGuide-2025', head, (path, flags) => {
+        calls.push({ path, flags })
+        return [
+            {
+                total_count: 2,
+                check_runs: [
+                    {
+                        id: 5,
+                        app: { id: 1082092, slug: 'cubic-dev-ai', owner: { login: 'x' } },
+                        head_sha: head,
+                        status: 'completed',
+                        conclusion: 'success',
+                        started_at: '2026-12-09T23:41:00Z',
+                        completed_at: '2026-12-09T23:42:00Z',
+                        output: { title: 'AI review completed', summary: 's', text: 'dropped' },
+                        details_url: 'https://example.invalid',
+                    },
+                ],
+            },
+            { total_count: 2, check_runs: [{ id: 8, head_sha: head, status: 'queued' }] },
+        ]
+    })
+    assert.deepEqual(calls, [
+        {
+            path: `repos/qnbs/CannaGuide-2025/commits/${head}/check-runs?app_id=1082092&filter=all&per_page=100`,
+            flags: ['--paginate', '--slurp'],
+        },
+    ])
+    assert.deepEqual(
+        runs.map(({ id }) => id),
+        [5, 8],
+    )
+    assert.deepEqual(runs[0], {
+        id: 5,
+        app: { id: 1082092, slug: 'cubic-dev-ai' },
+        head_sha: head,
+        status: 'completed',
+        conclusion: 'success',
+        started_at: '2026-12-09T23:41:00Z',
+        completed_at: '2026-12-09T23:42:00Z',
+        output: { title: 'AI review completed', summary: 's' },
+    })
+    for (const bad of [
+        null,
+        undefined,
+        [],
+        'text',
+        { check_runs: 'x' },
+        {},
+        [{ total_count: 2, check_runs: [{ id: 1 }] }],
+        [{ total_count: 2, check_runs: [{ id: 1 }, { id: 1 }] }],
+        [{ total_count: 1, check_runs: [null] }],
+        [
+            { total_count: 2, check_runs: [{ id: 1 }] },
+            { total_count: 3, check_runs: [{ id: 2 }] },
+        ],
+    ]) {
+        assert.deepEqual(
+            readCubicCheckRuns('repos/x/y', head, () => bad),
+            [],
+        )
+    }
 })

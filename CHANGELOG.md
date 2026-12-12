@@ -4,6 +4,19 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Independent review evidence.** The review collector recognizes authenticated CodeAnt and Cubic clean passes and substantive GitHub Copilot reviews on the exact PR head. It reports the evidence source and incremental coverage and rejects superseded or incomplete runs. High-risk changes still require two independent qualified providers. [#999](https://github.com/qnbs/CannaGuide-2025/issues/999)
+- **Continuous changelog maintenance.** The PR checklist and release runbook require notable changes, their impact, and PR or issue references in the root Unreleased section. [#595](https://github.com/qnbs/CannaGuide-2025/issues/595)
+- **Desktop distribution guidance.** The README and release guides document the v1.12.4 filenames, glibc 2.39 minimum, and verification of both the SHA-256 checksum and the Tauri updater signature before running the manual `.AppImage.bin` download. They record the omitted AppImage feed aliases, the verified Ubuntu 24.04 DEB predecessor update and profile transition, the Ubuntu 22.04 refusal and recovery, and deferred Windows/macOS predecessor updates and platform signing limits. The release table records v1.12.4 and the notification changes that shipped with it. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022), [#742](https://github.com/qnbs/CannaGuide-2025/issues/742), [#970](https://github.com/qnbs/CannaGuide-2025/pull/970)
+- **CI audit exception timebox.** The two existing, development-only Lighthouse `extract-zip@2.0.1` exceptions (GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3) received a one-time extension through 2026-12-22 inclusive UTC. The security guide points to the authoritative exception records and explains why bundled Chromium BiDi mapper code blocks the evaluated LHCI upgrades. Upstream removal remains open. [#1023](https://github.com/qnbs/CannaGuide-2025/pull/1023), [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
+
+### Fixed
+
+- **README release and coverage badges.** The release badge follows the latest published stable GitHub release. The offline documentation check requires exactly one canonical release badge and catches missing, conflicting, or mislinked release badges. The coverage badge identifies the 43% line threshold. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022)
+
 ## [1.12.4] - 2026-12-12
 
 ### Fixed

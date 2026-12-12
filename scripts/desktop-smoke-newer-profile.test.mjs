@@ -174,11 +174,18 @@ function olderProfile(t) {
     `)
     db.prepare('INSERT INTO IDBDatabaseInfo VALUES (?, ?)').run('DatabaseName', 'CannaGuideStateDB')
     db.prepare('INSERT INTO IDBDatabaseInfo VALUES (?, ?)').run('MetadataVersion', '1')
-    db.prepare('INSERT INTO Records VALUES (?, ?, ?)').run(
-        1,
-        new Uint8Array(Buffer.from('k')),
-        new Uint8Array(Buffer.from('v')),
-    )
+    for (const suffix of ['', '-backup', '-revision']) {
+        const name = 'cannaguide-redux-storage' + suffix
+        const key = Buffer.concat([
+            Buffer.from([0, 0x60, name.length, 0, 0, 0]),
+            Buffer.from(name, 'utf16le'),
+        ])
+        db.prepare('INSERT INTO Records VALUES (?, CAST(? AS TEXT), ?)').run(
+            1,
+            key,
+            Buffer.from('v'),
+        )
+    }
     db.close()
     return root
 }
@@ -256,6 +263,52 @@ for (const [title, mutateInfo] of Object.entries(METADATA_MUTATIONS)) {
     })
 }
 
+test(
+    'opens: require a real unsupported state fixture and reject any stopped write',
+    onLinux,
+    async (t) => {
+        const profile = olderProfile(t)
+        const { starts } = recordingStarts(profile, { changeRecords: true })
+        const results = []
+        const stop = starts.stopped
+        starts.stopped = async (ctx, run) => {
+            assert.equal(readMetadata(profile)[0].metadataVersion, '3')
+            return stop(ctx, run)
+        }
+        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
+        assert.equal(statusOf(results, 'every record is unchanged'), 'FAIL')
+        assert.equal(readMetadata(profile)[0].metadataVersion, '2')
+    },
+)
+
+test('opens: a partial state store must not count as a recovery test', onLinux, async (t) => {
+    const profile = olderProfile(t)
+    const db = new DatabaseSync(findIndexedDbFiles(profile)[0])
+    db.exec('DELETE FROM Records WHERE rowid = 2')
+    db.close()
+    const { starts, calls } = recordingStarts(profile)
+    const results = []
+    await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
+    assert.equal(statusOf(results, 'scenario ran to its end'), 'FAIL')
+    assert.ok(!calls.some(({ stopped }) => stopped))
+})
+
+test(
+    'opens: changing one serialized key after its NUL prefix fails the stop check',
+    onLinux,
+    async (t) => {
+        const profile = olderProfile(t)
+        const during = {
+            run: 'unsupported-format',
+            sql: "UPDATE Records SET key = CAST(x'0060010000007800' AS TEXT) WHERE rowid = 2",
+        }
+        const { starts } = recordingStarts(profile, { during })
+        const results = []
+        await newerProfileRuns({ options: { newerProfile: 'opens' }, profile }, results, starts)
+        assert.equal(statusOf(results, 'every record is unchanged'), 'FAIL')
+    },
+)
+
 test('opens: the older form is read, then the newer; no option: no run', onLinux, async (t) => {
     const profile = olderProfile(t)
     const { calls, starts } = recordingStarts(profile)
@@ -264,6 +317,8 @@ test('opens: the older form is read, then the newer; no option: no run', onLinux
     assert.deepEqual(calls, [
         { run: 'restart-older-format', stopped: false, form: 'text' },
         { run: 'restart-newer-format', stopped: false, form: 'blob' },
+        { run: 'unsupported-format', stopped: true, form: 'blob' },
+        { run: 'restart-control', stopped: false, form: 'blob' },
     ])
     assert.equal(statusOf(results, 'older profile: fixture is in'), 'PASS')
     assert.equal(statusOf(results, 'newer profile: fixture is in'), 'PASS')
@@ -304,7 +359,7 @@ test('kept records: two databases of one name are told apart by their file', () 
     assert.equal(evaluateKeptRecords('run', before, [...before].reverse()).status, 'PASS')
 })
 
-// What a start may do to the records of the fixture (one database, one record, key 'k').
+// What a start may do to the records of the fixture (one database, three records).
 const RECORD_CHANGES = {
     'the value is rewritten': {
         sql: `UPDATE Records SET value = x'6e6577'`,
@@ -312,7 +367,7 @@ const RECORD_CHANGES = {
     },
     'the record is deleted': { sql: 'DELETE FROM Records', status: 'FAIL' },
     'the key changes its storage class': {
-        sql: 'UPDATE Records SET key = CAST(key AS TEXT)',
+        sql: 'UPDATE Records SET key = CAST(key AS BLOB)',
         status: 'FAIL',
     },
 }

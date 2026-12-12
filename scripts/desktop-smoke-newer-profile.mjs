@@ -9,7 +9,7 @@
  *          A control start on the same data in the older format must still start and load
  *          its snapshot, so the stop is the format and nothing else.
  *   opens  WebKitGTK 2.52 or newer (the AppImage's bundled one): the format is its own, the
- *          app starts and loads its snapshot.
+ *          app starts and loads its snapshot. Also force a state-store rejection on this runtime.
  */
 import { spawnSync } from 'node:child_process'
 import { rmSync } from 'node:fs'
@@ -19,6 +19,7 @@ import {
     convertToNewerFormat,
     convertToOlderFormat,
     infoDigest,
+    injectUnsupportedVersion,
     readMetadata,
     recordKeys,
     recordsDigest,
@@ -158,10 +159,17 @@ export function evaluateStoppedExit({ run, exit, stderr, ack }) {
 }
 
 /** Nothing the stopped start did may have touched the profile. */
-export function evaluateUntouchedProfile({ before, after, metadata, infoBefore, infoAfter }) {
+export function evaluateUntouchedProfile({
+    before,
+    after,
+    metadata,
+    infoBefore,
+    infoAfter,
+    unsupported = false,
+}) {
     const same = JSON.stringify(before) === JSON.stringify(after)
     const sameInfo = JSON.stringify(infoBefore) === JSON.stringify(infoAfter)
-    const stillNewer = metadata.every(isNewerForm)
+    const stillNewer = unsupported ? isUnsupportedFixture(metadata) : metadata.every(isNewerForm)
     return [
         check(
             'newer profile: every record is unchanged after the stopped start',
@@ -204,6 +212,14 @@ const rewriteProfile = (profile, before, form) =>
     })
 
 const isNewerForm = (entry) => entry.nameStorage === 'blob' && entry.metadataVersion === '2'
+
+const isUnsupportedFixture = (metadata) =>
+    metadata.some((entry) => entry.name === REQUIRED_STATE_DATABASE) &&
+    metadata.every((entry) =>
+        entry.name === REQUIRED_STATE_DATABASE
+            ? entry.nameStorage === 'blob' && entry.metadataVersion === '3'
+            : isNewerForm(entry),
+    )
 
 const formText = (entry) => `${entry.nameStorage}/${entry.metadataVersion}`
 
@@ -258,6 +274,11 @@ async function openedFixtureRuns({ ctx, before, starts, results }) {
     results.push(evaluateUpgrade(readMetadata(profile)))
     results.push(rewriteProfile(profile, before, 'newer'))
     await startKeepingRecords(scenario, 'restart-newer-format')
+    // Modern runners accept both real formats. Exercise rejection on the saved state
+    // alone and use the post-migration records as the no-write baseline.
+    const saved = recordsDigest(profile)
+    results.push(evaluateFixtureSource(saved))
+    await stoppedFixtureRuns({ ...scenario, before: saved, unsupported: true })
 }
 
 /**
@@ -283,7 +304,7 @@ function restoreAfterFailure(restore, results) {
  * on the original copy of the same data still loads its snapshot. Every step adds its
  * results as it ends, so a later failure keeps the evidence of the earlier ones.
  */
-async function stoppedFixtureRuns({ ctx, before, starts, results }) {
+async function stoppedFixtureRuns({ ctx, before, starts, results, unsupported = false }) {
     const { profile } = ctx
     // Tracked by the driver, so a signal removes it with the profiles.
     const backup = (ctx.trackDir ?? ((dir) => dir))(backupProfile(profile))
@@ -294,15 +315,26 @@ async function stoppedFixtureRuns({ ctx, before, starts, results }) {
         restoreProfile(profile, backup)
     }
     try {
-        results.push(rewriteProfile(profile, before, 'newer'))
+        if (unsupported) {
+            const count = injectUnsupportedVersion(profile, REQUIRED_STATE_DATABASE)
+            if (count !== 1 || !isUnsupportedFixture(readMetadata(profile))) {
+                throw new Error('D08 requires exactly one unsupported state database')
+            }
+        } else {
+            results.push(rewriteProfile(profile, before, 'newer'))
+        }
         const infoBefore = infoDigest(profile)
-        const stopped = await starts.stopped(ctx, 'newer-format')
+        const stopped = await starts.stopped(
+            ctx,
+            unsupported ? 'unsupported-format' : 'newer-format',
+        )
         results.push(
             ...stopped.results,
             ...evaluateUntouchedProfile({
                 before,
                 after: recordsDigest(profile),
                 metadata: readMetadata(profile),
+                unsupported,
                 infoBefore,
                 infoAfter: infoDigest(profile),
             }),

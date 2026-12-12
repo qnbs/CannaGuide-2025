@@ -37,7 +37,7 @@ examples in other documents do not override this procedure.
 2. Commit with the approved signing identity, run the normal hooks, push the branch and open
    a Ready for Review PR. Qualify and merge through the unchanged repository gates.
 3. Read the resulting main SHA and its checks. An earlier green PR head is not a substitute.
-4. After the concrete release decision, use the existing protected Release Publish path
+4. After [pre-tag admission](#pre-tag-admission) and the concrete release decision, use the existing protected Release Publish path
    described below. A missing permission, secret or tag-protection authorization is a blocker;
    do not alter rulesets or credentials as an automatic fallback.
 5. Release Publish creates a **draft** release only. Review the draft (asset list,
@@ -47,6 +47,47 @@ examples in other documents do not override this procedure.
 6. Verify the published assets and attestations against the selected commit, then inspect
    actual deployed `version.json` bytes and platform-specific evidence. Do not rewrite
    existing release assets or tags to repair a failed publication.
+
+## Pre-tag admission
+
+The v1.12.3 candidate stayed unpublished. Both Linux runners could read the two
+historical WebKitGTK formats, so neither exercised a refused open. The app could
+report a protective stop while the window still showed its loading screen.
+[PR #1021](https://github.com/qnbs/CannaGuide-2025/pull/1021) commits recovery
+before reporting. The Linux smoke now also injects unsupported metadata into its
+temporary state store, checks the visible window and alert DOM, compares records
+and metadata, then restores a readable control. Verify the actual screen and
+Reload action for affected releases. Never change a real profile for this test.
+See [incident #987](https://github.com/qnbs/CannaGuide-2025/issues/987) for the
+packaged comparison and [#742](https://github.com/qnbs/CannaGuide-2025/issues/742)
+for the current receipt digest and run links.
+
+1. Move from DEVELOPMENT to TAGLESS_CANDIDATE on reviewed, integrated main.
+   Dispatch Desktop Build on main without a tag. Match its run SHA, smoke reports,
+   verified desktop archives and CI web artifact to the intended source. A PR
+   smoke is early feedback. It cannot authenticate final release bytes.
+2. Record CRITICAL_PATH_QUALIFIED only after independent evidence review. Use
+   the JSON shape in `scripts/release/check-pre-tag.test.mjs`, with real SHA-256
+   digests, exact commit and tree, intended tag, UTC issue and expiry times and
+   explicit authorized deferrals. Expire the receipt within a day or earlier
+   at the first expiring gate. Each D01–D14, CI, review and security entry
+   records impact, evidence, environment and limitations. A preTag PASS covers
+   the tag-independent portion only. Identify final-byte checks explicitly.
+3. On the clean source checkout run
+   `node scripts/release/check-pre-tag.mjs vX.Y.Z /path/to/receipt.json`.
+   Require PRE_TAG_GO, current owner authority, no conflicting draft, and
+   unchanged evidence and remote head immediately before signing that exact SHA.
+   The command checks identity, freshness and completeness. The operator verifies
+   the evidence, digests and approval independently. This is an operational gate.
+   Neither a manual tag push nor the missing-tag Release Publish dispatch is
+   technically intercepted. Track entrypoint enforcement in #742. Never invoke
+   both. Failure before tagging returns to DEVELOPMENT without spending a tag.
+4. SIGNED_TAG_AND_DRAFT requires a fresh final inventory and actual signed
+   update, recovery, SBOM, attestation and signature checks before
+   FINAL_BYTES_QUALIFIED. Invalidate affected evidence on any change. Hold a
+   failed draft and preserve the signed tag. Only proceed from PUBLISHED to
+   PUBLICLY_VERIFIED after public bytes, feed and live delivery checks, then
+   record COMPLETED in the release register.
 
 ## Versioning (SemVer)
 

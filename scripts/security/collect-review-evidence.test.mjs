@@ -73,9 +73,18 @@ test('local comparison unions paths across every best merge base and keeps both 
             assert.deepEqual(args, ['merge-base', '--all', BASE, HEAD])
             return mergeBases.join('\n') + '\n'
         }
-        const mergeBase = args[4]
+        const mergeBase = args[5]
         assert.ok(mergeBases.includes(mergeBase))
-        assert.deepEqual(args, ['diff', '--name-only', '--no-renames', '-z', mergeBase, HEAD, '--'])
+        assert.deepEqual(args, [
+            'diff',
+            '--name-only',
+            '--no-renames',
+            '--no-relative',
+            '-z',
+            mergeBase,
+            HEAD,
+            '--',
+        ])
         return mergeBase === mergeBases[0]
             ? 'docs/new.md\0scripts/old.mjs\0'
             : 'docs/new.md\0a\npath\0'
@@ -157,9 +166,12 @@ function review(login) {
 }
 
 function pullMetadata(head = HEAD, changedFiles = 2, sourceRef = 'feature/source') {
+    const repo = { id: 1045634279, full_name: 'qnbs/CannaGuide-2025' }
     return {
-        head: { sha: head, ref: sourceRef, repo: { full_name: 'qnbs/CannaGuide-2025' } },
-        base: { sha: BASE },
+        id: 12345,
+        number: PULL,
+        head: { sha: head, ref: sourceRef, repo },
+        base: { sha: BASE, ref: 'main', repo },
         changed_files: changedFiles,
         updated_at: '2026-01-01T00:00:00Z',
     }
@@ -173,10 +185,9 @@ function runCollector(t, overrides = {}, argv = [String(PULL), '--expect-head', 
     const cli = join(scriptDir, 'collect-review-evidence.mjs')
     copyFileSync(CLI, cli)
     copyFileSync(POLICY, join(scriptDir, 'review-coverage-policy.mjs'))
-    copyFileSync(
-        new URL('./review-provider-receipts.mjs', import.meta.url),
-        join(scriptDir, 'review-provider-receipts.mjs'),
-    )
+    for (const dependency of ['review-provider-receipts.mjs', 'review-evidence-identity.mjs']) {
+        copyFileSync(new URL(dependency, import.meta.url), join(scriptDir, dependency))
+    }
     const responses = {
         [PULL_PATH]: { values: [pullMetadata(), pullMetadata(), pullMetadata()] },
         [SOURCE_REF_PATH]: {
@@ -234,7 +245,10 @@ process.stdout.write(JSON.stringify(response.values[index], null, 2))
 case "$2" in
     rev-parse) printf 'false\\n' ;;
     merge-base) printf '${BASE}\\n' ;;
-    diff) printf 'docs/readme.md\\000scripts/ci.mjs\\000' ;;
+    diff)
+        [ "$5" = "--no-relative" ] || exit 95
+        printf 'docs/readme.md\\000scripts/ci.mjs\\000'
+        ;;
     *) exit 94 ;;
 esac
 `,
@@ -275,6 +289,8 @@ test('CLI local comparison retains Cubic evidence and the high-risk old path', C
         id: 1,
         app: { slug: 'cubic-dev-ai', id: 1082092 },
         head_sha: HEAD,
+        pull_requests: [pullMetadata()],
+        details_url: `https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/${PULL}`,
         status: 'completed',
         conclusion: 'success',
         started_at: '2026-01-01T00:00:00Z',
@@ -321,6 +337,21 @@ test('CLI rejects a changed Cubic check history during the confirmation read', C
     assert.match(result.stderr, /Review evidence changed/)
     assert.equal(result.stdout, '')
 })
+
+test(
+    'CLI rejects changed Cubic scope even if the check ID and state stay stable',
+    CLI_TEST,
+    (t) => {
+        const path = `repos/qnbs/CannaGuide-2025/commits/${HEAD}/check-runs?app_id=1082092&filter=all&per_page=100`
+        const check = { id: 1, status: 'completed', pull_requests: [pullMetadata()] }
+        const changed = { ...check, pull_requests: [] }
+        const pages = (run) => [{ total_count: 1, check_runs: [run] }]
+        const result = runCollector(t, { [path]: { values: [pages(check), pages(changed)] } })
+        assert.equal(result.status, 1)
+        assert.match(result.stderr, /Review evidence changed/)
+        assert.equal(result.stdout, '')
+    },
+)
 
 test('CLI does not count a bot reply in a thread as a review', CLI_TEST, (t) => {
     const reply = { ...review('coderabbitai[bot]'), id: 7, body: '' }
@@ -654,6 +685,7 @@ test('readCubicCheckRuns keeps only the fields the policy checks and fails close
                         completed_at: '2026-12-09T23:42:00Z',
                         output: { title: 'AI review completed', summary: 's', text: 'dropped' },
                         details_url: 'https://example.invalid',
+                        pull_requests: [pullMetadata()],
                     },
                 ],
             },
@@ -674,6 +706,8 @@ test('readCubicCheckRuns keeps only the fields the policy checks and fails close
         id: 5,
         app: { id: 1082092, slug: 'cubic-dev-ai' },
         head_sha: head,
+        details_url: 'https://example.invalid',
+        pull_requests: [pullMetadata()],
         status: 'completed',
         conclusion: 'success',
         started_at: '2026-12-09T23:41:00Z',

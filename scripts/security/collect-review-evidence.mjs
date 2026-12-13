@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path'
 
 import { claudeRunToVerify } from './review-coverage-policy.mjs'
 import { CUBIC_APP_ID } from './review-provider-receipts.mjs'
+import { reviewPullScope } from './review-evidence-identity.mjs'
 
 const OWNER = 'qnbs'
 const REPO = 'CannaGuide-2025'
@@ -156,6 +157,8 @@ function cubicCheckEvidence(run) {
         id: run.id,
         app: { id: run.app?.id, slug: run.app?.slug },
         head_sha: run.head_sha,
+        pull_requests: run.pull_requests,
+        details_url: run.details_url,
         status: run.status,
         conclusion: run.conclusion,
         started_at: run.started_at,
@@ -310,6 +313,7 @@ function readPull(path) {
         fileCount: pull.changed_files,
         updatedAt: pull.updated_at,
         sourceRefPath: sourceRefApiPath(pull.head),
+        pullScope: reviewPullScope(pull),
     }
 }
 
@@ -360,7 +364,16 @@ export function readLocalChangedFiles({ base, head }, readGit = gitOutput) {
     const names = new Set()
     // Both names of a rename are needed to classify risk. Union all best merge bases.
     for (const mergeBase of mergeBases) {
-        const diff = readGit(['diff', '--name-only', '--no-renames', '-z', mergeBase, head, '--'])
+        const diff = readGit([
+            'diff',
+            '--name-only',
+            '--no-renames',
+            '--no-relative',
+            '-z',
+            mergeBase,
+            head,
+            '--',
+        ])
         for (const file of diff.split('\0').filter(Boolean)) names.add(file)
     }
     requireEvidence(names.size > 0, 'Local Git comparison has no changed files.')
@@ -408,7 +421,7 @@ export function filterEvidenceForPull(pullNumber, reviews, issueComments, review
 
 function assertPullUnchanged(path, before) {
     const after = readPull(path)
-    const unchanged = Object.entries(before).every(([key, value]) => after[key] === value)
+    const unchanged = JSON.stringify(after) === JSON.stringify(before)
     requireEvidence(
         unchanged,
         'PR changed while collecting evidence; discard and retry when stable.',
@@ -489,6 +502,7 @@ function main() {
 
     const evidence = {
         pullNumber,
+        pullScope: before.pullScope,
         headSha,
         recheckedHeadSha,
         changedFiles,

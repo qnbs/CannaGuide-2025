@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { API_ROOT, isReviewBot, isThreadReplyOnly } from './review-evidence-identity.mjs'
+
 import {
-    API_ROOT,
     CODEANT_LOGIN,
     COPILOT_LOGIN,
     codeAntEvidence,
@@ -11,7 +12,6 @@ import {
     copilotReviewed,
     cubicEvidence,
     isPlainObject,
-    isReviewBot,
     timestamp,
 } from './review-provider-receipts.mjs'
 
@@ -410,15 +410,6 @@ function codeRabbitUnavailable(issueComments, headSha, pullNumber) {
     )
 }
 
-function isThreadReplyOnly(review, reviewComments) {
-    if (review.state !== 'COMMENTED') return false
-    if (typeof review.body === 'string' && review.body.trim() !== '') return false
-    return !reviewComments.some(
-        (comment) =>
-            comment?.pull_request_review_id === review.id && comment.in_reply_to_id == null,
-    )
-}
-
 const list = (value) => (Array.isArray(value) ? value : [])
 
 function isFormalReviewCandidate(review, { headSha, pullNumber, reviewComments }) {
@@ -430,8 +421,8 @@ function isFormalReviewCandidate(review, { headSha, pullNumber, reviewComments }
     ) {
         return false
     }
-    if (login === COPILOT_LOGIN) return pullNumber !== TRANSITION_PULL_NUMBER
-    return !isThreadReplyOnly(review, reviewComments)
+    if (login === COPILOT_LOGIN && pullNumber === TRANSITION_PULL_NUMBER) return false
+    return !isThreadReplyOnly(review, reviewComments, login === COPILOT_LOGIN)
 }
 
 function isLaterFormalReview(review, current) {
@@ -609,7 +600,7 @@ function qualifiedEvidence(evidence, { headSha, pullNumber, now }) {
                   reviews: list(evidence.reviews),
                   reviewComments,
               },
-              { headSha, pullNumber, now },
+              { headSha, pullNumber, now, pullScope: evidence.pullScope },
           )
     for (const issued of [receipt, codeRabbitReceipt, codeAnt.receipt, cubic.receipt]) {
         addReceipt(qualified, blockedByDismissal, issued)

@@ -1,27 +1,29 @@
-export const API_ROOT = 'https://api.github.com/repos/qnbs/CannaGuide-2025'
+import {
+    API_ROOT,
+    cubicCheckMatchesPull,
+    cubicCheckTargetsAnotherPull,
+    isReviewBot,
+    isThreadReplyOnly,
+    matches,
+    positiveId,
+} from './review-evidence-identity.mjs'
 
 export function isPlainObject(value) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
+    return Object.prototype.toString.call(value) === '[object Object]'
 }
 
 export function timestamp(value) {
-    const parsed = Date.parse(value ?? '')
+    const parsed = Date.parse(value)
     return Number.isFinite(parsed) ? parsed : null
 }
 
+function evidenceTime(record, dateField) {
+    return timestamp(record[dateField]) ?? timestamp(record.created_at) ?? 0
+}
+
 export function compareLatest(a, b, dateField) {
-    const timeA = timestamp(a[dateField]) ?? timestamp(a.created_at) ?? 0
-    const timeB = timestamp(b[dateField]) ?? timestamp(b.created_at) ?? 0
-    if (timeA !== timeB) return timeA - timeB
-    return Number(a.id ?? 0) - Number(b.id ?? 0)
-}
-
-export function isReviewBot(user, login) {
-    return matches(user, { login, type: 'Bot' })
-}
-
-function matches(record, fields) {
-    return Object.entries(fields).every(([key, value]) => record?.[key] === value)
+    const timeDifference = evidenceTime(a, dateField) - evidenceTime(b, dateField)
+    return timeDifference || Number(a.id ?? 0) - Number(b.id ?? 0)
 }
 
 function originalFindings(comments, { headSha, pullNumber }, login) {
@@ -203,17 +205,17 @@ const CUBIC_SUMMARY =
 const CUBIC_DISPOSITION =
     /<!-- cubic:review-summary:start -->\r?\n\*\*All reported issues were addressed\*\* across [1-9]\d* files?(?: \(changes from recent commits\))?\r?\n<!-- cubic:review-summary:end -->/
 
-function latestCubicReview(reviews, headSha, pullNumber) {
+function cubicReviews({ reviews, reviewComments }, { headSha, pullNumber }) {
     const origin = { pull_request_url: `${API_ROOT}/pulls/${pullNumber}`, commit_id: headSha }
     return reviews
         .filter((review) => isReviewBot(review?.user, CUBIC_LOGIN) && matches(review, origin))
-        .sort((a, b) => compareLatest(a, b, 'submitted_at'))
-        .at(-1)
+        .filter((review) => !isThreadReplyOnly(review, reviewComments, true))
+        .sort((a, b) => a.id - b.id)
 }
 
 function cubicFindingsAddressed({ latest, comments, run, issueCount, pullNumber }) {
     if (latest?.state !== 'COMMENTED') return false
-    if ((timestamp(latest.submitted_at) ?? -1) < timestamp(run.started_at)) return false
+    if (!(Date.parse(latest.submitted_at) >= Date.parse(run.started_at))) return false
     if (!CUBIC_DISPOSITION.test(latest.body ?? '')) return false
     const scope = { pullNumber, reviewId: latest.id, headSha: run.head_sha }
     const ids = originalFindings(comments, scope, CUBIC_LOGIN)
@@ -224,13 +226,14 @@ function cubicFindingsAddressed({ latest, comments, run, issueCount, pullNumber 
 }
 
 function validCubicCheckIdentity(run) {
-    if (!Number.isSafeInteger(run.id) || run.id < 1) return false
-    return timestamp(run.started_at) !== null
+    return positiveId(run.id) && timestamp(run.started_at) !== null
 }
 
-function latestCubicCheck(checkRuns, headSha) {
+function latestCubicCheck(checkRuns, { headSha, pullNumber }) {
     const app = { id: CUBIC_APP_ID, slug: CUBIC_APP_SLUG }
-    const runs = checkRuns.filter((run) => matches(run?.app, app) && run.head_sha === headSha)
+    const runs = checkRuns
+        .filter((run) => matches(run?.app, app) && run.head_sha === headSha)
+        .filter((run) => !cubicCheckTargetsAnotherPull(run, pullNumber))
     if (runs.length === 0) return { reason: 'no_trusted_cubic_check_on_head' }
     if (!runs.every(validCubicCheckIdentity)) {
         return { reason: 'cubic_run_identity_or_start_missing' }
@@ -245,7 +248,7 @@ function cubicCheckCompleted(run, now) {
     const completed = Date.parse(run.completed_at)
     return (
         matches(run, { status: 'completed', conclusion: 'success' }) &&
-        run.output?.title === 'AI review completed' &&
+        matches(run.output, { title: 'AI review completed' }) &&
         completed >= Date.parse(run.started_at) &&
         completed <= now
     )
@@ -261,33 +264,51 @@ function cubicReviewCounts(summaryText) {
     return { reviewCount, issueCount, fileCount, coverage: summary[4] ? 'incremental' : 'reported' }
 }
 
-export function cubicEvidence(
-    { checkRuns, reviews, reviewComments },
-    { headSha, pullNumber, now },
-) {
-    const { run, reason } = latestCubicCheck(checkRuns, headSha)
+const CUBIC_REVIEW_REJECTIONS = new Map([
+    ['DISMISSED', 'dismissed_cubic_review'],
+    ['PENDING', 'pending_cubic_review'],
+])
+
+function cubicReviewRejection(evidence, scope, run, issueCount) {
+    const reviews = cubicReviews(evidence, scope)
+    const ids = reviews.map(({ id }) => id)
+    if (!ids.every(positiveId) || new Set(ids).size !== reviews.length) {
+        return 'ambiguous_cubic_review_identity'
+    }
+    const latest = reviews.at(-1)
+    const rejection = CUBIC_REVIEW_REJECTIONS.get(latest?.state)
+    if (rejection) return rejection
+    if (issueCount === 0) {
+        return reviews.every(
+            (review) => Date.parse(review.submitted_at) < Date.parse(run.started_at),
+        )
+            ? null
+            : 'cubic_clean_summary_contradicted_by_review'
+    }
+    return cubicFindingsAddressed({
+        latest,
+        comments: evidence.reviewComments,
+        run,
+        issueCount,
+        pullNumber: scope.pullNumber,
+    })
+        ? null
+        : 'cubic_findings_not_corroborated_and_dispositioned'
+}
+
+export function cubicEvidence(evidence, scope) {
+    const { headSha, now } = scope
+    const { run, reason } = latestCubicCheck(evidence.checkRuns, scope)
     if (!run) return { reason }
+    if (!cubicCheckMatchesPull(run, scope)) return { reason: 'cubic_pull_scope_not_verified' }
     if (!cubicCheckCompleted(run, now)) {
         return { reason: 'latest_cubic_run_not_successfully_completed' }
     }
 
     const counts = cubicReviewCounts(run.output.summary)
     if (!counts) return { reason: 'cubic_summary_does_not_confirm_reviewed_files' }
-    const { issueCount } = counts
-    const review = latestCubicReview(reviews, headSha, pullNumber)
-    if (review?.state === 'DISMISSED') return { reason: 'dismissed_cubic_review' }
-    if (
-        issueCount > 0 &&
-        !cubicFindingsAddressed({
-            latest: review,
-            comments: reviewComments,
-            run,
-            issueCount,
-            pullNumber,
-        })
-    ) {
-        return { reason: 'cubic_findings_not_corroborated_and_dispositioned' }
-    }
+    const rejection = cubicReviewRejection(evidence, scope, run, counts.issueCount)
+    if (rejection) return { reason: rejection }
     return {
         receipt: {
             provider: 'cubic',

@@ -16,11 +16,29 @@ const PR = 996
 const API = 'https://api.github.com/repos/qnbs/CannaGuide-2025'
 const COPILOT = 'copilot-pull-request-reviewer[bot]'
 const CODEANT = 'codeant-ai[bot]'
+const CUBIC = 'cubic-dev-ai[bot]'
+const REPO_ID = 1045634279
+const PR_ID = 12345678
+const BASE_SHA = 'c'.repeat(40)
+
+const pullScope = {
+    id: PR_ID,
+    number: PR,
+    base: { ref: 'main', sha: BASE_SHA, repoId: REPO_ID },
+    head: { ref: 'ci/review-provider-evidence', sha: HEAD, repoId: REPO_ID },
+}
+
+function pullAssociation() {
+    const { id, number, base, head } = pullScope
+    const apiRef = ({ ref, sha, repoId }) => ({ ref, sha, repo: { id: repoId } })
+    return { id, number, base: apiRef(base), head: apiRef(head) }
+}
 
 function evaluateOnPull(overrides = {}) {
     return evaluateReviewCoverage({
         pullNumber: PR,
         headSha: HEAD,
+        pullScope,
         recheckedHeadSha: HEAD,
         changedFiles: HIGH_FILES,
         reviews: [],
@@ -118,11 +136,15 @@ function cubicRun({
     summary = 'AI review completed with 1 review. 0 issues found across 3 files (changes from recent commits).',
     started = '2026-11-16T10:00:00Z',
     completed = '2026-11-16T10:02:00Z',
+    pulls = [pullAssociation()],
+    url = `https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/${PR}`,
 } = {}) {
     return {
         id,
         app: { id: appId, slug },
         head_sha: commit,
+        pull_requests: pulls,
+        details_url: url,
         status,
         conclusion,
         started_at: started,
@@ -186,6 +208,23 @@ test('a later pending Copilot review supersedes a completed review and reports i
     })
     assert.deepEqual(providers(result), [])
     assert.equal(result.providerEvidence.Copilot, 'pending_review')
+})
+
+test('a later blank Copilot review with only thread replies leaves the previous overview current', () => {
+    const latest = copilotReview({ id: 401, body: '' })
+    const reply = { pull_request_review_id: 401, in_reply_to_id: 10 }
+    const result = evaluateOnPull({
+        reviews: [copilotReview(), latest],
+        reviewComments: [reply],
+    })
+    assert.deepEqual(providers(result), ['Copilot'])
+    const original = evaluateOnPull({
+        reviews: [copilotReview(), latest],
+        reviewComments: [{ pull_request_review_id: 401 }],
+    })
+    assert.deepEqual(providers(original), [])
+    const uncorroborated = evaluateOnPull({ reviews: [copilotReview(), latest] })
+    assert.deepEqual(providers(uncorroborated), [])
 })
 
 test('a later Copilot failure or marker without substantive content supersedes a clean review', () => {
@@ -446,6 +485,58 @@ test('a successful cubic check run with its completion summary counts as cubic',
     )
 })
 
+test('Cubic cannot supply quorum coverage across pulls sharing a commit or stale scope', () => {
+    const correct = pullAssociation()
+    const other = { ...correct, number: PR - 1, id: PR_ID - 1 }
+    const scopes = [
+        [],
+        [other],
+        [correct, other],
+        [{ ...correct, id: PR_ID - 1 }],
+        [{ ...correct, base: { ...correct.base, ref: 'release' } }],
+        [{ ...correct, base: { ...correct.base, sha: OTHER } }],
+        [{ ...correct, base: { ...correct.base, repo: { id: REPO_ID - 1 } } }],
+        [{ ...correct, head: { ...correct.head, ref: 'different-source' } }],
+        [{ ...correct, head: { ...correct.head, repo: { id: REPO_ID - 1 } } }],
+        [{ ...correct, head: { ...correct.head, sha: OTHER } }],
+    ]
+    for (const pulls of scopes) {
+        const result = evaluateOnPull({
+            reviews: [copilotReview()],
+            checkRuns: [cubicRun({ pulls })],
+        })
+        assert.deepEqual(providers(result), ['Copilot'])
+        assert.equal(result.satisfied, false)
+    }
+    const wrongUrl = cubicRun({ url: 'https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/42' })
+    assert.deepEqual(providers(evaluateOnPull({ checkRuns: [wrongUrl] })), [])
+    assert.deepEqual(
+        providers(evaluateOnPull({ pullScope: undefined, checkRuns: [cubicRun()] })),
+        [],
+    )
+    const complete = evaluateOnPull({ reviews: [copilotReview()], checkRuns: [cubicRun()] })
+    assert.deepEqual(providers(complete), ['Copilot', 'cubic'])
+    assert.equal(complete.satisfied, true)
+})
+
+test('a later Cubic check for another PR does not supersede this PR, but conflicting scope does', () => {
+    const url = `https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/${PR - 1}`
+    const unrelated = cubicRun({
+        id: 2,
+        url,
+        pulls: [{ ...pullAssociation(), number: PR - 1, id: PR_ID - 1 }],
+        started: '2026-11-16T10:06:00Z',
+        status: 'queued',
+    })
+    const ambiguous = { ...unrelated, pull_requests: [pullAssociation()] }
+    const unbound = { ...unrelated, pull_requests: [] }
+    const coverage = (latest) => evaluateOnPull({ checkRuns: [cubicRun(), latest] })
+    assert.deepEqual(providers(coverage(unrelated)), ['cubic'])
+    assert.equal(coverage(ambiguous).providerEvidence.cubic, 'cubic_pull_scope_not_verified')
+    assert.deepEqual(providers(coverage(ambiguous)), [])
+    assert.deepEqual(providers(coverage(unbound)), [])
+})
+
 test('Cubic findings need an exact-head disposition and matching original review comments', () => {
     const review = {
         ...copilotReview({ login: 'cubic-dev-ai[bot]', id: 860 }),
@@ -469,6 +560,57 @@ test('Cubic findings need an exact-head disposition and matching original review
     assert.deepEqual(qualified({ ...review, state: 'DISMISSED' }, inline), [])
     assert.deepEqual(qualified(review, { ...inline, original_commit_id: OTHER }), [])
     assert.deepEqual(qualified(review, { ...inline, in_reply_to_id: 100 }), [])
+    const replyReview = { ...review, id: 862, body: '', submitted_at: '2026-11-16T10:04:00Z' }
+    const reply = {
+        ...inline,
+        id: 863,
+        in_reply_to_id: inline.id,
+        pull_request_review_id: replyReview.id,
+    }
+    const withLaterReview = (later) =>
+        evaluateOnPull({
+            checkRuns: [check],
+            reviews: [review, later],
+            reviewComments: [inline, reply],
+        })
+    assert.deepEqual(providers(withLaterReview(replyReview)), ['cubic'])
+    assert.equal(
+        withLaterReview({ ...replyReview, id: review.id, body: 'Review failed.' }).providerEvidence
+            .cubic,
+        'ambiguous_cubic_review_identity',
+    )
+    for (const later of [
+        { ...replyReview, state: 'DISMISSED' },
+        { ...replyReview, state: 'PENDING', submitted_at: null },
+        { ...replyReview, body: 'Review failed.' },
+    ]) {
+        assert.deepEqual(providers(withLaterReview(later)), [])
+    }
+})
+
+test('Cubic clean summaries reject same-run original findings and permit superseded findings', () => {
+    const run = cubicRun()
+    const review = copilotReview({ login: CUBIC, id: 860, body: '**1 issue found**' })
+    const finding = {
+        id: 861,
+        user: { login: CUBIC, type: 'Bot' },
+        original_commit_id: HEAD,
+        pull_request_review_id: review.id,
+        pull_request_url: `${API}/pulls/${PR}`,
+    }
+    const result = (review, comments) =>
+        evaluateOnPull({
+            checkRuns: [run],
+            reviews: [review],
+            reviewComments: comments,
+        })
+    const current = result(review, [finding])
+    assert.deepEqual(providers(current), [])
+    assert.equal(current.providerEvidence.cubic, 'cubic_clean_summary_contradicted_by_review')
+    const superseded = { ...review, submitted_at: '2026-11-16T09:00:00Z' }
+    assert.deepEqual(providers(result(superseded, [finding])), ['cubic'])
+    const failed = { ...review, body: 'Review failed.' }
+    assert.deepEqual(providers(result(failed, [])), [])
 })
 
 test('the historical #1022 and #996 CodeAnt runs have stale nitpick evidence', () => {
@@ -522,7 +664,7 @@ test('the historical #1022 and #996 CodeAnt runs have stale nitpick evidence', (
     }
 })
 
-test('the historical #1022 Cubic receipt identifies incremental coverage', () => {
+test('the historical #1022 Cubic check cannot prove the scope of its incremental review', () => {
     const head = '7661360787067e1afec02d523dfa312fb68102f4'
     const cubic = cubicRun({
         id: 150732093353,
@@ -531,16 +673,25 @@ test('the historical #1022 Cubic receipt identifies incremental coverage', () =>
         completed: '2026-12-12T17:44:34Z',
         summary:
             'AI review completed with 1 review. 0 issues found across 2 files (changes from recent commits).',
+        url: 'https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/1022',
+        pulls: [],
     })
     const result = evaluateOnPull({
         headSha: head,
         recheckedHeadSha: head,
         pullNumber: 1022,
+        pullScope: {
+            ...pullScope,
+            id: 5792840387,
+            number: 1022,
+            base: { ...pullScope.base, sha: 'a6ad2626ae6dab07b98876f1adb89fd6cb41a256' },
+            head: { ...pullScope.head, ref: 'docs/current-desktop-release', sha: head },
+        },
         checkRuns: [cubic],
         now: '2026-12-12T18:00:00Z',
     })
-    assert.equal(result.qualifiedReviewers[0].coverage, 'incremental')
-    assert.equal(result.qualifiedReviewers[0].runId, 150732093353)
+    assert.deepEqual(providers(result), [])
+    assert.equal(result.providerEvidence.cubic, 'cubic_pull_scope_not_verified')
 })
 
 test('a cubic check run that is another app, another head, unfinished or without a review summary does not count', () => {

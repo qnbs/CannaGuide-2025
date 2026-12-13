@@ -177,6 +177,15 @@ test('a dismissed Copilot review is a dismissal, not a missing review', () => {
         reviews: [copilotReview(), copilotReview({ id: 401, state: 'DISMISSED' })],
     })
     assert.deepEqual(result.qualifiedReviewers, [])
+    assert.equal(result.providerEvidence.Copilot, 'dismissed_review')
+})
+
+test('a later pending Copilot review supersedes a completed review and reports its state', () => {
+    const result = evaluateOnPull({
+        reviews: [copilotReview(), copilotReview({ id: 401, state: 'PENDING' })],
+    })
+    assert.deepEqual(providers(result), [])
+    assert.equal(result.providerEvidence.Copilot, 'pending_review')
 })
 
 test('a later Copilot failure or marker without substantive content supersedes a clean review', () => {
@@ -202,6 +211,7 @@ test('PR #857 keeps its pre-change set: a Copilot review does not count there', 
         now: NOW,
     })
     assert.deepEqual(providers(result), ['CodeRabbit'])
+    assert.equal(result.providerEvidence.Copilot, 'outside_transition_provider_rules')
 })
 
 test('a bot review that only says its trial ended is no review (Greptile, PR 996)', () => {
@@ -210,6 +220,18 @@ test('a bot review that only says its trial ended is no review (Greptile, PR 996
         body: 'Your trial has ended. [Reactivate Greptile](https://app.greptile.com/-/switch-tenant) to resume code reviews.',
     })
     assert.deepEqual(evaluateOnPull({ reviews: [notice] }).qualifiedReviewers, [])
+})
+
+test('a Copilot trial-ended notice cannot qualify even with a recognized overview shape', () => {
+    const notice = copilotReview({
+        body: '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nYour trial has ended.',
+    })
+    const result = evaluateOnPull({ reviews: [notice] })
+    assert.deepEqual(providers(result), [])
+    assert.equal(
+        result.providerEvidence.Copilot,
+        'review_without_successful_overview_or_completion',
+    )
 })
 
 test('a finished CodeAnt run for the exact head in its status comment counts as CodeAnt', () => {
@@ -322,6 +344,57 @@ test('CodeAnt clean coverage needs the current risk assessment and clear nitpick
     }
 })
 
+test('CodeAnt rejects a risk report that quotes a conflicting classification', () => {
+    const [nitpicks, risk] = codeAntReports()
+    const conflicting = {
+        ...risk,
+        body: risk.body.replace(
+            '**Low Risk**',
+            '**🔴&nbsp; High Risk**\n\n> The earlier review classified this as Low Risk.',
+        ),
+    }
+    const result = evaluateOnPull({ issueComments: [codeAntStatus(), nitpicks, conflicting] })
+    assert.deepEqual(providers(result), [])
+})
+
+test('CodeAnt recognizes all three exact risk headings independently of review completion', () => {
+    const [nitpicks, risk] = codeAntReports()
+    for (const heading of ['🟢&nbsp; Low Risk', '🟡&nbsp; Medium Risk', '🔴&nbsp; High Risk']) {
+        const report = { ...risk, body: risk.body.replace('**Low Risk**', `**${heading}**`) }
+        const result = evaluateOnPull({ issueComments: [codeAntStatus(), nitpicks, report] })
+        assert.deepEqual(providers(result), ['CodeAnt'])
+    }
+    const prose = { ...risk, body: risk.body.replace('**Low Risk**', 'This was Low Risk.') }
+    assert.deepEqual(
+        providers(evaluateOnPull({ issueComments: [codeAntStatus(), nitpicks, prose] })),
+        [],
+    )
+})
+
+test('CodeAnt rejects the previous run’s clean nitpicks even when the head has not changed', () => {
+    const [nitpicks, risk] = codeAntReports({ updated: '2026-11-16T10:08:00Z' })
+    const status = {
+        ...codeAntStatus({
+            extraRuns: [
+                {
+                    run_id: 'cf87a5012b42',
+                    commit: HEAD,
+                    started: '2026-11-16T10:05:01.000000',
+                    finished: '2026-11-16T10:07:00.489712',
+                    done: true,
+                    label: 'Reviewed your PR',
+                },
+            ],
+        }),
+        updated_at: '2026-11-16T10:07:00Z',
+    }
+    const stale = { ...nitpicks, updated_at: '2026-11-16T10:07:00Z' }
+    const blocked = evaluateOnPull({ issueComments: [status, stale, risk] })
+    assert.deepEqual(providers(blocked), [])
+    const fresh = evaluateOnPull({ issueComments: [status, nitpicks, risk] })
+    assert.equal(fresh.qualifiedReviewers[0].runId, 'cf87a5012b42')
+})
+
 test('a CodeAnt status receipt never double counts a formal CodeAnt review or hides its dismissal', () => {
     const formal = review(CODEANT, 'COMMENTED', HEAD, { pullNumber: PR })
     const both = evaluateOnPull({
@@ -398,7 +471,7 @@ test('Cubic findings need an exact-head disposition and matching original review
     assert.deepEqual(qualified(review, { ...inline, in_reply_to_id: 100 }), [])
 })
 
-test('historical #1022 and #996 authenticated completion shapes bind to their own heads', () => {
+test('the historical #1022 and #996 CodeAnt runs have stale nitpick evidence', () => {
     for (const entry of [
         {
             pullNumber: 1022,
@@ -406,7 +479,9 @@ test('historical #1022 and #996 authenticated completion shapes bind to their ow
             run_id: '15415337a033',
             started: '2026-12-12T17:44:32.097244',
             finished: '2026-12-12T17:49:43.256032',
+            statusUpdated: '2026-12-12T17:49:43Z',
             updated: '2026-12-12T17:49:55Z',
+            nitpicksUpdated: '2026-12-12T17:30:49Z',
             label: 'Reviewed your PR',
         },
         {
@@ -415,25 +490,39 @@ test('historical #1022 and #996 authenticated completion shapes bind to their ow
             run_id: 'dda74d7a7bd1',
             started: '2026-12-10T00:43:31.450925',
             finished: '2026-12-10T00:44:09.908834',
+            statusUpdated: '2026-12-10T00:44:10Z',
             updated: '2026-12-10T00:44:26Z',
+            nitpicksUpdated: '2026-12-09T23:02:03Z',
             label: 'Incremental review completed',
         },
     ]) {
-        const { pullNumber, updated, ...run } = entry
+        const { pullNumber, statusUpdated, nitpicksUpdated, ...run } = entry
         const status = codeAntStatus({
             pullNumber,
             body: `<!-- codeant-review-status:${JSON.stringify([{ ...run, done: true }])} -->`,
         })
+        const [nitpicks, risk] = codeAntReports(entry)
         const result = evaluateOnPull({
             headSha: run.commit,
             recheckedHeadSha: run.commit,
             pullNumber,
             now: '2026-12-12T18:00:00Z',
-            issueComments: [{ ...status, updated_at: updated }, ...codeAntReports(entry)],
+            issueComments: [
+                { ...status, updated_at: statusUpdated },
+                { ...nitpicks, updated_at: nitpicksUpdated },
+                risk,
+            ],
         })
-        assert.equal(result.qualifiedReviewers[0].runId, run.run_id)
+        assert.deepEqual(providers(result), [])
+        assert.equal(
+            result.providerEvidence.CodeAnt,
+            'codeant_nitpick_or_risk_state_not_clean_for_head',
+        )
         assert.equal(result.satisfied, false)
     }
+})
+
+test('the historical #1022 Cubic receipt identifies incremental coverage', () => {
     const head = '7661360787067e1afec02d523dfa312fb68102f4'
     const cubic = cubicRun({
         id: 150732093353,

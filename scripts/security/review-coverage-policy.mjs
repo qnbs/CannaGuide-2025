@@ -15,13 +15,14 @@ import {
     timestamp,
 } from './review-provider-receipts.mjs'
 
-const REVIEWERS = new Map([
-    ['coderabbitai[bot]', 'CodeRabbit'],
-    ['codeant-ai[bot]', 'CodeAnt'],
-    ['chatgpt-codex-connector[bot]', 'Codex'],
-    ['sourcery-ai[bot]', 'Sourcery'],
-    ['copilot-pull-request-reviewer[bot]', 'Copilot'],
-])
+export const FORMAL_REVIEWERS = Object.freeze({
+    'coderabbitai[bot]': 'CodeRabbit',
+    [CODEANT_LOGIN]: 'CodeAnt',
+    'chatgpt-codex-connector[bot]': 'Codex',
+    'sourcery-ai[bot]': 'Sourcery',
+    [COPILOT_LOGIN]: 'Copilot',
+})
+const REVIEWERS = new Map(Object.entries(FORMAL_REVIEWERS))
 const COMPLETED_REVIEW_STATES = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'])
 const UNAVAILABLE_RESULTS = new Set(['rate_limited', 'timed_out', 'skipped', 'silent'])
 const SHA = /^[0-9a-f]{40}$/
@@ -635,17 +636,30 @@ function providerEvidenceSummary({
     reviewsByLogin,
     codeAnt,
     cubic,
+    transitionPull,
 }) {
     const codeAntRejection = blockedByDismissal.has(CODEANT_LOGIN)
         ? 'dismissed_review'
         : codeAnt.reason
-    const copilotRejection = reviewsByLogin.has(COPILOT_LOGIN)
-        ? 'review_dismissed_or_without_successful_overview'
-        : 'no_current_head_review'
     return {
         CodeAnt: qualified.get(CODEANT_LOGIN)?.source ?? codeAntRejection,
         cubic: cubic.receipt?.source ?? cubic.reason,
-        Copilot: qualified.get(COPILOT_LOGIN)?.source ?? copilotRejection,
+        Copilot:
+            qualified.get(COPILOT_LOGIN)?.source ??
+            copilotRejection(reviewsByLogin.get(COPILOT_LOGIN), transitionPull),
+    }
+}
+
+function copilotRejection(review, transitionPull) {
+    if (transitionPull) return 'outside_transition_provider_rules'
+    if (!review) return 'no_current_head_review'
+    switch (review.state) {
+        case 'DISMISSED':
+            return 'dismissed_review'
+        case 'PENDING':
+            return 'pending_review'
+        default:
+            return 'review_without_successful_overview_or_completion'
     }
 }
 

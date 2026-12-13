@@ -11,6 +11,7 @@ import {
     readClaudeRuns,
     readCubicCheckRuns,
     readEvidenceSupplement,
+    readLocalChangedFiles,
     runChild,
 } from './collect-review-evidence.mjs'
 import { buildReview, parseStructuredReview } from './post-claude-review.mjs'
@@ -59,6 +60,27 @@ test('changedFilesFromPullFiles retains previous_filename on rename', () => {
         'scripts/security/old-collector.mjs',
         'scripts/security/review-coverage-policy.mjs',
     ])
+})
+
+test('local comparison unions paths across every best merge base and keeps both rename sides', () => {
+    const mergeBases = ['c'.repeat(40), 'd'.repeat(40)]
+    const actual = readLocalChangedFiles({ base: BASE, head: HEAD }, (args) => {
+        if (args[0] === 'rev-parse') {
+            assert.deepEqual(args, ['rev-parse', '--is-shallow-repository'])
+            return 'false\n'
+        }
+        if (args[0] === 'merge-base') {
+            assert.deepEqual(args, ['merge-base', '--all', BASE, HEAD])
+            return mergeBases.join('\n') + '\n'
+        }
+        const mergeBase = args[4]
+        assert.ok(mergeBases.includes(mergeBase))
+        assert.deepEqual(args, ['diff', '--name-only', '--no-renames', '-z', mergeBase, HEAD, '--'])
+        return mergeBase === mergeBases[0]
+            ? 'docs/new.md\0scripts/old.mjs\0'
+            : 'docs/new.md\0a\npath\0'
+    })
+    assert.deepEqual(actual, ['a\npath', 'docs/new.md', 'scripts/old.mjs'])
 })
 
 test('readEvidenceSupplement accepts headEquivalence and secondReviewRequest only', (t) => {
@@ -204,6 +226,21 @@ process.stdout.write(JSON.stringify(response.values[index], null, 2))
 `,
         { mode: 0o755 },
     )
+    if (argv.includes('--local-diff')) {
+        writeFileSync(
+            join(dir, 'git'),
+            `#!/bin/sh
+[ "$1" = "--no-replace-objects" ] || exit 93
+case "$2" in
+    rev-parse) printf 'false\\n' ;;
+    merge-base) printf '${BASE}\\n' ;;
+    diff) printf 'docs/readme.md\\000scripts/ci.mjs\\000' ;;
+    *) exit 94 ;;
+esac
+`,
+            { mode: 0o755 },
+        )
+    }
     t.requestLog = join(dir, 'requests.json.log')
     return spawnSync(process.execPath, [cli, ...argv], {
         encoding: 'utf8',
@@ -230,6 +267,36 @@ test('CLI preserves an insufficient-coverage result and its exit status', CLI_TE
     const result = runCollector(t, { [`${PULL_PATH}/reviews`]: { values: [[[]], [[]]] } })
     assert.equal(result.status, 1)
     assert.equal(JSON.parse(result.stdout).status, 'insufficient_coverage')
+})
+
+test('CLI local comparison retains Cubic evidence and the high-risk old path', CLI_TEST, (t) => {
+    const path = `repos/qnbs/CannaGuide-2025/commits/${HEAD}/check-runs?app_id=1082092&filter=all&per_page=100`
+    const run = {
+        id: 1,
+        app: { slug: 'cubic-dev-ai', id: 1082092 },
+        head_sha: HEAD,
+        status: 'completed',
+        conclusion: 'success',
+        started_at: '2026-01-01T00:00:00Z',
+        completed_at: '2026-01-01T00:05:00Z',
+        output: {
+            title: 'AI review completed',
+            summary: 'AI review completed with 1 review. 0 issues found across 2 files.',
+        },
+    }
+    const checks = [{ total_count: 1, check_runs: [run] }]
+    const result = runCollector(
+        t,
+        {
+            [COMPARE_PATH]: { exit: 92 },
+            [path]: { values: [checks, checks] },
+        },
+        [String(PULL), '--expect-head', HEAD, '--local-diff'],
+    )
+    assert.equal(result.status, 0, result.stderr)
+    const output = JSON.parse(result.stdout)
+    assert.deepEqual(output.highRiskFiles, ['scripts/ci.mjs'])
+    assert.equal(output.providerEvidence.cubic, 'check_run_summary')
 })
 
 test('CLI rejects a changed Cubic check history during the confirmation read', CLI_TEST, (t) => {
@@ -435,6 +502,7 @@ test('CLI rejects unknown options and duplicate PR numbers before collecting', C
     for (const args of [
         [String(PULL), `--expect-head=${HEAD}`],
         [String(PULL), '902'],
+        [String(PULL), '--local-diff', '--local-diff'],
     ]) {
         const result = runCollector(t, {}, args)
         assert.equal(result.status, 2)

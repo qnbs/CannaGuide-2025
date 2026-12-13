@@ -19,7 +19,9 @@ Fixed and Security). Group related changes into a concise entry with the concret
 and PR or issue links. Describe security fixes under Security and timeboxed exceptions
 under Changed, with their scope, expiry and unresolved advisory.
 
-Before requesting review, compare the entry with the staged diff and record the
+Before requesting review, compare the entry with the full PR diff from the merge base of
+the verified target branch through the proposed head. Include staged edits before committing
+and record the
 documentation and changelog impact in the PR description. For a typo-only or generated
 change with no notable impact, give the reason an entry is unnecessary. Preserve dated
 release history. During separately authorized release preparation, move the relevant

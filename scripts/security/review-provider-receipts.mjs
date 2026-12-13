@@ -17,13 +17,30 @@ export function compareLatest(a, b, dateField) {
 }
 
 export function isReviewBot(user, login) {
-    return user?.login === login && user?.type === 'Bot'
+    return matches(user, { login, type: 'Bot' })
+}
+
+function matches(record, fields) {
+    return Object.entries(fields).every(([key, value]) => record?.[key] === value)
+}
+
+function originalFindings(comments, { headSha, pullNumber }, login) {
+    const origin = {
+        pull_request_url: `${API_ROOT}/pulls/${pullNumber}`,
+        original_commit_id: headSha,
+    }
+    return comments.filter(
+        (comment) =>
+            isReviewBot(comment?.user, login) &&
+            matches(comment, origin) &&
+            comment.in_reply_to_id == null,
+    )
 }
 
 export const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]'
 const COPILOT_OVERVIEW = '<!-- ccr-overview-v2 -->'
 const COPILOT_UNAVAILABLE =
-    /was(?:n't| not) able to review|unable to review|could not review|encountered an error|review skipped/i
+    /was(?:n't| not) able to review|unable to review|could not review|encountered an error|review skipped|trial has ended/i
 
 export function copilotReviewed(review) {
     const body = review.body
@@ -41,36 +58,32 @@ export function copilotReviewed(review) {
 export const CODEANT_LOGIN = 'codeant-ai[bot]'
 const CODEANT_MARKER = '<!-- codeant-review-status:'
 const CODEANT_STATUS = /<!-- codeant-review-status:(\[[^\r\n]*\]) -->/
+const CODEANT_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?Z?$/
+const RISK_HEADING =
+    /^\*\*(?:(?:🟢&nbsp; )?Low|(?:🟡&nbsp; )?Medium|(?:🔴&nbsp; )?High) Risk\*\*\r?$/gmu
+const RISK_LABEL = /\b(Low|Medium|High) Risk\b/gi
+const ASSESSED_COMMIT = /^\*\*Assessed commit:\*\* `([0-9a-f]{12}|[0-9a-f]{40})`\r?$/gm
 const CODEANT_LABELS = new Map([
     ['Reviewed your PR', 'full'],
     ['Incremental review completed', 'incremental'],
 ])
 
 function codeAntTime(value) {
-    if (
-        typeof value !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z?$/.test(value)
-    ) {
-        return null
-    }
-    const parsed = timestamp(value.endsWith('Z') ? value : `${value}Z`)
-    return parsed !== null && new Date(parsed).toISOString().slice(0, 19) === value.slice(0, 19)
-        ? parsed
-        : null
+    if (typeof value !== 'string') return NaN
+    const match = CODEANT_TIME.exec(value)
+    if (!match) return NaN
+    const [, seconds, fraction = ''] = match
+    const millis = Date.parse(`${seconds}Z`)
+    if (!Number.isFinite(millis) || !new Date(millis).toISOString().startsWith(seconds)) return NaN
+    return millis + Number(`0.${fraction}`) * 1000
 }
 
-function latestComment(comments, marker) {
-    return comments
-        .filter(({ body }) => body.includes(marker))
-        .sort((a, b) => compareLatest(a, b, 'updated_at'))
-        .at(-1)
-}
-
-function codeAntRuns(body) {
-    if (typeof body !== 'string' || body.split(CODEANT_MARKER).length !== 2) return []
+function codeAntRuns(body = '') {
+    if (body.split(CODEANT_MARKER).length !== 2) return []
+    const match = CODEANT_STATUS.exec(body)
+    if (!match) return []
     try {
-        const runs = JSON.parse(CODEANT_STATUS.exec(body)?.[1] ?? '')
-        return Array.isArray(runs) ? runs : []
+        return JSON.parse(match[1])
     } catch {
         return []
     }
@@ -88,39 +101,33 @@ function latestCodeAntRun(runs, headSha) {
 
 function validCodeAntRunIdentity(run) {
     if (typeof run.run_id !== 'string') return false
-    return /^[0-9a-f]{12}$/.test(run.run_id) && codeAntTime(run.started) !== null
+    return /^[0-9a-f]{12}$/.test(run.run_id) && Number.isFinite(codeAntTime(run.started))
 }
 
-function codeAntNitpicksAreClear(comment) {
-    const body = comment?.body ?? ''
+function codeAntNitpicksAreClear(body) {
     return (
         /^_No threshold-suppressed suggestions found in the latest review\._$/m.test(body) &&
         !/^#{3,}\s+\d+\./m.test(body)
     )
 }
 
-function codeAntRiskMatchesHead(risk, headSha) {
-    const assessed = risk?.body.match(/^\*\*Assessed commit:\*\* `([0-9a-f]{12}|[0-9a-f]{40})`$/gm)
+function codeAntRiskMatchesHead(body, headSha) {
+    const headings = [...body.matchAll(RISK_HEADING)]
+    const levels = new Set(
+        Array.from(body.matchAll(RISK_LABEL), ([, level]) => level.toLowerCase()),
+    )
+    const assessed = [...body.matchAll(ASSESSED_COMMIT)]
     return (
-        assessed?.length === 1 &&
-        headSha.startsWith(assessed[0].split('`')[1]) &&
-        /\bLow Risk\b/.test(risk.body)
+        headings.length === 1 &&
+        levels.size === 1 &&
+        assessed.length === 1 &&
+        headSha.startsWith(assessed[0][1])
     )
 }
 
-function updatedAfterCompletion(comment, finished, now) {
-    const updated = timestamp(comment?.updated_at)
-    return updated !== null && updated >= Math.floor(finished / 1000) * 1000 && updated <= now
-}
-
-function codeAntReportsAreClean(comments, headSha, finished, now) {
-    const nitpicks = latestComment(comments, 'CodeAnt Nitpicks')
-    const risk = latestComment(comments, 'CodeAnt PR Risk')
-    return (
-        codeAntNitpicksAreClear(nitpicks) &&
-        codeAntRiskMatchesHead(risk, headSha) &&
-        updatedAfterCompletion(risk, finished, now)
-    )
+function updatedDuringWindow({ updated_at }, finished, now) {
+    const updated = Date.parse(updated_at)
+    return updated >= finished && updated <= now
 }
 
 function finishedCodeAntRun(run, now) {
@@ -128,39 +135,44 @@ function finishedCodeAntRun(run, now) {
     const coverage = CODEANT_LABELS.get(run.label)
     if (!coverage) return null
     const finished = codeAntTime(run.finished)
-    if (finished === null || finished < codeAntTime(run.started)) return null
+    if (finished < codeAntTime(run.started)) return null
     return finished <= now ? { coverage, finished } : null
-}
-
-function isCodeAntFinding(comment, { headSha, pullNumber }) {
-    if (!isReviewBot(comment?.user, CODEANT_LOGIN)) return false
-    if (comment.pull_request_url !== `${API_ROOT}/pulls/${pullNumber}`) return false
-    return comment.original_commit_id === headSha && comment.in_reply_to_id == null
 }
 
 function codeAntIssueComments(issueComments, pullNumber) {
     const issueUrl = `${API_ROOT}/issues/${pullNumber}`
-    return issueComments.filter((comment) => {
-        if (!isReviewBot(comment?.user, CODEANT_LOGIN)) return false
-        return comment.issue_url === issueUrl && typeof comment.body === 'string'
-    })
+    const ordered = issueComments
+        .filter(
+            (comment) =>
+                isReviewBot(comment?.user, CODEANT_LOGIN) && comment.issue_url === issueUrl,
+        )
+        .filter((comment) => typeof comment.body === 'string')
+        .sort((a, b) => compareLatest(a, b, 'updated_at'))
+    return {
+        status: ordered.findLast(({ body }) => body.includes(CODEANT_MARKER)),
+        nitpicks: ordered.findLast(({ body }) => body.includes('CodeAnt Nitpicks')),
+        risk: ordered.findLast(({ body }) => body.includes('CodeAnt PR Risk')),
+    }
 }
 
-export function codeAntEvidence({ issueComments, reviewComments }, { headSha, pullNumber, now }) {
-    const comments = codeAntIssueComments(issueComments, pullNumber)
-    const status = latestComment(comments, CODEANT_MARKER)
+export function codeAntEvidence({ issueComments, reviewComments }, scope) {
+    const { headSha, pullNumber, now } = scope
+    const { status, nitpicks, risk } = codeAntIssueComments(issueComments, pullNumber)
     const run = latestCodeAntRun(codeAntRuns(status?.body), headSha)
     if (!run) return { reason: 'missing_or_ambiguous_codeant_head_run' }
     const completed = finishedCodeAntRun(run, now)
     if (!completed) return { reason: 'latest_codeant_run_not_successfully_completed' }
     const { coverage, finished } = completed
-    if (!updatedAfterCompletion(status, finished, now)) {
+    // The marker names this exact run and its fractional completion time. GitHub's
+    // status-comment metadata is only precise to the second.
+    const finishedSecond = Math.floor(finished / 1000) * 1000
+    if (!updatedDuringWindow(status, finishedSecond, now)) {
         return { reason: 'codeant_status_time_does_not_match_run' }
     }
-    if (!codeAntReportsAreClean(comments, headSha, finished, now)) {
+    if (!codeAntReportsMatch({ nitpicks, risk }, { headSha, finished, now })) {
         return { reason: 'codeant_nitpick_or_risk_state_not_clean_for_head' }
     }
-    if (reviewComments.some((comment) => isCodeAntFinding(comment, { headSha, pullNumber }))) {
+    if (originalFindings(reviewComments, scope, CODEANT_LOGIN).length > 0) {
         return { reason: 'codeant_clean_pass_has_exact_head_findings' }
     }
     return {
@@ -176,22 +188,25 @@ export function codeAntEvidence({ issueComments, reviewComments }, { headSha, pu
     }
 }
 
+function codeAntReportsMatch({ nitpicks, risk }, { headSha, finished, now }) {
+    if (!nitpicks || !risk) return false
+    if (![nitpicks, risk].every((report) => updatedDuringWindow(report, finished, now)))
+        return false
+    return codeAntNitpicksAreClear(nitpicks.body) && codeAntRiskMatchesHead(risk.body, headSha)
+}
+
 export const CUBIC_APP_ID = 1082092
 const CUBIC_APP_SLUG = 'cubic-dev-ai'
 const CUBIC_LOGIN = 'cubic-dev-ai[bot]'
 const CUBIC_SUMMARY =
-    /^AI review completed with (\d+) reviews?\. (\d+) issues? found across (\d+) files?( \(changes from recent commits\))?\.$/
+    /^AI review completed with ([1-9]\d*) reviews?\. (\d+) issues? found across ([1-9]\d*) files?( \(changes from recent commits\))?\.$/
 const CUBIC_DISPOSITION =
     /<!-- cubic:review-summary:start -->\r?\n\*\*All reported issues were addressed\*\* across [1-9]\d* files?(?: \(changes from recent commits\))?\r?\n<!-- cubic:review-summary:end -->/
 
 function latestCubicReview(reviews, headSha, pullNumber) {
+    const origin = { pull_request_url: `${API_ROOT}/pulls/${pullNumber}`, commit_id: headSha }
     return reviews
-        .filter(
-            (review) =>
-                isReviewBot(review?.user, CUBIC_LOGIN) &&
-                review.pull_request_url === `${API_ROOT}/pulls/${pullNumber}` &&
-                review.commit_id === headSha,
-        )
+        .filter((review) => isReviewBot(review?.user, CUBIC_LOGIN) && matches(review, origin))
         .sort((a, b) => compareLatest(a, b, 'submitted_at'))
         .at(-1)
 }
@@ -201,16 +216,11 @@ function cubicFindingsAddressed({ latest, comments, run, issueCount, pullNumber 
     if ((timestamp(latest.submitted_at) ?? -1) < timestamp(run.started_at)) return false
     if (!CUBIC_DISPOSITION.test(latest.body ?? '')) return false
     const scope = { pullNumber, reviewId: latest.id, headSha: run.head_sha }
-    const corroborated = comments.filter((comment) => isCubicFinding(comment, scope))
-    return new Set(corroborated.map(({ id }) => id)).size >= issueCount
-}
-
-function isCubicFinding(comment, { pullNumber, reviewId, headSha }) {
-    if (!isReviewBot(comment?.user, CUBIC_LOGIN)) return false
-    if (comment.pull_request_url !== `${API_ROOT}/pulls/${pullNumber}`) return false
-    if (comment.pull_request_review_id !== reviewId) return false
-    if (comment.original_commit_id !== headSha || comment.in_reply_to_id != null) return false
-    return Number.isSafeInteger(comment.id)
+    const ids = originalFindings(comments, scope, CUBIC_LOGIN)
+        .filter((comment) => comment.pull_request_review_id === scope.reviewId)
+        .map(({ id }) => id)
+        .filter(Number.isSafeInteger)
+    return new Set(ids).size >= issueCount
 }
 
 function validCubicCheckIdentity(run) {
@@ -219,12 +229,8 @@ function validCubicCheckIdentity(run) {
 }
 
 function latestCubicCheck(checkRuns, headSha) {
-    const runs = checkRuns.filter(
-        (run) =>
-            run?.app?.id === CUBIC_APP_ID &&
-            run.app.slug === CUBIC_APP_SLUG &&
-            run.head_sha === headSha,
-    )
+    const app = { id: CUBIC_APP_ID, slug: CUBIC_APP_SLUG }
+    const runs = checkRuns.filter((run) => matches(run?.app, app) && run.head_sha === headSha)
     if (runs.length === 0) return { reason: 'no_trusted_cubic_check_on_head' }
     if (!runs.every(validCubicCheckIdentity)) {
         return { reason: 'cubic_run_identity_or_start_missing' }
@@ -236,13 +242,11 @@ function latestCubicCheck(checkRuns, headSha) {
 }
 
 function cubicCheckCompleted(run, now) {
-    const completed = timestamp(run.completed_at)
+    const completed = Date.parse(run.completed_at)
     return (
-        run.status === 'completed' &&
-        run.conclusion === 'success' &&
+        matches(run, { status: 'completed', conclusion: 'success' }) &&
         run.output?.title === 'AI review completed' &&
-        completed !== null &&
-        completed >= timestamp(run.started_at) &&
+        completed >= Date.parse(run.started_at) &&
         completed <= now
     )
 }
@@ -253,7 +257,7 @@ function cubicReviewCounts(summaryText) {
     if (!summary) return null
     const counts = summary.slice(1, 4).map(Number)
     const [reviewCount, issueCount, fileCount] = counts
-    if (!counts.every(Number.isSafeInteger) || reviewCount < 1 || fileCount < 1) return null
+    if (!counts.every(Number.isSafeInteger)) return null
     return { reviewCount, issueCount, fileCount, coverage: summary[4] ? 'incremental' : 'reported' }
 }
 

@@ -175,7 +175,7 @@ jobs:
         timeout-minutes: 30
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
             - name: Checkout
@@ -228,7 +228,7 @@ jobs:
         timeout-minutes: 60
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
             - name: Checkout
@@ -287,7 +287,7 @@ jobs:
         timeout-minutes: 45
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
             - name: Checkout
@@ -473,7 +473,7 @@ jobs:
         timeout-minutes: 15
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
             - name: Checkout
@@ -503,7 +503,7 @@ jobs:
             RUST_BACKTRACE: short
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 
@@ -601,7 +601,7 @@ jobs:
             contents: read
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 
@@ -643,7 +643,7 @@ jobs:
         timeout-minutes: 15
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 
@@ -761,7 +761,7 @@ jobs:
                 shard: ['1/2', '2/2']
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 
@@ -835,7 +835,7 @@ jobs:
                 shard: ['1/2', '2/2']
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 

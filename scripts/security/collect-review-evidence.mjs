@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
  * Read-only operator aid: fetch GitHub pull request review evidence and pipe it
- * through review-coverage-policy.mjs. Uses `gh api` only; it
- * does not post comments, edit reviews, or fabricate receipts.
+ * through review-coverage-policy.mjs. Collection uses read-only GitHub and Git commands.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -11,6 +10,8 @@ import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 
 import { claudeRunToVerify } from './review-coverage-policy.mjs'
+import { CUBIC_APP_ID } from './review-provider-receipts.mjs'
+import { reviewPullScope } from './review-evidence-identity.mjs'
 
 const OWNER = 'qnbs'
 const REPO = 'CannaGuide-2025'
@@ -19,13 +20,13 @@ const CHILD_TIMEOUT_MS = 120_000
 const GH_MAX_BUFFER = 32 * 1024 * 1024
 const GH_COMPARE_FILE_LIMIT = 300
 
-function fail(message) {
+function fail(message, status = 1) {
     console.error(message)
-    process.exit(1)
+    process.exit(status)
 }
 
-function requireEvidence(condition, message) {
-    if (!condition) fail(message)
+function requireEvidence(condition, message, status) {
+    if (!condition) fail(message, status)
 }
 
 function isSha(value) {
@@ -40,7 +41,8 @@ export function runChild(command, args, options = {}) {
     })
     // A timed-out child also reports a signal; keep that distinct from a child
     // which terminated itself so the caller can report the timeout safely.
-    if (result.error?.code === 'ETIMEDOUT' || result.error?.code === 'ENOBUFS') return result
+    const errorCode = result.error?.code
+    if (errorCode === 'ETIMEDOUT' || errorCode === 'ENOBUFS') return result
     if (result.signal) {
         process.kill(process.pid, result.signal)
         return null
@@ -57,7 +59,7 @@ function ghJson(pathSuffix, flags = []) {
     }
     if (result.error?.code === 'ENOBUFS') {
         fail(
-            'GitHub evidence exceeded the 32 MiB collection limit; use the documented manual evidence fallback.',
+            'GitHub evidence exceeded the 32 MiB collection limit. If this is the comparison response, use --local-diff.',
         )
     }
     if (result.status !== 0) {
@@ -115,8 +117,59 @@ export function readClaudeRuns(
     }
 }
 
-function ghRunOrNull(pathSuffix) {
-    const result = runChild('gh', ['api', pathSuffix], { maxBuffer: GH_MAX_BUFFER })
+/**
+ * cubic's check runs on the exact head, reduced to the fields the policy checks. cubic
+ * leaves a check run and no review object when it finds nothing, so this is where a clean
+ * pass is visible. The policy re-checks the App id; a read that fails or returns something
+ * else yields no runs, which proves nothing and counts for nothing.
+ */
+export function readCubicCheckRuns(repo, headSha, fetchRuns = ghRunOrNull) {
+    const pages = fetchRuns(
+        `${repo}/commits/${headSha}/check-runs?app_id=${CUBIC_APP_ID}&filter=all&per_page=100`,
+        ['--paginate', '--slurp'],
+    )
+    return cubicRunsFromPages(pages)
+        .sort((a, b) => a.id - b.id)
+        .map(cubicCheckEvidence)
+}
+
+function cubicRunsFromPages(pages) {
+    if (!completeCheckPages(pages)) return []
+    const count = pages[0].total_count
+    const runs = pages.flatMap((page) => page.check_runs)
+    if (runs.length !== count) return []
+    if (!runs.every(hasCheckRunId)) return []
+    return new Set(runs.map(({ id }) => id)).size === count ? runs : []
+}
+
+function completeCheckPages(pages) {
+    if (!Array.isArray(pages) || pages.length === 0) return false
+    const count = pages[0]?.total_count
+    // The total must equal the number of collected runs, which also validates its type and range.
+    return pages.every((page) => page?.total_count === count && Array.isArray(page?.check_runs))
+}
+
+function hasCheckRunId(run) {
+    return isPlainObject(run) && Number.isSafeInteger(run.id) && run.id > 0
+}
+
+function cubicCheckEvidence(run) {
+    return {
+        id: run.id,
+        app: { id: run.app?.id, slug: run.app?.slug },
+        head_sha: run.head_sha,
+        pull_requests: run.pull_requests,
+        details_url: run.details_url,
+        status: run.status,
+        conclusion: run.conclusion,
+        started_at: run.started_at,
+        completed_at: run.completed_at,
+        output: { title: run.output?.title, summary: run.output?.summary },
+    }
+}
+
+function ghRunOrNull(pathSuffix, flags = []) {
+    const result = runChild('gh', ['api', pathSuffix, ...flags], { maxBuffer: GH_MAX_BUFFER })
     if (!result || result.error || result.status !== 0) return null
     try {
         return JSON.parse(result.stdout)
@@ -159,41 +212,40 @@ function isPlainObject(value) {
 
 function usageAndExit() {
     console.error(
-        'Usage: node scripts/security/collect-review-evidence.mjs <PR_NUMBER> [--expect-head <40-char-sha>] [--supplement <path.json>]',
+        'Usage: node scripts/security/collect-review-evidence.mjs <PR_NUMBER> [--expect-head <40-char-sha>] [--supplement <path.json>] [--local-diff]',
     )
     process.exit(2)
 }
 
-function tryReadFlag(argv, index, flag) {
-    if (argv[index] !== flag) return null
-    const value = argv[index + 1]
+function valueForFlag(value) {
     if (!value || value.startsWith('--')) usageAndExit()
-    return { value, skip: 1 }
+    return value
 }
 
 function scanArgv(argv) {
-    let pullNumber = null
-    let expectHead = null
-    let supplementPath = null
+    const valueFlags = new Map([
+        ['--expect-head', 'expectHead'],
+        ['--supplement', 'supplementPath'],
+    ])
+    const options = { pullNumber: null, expectHead: null, supplementPath: null, localDiff: false }
     for (let i = 2; i < argv.length; i += 1) {
-        const expect = tryReadFlag(argv, i, '--expect-head')
-        if (expect) {
-            if (expectHead !== null) usageAndExit()
-            expectHead = expect.value
-            i += expect.skip
+        const argument = argv[i]
+        if (argument === '--local-diff') {
+            if (options.localDiff) usageAndExit()
+            options.localDiff = true
             continue
         }
-        const supplement = tryReadFlag(argv, i, '--supplement')
-        if (supplement) {
-            if (supplementPath !== null) usageAndExit()
-            supplementPath = supplement.value
-            i += supplement.skip
+        const key = valueFlags.get(argument)
+        if (key) {
+            if (options[key] !== null) usageAndExit()
+            i += 1
+            options[key] = valueForFlag(argv[i])
             continue
         }
-        if (pullNumber !== null || !/^[1-9]\d*$/.test(argv[i])) usageAndExit()
-        pullNumber = Number(argv[i])
+        if (options.pullNumber !== null || !/^[1-9]\d*$/.test(argument)) usageAndExit()
+        options.pullNumber = Number(argument)
     }
-    return { pullNumber, expectHead, supplementPath }
+    return options
 }
 
 function validateExpectHead(expectHead) {
@@ -229,12 +281,12 @@ export function readEvidenceSupplement(filePath) {
 }
 
 function parseArgs(argv) {
-    const { pullNumber, expectHead, supplementPath } = scanArgv(argv)
+    const { pullNumber, expectHead, supplementPath, localDiff } = scanArgv(argv)
     if (!Number.isSafeInteger(pullNumber)) usageAndExit()
     validateExpectHead(expectHead)
     const supplement =
         supplementPath === null ? {} : readEvidenceSupplement(resolve(supplementPath))
-    return { pullNumber, expectHead, supplement }
+    return { pullNumber, expectHead, supplement, localDiff }
 }
 
 function sourceRefApiPath(head) {
@@ -262,6 +314,7 @@ function readPull(path) {
         fileCount: pull.changed_files,
         updatedAt: pull.updated_at,
         sourceRefPath: sourceRefApiPath(pull.head),
+        pullScope: reviewPullScope(pull),
     }
 }
 
@@ -276,7 +329,10 @@ function assertSourceBranchMatchesPull(pull) {
 function readChangedFiles({ head, base, fileCount }) {
     requireEvidence(Number.isInteger(fileCount), 'GitHub did not report an integer file count.')
     requireEvidence(fileCount > 0, 'GitHub reported an empty changed-file list.')
-    requireEvidence(fileCount <= GH_COMPARE_FILE_LIMIT, 'GitHub compare file-list limit exceeded.')
+    requireEvidence(
+        fileCount <= GH_COMPARE_FILE_LIMIT,
+        'GitHub compare file-list limit exceeded. Use --local-diff.',
+    )
     // GitHub sends the file list on page one, regardless of the commit page size.
     const comparison = ghJson(`repos/${OWNER}/${REPO}/compare/${base}...${head}?per_page=1`)
     const files = comparison?.files
@@ -287,6 +343,44 @@ function readChangedFiles({ head, base, fileCount }) {
     requireEvidence(files.length === fileCount, message)
     requireEvidence(currentPaths.size === fileCount, message)
     return changedFilesFromPullFiles(files)
+}
+
+function gitOutput(args) {
+    const { status, error, stdout } =
+        runChild('git', ['--no-replace-objects', ...args], { maxBuffer: GH_MAX_BUFFER }) ?? {}
+    requireEvidence(
+        status === 0 && !error,
+        'Local Git comparison failed. Verify the exact base and head are available in a complete clone.',
+        status || 1,
+    )
+    return stdout
+}
+
+export function readLocalChangedFiles({ base, head }, readGit = gitOutput) {
+    requireEvidence(isSha(base) && isSha(head), 'Invalid pull request head or base SHA.')
+    requireEvidence(
+        readGit(['rev-parse', '--is-shallow-repository']).trim() === 'false',
+        'Local evidence collection requires complete Git history.',
+    )
+    const mergeBases = readGit(['merge-base', '--all', base, head]).trim().split('\n')
+    requireEvidence(mergeBases.every(isSha), 'No valid local merge base for the pull.')
+    const names = new Set()
+    // Both names of a rename are needed to classify risk. Union all best merge bases.
+    for (const mergeBase of mergeBases) {
+        const diff = readGit([
+            'diff',
+            '--name-only',
+            '--no-renames',
+            '--no-relative',
+            '-z',
+            mergeBase,
+            head,
+            '--',
+        ])
+        for (const file of diff.split('\0').filter(Boolean)) names.add(file)
+    }
+    requireEvidence(names.size > 0, 'Local Git comparison has no changed files.')
+    return [...names].sort()
 }
 
 function isValidFileEntry(entry) {
@@ -330,7 +424,7 @@ export function filterEvidenceForPull(pullNumber, reviews, issueComments, review
 
 function assertPullUnchanged(path, before) {
     const after = readPull(path)
-    const unchanged = Object.entries(before).every(([key, value]) => after[key] === value)
+    const unchanged = JSON.stringify(after) === JSON.stringify(before)
     requireEvidence(
         unchanged,
         'PR changed while collecting evidence; discard and retry when stable.',
@@ -358,7 +452,7 @@ function assertEvidenceUnchanged(first, second) {
 }
 
 function main() {
-    const { pullNumber, expectHead, supplement } = parseArgs(process.argv)
+    const { pullNumber, expectHead, supplement, localDiff } = parseArgs(process.argv)
     const repo = `repos/${OWNER}/${REPO}`
     const pullPath = `${repo}/pulls/${pullNumber}`
     const before = readPull(pullPath)
@@ -371,7 +465,7 @@ function main() {
     // The PR API head alone can lag the source branch after a push. Verify both
     // independently before and after collecting the evidence snapshot.
     assertSourceBranchMatchesPull(before)
-    const changedFiles = readChangedFiles(before)
+    const changedFiles = localDiff ? readLocalChangedFiles(before) : readChangedFiles(before)
     const rawReviews = ghApiPages(`${pullPath}/reviews`)
     const rawComments = ghApiPages(`${repo}/issues/${pullNumber}/comments`)
     const rawReviewComments = ghApiPages(`${pullPath}/comments`)
@@ -387,6 +481,7 @@ function main() {
     // confirmation pass, so a head that moves or a review dismissed meanwhile voids the
     // snapshot instead of reaching the policy.
     const claudeRuns = readClaudeRuns(repo, reviews, headSha, pullNumber)
+    const checkRuns = readCubicCheckRuns(repo, headSha)
 
     // A second read catches reviews being dismissed and receipt comments being
     // edited while the first paginated snapshot was in flight. The final PR
@@ -394,6 +489,7 @@ function main() {
     const confirmedReviews = ghApiPages(`${pullPath}/reviews`)
     const confirmedComments = ghApiPages(`${repo}/issues/${pullNumber}/comments`)
     const confirmedReviewComments = ghApiPages(`${pullPath}/comments`)
+    const confirmedCheckRuns = readCubicCheckRuns(repo, headSha)
     const recheckedHeadSha = assertPullUnchanged(pullPath, before)
     assertSourceBranchMatchesPull(before)
     const confirmed = filterEvidenceForPull(
@@ -402,10 +498,14 @@ function main() {
         confirmedComments,
         confirmedReviewComments,
     )
-    assertEvidenceUnchanged({ reviews, issueComments, reviewComments }, confirmed)
+    assertEvidenceUnchanged(
+        { reviews, issueComments, reviewComments, checkRuns },
+        { ...confirmed, checkRuns: confirmedCheckRuns },
+    )
 
     const evidence = {
         pullNumber,
+        pullScope: before.pullScope,
         headSha,
         recheckedHeadSha,
         changedFiles,
@@ -413,6 +513,7 @@ function main() {
         issueComments,
         reviewComments,
         claudeRuns,
+        checkRuns,
         now: new Date().toISOString(),
         ...supplement,
     }

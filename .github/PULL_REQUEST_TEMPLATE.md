@@ -15,7 +15,7 @@ Describe the change and why it is needed.
 
 # Validation
 
-List the checks you ran.
+List the checks you ran and their results. Record the documentation and root changelog impact, or explain why no entry applies.
 
 # Notes
 

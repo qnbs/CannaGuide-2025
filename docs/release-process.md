@@ -9,6 +9,26 @@ examples in other documents do not override this procedure.
 
 ---
 
+## Continuous changelog
+
+Maintain one `## [Unreleased]` section above the dated releases in the root
+[CHANGELOG.md](../CHANGELOG.md). In the same PR, record each notable app, architecture,
+performance, dependency, toolchain, CI/CD, security-control or documentation change.
+Use the applicable Keep a Changelog categories (Added, Changed, Deprecated, Removed,
+Fixed and Security). Group related changes into a concise entry with the concrete impact
+and PR or issue links. Describe security fixes under Security and timeboxed exceptions
+under Changed, with their scope, expiry and unresolved advisory.
+
+Before requesting review, compare the entry with the full PR diff from the merge base of
+the verified target branch through the proposed head. Include staged edits before committing
+and record the
+documentation and changelog impact in the PR description. For a typo-only or generated
+change with no notable impact, give the reason an entry is unnecessary. Preserve dated
+release history. During separately authorized release preparation, move the relevant
+entries into the new dated section and keep a single Unreleased section for later work.
+Use automatic commit summaries as drafts in a separate file and curate them before
+copying any text into the root changelog.
+
 ## Pre-Release Checklist
 
 1. **Local prerequisites:** repository-pinned pnpm, Node matching `engines`, frozen install,

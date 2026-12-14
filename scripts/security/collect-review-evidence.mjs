@@ -20,13 +20,13 @@ const CHILD_TIMEOUT_MS = 120_000
 const GH_MAX_BUFFER = 32 * 1024 * 1024
 const GH_COMPARE_FILE_LIMIT = 300
 
-function fail(message) {
+function fail(message, status = 1) {
     console.error(message)
-    process.exit(1)
+    process.exit(status)
 }
 
-function requireEvidence(condition, message) {
-    if (!condition) fail(message)
+function requireEvidence(condition, message, status) {
+    if (!condition) fail(message, status)
 }
 
 function isSha(value) {
@@ -41,7 +41,8 @@ export function runChild(command, args, options = {}) {
     })
     // A timed-out child also reports a signal; keep that distinct from a child
     // which terminated itself so the caller can report the timeout safely.
-    if (result.error?.code === 'ETIMEDOUT' || result.error?.code === 'ENOBUFS') return result
+    const errorCode = result.error?.code
+    if (errorCode === 'ETIMEDOUT' || errorCode === 'ENOBUFS') return result
     if (result.signal) {
         process.kill(process.pid, result.signal)
         return null
@@ -345,12 +346,14 @@ function readChangedFiles({ head, base, fileCount }) {
 }
 
 function gitOutput(args) {
-    const result = runChild('git', ['--no-replace-objects', ...args], { maxBuffer: GH_MAX_BUFFER })
+    const { status, error, stdout } =
+        runChild('git', ['--no-replace-objects', ...args], { maxBuffer: GH_MAX_BUFFER }) ?? {}
     requireEvidence(
-        result?.status === 0 && !result.error,
+        status === 0 && !error,
         'Local Git comparison failed. Verify the exact base and head are available in a complete clone.',
+        status || 1,
     )
-    return result.stdout
+    return stdout
 }
 
 export function readLocalChangedFiles({ base, head }, readGit = gitOutput) {

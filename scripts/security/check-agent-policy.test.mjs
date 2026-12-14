@@ -396,16 +396,23 @@ test('the runbook must publish the exact formal reviewer allowlist', () => {
         line.startsWith('- **Formal review allowlist.**'),
     )
     assert.ok(line)
-    for (const invalid of [
-        '',
-        '> ' + line,
-        line.replace('copilot-pull-request-reviewer', 'another-bot'),
-        line + '\n' + line,
-    ]) {
-        const fixture = REVIEW_SENTENCE.replace(line, invalid)
-        assert.deepEqual(problemsOf({ 'docs/PR-REVIEW-LOOP.md': fixture }), [
-            'docs/PR-REVIEW-LOOP.md: missing exact formal reviewer allowlist',
-        ])
+    for (const ending of ['\n', '\r\n']) {
+        const problems = (text) =>
+            problemsOf({
+                'docs/PR-REVIEW-LOOP.md': text.replaceAll('\n', ending),
+            })
+        assert.deepEqual(problems(REVIEW_SENTENCE), [])
+        for (const invalid of [
+            '',
+            '> ' + line,
+            line.replace('copilot-pull-request-reviewer', 'another-bot'),
+            line + ' ',
+            line + '\n' + line,
+        ]) {
+            assert.deepEqual(problems(REVIEW_SENTENCE.replace(line, invalid)), [
+                'docs/PR-REVIEW-LOOP.md: missing exact formal reviewer allowlist',
+            ])
+        }
     }
     assert.match(
         problemsOf({ 'AGENTS.md': SOUND_AGENTS.replace(ROOT_REVIEW_GATE, REVIEW_GATE) }).join('\n'),

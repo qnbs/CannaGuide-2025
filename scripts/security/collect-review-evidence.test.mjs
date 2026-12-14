@@ -237,13 +237,13 @@ process.stdout.write(JSON.stringify(response.values[index], null, 2))
 `,
         { mode: 0o755 },
     )
-    if (argv.includes('--local-diff')) {
+    if (argv.includes('--local-diff') && !overrides.useRealGit) {
         writeFileSync(
             join(dir, 'git'),
             `#!/bin/sh
 [ "$1" = "--no-replace-objects" ] || exit 93
 case "$2" in
-    rev-parse) printf 'false\\n' ;;
+    rev-parse) printf '${Boolean(overrides.shallow)}\\n' ;;
     merge-base) printf '${BASE}\\n' ;;
     diff)
         [ "$5" = "--no-relative" ] || exit 95
@@ -313,6 +313,25 @@ test('CLI local comparison retains Cubic evidence and the high-risk old path', C
     const output = JSON.parse(result.stdout)
     assert.deepEqual(output.highRiskFiles, ['scripts/ci.mjs'])
     assert.equal(output.providerEvidence.cubic, 'check_run_summary')
+})
+
+test('CLI forwards the actual Git exit on unknown objects with redacted output', CLI_TEST, (t) => {
+    const result = runCollector(t, { useRealGit: true }, [String(PULL), '--local-diff'])
+    assert.equal(result.status, 128)
+    assert.equal(result.stdout, '')
+    assert.equal(
+        result.stderr.trim(),
+        'Local Git comparison failed. Verify the exact base and head are available in a complete clone.',
+    )
+    assert.doesNotMatch(readFileSync(t.requestLog, 'utf8'), /\/reviews/)
+})
+
+test('CLI rejects a shallow local comparison before collecting review evidence', CLI_TEST, (t) => {
+    const result = runCollector(t, { shallow: true }, [String(PULL), '--local-diff'])
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.match(result.stderr, /requires complete Git history/)
+    assert.doesNotMatch(readFileSync(t.requestLog, 'utf8'), /\/reviews/)
 })
 
 test('CLI rejects a changed Cubic check history during the confirmation read', CLI_TEST, (t) => {

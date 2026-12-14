@@ -74,6 +74,8 @@ function codeAntStatus({
     done = true,
     label = 'Reviewed your PR',
     finished = '2026-11-16T10:05:00.000000',
+    started = '2026-11-16T10:00:00.000000',
+    runId = 'aabbccddeeff',
     login = CODEANT,
     type = 'Bot',
     pullNumber = PR,
@@ -82,10 +84,10 @@ function codeAntStatus({
 } = {}) {
     const runs = [
         {
-            run_id: 'aabbccddeeff',
+            run_id: runId,
             label,
             commit,
-            started: '2026-11-16T10:00:00.000000',
+            started,
             finished: done ? finished : null,
             done,
         },
@@ -160,10 +162,47 @@ test('a Copilot review with its overview on the exact head counts once, with or 
     assert.deepEqual(providers(clean), ['Copilot'])
     assert.equal(clean.qualifiedReviewers[0].source, 'github_pull_request_review')
     assert.equal(clean.satisfied, false)
+    const findings = copilotReview({
+        id: 401,
+        state: 'CHANGES_REQUESTED',
+        body: '<!-- ccr-overview-v2 -->\n\n### 🔴 Changes requested\n\nThe retry path drops the last result when the upstream API encountered an error.\n\n**1 open issue**',
+    })
+    const original = {
+        id: 500,
+        pull_request_review_id: 401,
+        pull_request_url: `${API}/pulls/${PR}`,
+        original_commit_id: HEAD,
+        user: { login: COPILOT, type: 'Bot' },
+        body: 'Preserve the previous result when a retry fails.',
+    }
     const second = evaluateOnPull({
-        reviews: [copilotReview(), copilotReview({ id: 401 })],
+        reviews: [copilotReview(), findings],
+        reviewComments: [original],
     })
     assert.deepEqual(providers(second), ['Copilot'])
+    assert.deepEqual(second.formalReviewers, [
+        { provider: 'Copilot', login: COPILOT, state: 'CHANGES_REQUESTED' },
+    ])
+    // Review coverage is separate from finding disposition and the operator's thread check.
+    assert.equal(second.satisfied, false)
+    const quorum = evaluateOnPull({
+        reviews: [findings],
+        issueComments: [receipt({ pullNumber: PR })],
+        reviewComments: [original],
+    })
+    assert.equal(quorum.satisfied, true)
+    assert.equal(quorum.formalReviewers[0].state, 'CHANGES_REQUESTED')
+})
+
+test('Copilot error-handling prose does not look like a provider inability notice', () => {
+    const body =
+        '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nAdds retry handling when the upstream API encountered an error.'
+    assert.deepEqual(providers(evaluateOnPull({ reviews: [copilotReview({ body })] })), ['Copilot'])
+    const contradictory = body + "\n\nCopilot wasn't able to review any files in this pull request."
+    assert.deepEqual(
+        providers(evaluateOnPull({ reviews: [copilotReview({ body: contradictory })] })),
+        [],
+    )
 })
 
 test('a Copilot object that says nothing was reviewed, or has another body shape, does not count', () => {
@@ -173,6 +212,8 @@ test('a Copilot object that says nothing was reviewed, or has another body shape
         "Copilot wasn't able to review any files in this pull request.",
         "<!-- ccr-overview-v2 -->\n\nCopilot wasn't able to review any files in this pull request.",
         '<!-- ccr-overview-v2 -->\n\nCopilot encountered an error and could not finish.',
+        '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nCopilot encountered an error and could not finish.',
+        '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nReview skipped.',
         '<!-- ccr-overview-v2 -->\n<!-- ccr-overview-v2 -->\n\nApproval recommended.',
     ]) {
         assert.deepEqual(
@@ -410,7 +451,7 @@ test('CodeAnt recognizes all three exact risk headings independently of review c
     )
 })
 
-test('CodeAnt rejects the previous run’s clean nitpicks even when the head has not changed', () => {
+test('CodeAnt rejects the previous second’s clean nitpicks even when the head has not changed', () => {
     const [nitpicks, risk] = codeAntReports({ updated: '2026-11-16T10:08:00Z' })
     const status = {
         ...codeAntStatus({
@@ -427,11 +468,71 @@ test('CodeAnt rejects the previous run’s clean nitpicks even when the head has
         }),
         updated_at: '2026-11-16T10:07:00Z',
     }
-    const stale = { ...nitpicks, updated_at: '2026-11-16T10:07:00Z' }
+    const stale = { ...nitpicks, updated_at: '2026-11-16T10:06:59Z' }
     const blocked = evaluateOnPull({ issueComments: [status, stale, risk] })
     assert.deepEqual(providers(blocked), [])
     const fresh = evaluateOnPull({ issueComments: [status, nitpicks, risk] })
     assert.equal(fresh.qualifiedReviewers[0].runId, 'cf87a5012b42')
+})
+
+test('CodeAnt compares all report updates at GitHub precision for a corroborated run', () => {
+    const finish = '2026-12-13T10:06:44.775030'
+    const sameSecond = '2026-12-13T10:06:44Z'
+    const run = {
+        started: '2026-12-13T09:58:36.377742',
+        finished: finish,
+        runId: '5b68f347c85e',
+    }
+    const [nitpicks, risk] = codeAntReports({ updated: sameSecond })
+    const status = { ...codeAntStatus(run), updated_at: sameSecond }
+    const reports = [status, nitpicks, risk]
+    const qualify = (issueComments, now = '2026-12-13T10:08:00Z') =>
+        evaluateOnPull({
+            issueComments,
+            now,
+        })
+    assert.equal(qualify(reports).qualifiedReviewers[0]?.runId, run.runId)
+    for (const updated_at of [
+        '2026-12-13T10:06:43Z',
+        '2026-12-13T10:08:01Z',
+        '2026-12-13T10:06:44+00:00',
+        'not a timestamp',
+    ]) {
+        for (const [index, report] of reports.entries()) {
+            assert.deepEqual(providers(qualify(reports.with(index, { ...report, updated_at }))), [])
+        }
+    }
+    assert.deepEqual(providers(qualify(reports, '2026-12-13T10:06:44.500Z')), [])
+    assert.deepEqual(
+        providers(
+            qualify([
+                { ...status, updated_at: '2026-12-13T10:06:45Z' },
+                { ...nitpicks, updated_at: '2026-12-13T10:06:41Z' },
+                { ...risk, updated_at: '2026-12-13T10:07:01Z' },
+            ]),
+        ),
+        [],
+    )
+    for (const commit of [HEAD, OTHER]) {
+        const competing = {
+            run_id: '111111111111',
+            commit,
+            started: '2026-12-13T09:58:35Z',
+            finished: '2026-12-13T10:06:44.125000',
+            label: 'Reviewed your PR',
+            done: true,
+        }
+        const ambiguous = {
+            ...codeAntStatus({ ...run, extraRuns: [competing] }),
+            updated_at: sameSecond,
+        }
+        assert.deepEqual(providers(qualify([ambiguous, nitpicks, risk])), [])
+    }
+    const shortRun = {
+        ...codeAntStatus({ ...run, started: '2026-12-13T10:06:44.100000' }),
+        updated_at: sameSecond,
+    }
+    assert.deepEqual(providers(qualify([shortRun, nitpicks, risk])), [])
 })
 
 test('a CodeAnt status receipt never double counts a formal CodeAnt review or hides its dismissal', () => {

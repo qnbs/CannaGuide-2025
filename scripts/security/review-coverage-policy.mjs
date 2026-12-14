@@ -6,14 +6,30 @@ import { API_ROOT, isReviewBot, isThreadReplyOnly } from './review-evidence-iden
 
 import {
     CODEANT_LOGIN,
-    COPILOT_LOGIN,
     codeAntEvidence,
     compareLatest,
-    copilotReviewed,
     cubicEvidence,
     isPlainObject,
     timestamp,
 } from './review-provider-receipts.mjs'
+
+const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]'
+const COPILOT_OVERVIEW = '<!-- ccr-overview-v2 -->'
+const COPILOT_UNAVAILABLE =
+    /^(?:(?:Copilot |I )(?:was(?:n't| not) able to review|was unable to review|could not review|encountered an error and could not (?:finish|review))\b|(?:Unable to review|Could not review) (?:this pull request|any files)\b|Your trial has ended\b|(?:### )?(?:Copilot review skipped|Review skipped)[.!]?[ \t]*\r?$)/im
+const COPILOT_SUCCESS =
+    /^(?:### (?:[^\p{L}\p{N}\s]+ )?(?:Approval recommended|Changes requested)|\*\*What changed in this PR\*\*)[ \t]*\r?\n\r?\n[^\s<#*>]/imu
+
+function copilotReviewed(review) {
+    const body = review.body
+    return (
+        typeof body === 'string' &&
+        body.trimStart().startsWith(COPILOT_OVERVIEW) &&
+        body.split(COPILOT_OVERVIEW).length === 2 &&
+        COPILOT_SUCCESS.test(body) &&
+        !COPILOT_UNAVAILABLE.test(body)
+    )
+}
 
 export const FORMAL_REVIEWERS = Object.freeze({
     'coderabbitai[bot]': 'CodeRabbit',

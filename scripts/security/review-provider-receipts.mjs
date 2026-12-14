@@ -39,28 +39,11 @@ function originalFindings(comments, { headSha, pullNumber }, login) {
     )
 }
 
-export const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]'
-const COPILOT_OVERVIEW = '<!-- ccr-overview-v2 -->'
-const COPILOT_UNAVAILABLE =
-    /was(?:n't| not) able to review|unable to review|could not review|encountered an error|review skipped|trial has ended/i
-
-export function copilotReviewed(review) {
-    const body = review.body
-    return (
-        typeof body === 'string' &&
-        body.trimStart().startsWith(COPILOT_OVERVIEW) &&
-        body.split(COPILOT_OVERVIEW).length === 2 &&
-        /^(?:### [^\r\n]*(?:Approval recommended|Changes requested)|\*\*What changed in this PR\*\*)[ \t]*\r?\n\r?\n[^\s<#*]/im.test(
-            body,
-        ) &&
-        !COPILOT_UNAVAILABLE.test(body)
-    )
-}
-
 export const CODEANT_LOGIN = 'codeant-ai[bot]'
 const CODEANT_MARKER = '<!-- codeant-review-status:'
 const CODEANT_STATUS = /<!-- codeant-review-status:(\[[^\r\n]*\]) -->/
 const CODEANT_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?Z?$/
+const GITHUB_COMMENT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 const RISK_HEADING =
     /^\*\*(?:(?:🟢&nbsp; )?Low|(?:🟡&nbsp; )?Medium|(?:🔴&nbsp; )?High) Risk\*\*\r?$/gmu
 const RISK_LABEL = /\b(Low|Medium|High) Risk\b/gi
@@ -75,9 +58,9 @@ function codeAntTime(value) {
     const match = CODEANT_TIME.exec(value)
     if (!match) return NaN
     const [, seconds, fraction = ''] = match
-    const millis = Date.parse(`${seconds}Z`)
-    if (!Number.isFinite(millis) || !new Date(millis).toISOString().startsWith(seconds)) return NaN
-    return millis + Number(`0.${fraction}`) * 1000
+    const utcSecond = `${seconds}.000Z`
+    const millis = Date.parse(utcSecond)
+    return new Date(millis).toJSON() === utcSecond ? millis + Number(`0.${fraction}`) * 1000 : NaN
 }
 
 function codeAntRuns(body = '') {
@@ -85,7 +68,10 @@ function codeAntRuns(body = '') {
     const match = CODEANT_STATUS.exec(body)
     if (!match) return []
     try {
-        return JSON.parse(match[1])
+        return JSON.parse(match[1]).map((record) => {
+            const { started, finished, ...run } = record ?? {}
+            return { ...run, started: codeAntTime(started), finished: codeAntTime(finished) }
+        })
     } catch {
         return []
     }
@@ -95,15 +81,15 @@ function latestCodeAntRun(runs, headSha) {
     const relevant = runs.filter((run) => run?.commit === headSha)
     if (!relevant.every(validCodeAntRunIdentity)) return null
     if (new Set(relevant.map((run) => run.run_id)).size !== relevant.length) return null
-    const ordered = relevant.sort((a, b) => codeAntTime(a.started) - codeAntTime(b.started))
+    const ordered = relevant.sort((a, b) => a.started - b.started)
     const latest = ordered.at(-1)
     const previous = ordered.at(-2)
-    return previous && codeAntTime(previous.started) === codeAntTime(latest.started) ? null : latest
+    return previous && previous.started === latest.started ? null : latest
 }
 
 function validCodeAntRunIdentity(run) {
     if (typeof run.run_id !== 'string') return false
-    return /^[0-9a-f]{12}$/.test(run.run_id) && Number.isFinite(codeAntTime(run.started))
+    return /^[0-9a-f]{12}$/.test(run.run_id) && Number.isFinite(run.started)
 }
 
 function codeAntNitpicksAreClear(body) {
@@ -127,18 +113,29 @@ function codeAntRiskMatchesHead(body, headSha) {
     )
 }
 
-function updatedDuringWindow({ updated_at }, finished, now) {
-    const updated = Date.parse(updated_at)
-    return updated >= finished && updated <= now
+function updatedDuringWindow({ updated_at }, earliest, now) {
+    const updated = codeAntTime(updated_at)
+    return GITHUB_COMMENT_TIME.test(updated_at) && updated >= earliest && updated <= now
 }
 
-function finishedCodeAntRun(run, now) {
-    if (run.done !== true) return null
-    const coverage = CODEANT_LABELS.get(run.label)
-    if (!coverage) return null
-    const finished = codeAntTime(run.finished)
-    if (finished < codeAntTime(run.started)) return null
-    return finished <= now ? { coverage, finished } : null
+function completedCodeAntCoverage({ done, started, finished, label }, now) {
+    return done === true && finished >= started && finished <= now
+        ? CODEANT_LABELS.get(label)
+        : undefined
+}
+
+function earliestCodeAntCorroboration(runs, selected, second) {
+    // Unbound reports in this second are usable only if the selected run was
+    // already active at its start and no other run could have produced them.
+    const nextSecond = second + 1000
+    const competing = runs.some((run) => {
+        if (run === selected) return false
+        return !(
+            run.started >= nextSecond ||
+            (run.finished >= run.started && run.finished < second)
+        )
+    })
+    return selected.started < second && !competing ? second : nextSecond
 }
 
 function codeAntIssueComments(issueComments, pullNumber) {
@@ -160,18 +157,20 @@ function codeAntIssueComments(issueComments, pullNumber) {
 export function codeAntEvidence({ issueComments, reviewComments }, scope) {
     const { headSha, pullNumber, now } = scope
     const { status, nitpicks, risk } = codeAntIssueComments(issueComments, pullNumber)
-    const run = latestCodeAntRun(codeAntRuns(status?.body), headSha)
+    const runs = codeAntRuns(status?.body)
+    const run = latestCodeAntRun(runs, headSha)
     if (!run) return { reason: 'missing_or_ambiguous_codeant_head_run' }
-    const completed = finishedCodeAntRun(run, now)
-    if (!completed) return { reason: 'latest_codeant_run_not_successfully_completed' }
-    const { coverage, finished } = completed
+    const coverage = completedCodeAntCoverage(run, now)
+    if (!coverage) return { reason: 'latest_codeant_run_not_successfully_completed' }
+    const { finished } = run
     // The marker names this exact run and its fractional completion time. GitHub's
     // status-comment metadata is only precise to the second.
     const finishedSecond = Math.floor(finished / 1000) * 1000
     if (!updatedDuringWindow(status, finishedSecond, now)) {
         return { reason: 'codeant_status_time_does_not_match_run' }
     }
-    if (!codeAntReportsMatch({ nitpicks, risk }, { headSha, finished, now })) {
+    const earliest = earliestCodeAntCorroboration(runs, run, finishedSecond)
+    if (!codeAntReportsMatch({ nitpicks, risk }, { headSha, earliest, now })) {
         return { reason: 'codeant_nitpick_or_risk_state_not_clean_for_head' }
     }
     if (originalFindings(reviewComments, scope, CODEANT_LOGIN).length > 0) {
@@ -190,9 +189,9 @@ export function codeAntEvidence({ issueComments, reviewComments }, scope) {
     }
 }
 
-function codeAntReportsMatch({ nitpicks, risk }, { headSha, finished, now }) {
+function codeAntReportsMatch({ nitpicks, risk }, { headSha, earliest, now }) {
     if (!nitpicks || !risk) return false
-    if (![nitpicks, risk].every((report) => updatedDuringWindow(report, finished, now)))
+    if (![nitpicks, risk].every((report) => updatedDuringWindow(report, earliest, now)))
         return false
     return codeAntNitpicksAreClear(nitpicks.body) && codeAntRiskMatchesHead(risk.body, headSha)
 }

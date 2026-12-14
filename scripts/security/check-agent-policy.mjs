@@ -614,7 +614,7 @@ const FORMAL_ALLOWLIST_LINE =
     '.'
 
 function formalAllowlistMatches(text) {
-    const lines = text.split('\n').filter((line) => line.startsWith(FORMAL_ALLOWLIST_PREFIX))
+    const lines = text.split(/\r?\n/).filter((line) => line.startsWith(FORMAL_ALLOWLIST_PREFIX))
     return lines.length === 1 && lines[0] === FORMAL_ALLOWLIST_LINE
 }
 /** Must appear at least once in an affirmative (not forbidding) clause. */

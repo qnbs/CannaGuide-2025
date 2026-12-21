@@ -81,7 +81,7 @@ const ROOT_ANCHORS = {
         ],
         [
             'exact-head reviewer coverage',
-            /Review coverage[\s\S]{0,400}two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head[\s\S]{0,400}high-risk changes and uncertainty require two, with no fallback/i,
+            /Review coverage[\s\S]{0,400}two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)[\s\S]{0,400}high-risk changes and uncertainty require two, with no fallback/i,
         ],
     ],
     'CLAUDE.md': [
@@ -129,7 +129,7 @@ const ROOT_ANCHORS = {
         ],
         [
             'exact-head reviewer coverage',
-            /two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head[\s\S]{0,400}high-risk changes and uncertainty require two, with no fallback/i,
+            /two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)[\s\S]{0,400}high-risk changes and uncertainty require two, with no fallback/i,
         ],
     ],
 }
@@ -460,7 +460,8 @@ export const PR777_ADOPTION_REQUIREMENTS = [
         file: 'CLAUDE.md',
         label: 'risk-based exact-head reviewer coverage',
         testRef: 'check-agent-instruction-architecture.test.mjs: P-003 adoption anchor',
-        pattern: /two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head/,
+        pattern:
+            /two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)/,
     },
     {
         id: 'P-004',
@@ -482,7 +483,8 @@ export const PR777_ADOPTION_REQUIREMENTS = [
         id: 'P-006',
         file: 'scripts/security/review-coverage.test.mjs',
         label: 'query behavior regression cases',
-        testRef: 'review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and fallback cases',
+        testRef:
+            'review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and fallback cases',
         pattern:
             /(?=[\s\S]*an authentic completed Codex receipt for the exact head counts once)(?=[\s\S]*a user-authored, copied or malformed Codex receipt is rejected)(?=[\s\S]*dismissed, pending, unknown, and non-bot review records do not qualify)(?=[\s\S]*only low-risk work gets a one-review fallback)[\s\S]*/,
     },

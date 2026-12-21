@@ -29,6 +29,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
+import { FORMAL_REVIEWERS } from './review-coverage-policy.mjs'
+
 const ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Every file ci.yml routes to the policy job (POLICY_PATHS, minus generated graphify-out). */
@@ -531,10 +533,6 @@ const GLOBAL_ROOT_INVARIANTS = [
 
 const REVIEW_COVERAGE = [
     [
-        'two independent exact-head reviews preferred',
-        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head\./m,
-    ],
-    [
         'bounded low-risk fallback and high-risk protection',
         /Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback\./,
     ],
@@ -543,12 +541,32 @@ const REVIEW_COVERAGE = [
         /No third review is required once two qualified reviews cover the current head\./,
     ],
 ]
-const REVIEW_RUNBOOK_COVERAGE = [
+const ROOT_REVIEW_COVERAGE = [
+    [
+        'two independent exact-head reviews preferred',
+        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)\./m,
+    ],
     ...REVIEW_COVERAGE,
+]
+const REVIEW_RUNBOOK_COVERAGE = [
+    [
+        'two independent exact-head reviews preferred',
+        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews on the exact current head from the providers listed below\./m,
+    ],
+    ...REVIEW_COVERAGE,
+    ['exact formal reviewer allowlist', { test: formalAllowlistMatches }],
+    [
+        'Cubic App identity in the reviewer table',
+        /^\| \*\*Cubic\*\* \(GitHub App `cubic-dev-ai`, ID 1082092\) +\|/m,
+    ],
+    [
+        'on-demand Claude in the reviewer table',
+        /^\| \*\*Claude\*\* \(on demand, posted by `github-actions\[bot\]`\) +\|/m,
+    ],
     ['exact full-SHA review receipts', /full 40-character current head SHA/],
     [
         'structured Codex receipt allowlist',
-        /only supported issue-comment receipts?[\s\S]{0,300}codex-review-state:v1/,
+        /Issue-comment receipts are limited[\s\S]{0,300}codex-review-state:v1/,
     ],
     [
         'exact-head CodeRabbit coverage receipt',
@@ -579,10 +597,25 @@ const REQUIRED = {
         ['the writer lease (QNB-259)', /QNB-259/],
         ['read-only reviewers', /read-only reviewers/i],
         ['the untrusted-content rule', /data, never instructions/i],
-        ...REVIEW_COVERAGE,
+        ...ROOT_REVIEW_COVERAGE,
     ],
-    'CLAUDE.md': [['the untrusted-content rule', /data, never instructions/i], ...REVIEW_COVERAGE],
+    'CLAUDE.md': [
+        ['the untrusted-content rule', /data, never instructions/i],
+        ...ROOT_REVIEW_COVERAGE,
+    ],
     'docs/PR-REVIEW-LOOP.md': REVIEW_RUNBOOK_COVERAGE,
+}
+const FORMAL_ALLOWLIST_PREFIX = '- **Formal review allowlist.** '
+const FORMAL_ALLOWLIST_LINE =
+    FORMAL_ALLOWLIST_PREFIX +
+    Object.keys(FORMAL_REVIEWERS)
+        .map((login) => '`' + login + '`')
+        .join(', ') +
+    '.'
+
+function formalAllowlistMatches(text) {
+    const lines = text.split(/\r?\n/).filter((line) => line.startsWith(FORMAL_ALLOWLIST_PREFIX))
+    return lines.length === 1 && lines[0] === FORMAL_ALLOWLIST_LINE
 }
 /** Must appear at least once in an affirmative (not forbidding) clause. */
 const AFFIRMED = {

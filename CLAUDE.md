@@ -179,7 +179,7 @@ pnpm run check:i18n
     git diff --name-only "$(git merge-base origin/main HEAD)"...HEAD | wc -l
     ```
 
-**Review coverage:** Prefer two independent qualified reviews from CodeRabbit, CodeAnt, Codex, and Sourcery on the exact current head. Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback. No third review is required once two qualified reviews cover the current head. PR #857 remains under its pre-change policy until merged; see `docs/PR-REVIEW-LOOP.md` for details.
+**Review coverage:** Prefer two independent qualified reviews on the exact current head from the providers in [the review runbook](docs/PR-REVIEW-LOOP.md). Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback. No third review is required once two qualified reviews cover the current head. The review runbook also records the historical PR #857 transition. Record notable changes in the root changelog using the [release runbook](docs/release-process.md#continuous-changelog).
 
 - **Review one stable head.** Fetch every open thread and paginated finding, fix or refute it with evidence, and resolve only after disposition. Request only missing coverage, at most once per reviewer and head. Sourcery is opportunistic. A new push invalidates prior CI and review evidence. Re-read exact-head checks and review state before merge. Never push during active checks.
 - **Never silence a finding with a new `biome-ignore` / `eslint-disable`.** Refactor so the rule passes honestly.

@@ -16,7 +16,7 @@ import {
 const COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]'
 const COPILOT_OVERVIEW = '<!-- ccr-overview-v2 -->'
 const COPILOT_UNAVAILABLE =
-    /^(?:(?:Copilot |I )(?:was(?:n't| not) able to review|was unable to review|could not review|encountered an error and could not (?:finish|review))\b|(?:Unable to review|Could not review) (?:this pull request|any files)\b|Your trial has ended\b|(?:### )?(?:Copilot review skipped|Review skipped)[.!]?[ \t]*\r?$)/im
+    /^(?:(?:Copilot |I )(?:was(?:n't| not) able to review|was unable to review|could not review)(?: any files(?: in this pull request)?| this pull request)?|(?:Copilot |I )encountered an error and could not (?:finish|review)(?: any files(?: in this pull request)?| this pull request)?|(?:Unable to review|Could not review) (?:this pull request|any files(?: in this pull request)?)|Your trial has ended|(?:### )?(?:Copilot review skipped|Review skipped))[.!]?[ \t]*$/iu
 const COPILOT_SUCCESS =
     /^(?:### (?:[^\p{L}\p{N}\s]+ )?(?:Approval recommended|Changes recommended|Changes requested)|\*\*What changed in this PR\*\*)[ \t]*\r?\n\r?\n/imu
 const COPILOT_PLACEHOLDER =
@@ -30,7 +30,7 @@ function hasSubstantiveCopilotOverview(body) {
         .slice(heading.index + heading[0].length)
         .split(/\r?\n[ \t]*\r?\n/u, 1)[0]
         .trim()
-    if (!summary || /^[<#*>|`]/u.test(summary)) return false
+    if (!summary || /^[#<>|`]/u.test(summary)) return false
 
     const words = summary.match(/[\p{L}\p{N}]+/gu) ?? []
     if (new Set(words.map((word) => word.toLocaleLowerCase('en-US'))).size < 2) return false
@@ -42,6 +42,12 @@ function hasSubstantiveCopilotOverview(body) {
     return !COPILOT_PLACEHOLDER.test(plainSummary)
 }
 
+function hasCopilotUnavailableNotice(body) {
+    return body
+        .split(/\r?\n[ \t]*\r?\n/u)
+        .some((paragraph) => COPILOT_UNAVAILABLE.test(paragraph.trim()))
+}
+
 function copilotReviewed(review) {
     const body = review.body
     return (
@@ -49,7 +55,7 @@ function copilotReviewed(review) {
         body.trimStart().startsWith(COPILOT_OVERVIEW) &&
         body.split(COPILOT_OVERVIEW).length === 2 &&
         hasSubstantiveCopilotOverview(body) &&
-        !COPILOT_UNAVAILABLE.test(body)
+        !hasCopilotUnavailableNotice(body)
     )
 }
 

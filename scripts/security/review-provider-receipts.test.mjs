@@ -164,11 +164,11 @@ const providers = (result) => result.qualifiedReviewers.map(({ provider }) => pr
 const COPILOT_CLEAN_OVERVIEW = [
     '<!-- ccr-overview-v2 -->',
     '',
-    '### 🟢 Approval recommended',
+    '### \u{1F7E2} Approval recommended',
     '',
     'No active review issues were identified for the dependency updates and accompanying DOMPurify compatibility fix.',
     '',
-    '**No open issues** 🎉',
+    '**No open issues** \u{1F389}',
     '',
     '<details>',
     '<summary><strong>1 file not reviewed</strong></summary>',
@@ -205,15 +205,15 @@ const COPILOT_CLEAN_OVERVIEW = [
 const COPILOT_FINDING_OVERVIEW = [
     '<!-- ccr-overview-v2 -->',
     '',
-    '### 🟡 Changes recommended',
+    '### \u{1F7E1} Changes recommended',
     '',
     'The smoke check can pass without a rendered recovery notice, and CI omits regression tests for profile safety, mutation detection, and restore failures.',
     '',
     '<details open>',
     '<summary><strong>2 open issues</strong></summary>',
     '',
-    '- <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png" alt="Medium severity" width="62" height="18" align="texttop"></picture> [Run both desktop smoke regression tests in CI](https://github.com/qnbs/CannaGuide-2025/pull/996#discussion_r4865448871) · New',
-    '- <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png" alt="Medium severity" width="62" height="18" align="texttop"></picture> [Verify the recovery notice is actually rendered](https://github.com/qnbs/CannaGuide-2025/pull/996#discussion_r4865448912) · New',
+    '- <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png" alt="Medium severity" width="62" height="18" align="texttop"></picture> [Run both desktop smoke regression tests in CI](https://github.com/qnbs/CannaGuide-2025/pull/996#discussion_r4865448871) \u{00B7} New',
+    '- <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png" alt="Medium severity" width="62" height="18" align="texttop"></picture> [Verify the recovery notice is actually rendered](https://github.com/qnbs/CannaGuide-2025/pull/996#discussion_r4865448912) \u{00B7} New',
     '</details>',
     '',
     '<details>',
@@ -278,11 +278,14 @@ test('Copilot success headings require meaningful overview text, not a token or 
         assert.deepEqual(result.qualifiedReviewers, [], summary)
     }
 
-    const shortSubstantive = '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nLooks good.'
-    assert.deepEqual(
-        providers(evaluateOnPull({ reviews: [copilotReview({ body: shortSubstantive })] })),
-        ['Copilot'],
-    )
+    for (const summary of ['Looks good.', '**Looks good** for this head.']) {
+        const body = `<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\n${summary}`
+        assert.deepEqual(
+            providers(evaluateOnPull({ reviews: [copilotReview({ body })] })),
+            ['Copilot'],
+            summary,
+        )
+    }
 })
 
 test('a Copilot review with its overview on the exact head counts once, with or without findings', () => {
@@ -293,7 +296,7 @@ test('a Copilot review with its overview on the exact head counts once, with or 
     const findings = copilotReview({
         id: 401,
         state: 'CHANGES_REQUESTED',
-        body: '<!-- ccr-overview-v2 -->\n\n### 🔴 Changes requested\n\nThe retry path drops the last result when the upstream API encountered an error.\n\n**1 open issue**',
+        body: '<!-- ccr-overview-v2 -->\n\n### \u{1F534} Changes requested\n\nThe retry path drops the last result when the upstream API encountered an error.\n\n**1 open issue**',
     })
     const original = {
         id: 500,
@@ -329,6 +332,24 @@ test('Copilot error-handling prose does not look like a provider inability notic
     const contradictory = body + "\n\nCopilot wasn't able to review any files in this pull request."
     assert.deepEqual(
         providers(evaluateOnPull({ reviews: [copilotReview({ body: contradictory })] })),
+        [],
+    )
+
+    for (const summary of [
+        'Could not review this pull request until its saved head was checked; the collector now rejects the stale record and requires a fresh exact-head read.',
+        'Review skipped was a stale status for the earlier head; this run completed at the exact current head.',
+    ]) {
+        const prose = `<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\n${summary}`
+        assert.deepEqual(
+            providers(evaluateOnPull({ reviews: [copilotReview({ body: prose })] })),
+            ['Copilot'],
+            summary,
+        )
+    }
+
+    const standaloneSkip = body + '\n\nReview skipped.'
+    assert.deepEqual(
+        providers(evaluateOnPull({ reviews: [copilotReview({ body: standaloneSkip })] })),
         [],
     )
 })
@@ -522,7 +543,7 @@ test('CodeAnt never falls back through a newer or ambiguous exact-head run', () 
         started: '2026-11-16T10:06:00.000000',
         finished: null,
         done: false,
-        label: 'Reviewing your PR…',
+        label: 'Reviewing your PR\u2026',
     }
     for (const run of [
         later,
@@ -558,7 +579,7 @@ test('CodeAnt rejects a risk report that quotes a conflicting classification', (
         ...risk,
         body: risk.body.replace(
             '**Low Risk**',
-            '**🔴&nbsp; High Risk**\n\n> The earlier review classified this as Low Risk.',
+            '**\u{1F534}&nbsp; High Risk**\n\n> The earlier review classified this as Low Risk.',
         ),
     }
     const result = evaluateOnPull({ issueComments: [codeAntStatus(), nitpicks, conflicting] })
@@ -567,7 +588,11 @@ test('CodeAnt rejects a risk report that quotes a conflicting classification', (
 
 test('CodeAnt recognizes all three exact risk headings independently of review completion', () => {
     const [nitpicks, risk] = codeAntReports()
-    for (const heading of ['🟢&nbsp; Low Risk', '🟡&nbsp; Medium Risk', '🔴&nbsp; High Risk']) {
+    for (const heading of [
+        '\u{1F7E2}&nbsp; Low Risk',
+        '\u{1F7E1}&nbsp; Medium Risk',
+        '\u{1F534}&nbsp; High Risk',
+    ]) {
         const report = { ...risk, body: risk.body.replace('**Low Risk**', `**${heading}**`) }
         const result = evaluateOnPull({ issueComments: [codeAntStatus(), nitpicks, report] })
         assert.deepEqual(providers(result), ['CodeAnt'])
@@ -579,7 +604,7 @@ test('CodeAnt recognizes all three exact risk headings independently of review c
     )
 })
 
-test('CodeAnt rejects the previous second’s clean nitpicks even when the head has not changed', () => {
+test('CodeAnt rejects the previous second\u2019s clean nitpicks even when the head has not changed', () => {
     const [nitpicks, risk] = codeAntReports({ updated: '2026-11-16T10:08:00Z' })
     const status = {
         ...codeAntStatus({

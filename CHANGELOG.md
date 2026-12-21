@@ -17,6 +17,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 - **README release and coverage badges.** The release badge follows the latest published stable GitHub release. The offline documentation check requires exactly one canonical release badge and catches missing, conflicting, or mislinked release badges. The coverage badge identifies the 43% line threshold. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022)
 
+### Security
+
+- **parse5 denial of service.** A bounded `parse5@8` override moves the unit-test DOM dependency (`jsdom`) from parse5 8.0.1 to 8.1.1, with `entities` 9.0.0, fixing [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The advisory failed the high-severity dependency audit on `main`. Development dependency only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
+
 ## [1.12.4] - 2026-12-12
 
 ### Fixed

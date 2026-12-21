@@ -18,7 +18,29 @@ const COPILOT_OVERVIEW = '<!-- ccr-overview-v2 -->'
 const COPILOT_UNAVAILABLE =
     /^(?:(?:Copilot |I )(?:was(?:n't| not) able to review|was unable to review|could not review|encountered an error and could not (?:finish|review))\b|(?:Unable to review|Could not review) (?:this pull request|any files)\b|Your trial has ended\b|(?:### )?(?:Copilot review skipped|Review skipped)[.!]?[ \t]*\r?$)/im
 const COPILOT_SUCCESS =
-    /^(?:### (?:[^\p{L}\p{N}\s]+ )?(?:Approval recommended|Changes requested)|\*\*What changed in this PR\*\*)[ \t]*\r?\n\r?\n[^\s<#*>]/imu
+    /^(?:### (?:[^\p{L}\p{N}\s]+ )?(?:Approval recommended|Changes recommended|Changes requested)|\*\*What changed in this PR\*\*)[ \t]*\r?\n\r?\n/imu
+const COPILOT_PLACEHOLDER =
+    /^(?:x+|todo|tbd|n\/?a|not applicable|none|placeholder(?: text)?|lorem(?: ipsum)?|foo bar|bar baz|example(?: text)?|sample(?: text)?|test(?: text)?|review(?: text)?|insert (?:review|summary|text) here|your (?:review|text) here)[.!?]*$/iu
+
+function hasSubstantiveCopilotOverview(body) {
+    const heading = COPILOT_SUCCESS.exec(body)
+    if (!heading) return false
+
+    const summary = body
+        .slice(heading.index + heading[0].length)
+        .split(/\r?\n[ \t]*\r?\n/u, 1)[0]
+        .trim()
+    if (!summary || /^[<#*>|`]/u.test(summary)) return false
+
+    const words = summary.match(/[\p{L}\p{N}]+/gu) ?? []
+    if (new Set(words.map((word) => word.toLocaleLowerCase('en-US'))).size < 2) return false
+
+    const plainSummary = summary
+        .replace(/[`*_~[\](){}<>]/gu, ' ')
+        .replace(/\s+/gu, ' ')
+        .trim()
+    return !COPILOT_PLACEHOLDER.test(plainSummary)
+}
 
 function copilotReviewed(review) {
     const body = review.body
@@ -26,7 +48,7 @@ function copilotReviewed(review) {
         typeof body === 'string' &&
         body.trimStart().startsWith(COPILOT_OVERVIEW) &&
         body.split(COPILOT_OVERVIEW).length === 2 &&
-        COPILOT_SUCCESS.test(body) &&
+        hasSubstantiveCopilotOverview(body) &&
         !COPILOT_UNAVAILABLE.test(body)
     )
 }

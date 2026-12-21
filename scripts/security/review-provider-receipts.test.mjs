@@ -157,6 +157,134 @@ function cubicRun({
 
 const providers = (result) => result.qualifiedReviewers.map(({ provider }) => provider)
 
+// Complete provider bodies captured from public exact-head reviews: clean #988 review
+// PRR_kwDOPlMc588AAAABdSJcHA and finding-bearing #996 review PRR_kwDOPlMc588AAAABdc1bXA.
+// The local review records below rebind them to this suite's trusted identity, PR and head so the
+// formal path is exercised.
+const COPILOT_CLEAN_OVERVIEW = [
+    '<!-- ccr-overview-v2 -->',
+    '',
+    '### 🟢 Approval recommended',
+    '',
+    'No active review issues were identified for the dependency updates and accompanying DOMPurify compatibility fix.',
+    '',
+    '**No open issues** 🎉',
+    '',
+    '<details>',
+    '<summary><strong>1 file not reviewed</strong></summary>',
+    '',
+    '<ul>',
+    '<li><strong><code>pnpm-lock.yaml</code></strong>: Generated file</li>',
+    '</ul>',
+    '</details>',
+    '',
+    '<details>',
+    '<summary><strong>What changed in this PR</strong></summary>',
+    '',
+    'Updates web, tooling, and desktop dependencies to restore dependency audit gates without changing audit thresholds or adding exceptions. Supersedes Dependabot #980 by including the required DOMPurify compatibility fix.',
+    '',
+    '**Changes:**',
+    '- Updates five dependencies with major-bounded JavaScript overrides.',
+    '- Handles nullable DOMPurify fragments safely and adds a regression test.',
+    '- Documents security updates and incidental lockfile changes.',
+    '',
+    '| File | Description |',
+    '| ---- | ----------- |',
+    '| `pnpm-workspace.yaml` | Raises security floors and adds bounded overrides. |',
+    '| `pnpm-lock.yaml` | Records updated JavaScript dependency resolutions. |',
+    '| `CHANGELOG.md` | Documents fixes, remaining advisories, and Cargo resolution changes. |',
+    '| `apps/\u200bweb/\u200bservices/\u200blocal-ai/\u200bfallback/\u200bstrainImageSvgUtils.ts` | Returns empty text for null sanitized fragments. |',
+    '| `apps/\u200bweb/\u200bservices/\u200blocal-ai/\u200bfallback/\u200bstrainImageSvgUtils.test.ts` | Adds null-fragment regression coverage. |',
+    '| `apps/\u200bweb/\u200bpackage.json` | Updates DOMPurify to 3.5.1. |',
+    '| `apps/\u200bdesktop/\u200bsrc-tauri/\u200bCargo.lock` | Updates serde_json and reuses the existing syn 2 dependency. |',
+    '</details>',
+    '',
+    '<sub>Review effort: Balanced</sub>',
+].join('\n')
+
+const COPILOT_FINDING_OVERVIEW = [
+    '<!-- ccr-overview-v2 -->',
+    '',
+    '### 🟡 Changes recommended',
+    '',
+    'The smoke check can pass without a rendered recovery notice, and CI omits regression tests for profile safety, mutation detection, and restore failures.',
+    '',
+    '<details open>',
+    '<summary><strong>2 open issues</strong></summary>',
+    '',
+    '- <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png" alt="Medium severity" width="62" height="18" align="texttop"></picture> [Run both desktop smoke regression tests in CI](https://github.com/qnbs/CannaGuide-2025/pull/996#discussion_r4865448871) · New',
+    '- <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg"><img src="https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png" alt="Medium severity" width="62" height="18" align="texttop"></picture> [Verify the recovery notice is actually rendered](https://github.com/qnbs/CannaGuide-2025/pull/996#discussion_r4865448912) · New',
+    '</details>',
+    '',
+    '<details>',
+    '<summary><strong>What changed in this PR</strong></summary>',
+    '',
+    'Adds packaged Linux smoke checks for the WebKitGTK profile-format boundary behind #987, building on the unreadable-storage handling and split Linux builds.',
+    '',
+    '**Changes:**',
+    '- Checks safe rejection by the older runtime and in-place upgrade by the newer runtime using synthetic profiles.',
+    '- Adds data-preservation checks, failure-path tests and bounded option validation.',
+    '- Wires bundle-specific expectations into CI and documents qualification limits.',
+    '',
+    '| File | Description |',
+    '| ---- | ----------- |',
+    '| `scripts/\u200bdesktop-smoke.test.mjs` | Tests invalid and excessive option values. |',
+    '| `scripts/\u200bdesktop-smoke.mjs` | Integrates profile scenarios and bounds numeric options. |',
+    '| `scripts/\u200bdesktop-smoke-newer-profile.test.mjs` | Tests scenario outcomes and failure handling. |',
+    '| `scripts/\u200bdesktop-smoke-newer-profile.mjs` | Orchestrates profile compatibility checks. |',
+    '| `scripts/\u200bdesktop-smoke-idb.test.mjs` | Tests fixture conversion, integrity and safety guards. |',
+    '| `scripts/\u200bdesktop-smoke-idb.mjs` | Adds guarded profile conversion and database comparisons. |',
+    '| `scripts/\u200bdesktop-smoke-ci.test.mjs` | Tests profile-option restrictions. |',
+    '| `scripts/\u200bdesktop-smoke-ci.mjs` | Validates and forwards bundle expectations. |',
+    '| `scripts/\u200bdesktop-build-workflow.test.mjs` | Checks matrix expectations and argument wiring. |',
+    '| `docs/\u200brelease-process.md` | Describes packaged profile qualification. |',
+    '| `docs/\u200bdistribution.md` | Clarifies synthetic CI coverage limits. |',
+    '| `CHANGELOG.md` | Records the new compatibility checks. |',
+    '| `.github/\u200bworkflows/\u200bdesktop-build.yml` | Enables bundle-specific profile scenarios. |',
+    '</details>',
+    '',
+    '<sub>Review effort: Balanced</sub>',
+].join('\n')
+
+test('complete Copilot clean and finding-bearing provider overviews count as formal reviews', () => {
+    const clean = evaluateOnPull({ reviews: [copilotReview({ body: COPILOT_CLEAN_OVERVIEW })] })
+    assert.deepEqual(providers(clean), ['Copilot'])
+    assert.equal(clean.qualifiedReviewers[0].source, 'github_pull_request_review')
+
+    const findings = evaluateOnPull({
+        reviews: [copilotReview({ body: COPILOT_FINDING_OVERVIEW })],
+    })
+    assert.deepEqual(providers(findings), ['Copilot'])
+    assert.equal(findings.formalReviewers[0].state, 'COMMENTED')
+    // A substantive review contributes coverage; its two findings still need disposition.
+    assert.equal(findings.satisfied, false)
+})
+
+test('Copilot success headings require meaningful overview text, not a token or placeholder', () => {
+    for (const summary of [
+        'x',
+        '!',
+        '   ',
+        'TODO',
+        'TBD',
+        'N/A',
+        'lorem ipsum',
+        'foo bar',
+        'example text',
+        '[placeholder]',
+    ]) {
+        const body = `<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\n${summary}`
+        const result = evaluateOnPull({ reviews: [copilotReview({ body })] })
+        assert.deepEqual(result.qualifiedReviewers, [], summary)
+    }
+
+    const shortSubstantive = '<!-- ccr-overview-v2 -->\n\n### Approval recommended\n\nLooks good.'
+    assert.deepEqual(
+        providers(evaluateOnPull({ reviews: [copilotReview({ body: shortSubstantive })] })),
+        ['Copilot'],
+    )
+})
+
 test('a Copilot review with its overview on the exact head counts once, with or without findings', () => {
     const clean = evaluateOnPull({ reviews: [copilotReview()] })
     assert.deepEqual(providers(clean), ['Copilot'])
@@ -869,6 +997,8 @@ test('the same evidence for another head never satisfies the gate', () => {
 test('the runbook names Copilot, cubic and the CodeAnt status receipt with their evidence rules', () => {
     for (const phrase of [
         'copilot-pull-request-reviewer[bot]',
+        'Changes recommended',
+        'one-token',
         'cubic-dev-ai',
         'codeant-review-status',
         'check run',

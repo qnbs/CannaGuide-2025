@@ -575,3 +575,46 @@ checks passed. The three required Node security regressions passed **12/12 tests
 offline replay service test passed **6/6**, and the offline queue panel regression passed **1/1**.
 This records local evidence; remote CI and reviewer qualification remain tracked separately on
 the exact PR head.
+
+## 12. #594 LHCI 0.18 and the Chromium-BiDi 157 mapper patch -- 2026-12-21
+
+`@lhci/cli@0.15.1` reached `extract-zip@2.0.1` (GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3).
+npm still has no later `extract-zip` release. The chain now resolves as `@lhci/cli@0.18.0` ->
+`lighthouse@13.9.0` -> `puppeteer-core@26.3.0` -> `@puppeteer/browsers@3.3.3`, which no longer
+depends on `extract-zip`, and `puppeteer-core` -> `chromium-bidi@157.0.8090-0`. Section 11
+describes the previous 14.0.0 chain and stays as the record of that state.
+
+The published 157.0.8090-0 mapper (`out/Default/gen/src/mapperTab.js`) bundles Zod 4.6.5,
+which is affected by GHSA-mrhx-c7xc-m3w5. A dependency override cannot replace bundled bytes,
+and `puppeteer-core` 26.3.0 pins this version exactly. The original npm tarball has SRI
+`sha512-KJw7IQgqXwxpJgJlEIPg5mrSw1yGRAN1JifXyRTCOWqsZUe7b4n8PF82n3ZkUBHbY3T0iIlT8iQ9S8CzZF7nIg==`;
+its mapper SHA-256 is `2b56251fca2dd6c724c21ad1074fab2eef7a054b11988e7b048876142c51cd6a`. The
+patch is `patches/chromium-bidi@157.0.8090-0.patch`, SHA-256 / lockfile patch hash
+`98bdd12dd399bfed4982955bfb8f1939fefc411b1ac976b37c0fd977b5dc02a6`; the patched mapper hash is
+`9ebd8c6b80a8b88cbf98fbfaf0cb76b7807060fa3d9b9abea8db44a7727b92c7`.
+
+The patch contains three things:
+
+1. The Zod 4.6.6 correction for arrays, maps and sets: `capSize` and `sizeCaps` reject an
+   over-bound container before any member is parsed. It follows the difference between the
+   published `zod@4.6.5` and `zod@4.6.6` `v4/core/schemas.js` and `util.js`. The 4.6.6 change to
+   `compile.js` does not apply, because the mapper does not bundle that module.
+2. The project behaviour carried over from the 14.0.0 patch: synchronous array, map and set
+   parsing stops at the first invalid member. Upstream Zod does not do this. The mapper parses
+   with `safeParse` only, so asynchronous member schemas are not stopped early here.
+3. The external protocol parser guard, `common/collection-guard.cjs`, byte-identical to the one
+   in the 14.0.0 patch. Version 157 publishes an ES module parser only, no CommonJS entry.
+
+The regression in `scripts/security/chromium-bidi-collection-guard.test.mjs` downloads the
+original tarball, checks its SRI and mapper hash, pins the installed patched mapper hash and runs
+both in isolated VM contexts. The original mapper returns an error over 10,000 characters for 256
+malformed protocol events; the patched one stays under 100. It also checks that no member of an
+over-bound array is visited, early rejection for arrays, maps and sets, valid input at the bounds
+and up to 2,048 entries, `.overwrite()` ordering and `.default()` / `.prefault()` behaviour.
+
+Lockfile comparison against `c26e38d9`, excluding the `@lhci/cli` branch: no entry added,
+`@types/node@26.1.1` and `undici-types@8.3.0` removed, no integrity change. LHCI configuration,
+assertions, budgets, run count and workflow steps are unchanged.
+
+The hosted Lighthouse run is the `Performance Benchmark` workflow. Its `collect` step only warns
+on failure, so a green job does not show that Lighthouse ran: check the collected reports.

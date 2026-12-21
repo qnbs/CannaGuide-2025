@@ -587,13 +587,14 @@ describes the previous 14.0.0 chain and stays as the record of that state.
 The published 157.0.8090-0 mapper (`out/Default/gen/src/mapperTab.js`) bundles Zod 4.6.5,
 which is affected by GHSA-mrhx-c7xc-m3w5. A dependency override cannot replace bundled bytes,
 and `puppeteer-core` 26.3.0 pins this version exactly. The original npm tarball has SRI
-`sha512-KJw7IQgqXwxpJgJlEIPg5mrSw1yGRAN1JifXyRTCOWqsZUe7b4n8PF82n3ZkUBHbY3T0iIlT8iQ9S8CzZF7nIg==`;
+`sha512-KJw7IQgqXwxpJgJlEIPg5mr2ZoqA+jkTRtc5EABI7sUJ3bu3cpI7NuEBoj4Gn1AsF78CaT9So5WQWspK3/wYag==`;
 its mapper SHA-256 is `2b56251fca2dd6c724c21ad1074fab2eef7a054b11988e7b048876142c51cd6a`. The
 patch is `patches/chromium-bidi@157.0.8090-0.patch`, SHA-256 / lockfile patch hash
 `98bdd12dd399bfed4982955bfb8f1939fefc411b1ac976b37c0fd977b5dc02a6`; the patched mapper hash is
 `9ebd8c6b80a8b88cbf98fbfaf0cb76b7807060fa3d9b9abea8db44a7727b92c7`.
 
-The patch contains three things:
+The patch raises the package's declared `zod` range from `^4.6.5` to `^4.6.7` in `package.json`,
+and changes the shipped code in three ways:
 
 1. The Zod 4.6.6 correction for arrays, maps and sets: `capSize` and `sizeCaps` reject an
    over-bound container before any member is parsed. It follows the difference between the

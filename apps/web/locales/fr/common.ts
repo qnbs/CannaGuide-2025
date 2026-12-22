@@ -277,6 +277,10 @@ export const ai = {
             'Cle API introuvable. Ajoutez-la dans Parametres > General & UI > Securite IA.',
         unknown: "Une erreur IA inconnue s'est produite.",
     },
+    localFallback: {
+        notice: "Le modèle d'IA local a échoué. Cette réponse provient de règles intégrées, pas d'un modèle. Vérifiez le modèle local dans les réglages IA.",
+        label: 'basé sur des règles',
+    },
     advisor: 'Conseiller IA',
     getAdvice: 'Obtenir un conseil',
     diagnostics: 'Lancer le diagnostic',

@@ -496,6 +496,10 @@ export const ai = {
         unknown: 'An unknown AI error occurred.',
         rateLimited: 'Rate limit reached. Please wait {{seconds}}s before trying again.',
     },
+    localFallback: {
+        notice: 'The local AI model failed. This answer comes from built-in rules, not from a model. Check the local model in the AI settings.',
+        label: 'rule-based',
+    },
     advisor: 'AI Advisor',
     getAdvice: 'Get Advice',
     diagnostics: 'Start Diagnosis',

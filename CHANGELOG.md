@@ -9,6 +9,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 ### Changed
 
 - **Mutation testing detects mutants again.** The Stryker family moves to 10.2.0 together; 9.6.1 had detected almost nothing under Vitest 5. A very low overall score is now reported as a tool failure. [#904](https://github.com/qnbs/CannaGuide-2025/issues/904)
+- **CI actions updated, and Snyk uploads after findings.** `harden-runner` 2.24.0, `checkout` 7.0.1, `codeql-action` 4.39.7, `deploy-pages` 5.0.1 and `scan-action` 7.4.3. The weekly Snyk workflow now uploads its snapshot also when the scan reports findings. [#976](https://github.com/qnbs/CannaGuide-2025/pull/976), [#1026](https://github.com/qnbs/CannaGuide-2025/pull/1026), [#1035](https://github.com/qnbs/CannaGuide-2025/pull/1035), [#1037](https://github.com/qnbs/CannaGuide-2025/pull/1037), [#1038](https://github.com/qnbs/CannaGuide-2025/pull/1038)
 - **Stale automation applies to pull requests only.** Issues are no longer marked or closed, after two open audits were closed as not planned on 2026-12-21. Pull request rules are unchanged; `actions/stale` moves to 11.0.0. [#735](https://github.com/qnbs/CannaGuide-2025/issues/735), [#736](https://github.com/qnbs/CannaGuide-2025/issues/736)
 - **Review coverage is one qualified review for every risk tier** (owner decision, 2026-12-22):
   it replaces two reviews for high-risk changes and the low-risk fallback. Zero still never
@@ -21,11 +22,14 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **"Water All Plants" asks before it writes.** From the command palette it now shows how many plants get a watering entry, and cancelling writes nothing; the spoken command names the number too. The "Test" button in the voice settings only describes commands that change data or settings instead of running them. [#712](https://github.com/qnbs/CannaGuide-2025/issues/712), [#713](https://github.com/qnbs/CannaGuide-2025/issues/713)
+- **A failing local AI model no longer ends in an error.** When the on-device model cannot run (out of memory, missing files, timeout, crash or unusable output), you get one answer from built-in rules instead. It is labelled "rule-based" and a notice points to the AI settings. The local failure does not trigger a cloud request. [#694](https://github.com/qnbs/CannaGuide-2025/issues/694)
 - **PDF exports with tables work again.** Exporting saved setups, plant reports, equipment plans and grow reports as PDF failed without creating a file since the March 2026 upgrade of the PDF table library.
 - **README release and coverage badges.** The release badge follows the latest published stable GitHub release. The offline documentation check requires exactly one canonical release badge and catches missing, conflicting, or mislinked release badges. The coverage badge identifies the 43% line threshold. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022)
 
 ### Security
 
+- **PDF export ships a patched ZIP library.** `fflate` moves to 0.8.4 for SNYK-JS-FFLATE-23401432 (High); it reaches the app through `jspdf`. The Snyk CLI used in CI moves to 1.1310.0. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **Lighthouse CI no longer pulls in `extract-zip`.** `@lhci/cli` moves from 0.15.1 to 0.18.0 (Lighthouse 13.9.0, `puppeteer-core` 26.3.0), which removes the unpatched `extract-zip@2.0.1` (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3) and both audit exceptions. A version-exact pnpm patch for `chromium-bidi@157.0.8090-0` ports the Zod 4.6.6 fix for GHSA-mrhx-c7xc-m3w5 into its bundled mapper and replaces the 14.0.0 patch. Development tooling only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **semver ReDoS.** Bounded overrides move every `semver` 6.x and 7.x resolution to 6.3.2 and 7.8.6, fixing [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6). [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **parse5 denial of service.** A bounded `parse5@8` override moves the unit-test DOM dependency (`jsdom`) from parse5 8.0.1 to 8.1.1, with `entities` 9.0.0, fixing [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The advisory failed the high-severity dependency audit on `main`. Development dependency only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)

@@ -24,6 +24,16 @@ export const commandPalette = {
         ai: 'IA',
         general: 'General',
     },
+    confirmWaterAll: {
+        message:
+            "Arroser toutes les plantes ? Une entrée d'arrosage est ajoutée à chacune. Plantes concernées : {{count}}.",
+        confirm: 'Tout arroser',
+        none: 'Aucune plante à arroser.',
+    },
+    tryRun: 'Exécuter {{command}}',
+    tryDescribe: "Décrire {{command}} sans l'exécuter",
+    tryPreview:
+        "Aperçu seulement : {{command}} modifie des données ou des réglages, « Tester » ne l'exécute donc pas.",
     commands: {
         goTo: 'Aller a {{view}}',
         switchTheme: 'Theme : {{theme}}',

@@ -17,7 +17,7 @@ overrides:
   ip-address: '>=10.7.4 <11'
   undici: '>=7.30.1 <8'
   qs: '>=6.16.1 <7'
-  fflate: '>=0.8.3 <0.9'
+  fflate: '>=0.8.4 <0.9'
   uuid: '>=11.1.1'
   esbuild: '>=0.25.0'
   ws: '>=8.20.1'
@@ -135,8 +135,8 @@ importers:
         specifier: ^3.10.1
         version: 3.10.1
       snyk:
-        specifier: ^1.1309.0
-        version: 1.1309.0
+        specifier: ^1.1310.0
+        version: 1.1310.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -5356,8 +5356,8 @@ packages:
     resolution: {integrity: sha512-7yAQpD2UMJzLi1Dqv7qFYnPbaPx7ZfFK6PiIxQ4PfkGPyNyl2Ugx+a/umUonmKqjhM4DnfbMvdX6otXq83soQQ==}
     engines: {node: ^12.20 || >= 14.13}
 
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   figures@3.2.0:
     resolution: {integrity: sha512-yaduQFRKLXYOGgEn6AZau90j3ggSOyiqXU0F9JZfeXYhNa+Jk4X+s45A2zg5jns87GAFa34BBm2kXw4XpNcbdg==}
@@ -7419,8 +7419,8 @@ packages:
     resolution: {integrity: sha512-RQsvleCbF8cVHEv+xuDGaA4pOizFqJ0GgjtMSRo6oP8pnN7WsigHgVGey6aILRBKv4W2YOMHLqbKdnB6hpB9fw==}
     engines: {node: '>=20.0.0'}
 
-  snyk@1.1309.0:
-    resolution: {integrity: sha512-55HKwR2tnG+MKFAXZdB6XP/SC5PrGUEQChJBfMC+uRBDxma8YynaRRBIeBAG0jQ91o/UaZ8s3wZgk7xSIW6Lpg==}
+  snyk@1.1310.0:
+    resolution: {integrity: sha512-+tB1622EgWaTO+Ea6N90CKpH7KyxZuA4ugJ8C54RgXON42hUkHOFfvUc/HNNhQ1Jx3vr/VS6XsfDFigJ4DJOaw==}
     engines: {node: '>=12'}
     hasBin: true
     bundledDependencies:
@@ -11565,7 +11565,7 @@ snapshots:
       '@tweenjs/tween.js': 23.1.3
       '@types/stats.js': 0.17.4
       '@types/webxr': 0.5.24
-      fflate: 0.8.3
+      fflate: 0.8.4
       meshoptimizer: 1.1.1
 
   '@types/trusted-types@2.0.7': {}
@@ -13456,7 +13456,7 @@ snapshots:
       node-domexception: 1.0.0
       web-streams-polyfill: 3.3.3
 
-  fflate@0.8.3: {}
+  fflate@0.8.4: {}
 
   figures@3.2.0:
     dependencies:
@@ -14253,7 +14253,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.2
       fast-png: 6.4.0
-      fflate: 0.8.3
+      fflate: 0.8.4
     optionalDependencies:
       canvg: 3.0.11
       core-js: 3.49.0
@@ -15683,7 +15683,7 @@ snapshots:
 
   smob@1.6.2: {}
 
-  snyk@1.1309.0:
+  snyk@1.1310.0:
     dependencies:
       '@sentry/node': 7.120.4
 

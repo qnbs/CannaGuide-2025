@@ -25,6 +25,7 @@ import { PorcupineKeyField } from './PorcupineKeyField'
 import { BrowserSpeechConsentDialog } from '@/components/common/BrowserSpeechConsentDialog'
 import { useSettingsRowLabelProps } from '@/components/common/settingsRowLabel'
 import { PORCUPINE_BUILTIN_KEYWORDS } from '@/constants'
+import { commandEffect, tryCommand } from '@/services/commandSafety'
 import { voiceTelemetryService } from '@/services/voiceTelemetryService'
 import { WEB_SPEECH_CONSENT_VERSION } from '@/services/webSpeechConsent'
 import type { VoiceTelemetrySnapshot } from '@/types'
@@ -34,13 +35,27 @@ const CommandItem: React.FC<{
     title: string
     group: string
     onTry: () => void
-}> = ({ icon, title, group, onTry }) => (
+    /** Accessible name of the button; `preview` when it will not run the command. */
+    label: string
+    preview: boolean
+}> = ({ icon, title, group, onTry, label, preview }) => (
     <div className="flex items-center gap-3 p-2 bg-slate-900/50 rounded-md">
         <div className="w-5 h-5 text-primary-300 flex-shrink-0">{icon}</div>
         <code className="text-sm text-slate-300 flex-grow">{title}</code>
         <span className="text-xs text-muted shrink-0">{group}</span>
-        <Button size="sm" variant="ghost" onClick={onTry} className="shrink-0 h-6 px-2 text-xs">
-            <PhosphorIcons.Play className="w-3 h-3" />
+        <Button
+            size="sm"
+            variant="ghost"
+            onClick={onTry}
+            className="shrink-0 h-6 px-2 text-xs"
+            aria-label={label}
+            title={label}
+        >
+            {preview ? (
+                <PhosphorIcons.Info className="w-3 h-3" />
+            ) : (
+                <PhosphorIcons.Play className="w-3 h-3" />
+            )}
         </Button>
     </div>
 )
@@ -553,7 +568,14 @@ const VoiceSettingsTab: React.FC = () => {
                                     icon={<cmd.icon />}
                                     title={cmd.title}
                                     group={cmd.group}
-                                    onTry={cmd.action}
+                                    onTry={() => tryCommand(cmd)}
+                                    preview={commandEffect(cmd.id) !== 'none'}
+                                    label={t(
+                                        commandEffect(cmd.id) === 'none'
+                                            ? 'commandPalette.tryRun'
+                                            : 'commandPalette.tryDescribe',
+                                        { command: cmd.title },
+                                    )}
                                 />
                             ))}
                         </div>

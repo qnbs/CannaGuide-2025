@@ -307,6 +307,31 @@ describe('voiceOrchestratorService', () => {
             expect(mockAddNotification).toHaveBeenCalledWith({ message: 'no plants', type: 'info' })
         })
 
+        it('leaves no confirmation behind when there is nothing to confirm', async () => {
+            mockMatchVoiceCommand.mockReturnValue({
+                id: 'plant_water_all',
+                label: 'Water all',
+                action: vi.fn(),
+                requiresConfirmation: true,
+                nothingToDo: () => {
+                    // Another transcript asked its question while this one was processed.
+                    useVoiceStore.getState().setConfirmation({
+                        commandId: 'other',
+                        question: 'other?',
+                        onConfirm: vi.fn(),
+                        onCancel: vi.fn(),
+                    })
+                    return 'no plants'
+                },
+            })
+            service.init(createMockAppStore() as never)
+
+            await service.processTranscript('water all')
+
+            expect(useVoiceStore.getState().confirmationPending).toBeNull()
+            expect(useVoiceStore.getState().mode).toBe(VoiceMode.IDLE)
+        })
+
         it('"nein" cancels the confirmation', async () => {
             const matched = {
                 id: 'plant_water_all',

@@ -236,7 +236,8 @@ function triggerConfirmation(command: VoiceCommandDef, transcript: string): void
     const t = getT()
     const nothing = command.nothingToDo?.()
     if (nothing) {
-        useVoiceStore.getState().setMode(VoiceMode.IDLE)
+        // Also drops a question left open, which no spoken answer would reach from idle.
+        useVoiceStore.getState().clearConfirmation()
         getUISnapshot().addNotification({ message: nothing, type: 'info' })
         speakFeedback(nothing)
         return

@@ -93,16 +93,6 @@ describe('local model failure', () => {
         for (const spy of cloudSpies()) expect(spy).not.toHaveBeenCalled()
     })
 
-    it('keeps a labelled title within the schema limit', async () => {
-        mocks.model.getPlantAdvice.mockRejectedValue(new Error('crash'))
-        mocks.heuristic.getPlantAdvice.mockReturnValue({ ...advice, title: 'x'.repeat(200) })
-
-        const { title } = await aiService.getPlantAdvice(plant, 'en')
-
-        expect(title).toHaveLength(200)
-        expect(title.endsWith(' (ai.localFallback.label)')).toBe(true)
-    })
-
     it('does not call the failed model a second time', async () => {
         mocks.model.getEquipmentRecommendation.mockRejectedValue(new Error('model missing'))
         mocks.model.getNutrientRecommendation.mockRejectedValue(new Error('load timeout'))

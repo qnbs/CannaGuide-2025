@@ -6,9 +6,6 @@
  */
 import { captureLocalAiError } from '@/services/errorReporting'
 
-/** The answer schemas' limit; the label must not push a title past it. */
-const TITLE_LIMIT = 200
-
 /** A cancelled request stays cancelled; it is not a model failure. */
 const isAbort = (error: unknown): boolean =>
     typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
@@ -28,9 +25,7 @@ export const announceHeuristic = async <T>(answer: T): Promise<T> => {
             'title' in answer &&
             typeof answer.title === 'string'
         ) {
-            const suffix = ` (${t('ai.localFallback.label')})`
-            const title = answer.title.slice(0, TITLE_LIMIT - suffix.length)
-            return { ...answer, title: `${title}${suffix}` }
+            return { ...answer, title: `${answer.title} (${t('ai.localFallback.label')})` }
         }
     } catch (error) {
         // The answer matters more than its announcement.

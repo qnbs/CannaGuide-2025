@@ -16,7 +16,7 @@ import { useFiltersStore } from '@/stores/useFiltersStore'
 import { useStrainsViewStore } from '@/stores/useStrainsViewStore'
 import { useTtsStore } from '@/stores/useTtsStore'
 import { setSetting, toggleSetting } from '@/stores/slices/settingsSlice'
-import { waterAllPlants } from '@/stores/slices/simulationSlice'
+import { voiceWaterAll } from '@/services/commandSafety'
 import { getReduxSnapshot } from '@/services/uiStateBridge'
 import { allStrainsData } from '@/data/strains'
 import { secureRandom } from '@/utils/random'
@@ -39,6 +39,9 @@ export interface VoiceCommandDef {
     action: (transcript: string) => void
     /** When true, the orchestrator asks for spoken yes/no confirmation before executing. */
     requiresConfirmation?: boolean | undefined
+    /** Replaces the generic confirmation question, e.g. to name what is affected. */
+    confirmationQuestion?: (() => string) | undefined
+    nothingToDo?: (() => string | null) | undefined // said instead of asking
 }
 
 // ---------------------------------------------------------------------------
@@ -302,8 +305,7 @@ export function buildVoiceCommands(dispatch: AppDispatch): VoiceCommandDef[] {
             label: t('commandPalette.commands.waterAll'),
             aliases: ['water all plants', 'water all', 'alle pflanzen gießen', 'alles gießen'],
             keywords: 'water irrigate hydrate all plants',
-            action: () => dispatch(waterAllPlants()),
-            requiresConfirmation: true,
+            ...voiceWaterAll(dispatch),
         },
 
         // ── Equipment Tabs ────────────────────────────────────────────────

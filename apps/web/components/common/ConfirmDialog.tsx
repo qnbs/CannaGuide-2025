@@ -18,6 +18,8 @@ interface ConfirmDialogProps {
     onConfirm: () => void
     onOpenChange: (open: boolean) => void
     confirmVariant?: 'destructive' | 'secondary'
+    /** For dialogs without a trigger, which would otherwise drop the focus. */
+    onCloseAutoFocus?: ((event: Event) => void) | undefined
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -29,10 +31,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     onConfirm,
     onOpenChange,
     confirmVariant = 'destructive',
+    onCloseAutoFocus,
 }) => {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-lg" {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}>
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription className={description ? undefined : 'sr-only'}>

@@ -45,7 +45,7 @@ vi.mock('jspdf', () => ({
     }),
 }))
 
-vi.mock('jspdf-autotable', () => ({}))
+vi.mock('jspdf-autotable', () => ({ applyPlugin: vi.fn() }))
 
 // ---------------------------------------------------------------------------
 // Fixtures

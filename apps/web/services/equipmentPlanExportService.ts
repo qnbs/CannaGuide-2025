@@ -1,5 +1,4 @@
-import jsPDF from 'jspdf'
-import 'jspdf-autotable'
+import jsPDF from '@/services/pdf/jsPdfWithTables'
 import type { Recommendation, RecommendationCategory } from '@/types'
 import type { RoomDimensions } from '@/stores/useCalculatorSessionStore'
 

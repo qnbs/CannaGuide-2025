@@ -67,8 +67,7 @@ export function buildFilename(plant: Plant): string {
 }
 
 export async function createPdfDoc(): Promise<JsPDFWithAutoTable> {
-    const { default: JsPDFBase } = await import('jspdf')
-    await import('jspdf-autotable')
+    const { default: JsPDFBase } = await import('./jsPdfWithTables')
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     return new JsPDFBase() as unknown as JsPDFWithAutoTable
 }

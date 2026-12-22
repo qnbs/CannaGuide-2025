@@ -17,6 +17,7 @@ import {
 } from '@/services/local-ai'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { captureLocalAiError } from '@/services/errorReporting'
+import { withHeuristicOnError } from '@/services/localHeuristicFallback'
 import { aiConsentService } from '@/services/aiConsentService'
 import type { AiMode } from '@/types'
 
@@ -176,16 +177,25 @@ export const withLocalFallback = async <T>(
 /**
  * Routes an AI call through local-first, cloud, or heuristic fallback
  * based on the current AI mode and device connectivity.
+ *
+ * `fallbackCall` answers for a failed cloud call. `heuristicCall` answers for a
+ * failed local model; pass it when `fallbackCall` is itself the local model.
  */
 export const runRouted = async <T>(
     localCall: () => Promise<T>,
     cloudCall: () => Promise<T>,
     fallbackCall: () => Promise<T> | T,
+    heuristicCall: () => Promise<T> | T = fallbackCall,
 ): Promise<T> => {
     if (shouldRouteLocally()) {
-        return localCall()
+        return withHeuristicOnError(localCall, heuristicCall)
     }
-    return withLocalFallback(cloudCall, fallbackCall)
+    if (heuristicCall === fallbackCall) {
+        return withLocalFallback(cloudCall, fallbackCall)
+    }
+    return withLocalFallback(cloudCall, () =>
+        withHeuristicOnError(async () => fallbackCall(), heuristicCall),
+    )
 }
 
 /**

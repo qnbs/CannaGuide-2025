@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { announceHeuristic } from '@/services/localHeuristicFallback'
 import { runRouted } from '@/services/localRoutingService'
 
 export class AiResponseValidationError extends Error {
@@ -42,17 +43,23 @@ export const runRoutedValidated = async <T>(
     localCall: () => Promise<T>,
     cloudCall: () => Promise<T>,
     fallbackCall: () => Promise<T> | T,
+    heuristicCall: () => Promise<T> | T = fallbackCall,
 ): Promise<T> => {
-    const raw = await runRouted(localCall, cloudCall, fallbackCall)
+    // An invalid cloud answer is a cloud failure: it takes the same route as an error.
+    const checkedCloudCall =
+        heuristicCall === fallbackCall
+            ? cloudCall
+            : async () => validateAiResponse(schema, await cloudCall(), context)
+    const raw = await runRouted(localCall, checkedCloudCall, fallbackCall, heuristicCall)
     const primaryResult = schema.safeParse(raw)
     if (primaryResult.success) {
         return primaryResult.data
     }
 
-    const fallback = await Promise.resolve(fallbackCall())
+    const fallback = await Promise.resolve(heuristicCall())
     const fallbackResult = schema.safeParse(fallback)
     if (fallbackResult.success) {
-        return fallbackResult.data
+        return announceHeuristic(fallbackResult.data)
     }
 
     console.debug('[ai-validation] primary and fallback failed', context, {

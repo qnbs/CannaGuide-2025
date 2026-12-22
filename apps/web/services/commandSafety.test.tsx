@@ -129,6 +129,17 @@ describe('voice command', () => {
         expect(water?.confirmationQuestion?.()).toBe('commandPalette.confirmWaterAll.message:2')
     })
 
+    it('has nothing to ask about when there are no plants', () => {
+        const nothingToDo = () =>
+            buildVoiceCommands(mocks.dispatch)
+                .find((c) => c.id === 'plant_water_all')
+                ?.nothingToDo?.()
+
+        expect(nothingToDo()).toBeNull()
+        mocks.plantIds = []
+        expect(nothingToDo()).toBe('commandPalette.confirmWaterAll.none')
+    })
+
     it('waters the plants named in the question', () => {
         const water = buildVoiceCommands(mocks.dispatch).find((c) => c.id === 'plant_water_all')
         water?.confirmationQuestion?.()

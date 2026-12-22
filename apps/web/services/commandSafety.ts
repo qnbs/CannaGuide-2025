@@ -63,6 +63,7 @@ export interface VoiceWaterAll {
     action: () => void
     requiresConfirmation: boolean
     confirmationQuestion: () => string
+    nothingToDo: () => string | null
 }
 
 /** The spoken command: same marking as the palette, and the question names the count. */
@@ -80,6 +81,10 @@ export const voiceWaterAll = (dispatch: AppDispatch): VoiceWaterAll => {
             counted = plantIds
             return question
         },
+        nothingToDo: () =>
+            dispatch(snapshotWaterAll()).plantIds.length === 0
+                ? getT()('commandPalette.confirmWaterAll.none')
+                : null,
     }
 }
 

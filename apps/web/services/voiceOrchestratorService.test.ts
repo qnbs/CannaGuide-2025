@@ -53,7 +53,6 @@ vi.mock('@/stores/useTtsStore', () => ({
     },
 }))
 
- 
 const mockSpeak = vi.fn()
 const mockGetVoices = vi.fn(() => [] as SpeechSynthesisVoice[])
 
@@ -74,7 +73,6 @@ vi.mock('@/services/voiceCommandRegistry', () => ({
     matchVoiceCommand: (...args: unknown[]) =>
         (mockMatchVoiceCommand as (...a: unknown[]) => unknown)(...args),
 }))
- 
 
 // ---------------------------------------------------------------------------
 // Mock voice helper
@@ -288,6 +286,25 @@ describe('voiceOrchestratorService', () => {
             // Now in CONFIRMATION mode
             await service.processTranscript('yes')
             expect(actionFn).toHaveBeenCalled()
+        })
+
+        it('says why instead of asking when there is nothing to confirm (GH #713)', async () => {
+            const action = vi.fn()
+            mockMatchVoiceCommand.mockReturnValue({
+                id: 'plant_water_all',
+                label: 'Water all',
+                action,
+                requiresConfirmation: true,
+                nothingToDo: () => 'no plants',
+            })
+            service.init(createMockAppStore() as never)
+
+            await service.processTranscript('water all')
+
+            expect(useVoiceStore.getState().confirmationPending).toBeNull()
+            expect(useVoiceStore.getState().mode).toBe(VoiceMode.IDLE)
+            expect(action).not.toHaveBeenCalled()
+            expect(mockAddNotification).toHaveBeenCalledWith({ message: 'no plants', type: 'info' })
         })
 
         it('"nein" cancels the confirmation', async () => {

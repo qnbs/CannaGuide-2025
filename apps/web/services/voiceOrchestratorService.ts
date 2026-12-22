@@ -234,6 +234,13 @@ async function processTranscript(transcript: string): Promise<void> {
 
 function triggerConfirmation(command: VoiceCommandDef, transcript: string): void {
     const t = getT()
+    const nothing = command.nothingToDo?.()
+    if (nothing) {
+        useVoiceStore.getState().setMode(VoiceMode.IDLE)
+        getUISnapshot().addNotification({ message: nothing, type: 'info' })
+        speakFeedback(nothing)
+        return
+    }
     const question =
         command.confirmationQuestion?.() ??
         t('common.voiceControl.confirmation.question', { command: command.label })

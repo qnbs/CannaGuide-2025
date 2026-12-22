@@ -41,6 +41,7 @@ export interface VoiceCommandDef {
     requiresConfirmation?: boolean | undefined
     /** Replaces the generic confirmation question, e.g. to name what is affected. */
     confirmationQuestion?: (() => string) | undefined
+    nothingToDo?: (() => string | null) | undefined // said instead of asking
 }
 
 // ---------------------------------------------------------------------------

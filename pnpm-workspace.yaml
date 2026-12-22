@@ -175,10 +175,8 @@ overrides:
 # an expiry. The checker fails when the expiry passes or the patched version
 # appears, so these cannot become a permanent mute.
 auditConfig:
-    ignoreGhsas:
-        - GHSA-jmr9-qjv8-65gv # extract-zip, patched 2.0.2 unpublished
-        - GHSA-7pqw-9j4j-h8q3 # extract-zip, patched 2.0.2 unpublished
+    ignoreGhsas: []
 
 patchedDependencies:
     '@socketsecurity/socket-patch@2.0.0': patches/@socketsecurity__socket-patch@2.0.0.patch
-    chromium-bidi@14.0.0: patches/chromium-bidi@14.0.0.patch
+    chromium-bidi@157.0.8090-0: patches/chromium-bidi@157.0.8090-0.patch

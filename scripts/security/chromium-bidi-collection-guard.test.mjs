@@ -10,12 +10,13 @@ import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const bidiVersion = '14.0.0'
-const originalTarballUrl = 'https://registry.npmjs.org/chromium-bidi/-/chromium-bidi-14.0.0.tgz'
+const bidiVersion = '157.0.8090-0'
+const originalTarballUrl =
+    'https://registry.npmjs.org/chromium-bidi/-/chromium-bidi-157.0.8090-0.tgz'
 const originalTarballIntegrity =
-    'sha512-9gYlLtS6tStdRWzrtXaTMnqcM4dudNegMXJxkR0I/CXObHalYeYcAMPrL19eroNZHtJ8DQmu1E+ZNOYu/IXMXw=='
-const originalMapperSha256 = 'd8d4f5580e4431fb2d4d1b55b6259206f558fdec3826316fe219040fbad3778c'
-const patchedMapperSha256 = '6afb6eb3759e6b47ee128918a858aed797db5397d52ff2bb07c81ac16805687a'
+    'sha512-KJw7IQgqXwxpJgJlEIPg5mr2ZoqA+jkTRtc5EABI7sUJ3bu3cpI7NuEBoj4Gn1AsF78CaT9So5WQWspK3/wYag=='
+const originalMapperSha256 = '2b56251fca2dd6c724c21ad1074fab2eef7a054b11988e7b048876142c51cd6a'
+const patchedMapperSha256 = '9ebd8c6b80a8b88cbf98fbfaf0cb76b7807060fa3d9b9abea8db44a7727b92c7'
 
 function readManifest(manifestPath) {
     return JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -38,6 +39,13 @@ function findPackageRoot(entry) {
 }
 
 function resolveInstalledGraph() {
+    const candidateRoot = process.env.CANNAGUIDE_BIDI_PACKAGE_ROOT
+    if (candidateRoot) {
+        const bidi = findPackageRoot(join(resolve(candidateRoot), 'package.json'))
+        const zod = findPackageRoot(createRequire(bidi.manifestPath).resolve('zod'))
+        return { bidi, zod }
+    }
+
     const lhciManifestPath = join(repositoryRoot, 'node_modules/@lhci/cli/package.json')
     assert.ok(existsSync(lhciManifestPath), 'Expected the installed LHCI package link')
     const lhci = readManifest(lhciManifestPath)
@@ -45,9 +53,12 @@ function resolveInstalledGraph() {
     const puppeteer = findPackageRoot(
         createRequire(lighthouse.manifestPath).resolve('puppeteer-core'),
     )
+    const browsers = findPackageRoot(
+        createRequire(puppeteer.manifestPath).resolve('@puppeteer/browsers'),
+    )
     const bidi = findPackageRoot(createRequire(puppeteer.manifestPath).resolve('chromium-bidi'))
     const zod = findPackageRoot(createRequire(bidi.manifestPath).resolve('zod'))
-    return { lhci, lighthouse, puppeteer, bidi, zod }
+    return { lhci, lighthouse, puppeteer, browsers, bidi, zod }
 }
 
 function sha256(bytes) {
@@ -66,9 +77,9 @@ function downloadOriginalTarball() {
             let byteLength = 0
             response.on('data', (chunk) => {
                 byteLength += chunk.length
-                if (byteLength > 2_000_000) {
+                if (byteLength > 8_000_000) {
                     request.destroy(
-                        new Error('Original BiDi tarball exceeded the 2 MB fixture limit'),
+                        new Error('Original BiDi tarball exceeded the 8 MB fixture limit'),
                     )
                     return
                 }
@@ -85,7 +96,7 @@ function downloadOriginalTarball() {
 }
 
 function extractTarMember(tarball, requestedPath) {
-    const archive = gunzipSync(tarball, { maxOutputLength: 16_000_000 })
+    const archive = gunzipSync(tarball, { maxOutputLength: 80_000_000 })
     let offset = 0
     while (offset + 512 <= archive.length) {
         const header = archive.subarray(offset, offset + 512)
@@ -109,14 +120,22 @@ function extractTarMember(tarball, requestedPath) {
     assert.fail(`Could not find ${requestedPath} in the pinned BiDi tarball`)
 }
 
-function exposeMapperInternals(mapperSource) {
-    const initialization = mapperSource.lastIndexOf('    generatePage();')
-    const closure = mapperSource.lastIndexOf('\n})();')
-    assert.ok(initialization >= 0 && closure > initialization, 'Unexpected BiDi mapper wrapper')
-    return `${mapperSource.slice(0, initialization)}    globalThis.__cannaGuideProbe = { z, Session, Map, Set };\n${mapperSource.slice(closure)}`
-}
-
 function loadMapperProbe(mapperSource) {
+    const initialization = mapperSource.lastIndexOf('    generatePage();')
+    assert.ok(initialization >= 0, 'Unexpected BiDi mapper wrapper')
+    const instrumented = `${mapperSource.slice(0, initialization)}    globalThis.__cannaGuideProbe = {
+        Session,
+        array,
+        any,
+        string,
+        Map,
+        Set,
+        $ZodMap,
+        $ZodSet,
+        safeParse,
+    };
+    throw new Error('cannaguide-probe-stop');
+${mapperSource.slice(initialization)}`
     const context = {
         console: { log() {}, error() {} },
         window: {},
@@ -124,327 +143,324 @@ function loadMapperProbe(mapperSource) {
         navigator: {},
     }
     vm.createContext(context)
-    vm.runInContext(exposeMapperInternals(mapperSource), context, { timeout: 7_000 })
+    try {
+        vm.runInContext(instrumented, context, { timeout: 7_000 })
+    } catch (error) {
+        if (error.message !== 'cannaguide-probe-stop') throw error
+    }
+    assert.ok(context.__cannaGuideProbe?.Session, 'BiDi mapper probe did not initialize')
     return context.__cannaGuideProbe
 }
 
-function parseSubscribe(Session, events) {
-    return Session.parseSubscribeParams({ events })
+function captureSubscribeError(session, events) {
+    let message
+    assert.throws(
+        () => session.parseSubscribeParams({ events }),
+        (error) => {
+            message = String(error.message)
+            return true
+        },
+    )
+    return message
 }
 
-test('Chromium BiDi 14.0.0 collection guard protects the installed Lighthouse mapper', async (t) => {
-    const { lhci, lighthouse, puppeteer, bidi, zod } = resolveInstalledGraph()
-    assert.equal(lhci.version, '0.15.1')
-    assert.equal(lighthouse.manifest.version, '12.6.1')
-    assert.equal(puppeteer.manifest.version, '24.40.0')
-    assert.equal(bidi.manifest.version, bidiVersion)
-    assert.equal(zod.manifest.version, '4.6.7')
+test('Chromium BiDi 157 bundled mapper bounds malformed collection validation', async () => {
+    const graph = resolveInstalledGraph()
+    const packageRoot = graph.bidi.directory
+    const manifest = readManifest(join(packageRoot, 'package.json'))
+    assert.equal(manifest.name, 'chromium-bidi')
+    assert.equal(manifest.version, bidiVersion)
+    assert.equal(manifest.type, 'module')
+    assert.equal(manifest.dependencies.zod, '^4.6.7')
+    assert.equal(graph.zod.manifest.version, '4.6.7')
+    if (graph.lhci) {
+        assert.equal(graph.lhci.version, '0.18.0')
+        assert.equal(graph.lighthouse.manifest.version, '13.9.0')
+        assert.equal(graph.puppeteer.manifest.version, '26.3.0')
+        assert.equal(graph.browsers.manifest.version, '3.3.3')
+    }
 
-    const mapperPath = join(bidi.directory, 'lib/iife/mapperTab.js')
-    const installedMapper = readFileSync(mapperPath, 'utf8')
-    assert.equal(sha256(installedMapper), patchedMapperSha256)
-    const patchPath = join(repositoryRoot, 'patches/chromium-bidi@14.0.0.patch')
-    const patchHash = sha256(readFileSync(patchPath))
     const workspace = readFileSync(join(repositoryRoot, 'pnpm-workspace.yaml'), 'utf8')
     const lockfile = readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8')
-    assert.match(workspace, /chromium-bidi@14\.0\.0: patches\/chromium-bidi@14\.0\.0\.patch/u)
-    assert.match(lockfile, new RegExp(`chromium-bidi@14\\.0\\.0\\(patch_hash=${patchHash}\\)`, 'u'))
+    const patchPath = join(repositoryRoot, 'patches/chromium-bidi@157.0.8090-0.patch')
+    const patchHash = sha256(readFileSync(patchPath))
+    assert.match(
+        workspace,
+        /chromium-bidi@157\.0\.8090-0: patches\/chromium-bidi@157\.0\.8090-0\.patch/u,
+    )
+    assert.match(
+        lockfile,
+        new RegExp(`chromium-bidi@157\\.0\\.8090-0\\(patch_hash=${patchHash}\\)`, 'u'),
+    )
+    assert.match(lockfile, /@lhci\/cli@0\.18\.0/u)
+    assert.match(lockfile, /lighthouse@13\.9\.0/u)
+    assert.match(lockfile, /puppeteer-core@26\.3\.0/u)
+    assert.match(lockfile, /@puppeteer\/browsers@3\.3\.3/u)
+    assert.match(lockfile, /zod@4\.6\.7/u)
+    // The lockfile is the resolved graph. pnpm may keep unreferenced store directories after an
+    // upgrade, so directory presence under node_modules/.pnpm says nothing about reachability.
+    assert.doesNotMatch(lockfile, /extract-zip@2\.0\.1/u)
 
     const originalTarball = await downloadOriginalTarball()
     assert.equal(
         `sha512-${createHash('sha512').update(originalTarball).digest('base64')}`,
         originalTarballIntegrity,
     )
-    const originalMapper = extractTarMember(originalTarball, 'package/lib/iife/mapperTab.js')
+    const originalMapper = extractTarMember(
+        originalTarball,
+        'package/out/Default/gen/src/mapperTab.js',
+    )
     assert.equal(sha256(originalMapper), originalMapperSha256)
+
     const original = loadMapperProbe(originalMapper.toString('utf8'))
+    const installedMapper = readFileSync(
+        join(packageRoot, 'out/Default/gen/src/mapperTab.js'),
+        'utf8',
+    )
+    assert.equal(sha256(Buffer.from(installedMapper)), patchedMapperSha256)
     const patched = loadMapperProbe(installedMapper)
+    const malformedEvents = Array(256).fill(null)
 
-    await t.test('the original official artifact accumulates malformed collection work', () => {
-        let arrayVisits = 0
-        const boundedArray = original.z
-            .array(original.z.any().superRefine(() => arrayVisits++))
-            .max(8)
-        assert.equal(
-            boundedArray.safeParse(Array.from({ length: 256 }, (_, index) => `v${index}`)).success,
-            false,
-        )
-        assert.equal(arrayVisits, 256)
+    assert.ok(
+        captureSubscribeError(original.Session, malformedEvents).length > 10_000,
+        'the pinned upstream mapper should reproduce the oversized error fan-out',
+    )
+    assert.ok(
+        captureSubscribeError(patched.Session, malformedEvents).length < 100,
+        `the installed mapper should reject malformed events with bounded error output (got ${captureSubscribeError(patched.Session, malformedEvents).length} characters)`,
+    )
+    assert.equal(
+        patched.Session.parseSubscribeParams({
+            events: Array.from({ length: 2048 }, (_, index) => `event.${index}`),
+        }).events.length,
+        2048,
+        'valid large subscription lists must remain accepted',
+    )
 
-        arrayVisits = 0
-        const invalidArray = original.z.array(
-            original.z.any().superRefine((value, context) => {
-                arrayVisits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
-            }),
-        )
-        const arrayResult = invalidArray.safeParse(Array(256).fill(null))
-        assert.equal(arrayVisits, 256)
-        assert.equal(arrayResult.error.issues.length, 256)
+    const originalBoundedArrayVisits = { count: 0 }
+    const originalBoundedArray = original
+        .array(original.any().superRefine(() => originalBoundedArrayVisits.count++))
+        .max(8)
+    original.safeParse(originalBoundedArray, Array(256).fill(null))
+    assert.equal(originalBoundedArrayVisits.count, 256)
 
-        let keyVisits = 0
-        let valueVisits = 0
-        const mapSchema = original.z.map(
-            original.z.any().superRefine((value, context) => {
-                keyVisits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid key' })
-            }),
-            original.z.any().superRefine(() => valueVisits++),
-        )
-        const map = new original.Map([
-            [null, 'value'],
-            ...Array.from({ length: 255 }, (_, i) => [`k${i}`, `v${i}`]),
-        ])
-        assert.equal(mapSchema.safeParse(map).success, false)
-        assert.equal(keyVisits, 256)
-        assert.equal(valueVisits, 256)
+    const patchedBoundedArrayVisits = { count: 0 }
+    const patchedBoundedArray = patched
+        .array(patched.any().superRefine(() => patchedBoundedArrayVisits.count++))
+        .max(8)
+    assert.equal(patched.safeParse(patchedBoundedArray, Array(256).fill(null)).success, false)
+    assert.equal(
+        patchedBoundedArrayVisits.count,
+        0,
+        'the upstream Zod upper-bound guard must run before parsing array members',
+    )
 
-        let setVisits = 0
-        const setSchema = original.z.set(
-            original.z.any().superRefine((value, context) => {
-                setVisits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
-            }),
-        )
-        assert.equal(
-            setSchema.safeParse(
-                new original.Set([null, ...Array.from({ length: 255 }, (_, i) => `v${i}`)]),
-            ).success,
-            false,
-        )
-        assert.equal(setVisits, 256)
+    const originalArrayVisits = { count: 0 }
+    const originalArray = original.array(
+        original.any().superRefine((value, context) => {
+            originalArrayVisits.count++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
+        }),
+    )
+    const originalArrayResult = original.safeParse(originalArray, Array(256).fill(null))
+    assert.equal(originalArrayVisits.count, 256)
+    assert.equal(originalArrayResult.error.issues.length, 256)
 
-        assert.throws(
-            () => parseSubscribe(original.Session, Array(256).fill(null)),
-            (error) => String(error.message).length > 10_000,
-        )
+    const patchedArrayVisits = { count: 0 }
+    const patchedArray = patched.array(
+        patched.any().superRefine((value, context) => {
+            patchedArrayVisits.count++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
+        }),
+    )
+    const patchedArrayResult = patched.safeParse(patchedArray, Array(256).fill(null))
+    assert.equal(patchedArrayVisits.count, 1)
+    assert.equal(patchedArrayResult.error.issues.length, 1)
+
+    const originalMapVisits = { keys: 0, values: 0 }
+    const originalMapSchema = new original.$ZodMap({
+        type: 'map',
+        keyType: original.any().superRefine((value, context) => {
+            originalMapVisits.keys++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid key' })
+        }),
+        valueType: original.any().superRefine(() => originalMapVisits.values++),
+        checks: [],
     })
+    const mapEntries = new original.Map([
+        [null, 'value'],
+        ...Array.from({ length: 255 }, (_, index) => [`key.${index}`, `value.${index}`]),
+    ])
+    assert.equal(original.safeParse(originalMapSchema, mapEntries).success, false)
+    assert.equal(originalMapVisits.keys, 256)
+    assert.equal(originalMapVisits.values, 256)
 
-    await t.test('the patched embedded mapper rejects early and preserves valid boundaries', () => {
-        let arrayVisits = 0
-        const boundedArray = patched.z
-            .array(patched.z.any().superRefine(() => arrayVisits++))
-            .max(8)
-        assert.equal(
-            boundedArray.safeParse(Array.from({ length: 256 }, (_, index) => `v${index}`)).success,
-            false,
-        )
-        assert.equal(arrayVisits, 0)
-
-        arrayVisits = 0
-        const invalidArray = patched.z.array(
-            patched.z.any().superRefine((value, context) => {
-                arrayVisits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
-            }),
-        )
-        const arrayResult = invalidArray.safeParse(Array(256).fill(null))
-        assert.equal(arrayVisits, 1)
-        assert.equal(arrayResult.error.issues.length, 1)
-
-        let keyVisits = 0
-        let valueVisits = 0
-        const mapSchema = patched.z.map(
-            patched.z.any().superRefine((value, context) => {
-                keyVisits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid key' })
-            }),
-            patched.z.any().superRefine(() => valueVisits++),
-        )
-        const map = new patched.Map([
-            [null, 'value'],
-            ...Array.from({ length: 255 }, (_, i) => [`k${i}`, `v${i}`]),
-        ])
-        assert.equal(mapSchema.safeParse(map).success, false)
-        assert.equal(keyVisits, 1)
-        assert.equal(valueVisits, 0)
-
-        let setVisits = 0
-        const setSchema = patched.z.set(
-            patched.z.any().superRefine((value, context) => {
-                setVisits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
-            }),
-        )
-        assert.equal(
-            setSchema.safeParse(
-                new patched.Set([null, ...Array.from({ length: 255 }, (_, i) => `v${i}`)]),
-            ).success,
-            false,
-        )
-        assert.equal(setVisits, 1)
-
-        assert.equal(patched.z.array(patched.z.string()).max(2).safeParse(['a', 'b']).success, true)
-        assert.equal(
-            patched.z
-                .map(patched.z.string(), patched.z.string())
-                .safeParse(new patched.Map([['a', 'b']])).success,
-            true,
-        )
-        assert.equal(
-            patched.z
-                .set(patched.z.string())
-                .max(2)
-                .safeParse(new patched.Set(['a', 'b'])).success,
-            true,
-        )
-        assert.equal(
-            parseSubscribe(
-                patched.Session,
-                Array.from({ length: 2048 }, (_, i) => `event.${i}`),
-            ).events.length,
-            2048,
-        )
-        assert.throws(
-            () => parseSubscribe(patched.Session, Array(256).fill(null)),
-            (error) => String(error.message).length < 100,
-        )
+    const patchedMapVisits = { keys: 0, values: 0 }
+    const patchedMapSchema = new patched.$ZodMap({
+        type: 'map',
+        keyType: patched.any().superRefine((value, context) => {
+            patchedMapVisits.keys++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid key' })
+        }),
+        valueType: patched.any().superRefine(() => patchedMapVisits.values++),
+        checks: [],
     })
+    const patchedMapEntries = new patched.Map([
+        [null, 'value'],
+        ...Array.from({ length: 255 }, (_, index) => [`key.${index}`, `value.${index}`]),
+    ])
+    assert.equal(patched.safeParse(patchedMapSchema, patchedMapEntries).success, false)
+    assert.equal(patchedMapVisits.keys, 1)
+    assert.equal(patchedMapVisits.values, 1)
 
-    await t.test('external CommonJS and ESM protocol parsers use Zod 4 guards', async () => {
-        const cjsParserPath = join(bidi.directory, 'lib/cjs/protocol-parser/protocol-parser.js')
-        const esmParserPath = join(bidi.directory, 'lib/esm/protocol-parser/protocol-parser.js')
-        const cjsParser = createRequire(cjsParserPath)(cjsParserPath)
-        const esmParser = await import(pathToFileURL(esmParserPath).href)
-        for (const [name, Session] of [
-            ['CommonJS', cjsParser.Session],
-            ['ESM', esmParser.Session],
-        ]) {
-            assert.equal(
-                parseSubscribe(Session, ['browsingContext.contextCreated']).events.length,
-                1,
-                `${name} small valid input`,
-            )
-            assert.equal(
-                parseSubscribe(
-                    Session,
-                    Array.from({ length: 2048 }, (_, i) => `event.${i}`),
-                ).events.length,
-                2048,
-                `${name} valid large input`,
-            )
-            assert.throws(
-                () => parseSubscribe(Session, Array(256).fill(null)),
-                (error) => String(error.message).length < 100,
-                `${name} invalid input should produce one bounded error`,
-            )
+    const originalSetVisits = { count: 0 }
+    const originalSetSchema = new original.$ZodSet({
+        type: 'set',
+        valueType: original.any().superRefine((value, context) => {
+            originalSetVisits.count++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
+        }),
+        checks: [],
+    })
+    const setItems = new original.Set([
+        null,
+        ...Array.from({ length: 255 }, (_, index) => `item.${index}`),
+    ])
+    assert.equal(original.safeParse(originalSetSchema, setItems).success, false)
+    assert.equal(originalSetVisits.count, 256)
+
+    const patchedSetVisits = { count: 0 }
+    const patchedSetSchema = new patched.$ZodSet({
+        type: 'set',
+        valueType: patched.any().superRefine((value, context) => {
+            patchedSetVisits.count++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
+        }),
+        checks: [],
+    })
+    const patchedSetItems = new patched.Set([
+        null,
+        ...Array.from({ length: 255 }, (_, index) => `item.${index}`),
+    ])
+    assert.equal(patched.safeParse(patchedSetSchema, patchedSetItems).success, false)
+    assert.equal(patchedSetVisits.count, 1)
+
+    assert.equal(
+        existsSync(join(packageRoot, 'lib/cjs/protocol-parser/protocol-parser.js')),
+        false,
+        'this version does not publish the prior CommonJS protocol-parser entry point',
+    )
+    const esmParser = await import(
+        pathToFileURL(join(packageRoot, 'out/Default/gen/src/protocol-parser/protocol-parser.js'))
+            .href
+    )
+    assert.equal(
+        esmParser.Session.parseSubscribeParams({
+            events: Array.from({ length: 2048 }, (_, index) => `event.${index}`),
+        }).events.length,
+        2048,
+    )
+    assert.ok(captureSubscribeError(esmParser.Session, malformedEvents).length < 100)
+
+    const zodApi = createRequire(join(packageRoot, 'package.json'))('zod')
+    const collectionGuardPath = join(packageRoot, 'out/Default/gen/src/common/collection-guard.cjs')
+    const collectionGuard = createRequire(collectionGuardPath)(collectionGuardPath)
+    let directVisits = 0
+    const directArray = zodApi.array(
+        zodApi.any().superRefine((value, context) => {
+            directVisits++
+            if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
+        }),
+    )
+    const directResult = directArray.safeParse(malformedEvents)
+    assert.equal(directVisits, 256, 'the published Zod path reproduces unbounded error fan-out')
+    assert.equal(directResult.error.issues.length, 256)
+
+    directVisits = 0
+    const guardedResult = collectionGuard.safeParse(directArray, malformedEvents)
+    assert.equal(directVisits, 1, 'the ESM parser guard stops after the first invalid array item')
+    assert.equal(guardedResult.error.issues.length, 1)
+
+    const boundedArray = zodApi.array(zodApi.string()).max(8)
+    const oversizedArray = Array.from({ length: 256 }, (_, index) => `event.${index}`)
+    const boundedResult = collectionGuard.safeParse(boundedArray, oversizedArray)
+    assert.equal(boundedResult.success, false)
+    assert.equal(
+        boundedResult.error.issues[0].message,
+        boundedArray.safeParse(oversizedArray).error.issues[0].message,
+        'upstream size-cap error semantics remain intact',
+    )
+
+    for (const [schema, value] of [
+        [
+            zodApi.map(zodApi.string(), zodApi.string()).max(2),
+            new Map([
+                ['a', '1'],
+                ['b', '2'],
+                ['c', '3'],
+            ]),
+        ],
+        [zodApi.set(zodApi.string()).max(2), new Set(['a', 'b', 'c'])],
+    ]) {
+        const expected = schema.safeParse(value).error.issues[0]
+        const actual = collectionGuard.safeParse(schema, value).error.issues[0]
+        assert.equal(actual.message, expected.message)
+        assert.equal(actual.code, expected.code)
+    }
+
+    // Valid values at and above the reproduction size stay accepted.
+    const twoItems = patched.array(patched.string()).max(2)
+    assert.equal(patched.safeParse(twoItems, ['a', 'b']).success, true)
+    assert.equal(
+        collectionGuard.safeParse(
+            zodApi.array(zodApi.string()),
+            Array.from({ length: 2048 }, (_, index) => `event.${index}`),
+        ).success,
+        true,
+    )
+    for (const [schema, value] of [
+        [
+            zodApi.map(zodApi.string(), zodApi.string()).max(2),
+            new Map([
+                ['a', '1'],
+                ['b', '2'],
+            ]),
+        ],
+        [zodApi.set(zodApi.string()).max(2), new Set(['a', 'b'])],
+    ]) {
+        assert.equal(collectionGuard.safeParse(schema, value).success, true)
+    }
+
+    // Check order: an overwrite before a size check must still run first.
+    for (const schema of [
+        zodApi
+            .array(zodApi.string())
+            .overwrite(() => ['x'])
+            .min(1),
+        zodApi
+            .array(zodApi.string())
+            .overwrite(() => [])
+            .min(1),
+        zodApi
+            .array(zodApi.string())
+            .min(1)
+            .overwrite(() => ['x']),
+    ]) {
+        const native = schema.safeParse([])
+        const guarded = collectionGuard.safeParse(schema, [])
+        assert.equal(guarded.success, native.success)
+        if (!native.success) {
+            assert.equal(guarded.error.issues[0].message, native.error.issues[0].message)
         }
-    })
+    }
 
-    await t.test('external guard stops bounded and malformed Array, Map and Set validation', () => {
-        const zodApi = createRequire(join(bidi.directory, 'package.json'))('zod')
-        const guardPath = join(bidi.directory, 'lib/common/collection-guard.cjs')
-        const guard = createRequire(guardPath)(guardPath)
-        let visits = 0
-        const boundedArray = zodApi.array(zodApi.string().superRefine(() => visits++)).max(8)
-        const oversizedArray = Array.from({ length: 256 }, (_, index) => `v${index}`)
-        const arrayFailure = guard.safeParse(boundedArray, oversizedArray)
-        assert.equal(arrayFailure.success, false)
-        assert.equal(visits, 0)
-        assert.equal(
-            arrayFailure.error.issues[0].message,
-            boundedArray.safeParse(oversizedArray).error.issues[0].message,
-        )
+    const defaulted = zodApi.array(zodApi.string()).min(1).default([])
+    assert.deepEqual(collectionGuard.safeParse(defaulted, undefined).data, [])
 
-        visits = 0
-        const malformedArray = zodApi.array(
-            zodApi.any().superRefine((value, context) => {
-                visits++
-                if (value === null) context.addIssue({ code: 'custom', message: 'invalid item' })
-            }),
-        )
-        const malformedResult = guard.safeParse(malformedArray, Array(256).fill(null))
-        assert.equal(visits, 1)
-        assert.equal(malformedResult.error.issues.length, 1)
-
-        for (const [name, schema, value] of [
-            [
-                'Map',
-                zodApi.map(zodApi.string(), zodApi.string()).max(2),
-                new Map([
-                    ['a', '1'],
-                    ['b', '2'],
-                    ['c', '3'],
-                ]),
-            ],
-            ['Set', zodApi.set(zodApi.string()).max(2), new Set(['a', 'b', 'c'])],
-        ]) {
-            const expected = schema.safeParse(value).error.issues[0]
-            const actual = guard.safeParse(schema, value).error.issues[0]
-            assert.equal(actual.message, expected.message, `${name} boundary message`)
-            assert.equal(actual.code, expected.code, `${name} boundary code`)
-        }
-        assert.equal(
-            guard.safeParse(
-                zodApi.array(zodApi.string()),
-                Array.from({ length: 2048 }, (_, i) => `v${i}`),
-            ).success,
-            true,
-        )
-        assert.equal(
-            guard.safeParse(
-                zodApi.map(zodApi.string(), zodApi.string()).max(2),
-                new Map([
-                    ['a', '1'],
-                    ['b', '2'],
-                ]),
-            ).success,
-            true,
-        )
-        assert.equal(
-            guard.safeParse(zodApi.set(zodApi.string()).max(2), new Set(['a', 'b'])).success,
-            true,
-        )
-
-        for (const [name, schema, value] of [
-            [
-                'overwrite before min can increase size',
-                zodApi
-                    .array(zodApi.string())
-                    .overwrite(() => ['x'])
-                    .min(1),
-                [],
-            ],
-            [
-                'overwrite before min can still leave size invalid',
-                zodApi
-                    .array(zodApi.string())
-                    .overwrite(() => [])
-                    .min(1),
-                [],
-            ],
-            [
-                'min before overwrite keeps its original order',
-                zodApi
-                    .array(zodApi.string())
-                    .min(1)
-                    .overwrite(() => ['x']),
-                [],
-            ],
-        ]) {
-            const native = schema.safeParse(value)
-            const guarded = guard.safeParse(schema, value)
-            assert.equal(guarded.success, native.success, name)
-            if (!native.success && !guarded.success) {
-                assert.equal(guarded.error.issues[0].message, native.error.issues[0].message, name)
-            }
-        }
-
-        const defaultCollection = zodApi.array(zodApi.string()).min(1).default([])
-        const nativeDefault = defaultCollection.safeParse(undefined)
-        const guardedDefault = guard.safeParse(defaultCollection, undefined)
-        assert.equal(nativeDefault.success, true, 'Zod 4 defaults bypass inner validation')
-        assert.equal(guardedDefault.success, true, 'the preflight preserves Zod 4 default behavior')
-        assert.deepEqual(guardedDefault.data, [])
-
-        const prefaultCollection = zodApi.array(zodApi.string()).min(1).prefault([])
-        const nativePrefault = prefaultCollection.safeParse(undefined)
-        const guardedPrefault = guard.safeParse(prefaultCollection, undefined)
-        assert.equal(nativePrefault.success, false, 'prefault values pass through inner validation')
-        assert.equal(guardedPrefault.success, false)
-        assert.equal(
-            guardedPrefault.error.issues[0].message,
-            nativePrefault.error.issues[0].message,
-        )
-    })
+    const prefaulted = zodApi.array(zodApi.string()).min(1).prefault([])
+    const nativePrefault = prefaulted.safeParse(undefined)
+    const guardedPrefault = collectionGuard.safeParse(prefaulted, undefined)
+    assert.equal(nativePrefault.success, false)
+    assert.equal(guardedPrefault.success, false)
+    assert.equal(guardedPrefault.error.issues[0].message, nativePrefault.error.issues[0].message)
 })

@@ -20,6 +20,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 ### Security
 
 - **Lighthouse CI no longer pulls in `extract-zip`.** `@lhci/cli` moves from 0.15.1 to 0.18.0 (Lighthouse 13.9.0, `puppeteer-core` 26.3.0), which removes the unpatched `extract-zip@2.0.1` (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3) and both audit exceptions. A version-exact pnpm patch for `chromium-bidi@157.0.8090-0` ports the Zod 4.6.6 fix for GHSA-mrhx-c7xc-m3w5 into its bundled mapper and replaces the 14.0.0 patch. Development tooling only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
+- **semver ReDoS.** Bounded overrides move every `semver` 6.x and 7.x resolution to 6.3.2 and 7.8.6, fixing [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6). [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **parse5 denial of service.** A bounded `parse5@8` override moves the unit-test DOM dependency (`jsdom`) from parse5 8.0.1 to 8.1.1, with `entities` 9.0.0, fixing [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The advisory failed the high-severity dependency audit on `main`. Development dependency only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 
 ## [1.12.4] - 2026-12-12

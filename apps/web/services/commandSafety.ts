@@ -6,7 +6,7 @@
 import { getT } from '@/i18n'
 import { waterAllPlants } from '@/stores/slices/simulationSlice'
 import type { AppDispatch, RootState } from '@/stores/store'
-import { useUIStore } from '@/stores/useUIStore'
+import { getUISnapshot } from '@/stores/useUIStore'
 
 /** Writes garden data: needs a confirmation. */
 const DATA_COMMANDS: ReadonlySet<string> = new Set(['plant_water_all'])
@@ -40,7 +40,7 @@ export const snapshotWaterAll =
 
 export const requestWaterAll = (): ((dispatch: AppDispatch) => void) => (dispatch) => {
     const t = getT()
-    const ui = useUIStore.getState()
+    const ui = getUISnapshot()
     const { plantIds, question } = dispatch(snapshotWaterAll())
     if (plantIds.length === 0) {
         ui.addNotification({
@@ -89,7 +89,7 @@ export const tryCommand = (command: { id: string; title: string; action: () => v
         command.action()
         return
     }
-    useUIStore.getState().addNotification({
+    getUISnapshot().addNotification({
         message: getT()('commandPalette.tryPreview', { command: command.title }),
         type: 'info',
     })

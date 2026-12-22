@@ -101,9 +101,11 @@ jobs:
                   set -euo pipefail
                   mkdir -p "$RUNNER_TEMP/published" "$RUNNER_TEMP/evidence"
                   gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-                      --pattern '*_amd64.AppImage' --dir "$RUNNER_TEMP/published"
+                      --pattern '*_amd64.AppImage' --pattern '*_amd64.AppImage.bin' \
+                      --dir "$RUNNER_TEMP/published"
                   shopt -s nullglob
-                  assets=("$RUNNER_TEMP"/published/*_amd64.AppImage)
+                  # A release that withholds AppImage updates publishes the bundle as .AppImage.bin.
+                  assets=("$RUNNER_TEMP"/published/*_amd64.AppImage "$RUNNER_TEMP"/published/*_amd64.AppImage.bin)
                   (( ${#assets[@]} == 1 )) || { echo "::error::expected exactly one AppImage"; exit 1; }
                   file="${assets[0]}"
                   name="$(basename "$file")"
@@ -115,6 +117,11 @@ jobs:
                       "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" | tee "$RUNNER_TEMP/evidence/asset.txt"
                   [[ "$expected" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::invalid release digest"; exit 1; }
                   test "$expected" = "$actual" || { echo "::error::digest mismatch"; exit 1; }
+                  # Only after the digest matched: restore the name the application is run under.
+                  if [[ "$file" == *.bin ]]; then
+                      mv -- "$file" "${file%.bin}"
+                      file="${file%.bin}"
+                  fi
                   chmod +x "$file"
                   echo "APPIMAGE=$file" >> "$GITHUB_ENV"
 

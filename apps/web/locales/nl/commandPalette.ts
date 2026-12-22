@@ -24,6 +24,14 @@ export const commandPalette = {
         ai: 'AI',
         general: 'Algemeen',
     },
+    confirmWaterAll: {
+        message:
+            'Alle planten water geven? Bij elke plant komt een watergift in het logboek. Betrokken planten: {{count}}.',
+        confirm: 'Alles water geven',
+        none: 'Er zijn geen planten om water te geven.',
+    },
+    tryPreview:
+        'Alleen voorbeeld: {{command}} wijzigt gegevens of instellingen, daarom voert "Testen" het niet uit.',
     commands: {
         goTo: 'Ga naar {{view}}',
         switchTheme: 'Thema: {{theme}}',

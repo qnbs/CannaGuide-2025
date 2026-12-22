@@ -21,6 +21,13 @@ export type SyncStatus = 'idle' | 'syncing' | 'conflict' | 'error' | 'synced'
 // State
 // ---------------------------------------------------------------------------
 
+export interface CommandConfirmationRequest {
+    title: string
+    message: string
+    confirmLabel: string
+    onConfirm: () => void
+}
+
 export interface UIState {
     activeView: View
     lastActiveView: View
@@ -69,6 +76,8 @@ export interface UIState {
         /** Handed back to any further caller that arrives while the prompt is open. */
         promise: Promise<boolean>
     } | null
+    /** A global command waiting for the user's yes or no. */
+    commandConfirmation: CommandConfirmationRequest | null
 }
 
 // ---------------------------------------------------------------------------
@@ -120,6 +129,9 @@ export interface UIActions {
      * Only one request can be pending at a time; concurrent calls queue to the same promise.
      */
     requestProviderConsent: (provider: AiProvider) => Promise<boolean>
+    requestCommandConfirmation: (request: CommandConfirmationRequest) => void
+    confirmCommand: () => void
+    cancelCommand: () => void
     resolveProviderConsent: (granted: boolean) => void
 }
 
@@ -185,6 +197,7 @@ export const initialUIState: UIState = {
         remotePayload: null,
     },
     providerConsentRequest: null,
+    commandConfirmation: null,
 }
 
 // ---------------------------------------------------------------------------
@@ -397,6 +410,21 @@ export const useUIStore = create<UIState & UIActions>()(
                 set({ providerConsentRequest: { provider, resolve, promise } })
                 return promise
             },
+
+            requestCommandConfirmation: (request) => {
+                // A second trigger must not replace the question already open.
+                if (!get().commandConfirmation) set({ commandConfirmation: request })
+            },
+
+            confirmCommand: () => {
+                const pending = get().commandConfirmation
+                if (!pending) return
+                // Cleared before running, so a double click cannot write twice.
+                set({ commandConfirmation: null })
+                pending.onConfirm()
+            },
+
+            cancelCommand: () => set({ commandConfirmation: null }),
 
             resolveProviderConsent: (granted) => {
                 const { providerConsentRequest } = get()

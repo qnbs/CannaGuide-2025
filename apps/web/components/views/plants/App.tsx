@@ -8,6 +8,7 @@ import { Header } from '@/components/navigation/Header'
 import { BottomNav } from '@/components/navigation/BottomNav'
 import { SideNav } from '@/components/navigation/SideNav'
 import { OnboardingModal, ONBOARDING_TOTAL_STEPS } from '@/components/common/OnboardingModal'
+import { CommandConfirmation } from '@/components/common/CommandConfirmation'
 import { CommandPalette } from '@/components/common/CommandPalette'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePwaInstall } from '@/hooks/usePwaInstall'
@@ -432,6 +433,7 @@ export const App: React.FC = () => {
                 isOpen={isCommandPaletteOpen}
                 onClose={() => useUIStore.getState().setIsCommandPaletteOpen(false)}
             />
+            <CommandConfirmation />
             {newGrowFlow.status === 'configuringSetup' && newGrowFlow.strain && (
                 <Suspense fallback={null}>
                     <GrowSetupModal

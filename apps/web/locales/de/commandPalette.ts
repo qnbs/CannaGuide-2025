@@ -24,6 +24,14 @@ export const commandPalette = {
         ai: 'KI',
         general: 'Allgemein',
     },
+    confirmWaterAll: {
+        message:
+            'Alle Pflanzen gießen? Jede erhält einen Gießeintrag. Betroffene Pflanzen: {{count}}.',
+        confirm: 'Alle gießen',
+        none: 'Es gibt keine Pflanzen zum Gießen.',
+    },
+    tryPreview:
+        'Nur Vorschau: {{command}} ändert Daten oder Einstellungen, daher führt „Test“ den Befehl nicht aus.',
     commands: {
         goTo: 'Gehe zu {{view}}',
         switchTheme: 'Theme: {{theme}}',

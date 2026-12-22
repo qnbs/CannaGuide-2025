@@ -25,6 +25,7 @@ import { PorcupineKeyField } from './PorcupineKeyField'
 import { BrowserSpeechConsentDialog } from '@/components/common/BrowserSpeechConsentDialog'
 import { useSettingsRowLabelProps } from '@/components/common/settingsRowLabel'
 import { PORCUPINE_BUILTIN_KEYWORDS } from '@/constants'
+import { tryCommand } from '@/services/commandSafety'
 import { voiceTelemetryService } from '@/services/voiceTelemetryService'
 import { WEB_SPEECH_CONSENT_VERSION } from '@/services/webSpeechConsent'
 import type { VoiceTelemetrySnapshot } from '@/types'
@@ -553,7 +554,7 @@ const VoiceSettingsTab: React.FC = () => {
                                     icon={<cmd.icon />}
                                     title={cmd.title}
                                     group={cmd.group}
-                                    onTry={cmd.action}
+                                    onTry={() => tryCommand(cmd)}
                                 />
                             ))}
                         </div>

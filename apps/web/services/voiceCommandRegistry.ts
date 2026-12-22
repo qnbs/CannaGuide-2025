@@ -16,6 +16,7 @@ import { useFiltersStore } from '@/stores/useFiltersStore'
 import { useStrainsViewStore } from '@/stores/useStrainsViewStore'
 import { useTtsStore } from '@/stores/useTtsStore'
 import { setSetting, toggleSetting } from '@/stores/slices/settingsSlice'
+import { commandEffect, waterAllQuestion } from '@/services/commandSafety'
 import { waterAllPlants } from '@/stores/slices/simulationSlice'
 import { getReduxSnapshot } from '@/services/uiStateBridge'
 import { allStrainsData } from '@/data/strains'
@@ -39,6 +40,8 @@ export interface VoiceCommandDef {
     action: (transcript: string) => void
     /** When true, the orchestrator asks for spoken yes/no confirmation before executing. */
     requiresConfirmation?: boolean | undefined
+    /** Replaces the generic confirmation question, e.g. to name what is affected. */
+    confirmationQuestion?: (() => string) | undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -303,7 +306,8 @@ export function buildVoiceCommands(dispatch: AppDispatch): VoiceCommandDef[] {
             aliases: ['water all plants', 'water all', 'alle pflanzen gießen', 'alles gießen'],
             keywords: 'water irrigate hydrate all plants',
             action: () => dispatch(waterAllPlants()),
-            requiresConfirmation: true,
+            requiresConfirmation: commandEffect('plant_water_all') === 'data',
+            confirmationQuestion: () => dispatch(waterAllQuestion()),
         },
 
         // ── Equipment Tabs ────────────────────────────────────────────────

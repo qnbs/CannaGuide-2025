@@ -234,7 +234,9 @@ async function processTranscript(transcript: string): Promise<void> {
 
 function triggerConfirmation(command: VoiceCommandDef, transcript: string): void {
     const t = getT()
-    const question = t('common.voiceControl.confirmation.question', { command: command.label })
+    const question =
+        command.confirmationQuestion?.() ??
+        t('common.voiceControl.confirmation.question', { command: command.label })
 
     const confirmation: VoiceConfirmation = {
         commandId: command.id,

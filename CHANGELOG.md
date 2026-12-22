@@ -8,6 +8,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Changed
 
+- **CI actions updated, and Snyk uploads after findings.** `harden-runner` 2.24.0, `checkout` 7.0.1, `codeql-action` 4.39.7, `deploy-pages` 5.0.1 and `scan-action` 7.4.3. The weekly Snyk workflow now uploads its snapshot also when the scan reports findings. [#976](https://github.com/qnbs/CannaGuide-2025/pull/976), [#1026](https://github.com/qnbs/CannaGuide-2025/pull/1026), [#1035](https://github.com/qnbs/CannaGuide-2025/pull/1035), [#1037](https://github.com/qnbs/CannaGuide-2025/pull/1037), [#1038](https://github.com/qnbs/CannaGuide-2025/pull/1038)
 - **Stale automation applies to pull requests only.** Issues are no longer marked or closed, after two open audits were closed as not planned on 2026-12-21. Pull request rules are unchanged; `actions/stale` moves to 11.0.0. [#735](https://github.com/qnbs/CannaGuide-2025/issues/735), [#736](https://github.com/qnbs/CannaGuide-2025/issues/736)
 - **Review coverage is one qualified review for every risk tier** (owner decision, 2026-12-22):
   it replaces two reviews for high-risk changes and the low-risk fallback. Zero still never

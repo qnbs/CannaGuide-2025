@@ -93,8 +93,9 @@ overrides:
     # Keep jsdom and Miniflare consumers on the existing 7.x API.
     undici: '>=7.30.1 <8'
     qs: '>=6.16.1 <7'
-    # jsPDF pins 0.8.2; 0.8.3 patches the ZIP decompression advisory.
-    fflate: '>=0.8.3 <0.9'
+    # jsPDF pins 0.8.2; 0.8.3 patches the ZIP decompression advisory and 0.8.4
+    # fixes SNYK-JS-FFLATE-23401432 (High). Ships in the app through PDF export.
+    fflate: '>=0.8.4 <0.9'
     uuid: '>=11.1.1'
     esbuild: '>=0.25.0'
     ws: '>=8.20.1'

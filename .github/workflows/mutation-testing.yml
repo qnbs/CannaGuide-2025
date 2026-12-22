@@ -47,11 +47,13 @@ jobs:
                       stryker-incremental-v10-
 
             - name: Run Stryker
+              id: stryker
               working-directory: apps/web
               run: pnpm exec stryker run ../../stryker.conf.json
 
             - name: Tell a broken run apart from weak tests
-              if: always()
+              # Only after Stryker ran: an earlier failure or a cancellation is not its doing.
+              if: ${{ !cancelled() && steps.stryker.outcome != 'skipped' }}
               run: node scripts/check-mutation-sanity.mjs reports/mutation/mutation.json
 
             - name: Upload mutation report

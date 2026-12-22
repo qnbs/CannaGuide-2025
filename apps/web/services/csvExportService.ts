@@ -18,6 +18,8 @@ interface CsvColumn<T> {
 
 // ---------------------------------------------------------------------------
 // Helpers
+import { timestampToIsoDate } from '@/services/calendarDate'
+
 // ---------------------------------------------------------------------------
 
 const UTF8_BOM = '\uFEFF'
@@ -148,7 +150,7 @@ const SEED_COLUMNS: Array<CsvColumn<SeedRow>> = [
     { header: 'Quantity', accessor: (r) => r.quantity },
     { header: 'Type', accessor: (r) => r.seedType },
     { header: 'Breeder', accessor: (r) => r.breeder ?? '' },
-    { header: 'Acquired', accessor: (r) => formatTimestamp(r.acquiredAt) },
+    { header: 'Acquired', accessor: (r) => (r.acquiredAt ? timestampToIsoDate(r.acquiredAt) : '') },
     { header: 'Notes', accessor: (r) => r.notes ?? '' },
 ]
 

@@ -5,6 +5,7 @@
 import React, { memo, useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { allStrainsData } from '@/data/strains'
+import { isoDateToTimestamp, timestampToIsoDate, todayIsoDate } from '@/services/calendarDate'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import type { SeedInventoryEntry, SeedType, SeedSource } from '@/types'
 
@@ -51,10 +52,9 @@ export const SeedEntryForm: React.FC<SeedEntryFormProps> = memo(
         const [germinationRate, setGerminationRate] = useState(
             entry?.germinationRate !== undefined ? String(entry.germinationRate) : '',
         )
-        const [acquiredDate, setAcquiredDate] = useState(() => {
-            const ts = entry?.acquiredAt ?? Date.now()
-            return new Date(ts).toISOString().split('T')[0] ?? ''
-        })
+        const [acquiredDate, setAcquiredDate] = useState(() =>
+            entry ? timestampToIsoDate(entry.acquiredAt) : todayIsoDate(),
+        )
 
         // -- Autocomplete --
         const [showSuggestions, setShowSuggestions] = useState(false)
@@ -120,7 +120,7 @@ export const SeedEntryForm: React.FC<SeedEntryFormProps> = memo(
             const parsedGermRate = germinationRate
                 ? Math.min(100, Math.max(0, parseInt(germinationRate, 10)))
                 : undefined
-            const parsedDate = acquiredDate ? new Date(acquiredDate).getTime() : Date.now()
+            const parsedDate = isoDateToTimestamp(acquiredDate || todayIsoDate())
 
             const result: SeedInventoryEntry = {
                 id: entry?.id ?? `seed-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,

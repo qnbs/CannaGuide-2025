@@ -28,6 +28,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
+- **es-toolkit code injection.** A bounded override moves the commit-lint tooling from es-toolkit 1.52.0 to 1.53.2, fixing [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877). It is a development dependency; the app is not affected.
 - **PDF export ships a patched ZIP library.** `fflate` moves to 0.8.4 for SNYK-JS-FFLATE-23401432 (High); it reaches the app through `jspdf`. The Snyk CLI used in CI moves to 1.1310.0. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **Lighthouse CI no longer pulls in `extract-zip`.** `@lhci/cli` moves from 0.15.1 to 0.18.0 (Lighthouse 13.9.0, `puppeteer-core` 26.3.0), which removes the unpatched `extract-zip@2.0.1` (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3) and both audit exceptions. A version-exact pnpm patch for `chromium-bidi@157.0.8090-0` ports the Zod 4.6.6 fix for GHSA-mrhx-c7xc-m3w5 into its bundled mapper and replaces the 14.0.0 patch. Development tooling only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **semver ReDoS.** Bounded overrides move every `semver` 6.x and 7.x resolution to 6.3.2 and 7.8.6, fixing [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6). [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)

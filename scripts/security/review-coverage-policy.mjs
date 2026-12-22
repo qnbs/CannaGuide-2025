@@ -68,16 +68,18 @@ export const FORMAL_REVIEWERS = Object.freeze({
 })
 const REVIEWERS = new Map(Object.entries(FORMAL_REVIEWERS))
 const COMPLETED_REVIEW_STATES = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'])
-const UNAVAILABLE_RESULTS = new Set(['rate_limited', 'timed_out', 'skipped', 'silent'])
 const SHA = /^[0-9a-f]{40}$/
 const DIGEST = /^[0-9a-f]{64}$/
 const HEAD_EQUIVALENCE_VERSION = 2
 /** Pulls in this repository target `main`; a proof against any other base does not count. */
 const HEAD_EQUIVALENCE_BASE_REF = 'origin/main'
-const HOUR = 60 * 60 * 1000
-const DAY = 24 * HOUR
-/** Until merged, PR #857 stays on formal-review-only coverage (no receipt or low-risk fallback). */
+/** Until merged, PR #857 stays on formal-review-only coverage (no receipt coverage). */
 const TRANSITION_PULL_NUMBER = 857
+/**
+ * Owner decision, 2026-12-22: one qualified exact-head review is enough for every risk tier.
+ * Zero never is. It replaces two reviews for high risk and the low-risk fallback.
+ */
+const REQUIRED_REVIEWS = 1
 
 const TRUST_BOUNDARY_DOC_PATHS = new Set([
     'docs/GITHUB-SETTINGS-GUIDE.md',
@@ -278,33 +280,6 @@ function lowRiskFile(file) {
         return false
     }
     return true
-}
-
-function unavailableFallback(request, pullNumber, headSha, qualifiedLogins, now) {
-    if (
-        !request ||
-        request.pullNumber !== pullNumber ||
-        request.headSha !== headSha ||
-        !REVIEWERS.has(request.provider) ||
-        qualifiedLogins.has(request.provider) ||
-        request.requestCount !== 1 ||
-        !request.reference ||
-        !UNAVAILABLE_RESULTS.has(request.result)
-    ) {
-        return false
-    }
-    const requestedAt = timestamp(request.requestedAt)
-    const observedAt = timestamp(request.observedAt)
-    if (
-        requestedAt === null ||
-        observedAt === null ||
-        observedAt < requestedAt ||
-        now < observedAt
-    ) {
-        return false
-    }
-    const elapsed = now - requestedAt
-    return request.result === 'silent' ? elapsed >= DAY : elapsed >= HOUR / 2
 }
 
 /**
@@ -559,23 +534,15 @@ function claudeEntry(evidence, headSha, pullNumber, qualified) {
     return { ...claude, standsInFor: standsIn ? 'CodeRabbit' : null }
 }
 
-/** How many reviews count and how many are required, with the low-risk fallback. */
-function coverageRequirement(evidence, { pullNumber, headSha, highRisk, formal, qualified, now }) {
-    if (pullNumber === TRANSITION_PULL_NUMBER) {
-        return { eligibleCount: formal.size, requiredReviews: 2, fallback: false }
-    }
-    const eligibleCount = qualified.size
-    const fallback =
-        !highRisk &&
-        eligibleCount === 1 &&
-        unavailableFallback(
-            evidence.secondReviewRequest,
-            pullNumber,
-            headSha,
-            new Set(qualified.keys()),
-            now,
-        )
-    return { eligibleCount, requiredReviews: fallback ? 1 : 2, fallback }
+/** PR #857 keeps its pre-change count of two. */
+function requiredReviewsFor(pullNumber) {
+    return pullNumber === TRANSITION_PULL_NUMBER ? 2 : REQUIRED_REVIEWS
+}
+
+/** How many reviews count and how many are required. */
+function coverageRequirement(pullNumber, { formal, qualified }) {
+    const eligible = pullNumber === TRANSITION_PULL_NUMBER ? formal : qualified
+    return { eligibleCount: eligible.size, requiredReviews: requiredReviewsFor(pullNumber) }
 }
 
 function receiptSummary(receipt) {
@@ -721,7 +688,7 @@ export function evaluateReviewCoverage(evidence) {
             headSha: headSha ?? null,
             risk,
             qualifiedReviewers: [],
-            requiredReviews: 2,
+            requiredReviews: requiredReviewsFor(pullNumber),
             satisfied: false,
         }
     }
@@ -729,13 +696,9 @@ export function evaluateReviewCoverage(evidence) {
     const outcome = qualifiedEvidence(evidence, { headSha, pullNumber, now })
     const { qualified, formal, transitionPull, receipt, equivalence } = outcome
 
-    const { eligibleCount, requiredReviews, fallback } = coverageRequirement(evidence, {
-        pullNumber,
-        headSha,
-        highRisk: risk === 'high',
+    const { eligibleCount, requiredReviews } = coverageRequirement(pullNumber, {
         formal,
         qualified,
-        now,
     })
     const satisfied = eligibleCount >= requiredReviews
 
@@ -755,7 +718,6 @@ export function evaluateReviewCoverage(evidence) {
         receiptFindings: receiptSummary(receipt),
         equivalentHead: equivalentHeadSummary(qualified, equivalence),
         claudeReview: claudeSummary(qualified),
-        fallback,
         requiredReviews,
         satisfied,
     }

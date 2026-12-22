@@ -92,7 +92,7 @@ test('local comparison unions paths across every best merge base and keeps both 
     assert.deepEqual(actual, ['a\npath', 'docs/new.md', 'scripts/old.mjs'])
 })
 
-test('readEvidenceSupplement accepts headEquivalence and secondReviewRequest only', (t) => {
+test('readEvidenceSupplement accepts headEquivalence only', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'cg-evidence-'))
     t.after(() => rmSync(dir, { force: true, recursive: true }))
     const path = join(dir, 'extra.json')
@@ -100,21 +100,10 @@ test('readEvidenceSupplement accepts headEquivalence and secondReviewRequest onl
         path,
         JSON.stringify({
             headEquivalence: { priorHeadSha: 'a'.repeat(40), changeDigest: 'deadbeef' },
-            secondReviewRequest: {
-                provider: 'CodeRabbit',
-                pullNumber: 907,
-                headSha: 'b'.repeat(40),
-                requestCount: 1,
-                requestedAt: '2026-01-01T00:00:00.000Z',
-                observedAt: '2026-01-01T12:00:00.000Z',
-                result: 'unavailable',
-                reference: 'https://github.com/qnbs/CannaGuide-2025/pull/907#issuecomment-1',
-            },
         }),
     )
     const supplement = readEvidenceSupplement(path)
     assert.equal(supplement.headEquivalence.priorHeadSha, 'a'.repeat(40))
-    assert.equal(supplement.secondReviewRequest.provider, 'CodeRabbit')
 })
 
 test('readEvidenceSupplement rejects unsupported keys', (t) => {
@@ -374,7 +363,7 @@ test(
 
 test('CLI does not count a bot reply in a thread as a review', CLI_TEST, (t) => {
     const reply = { ...review('coderabbitai[bot]'), id: 7, body: '' }
-    const replyPage = [[reply], [review('sourcery-ai[bot]')]]
+    const replyPage = [[reply]]
     const inline = [
         [{ id: 8, pull_request_url: PULL_URL, pull_request_review_id: 7, in_reply_to_id: 3 }],
     ]
@@ -384,6 +373,24 @@ test('CLI does not count a bot reply in a thread as a review', CLI_TEST, (t) => 
     })
 
     assert.equal(result.status, 1)
+    assert.deepEqual(
+        JSON.parse(result.stdout).qualifiedReviewers.map((reviewer) => reviewer.provider),
+        [],
+    )
+})
+
+test('CLI counts only the real review beside a bot reply in a thread', CLI_TEST, (t) => {
+    const reply = { ...review('coderabbitai[bot]'), id: 7, body: '' }
+    const replyPage = [[reply], [review('sourcery-ai[bot]')]]
+    const inline = [
+        [{ id: 8, pull_request_url: PULL_URL, pull_request_review_id: 7, in_reply_to_id: 3 }],
+    ]
+    const result = runCollector(t, {
+        [`${PULL_PATH}/reviews`]: { values: [replyPage, replyPage] },
+        [`${PULL_PATH}/comments`]: { values: [inline, inline] },
+    })
+
+    assert.equal(result.status, 0)
     assert.deepEqual(
         JSON.parse(result.stdout).qualifiedReviewers.map((reviewer) => reviewer.provider),
         ['Sourcery'],

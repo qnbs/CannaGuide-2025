@@ -533,25 +533,25 @@ const GLOBAL_ROOT_INVARIANTS = [
 
 const REVIEW_COVERAGE = [
     [
-        'bounded low-risk fallback and high-risk protection',
-        /Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback\./,
+        'one qualified exact-head review for every risk tier',
+        /One qualified review on the exact current head is required for every risk tier \(owner decision, 2026-12-22\)\./,
     ],
     [
-        'no third review after two qualify',
-        /No third review is required once two qualified reviews cover the current head\./,
+        'no second review after one qualifies and never zero',
+        /No second review is requested or awaited once one qualifies, and zero qualified reviews never suffices\./,
     ],
 ]
 const ROOT_REVIEW_COVERAGE = [
     [
-        'two independent exact-head reviews preferred',
-        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)\./m,
+        'review coverage paragraph',
+        /^\*\*Review coverage:\*\* One qualified review on the exact current head[^\n]*\[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)/m,
     ],
     ...REVIEW_COVERAGE,
 ]
 const REVIEW_RUNBOOK_COVERAGE = [
     [
-        'two independent exact-head reviews preferred',
-        /^\*\*Review coverage:\*\* Prefer two independent qualified reviews on the exact current head from the providers listed below\./m,
+        'review coverage paragraph',
+        /^\*\*Review coverage:\*\* One qualified review on the exact current head[^\n]*Qualified providers are listed below\./m,
     ],
     ...REVIEW_COVERAGE,
     ['exact formal reviewer allowlist', { test: formalAllowlistMatches }],

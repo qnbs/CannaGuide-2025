@@ -867,7 +867,7 @@
             "source_ref": "AGENTS.md:175; AGENTS.md:177; CHANGELOG.md:12; CHANGELOG.md:14; CLAUDE.md:181",
             "source_lines": null,
             "source_excerpt": "**One stable-head correction.** Collect findings on one stable head, group them by root cause, and ship one fail-before/green-after fix. Then request one fresh review of that final head. Do not merge until two of CodeRabbit, CodeAnt, and Codex have covered that head. Do not request a full bot review after every intermediate fix. Another full review only when the code changes again. A false positive that is refuted with evidence and resolved, with no code change, is dispositioned and does not require another full review. Do not push while that head is still being reviewed or tested. A new push makes the previous CI and review evidence stale. Nitpicks and \"outside diff range\" comments are in scope. Never silence a finding with a new `biome-ignore` / `eslint-disable`. Refactor so the rule passes honestly. `REVIEW_UNAVAILABLE` means a reviewer is skipped, paused, rate limited, quota skipped, on an expired trial, or never attaches a review. It is not a green check, and it is not a merge block once two of CodeRabbit, CodeAnt, and Codex have covered that head. Do not merge a head that none of the three has reviewed. When `chatgpt-codex-connector[bot]` has no non-dismissed review on that head, comment `@codex review` once. Two other reviewers do not replace that request. Do not send a second `@codex review` while that request has not attached a review on that head. A review of an older commit does not cover the head. Follow `docs/PR-REVIEW-LOOP.md`. | **Keep every PR under ~100 changed files.** Warn around 8 commits or 50 files. Stop adding new scope around 12 commits or 75 files. Open a successor before 15 commits or about 100 files. Pull request #757 is a recorded exception (26 commits, 89 files at `6b57be331c9841545c5de2a0dfcbfe9d1e77552b`); do not rewrite that history. Review bots silently skip inline comments on | - **docs(review):** The review loop collects findings on one stable head and requests one fresh review of that head. An expired, skipped, paused, or silent reviewer does not block once two of CodeRabbit, CodeAnt, and Codex have a review on that head SHA. An open thread from any reviewer that attached a finding still counts. A refuted finding that changes no code cites the current head SHA, and a stacked pull is counted against its parent branch and against `origin/main`. | - **docs(review):** When `chatgpt-codex-connector[bot]` has no non-dismissed review on the current head, comment `@codex review` once. Two other reviewers do not replace that request, and a dismissed review does not count. A second request waits until that one has attached a review on that head. The documented query matches the REST logins `coderabbitai[bot]`, `codeant-ai[bot]`, and `chatgpt-codex-connector[bot]`; names without the `[bot]` suffix match nothing. | merge until two of CodeRabbit, CodeAnt, and Codex have covered that head. Do not request a full bot review",
-            "requirement": "At least two of CodeRabbit, CodeAnt and Codex cover the current exact head; a head with no reviewer coverage cannot merge",
+            "requirement": "At least two of CodeRabbit, CodeAnt and Codex cover the current exact head; a head with no reviewer coverage cannot merge. (Superseded 2026-12-22, #1033: one qualified review covers every risk tier.)",
             "scope": "Accept as an added local policy gate",
             "target": "Root AGENTS and CLAUDE + runbook; positive/negative review-coverage fixtures. Does not replace GitHub required checks.",
             "mechanical_verification": "node --test scripts/security/check-agent-instruction-architecture.test.mjs — check-agent-instruction-architecture.test.mjs: P-003 adoption anchor; verifies the rule-specific adoption anchor and rejects its removal.",
@@ -882,7 +882,7 @@
             "source_ref": "AGENTS.md:175; CLAUDE.md:187; docs/PR-REVIEW-LOOP.md:123; docs/PR-REVIEW-LOOP.md:161; scripts/security/check-agent-policy.mjs:19",
             "source_lines": null,
             "source_excerpt": "**One stable-head correction.** Collect findings on one stable head, group them by root cause, and ship one fail-before/green-after fix. Then request one fresh review of that final head. Do not merge until two of CodeRabbit, CodeAnt, and Codex have covered that head. Do not request a full bot review after every intermediate fix. Another full review only when the code changes again. A false positive that is refuted with evidence and resolved, with no code change, is dispositioned and does not require another full review. Do not push while that head is still being reviewed or tested. A new push makes the previous CI and review evidence stale. Nitpicks and \"outside diff range\" comments are in scope. Never silence a finding with a new `biome-ignore` / `eslint-disable`. Refactor so the rule passes honestly. `REVIEW_UNAVAILABLE` means a reviewer is skipped, paused, rate limited, quota skipped, on an expired trial, or never attaches a review. It is not a green check, and it is not a merge block once two of CodeRabbit, CodeAnt, and Codex have covered that head. Do not merge a head that none of the three has reviewed. When `chatgpt-codex-connector[bot]` has no non-dismissed review on that head, comment `@codex review` once. Two other reviewers do not replace that request. Do not send a second `@codex review` while that request has not attached a review on that head. A review of an older commit does not cover the head. Follow `docs/PR-REVIEW-LOOP.md`. | attached finding is fixed or refuted, and 0 threads are unresolved. `REVIEW_UNAVAILABLE` means a reviewer is | `REVIEW_UNAVAILABLE` means a reviewer is skipped, paused, rate limited, quota skipped, on an expired trial, or a full-review request never attaches a review object to the current head. It is not a green check. It is not, by itself, a merge block. | - [ ] `REVIEW_UNAVAILABLE` (paused, skipped, rate limited, quota, expired trial, or a request with no review object) is not a green check and is not a merge block once those two major reviewers have covered the head. Do not merge a head that none of the three has reviewed. | *   completion rule (two of CodeRabbit, CodeAnt, and Codex; REVIEW_UNAVAILABLE",
-            "requirement": "`REVIEW_UNAVAILABLE` is never green; it stops blocking only after two named reviewers positively cover the current head",
+            "requirement": "`REVIEW_UNAVAILABLE` is never green; it stops blocking only after two named reviewers positively cover the current head. (Superseded 2026-12-22, #1033: one qualified review covers every risk tier.)",
             "scope": "Accept with qualification",
             "target": "Root rules + runbook; unavailable alone cannot satisfy coverage; no missing/old-head review counts.",
             "mechanical_verification": "node --test scripts/security/check-agent-instruction-architecture.test.mjs — check-agent-instruction-architecture.test.mjs: P-004 adoption anchor; verifies the rule-specific adoption anchor and rejects its removal.",
@@ -915,7 +915,7 @@
             "requirement": "Match canonical reviewer logins, exclude dismissed reviews, count each login once using its newest review on the current head",
             "scope": "Accept",
             "target": "Review runbook and deterministic API-evidence evaluator with full-SHA receipts, identity, state, risk, and fallback tests.",
-            "mechanical_verification": "node --test --test-concurrency=1 scripts/security/check-agent-instruction-architecture.test.mjs and scripts/security/review-coverage.test.mjs; review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and fallback cases; exact-PR/full-SHA binding, trusted bot identity, completed/dismissed/pending states, deduplication, receipt provenance, head recheck, and bounded fallback regressions.",
+            "mechanical_verification": "node --test --test-concurrency=1 scripts/security/check-agent-instruction-architecture.test.mjs and scripts/security/review-coverage.test.mjs; review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and coverage cases; exact-PR/full-SHA binding, trusted bot identity, completed/dismissed/pending states, deduplication, receipt provenance, head recheck, and bounded fallback regressions.",
             "empirical_verification": "Immutable PR #777 blob evidence and cited-line hashes are recorded in `pr-777-source-evidence.json`; local adoption is checked against the current branch by the rule-specific anchor test. Reread the live PR state, reviews, and checks before integration or closure; this matrix does not claim that readback.",
             "status": "FIXED_ON_BRANCH",
             "destination_paths": ["docs/PR-REVIEW-LOOP.md"]
@@ -3613,6 +3613,12 @@
             "source_ref": "CLAUDE.md:179",
             "source_line_text": "    - **Observed live** (REST read 2026-10-28; re-read before relying on it): signed",
             "source_claim": "- **Observed live** (REST read 2026-10-28",
+            "destination_evidence": [
+                {
+                    "path": "CLAUDE.md",
+                    "anchor": "- **Observed live** (REST read 2026-12-22; re-read before relying on it): signed"
+                }
+            ],
             "priority": "P0-safety",
             "scope": "Global",
             "target": "`KEEP-ROOT`; keep observed vs desired clearly labeled and re-read before relying.",
@@ -3643,6 +3649,12 @@
             "source_ref": "CLAUDE.md:180",
             "source_line_text": "      commits, squash-only merges, the `✅ CI Status` check. **Not** required today:",
             "source_claim": "commits, squash-only merges, the `✅ CI Status` check. **Not** required today:",
+            "destination_evidence": [
+                {
+                    "path": "CLAUDE.md",
+                    "anchor": "commits, squash-only merges, resolved review threads, and the `✅ CI Status` and"
+                }
+            ],
             "priority": "P0-safety",
             "scope": "Global",
             "target": "`KEEP-ROOT`; keep observed vs desired clearly labeled and re-read before relying.",

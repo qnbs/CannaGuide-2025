@@ -150,7 +150,7 @@ Implementation PRs are **Ready for review** (`draft=false`) once the first revie
 
 When a PR has open review threads (CodeAnt, CodeRabbit, human, or bot): fix the valid ones. Do not leave valid review items for a follow-up unless the user explicitly defers them.
 
-**Review coverage:** Prefer two independent qualified reviews on the exact current head from the providers in [the review runbook](docs/PR-REVIEW-LOOP.md). Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback. No third review is required once two qualified reviews cover the current head.
+**Review coverage:** One qualified review on the exact current head is required for every risk tier (owner decision, 2026-12-22). No second review is requested or awaited once one qualifies, and zero qualified reviews never suffices. Qualified providers are listed in [the review runbook](docs/PR-REVIEW-LOOP.md).
 **One stable-head correction.** Let requested reviews finish on one stable head. Collect every finding, including paginated issue comments, nitpicks, and outside-diff comments; group them by root cause and ship one signed corrective commit. A new push makes the previous CI and review evidence stale. Request only the missing coverage, at most once per provider and head; Sourcery is opportunistic. Re-read review evidence immediately before merge. Disposition every finding and thread, and never push during active checks. Never add a new `biome-ignore` / `eslint-disable` to silence a finding. See `docs/PR-REVIEW-LOOP.md` for the strict evidence format and the #857 transition rule.
 
 **Changelog.** Include notable changes in the root `CHANGELOG.md` in the same PR.
@@ -179,7 +179,7 @@ git diff --name-only "$(git merge-base origin/main HEAD)"...HEAD | wc -l
 - **A11y ratchet:** Do not raise `.a11y-baseline.json` to make a gate pass. Fix warnings and lower the baseline only when verified counts fall; do not add lint suppressions. Keep the a11y CI gate enabled.
 - **Local-Only privacy:** Preserve no-egress behavior wherever the user-selected mode or consent requires local-only processing. Check provider/model downloads, workers, service workers, caches, retries and mode changes; local inference alone does not prove zero egress. Never log user payloads or credentials.
 - **SAFE-only retention:** Before cleanup, use immutable IDs and verify owner, active PR/production/incident/rollback references, recovery and the live resource state. Use the required dry-run and immediate readback. `UNKNOWN`, `KEEP`, and `PROTECTED` resources are never deleted; stop on mismatches and follow the applicable owner gate.
-- **Review coverage:** Use the exact-head provider and evidence rules in [the review runbook](docs/PR-REVIEW-LOOP.md). One-review fallback is limited to explicitly low-risk work after one request and the documented wait; high-risk or uncertain work requires two, with no fallback.
+- **Review coverage:** Use the exact-head provider and evidence rules in [the review runbook](docs/PR-REVIEW-LOOP.md). One qualified review is required for all work, including high-risk and uncertain scope.
 - **PR budget:** Warn near 8 commits / 50 changed files; stop adding scope near 12 / 75; open a successor before 15 commits or about 100 changed files. Count a stacked PR against its parent and the whole stack against `origin/main`. Preserve the documented #757 historical exception.
 
 ### Authority and trust (all agents)

@@ -82,7 +82,7 @@ function ghApiPages(pathSuffix) {
     return pages.flat()
 }
 
-const SUPPLEMENT_KEYS = new Set(['headEquivalence', 'secondReviewRequest'])
+const SUPPLEMENT_KEYS = new Set(['headEquivalence'])
 /**
  * The workflow run the latest Claude review on the head names, reduced to the fields the
  * policy checks, plus that run's own receipt artifact naming the review it posted. Only the
@@ -256,7 +256,7 @@ function validateExpectHead(expectHead) {
     }
 }
 
-/** Optional JSON file may supply headEquivalence and secondReviewRequest only. */
+/** Optional JSON file may supply headEquivalence only. */
 export function readEvidenceSupplement(filePath) {
     let parsed
     try {

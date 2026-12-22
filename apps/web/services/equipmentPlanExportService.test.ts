@@ -23,7 +23,7 @@ vi.mock('jspdf', () => {
     return { default: MockJsPDF }
 })
 
-vi.mock('jspdf-autotable', () => ({}))
+vi.mock('jspdf-autotable', () => ({ applyPlugin: vi.fn() }))
 
 import {
     exportEquipmentPlanPdf,

@@ -1,6 +1,5 @@
 import { Strain, SavedStrainTip } from '@/types'
 import jsPDF from 'jspdf'
-import 'jspdf-autotable'
 import { TFunction } from 'i18next'
 import { generateTxt } from './exportDownload'
 import type { JsPDFWithAutoTable } from './types'

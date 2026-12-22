@@ -18,7 +18,7 @@ vi.mock('jspdf', () => {
     return { default: MockJsPDF }
 })
 
-vi.mock('jspdf-autotable', () => ({}))
+vi.mock('jspdf-autotable', () => ({ applyPlugin: vi.fn() }))
 
 vi.mock('html2canvas', () => ({
     default: vi.fn().mockResolvedValue({

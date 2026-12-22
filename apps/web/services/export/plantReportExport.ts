@@ -1,6 +1,5 @@
 import { Plant } from '@/types'
-import jsPDF from 'jspdf'
-import 'jspdf-autotable'
+import jsPDF from '@/services/pdf/jsPdfWithTables'
 import { TFunction } from 'i18next'
 import type { JsPDFWithAutoTable } from './types'
 

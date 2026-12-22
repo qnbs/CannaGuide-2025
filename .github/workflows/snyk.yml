@@ -38,13 +38,13 @@ jobs:
 
             - name: Harden runner
               if: steps.snyk-token.outputs.present == 'true'
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 
             - name: Checkout
               if: steps.snyk-token.outputs.present == 'true'
-              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Node + install dependencies
               if: steps.snyk-token.outputs.present == 'true'
@@ -61,7 +61,8 @@ jobs:
 
             - name: Snyk Monitor (track vulnerabilities)
               id: snyk-monitor
-              if: steps.snyk-token.outputs.present == 'true' && steps.snyk-scan.outcome == 'success'
+              # Upload also when the scan found something: a red week must still reach the Snyk account.
+              if: ${{ !cancelled() && steps.snyk-token.outputs.present == 'true' && steps.snyk-scan.outcome != 'skipped' }}
               continue-on-error: true
               uses: snyk/actions/node@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
               env:

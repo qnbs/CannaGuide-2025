@@ -58,7 +58,7 @@ jobs:
             id-token: write
         steps:
             - name: Harden runner
-              uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:
                   egress-policy: audit
 
@@ -66,7 +66,7 @@ jobs:
             # triggering commit, so the untrusted-checkout analysis sees it too.
             - name: Checkout
               if: github.event.workflow_run.head_repository.full_name == github.repository
-              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ env.DEPLOY_SHA }}
                   fetch-depth: 2 # needed for lint:changed (HEAD~1 diff)
@@ -146,7 +146,7 @@ jobs:
         steps:
             - name: Deploy to GitHub Pages
               id: deployment
-              uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
+              uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
             - name: Deployed
               run: echo "[OK] Live at ${{ steps.deployment.outputs.page_url }}"
@@ -198,7 +198,7 @@ jobs:
         continue-on-error: true
         steps:
             - name: Checkout
-              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Node + install dependencies
               uses: ./.github/actions/setup-node-ci
@@ -265,7 +265,7 @@ jobs:
         continue-on-error: true
         steps:
             - name: Checkout
-              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Node + install dependencies
               uses: ./.github/actions/setup-node-ci
@@ -327,7 +327,7 @@ jobs:
             deployments: write
         steps:
             - name: Checkout
-              uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Prune stale GitHub deployments (keep 3 per environment)
               continue-on-error: true

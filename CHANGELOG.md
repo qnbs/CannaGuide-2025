@@ -8,6 +8,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Changed
 
+- **CI actions updated, and Snyk uploads after findings.** `harden-runner` 2.24.0, `checkout` 7.0.1, `codeql-action` 4.39.7, `deploy-pages` 5.0.1 and `scan-action` 7.4.3. The weekly Snyk workflow now uploads its snapshot also when the scan reports findings. [#976](https://github.com/qnbs/CannaGuide-2025/pull/976), [#1026](https://github.com/qnbs/CannaGuide-2025/pull/1026), [#1035](https://github.com/qnbs/CannaGuide-2025/pull/1035), [#1037](https://github.com/qnbs/CannaGuide-2025/pull/1037), [#1038](https://github.com/qnbs/CannaGuide-2025/pull/1038)
 - **Stale automation applies to pull requests only.** Issues are no longer marked or closed, after two open audits were closed as not planned on 2026-12-21. Pull request rules are unchanged; `actions/stale` moves to 11.0.0. [#735](https://github.com/qnbs/CannaGuide-2025/issues/735), [#736](https://github.com/qnbs/CannaGuide-2025/issues/736)
 - **Review coverage is one qualified review for every risk tier** (owner decision, 2026-12-22):
   it replaces two reviews for high-risk changes and the low-risk fallback. Zero still never
@@ -21,6 +22,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 ### Fixed
 
 - **"Water All Plants" asks before it writes.** From the command palette it now shows how many plants get a watering entry, and cancelling writes nothing; the spoken command names the number too. The "Test" button in the voice settings only describes commands that change data or settings instead of running them. [#712](https://github.com/qnbs/CannaGuide-2025/issues/712), [#713](https://github.com/qnbs/CannaGuide-2025/issues/713)
+- **A failing local AI model no longer ends in an error.** When the on-device model cannot run (out of memory, missing files, timeout, crash or unusable output), you get one answer from built-in rules instead. It is labelled "rule-based" and a notice points to the AI settings. The local failure does not trigger a cloud request. [#694](https://github.com/qnbs/CannaGuide-2025/issues/694)
 - **PDF exports with tables work again.** Exporting saved setups, plant reports, equipment plans and grow reports as PDF failed without creating a file since the March 2026 upgrade of the PDF table library.
 - **README release and coverage badges.** The release badge follows the latest published stable GitHub release. The offline documentation check requires exactly one canonical release badge and catches missing, conflicting, or mislinked release badges. The coverage badge identifies the 43% line threshold. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022)
 

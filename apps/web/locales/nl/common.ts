@@ -276,6 +276,10 @@ export const ai = {
             'Geen API-sleutel gevonden. Voeg deze toe in Instellingen > Algemeen & UI > AI-beveiliging.',
         unknown: 'Er is een onbekende AI-fout opgetreden.',
     },
+    localFallback: {
+        notice: 'Het lokale AI-model is mislukt. Dit antwoord komt uit ingebouwde regels, niet uit een model. Controleer het lokale model in de AI-instellingen.',
+        label: 'op basis van regels',
+    },
     advisor: 'AI-adviseur',
     getAdvice: 'Advies krijgen',
     diagnostics: 'Diagnose starten',

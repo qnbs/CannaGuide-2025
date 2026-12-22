@@ -8,6 +8,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Changed
 
+- **Stale automation applies to pull requests only.** Issues are no longer marked or closed, after two open audits were closed as not planned on 2026-12-21. Pull request rules are unchanged; `actions/stale` moves to 11.0.0. [#735](https://github.com/qnbs/CannaGuide-2025/issues/735), [#736](https://github.com/qnbs/CannaGuide-2025/issues/736)
 - **Review coverage is one qualified review for every risk tier** (owner decision, 2026-12-22):
   it replaces two reviews for high-risk changes and the low-risk fallback. Zero still never
   qualifies; exact-head, thread disposition, CI and signing requirements are unchanged.

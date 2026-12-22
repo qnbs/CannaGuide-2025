@@ -1,4 +1,4 @@
-name: Stale Issues and Pull Requests
+name: Stale Pull Requests
 
 on:
     schedule:
@@ -21,13 +21,14 @@ jobs:
                   egress-policy: audit
 
             - name: Mark stale items
-              uses: actions/stale@1e223db275d687790206a7acac4d1a11bd6fe629 # v10.4.0
+              uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
               with:
-                  stale-issue-message: 'This issue has been marked stale because there has been no recent activity.'
+                  # Issues are never marked or closed: reviewed defects can sit unchanged for
+                  # weeks. scripts/security/stale-workflow.test.mjs pins both -1 values.
+                  days-before-issue-stale: -1
+                  days-before-issue-close: -1
                   stale-pr-message: 'This pull request has been marked stale because there has been no recent activity.'
                   days-before-stale: 30
                   days-before-close: 14
-                  stale-issue-label: stale
                   stale-pr-label: stale
-                  exempt-issue-labels: security,enhancement,good first issue
                   exempt-pr-labels: security

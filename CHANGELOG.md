@@ -20,7 +20,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
-- **A failing local AI model no longer ends in an error.** When the on-device model cannot run (out of memory, missing files, timeout, crash or unusable output), you get one answer from built-in rules instead. It is labelled "rule-based" and a notice points to the AI settings. Nothing is sent to a cloud provider. [#694](https://github.com/qnbs/CannaGuide-2025/issues/694)
+- **A failing local AI model no longer ends in an error.** When the on-device model cannot run (out of memory, missing files, timeout, crash or unusable output), you get one answer from built-in rules instead. It is labelled "rule-based" and a notice points to the AI settings. The local failure does not trigger a cloud request. [#694](https://github.com/qnbs/CannaGuide-2025/issues/694)
 - **PDF exports with tables work again.** Exporting saved setups, plant reports, equipment plans and grow reports as PDF failed without creating a file since the March 2026 upgrade of the PDF table library.
 - **README release and coverage badges.** The release badge follows the latest published stable GitHub release. The offline documentation check requires exactly one canonical release badge and catches missing, conflicting, or mislinked release badges. The coverage badge identifies the 43% line threshold. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022)
 

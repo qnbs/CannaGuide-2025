@@ -45,6 +45,9 @@ describe('Gemini keys in logs', () => {
         ['auth', authKey],
         ['dotted auth', dottedAuthKey],
         ['standard', standardKey],
+        ['OpenAI project', `sk-proj-${'x'.repeat(40)}`],
+        ['Anthropic', `sk-ant-${'x'.repeat(40)}`],
+        ['xAI', `xai-${'x'.repeat(40)}`],
     ])('removes a %s key from a text and keeps the rest', (_name, key) => {
         const redacted = redactApiKeys(`request with key="${key}" failed (401)`)
 
@@ -52,7 +55,7 @@ describe('Gemini keys in logs', () => {
     })
 
     it('leaves ordinary text alone', () => {
-        const text = 'See FAQ.entries-and-more, or AQ.tsx'
+        const text = 'See FAQ.entries-and-more, AQ.tsx or a task-runner-configuration'
 
         expect(redactApiKeys(text)).toBe(text)
     })

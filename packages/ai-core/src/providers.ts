@@ -128,11 +128,11 @@ export const isKeyRotationDue = (metadata: AiProviderKeyMetadata | null): boolea
     return Date.now() - metadata.updatedAt >= KEY_ROTATION_WINDOW_MS
 }
 
-const GEMINI_KEY_IN_TEXT = /\b(?:AIza|AQ\.)[0-9A-Za-z_.-]{10,}/g
+// Every provider prefix; "sk-" also covers "sk-ant-" and "sk-proj-".
+const API_KEY_IN_TEXT = /\b(?:AIza|AQ\.|sk-|xai-)[0-9A-Za-z_.-]{10,}/g
 
-/** Remove Gemini API keys of either format from a text before it is logged. */
-export const redactApiKeys = (text: string): string =>
-    text.replace(GEMINI_KEY_IN_TEXT, '[redacted]')
+/** Remove API keys of the supported providers from a text before it is logged. */
+export const redactApiKeys = (text: string): string => text.replace(API_KEY_IN_TEXT, '[redacted]')
 
 /** Validate an API key against a provider's expected format. */
 export const isValidProviderKeyFormat = (provider: AiProvider, apiKey: string): boolean => {

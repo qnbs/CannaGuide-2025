@@ -177,6 +177,17 @@ test('one qualified review covers every risk tier and zero never does', () => {
     }
 })
 
+test('a changed head fails closed and keeps the requirement of that pull', () => {
+    for (const [pullNumber, required] of [
+        [857, 2],
+        [860, 1],
+    ]) {
+        const result = evaluate({ pullNumber, recheckedHeadSha: OTHER })
+        assert.equal(result.requiredReviews, required)
+        assert.equal(result.satisfied, false)
+    }
+})
+
 test('review evidence from another PR is rejected even when its commit SHA matches', () => {
     const wrongReview = {
         ...review('coderabbitai[bot]', 'APPROVED'),

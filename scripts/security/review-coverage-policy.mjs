@@ -534,12 +534,15 @@ function claudeEntry(evidence, headSha, pullNumber, qualified) {
     return { ...claude, standsInFor: standsIn ? 'CodeRabbit' : null }
 }
 
+/** PR #857 keeps its pre-change count of two. */
+function requiredReviewsFor(pullNumber) {
+    return pullNumber === TRANSITION_PULL_NUMBER ? 2 : REQUIRED_REVIEWS
+}
+
 /** How many reviews count and how many are required. */
 function coverageRequirement(pullNumber, { formal, qualified }) {
-    if (pullNumber === TRANSITION_PULL_NUMBER) {
-        return { eligibleCount: formal.size, requiredReviews: 2 }
-    }
-    return { eligibleCount: qualified.size, requiredReviews: REQUIRED_REVIEWS }
+    const eligible = pullNumber === TRANSITION_PULL_NUMBER ? formal : qualified
+    return { eligibleCount: eligible.size, requiredReviews: requiredReviewsFor(pullNumber) }
 }
 
 function receiptSummary(receipt) {
@@ -685,7 +688,7 @@ export function evaluateReviewCoverage(evidence) {
             headSha: headSha ?? null,
             risk,
             qualifiedReviewers: [],
-            requiredReviews: REQUIRED_REVIEWS,
+            requiredReviews: requiredReviewsFor(pullNumber),
             satisfied: false,
         }
     }

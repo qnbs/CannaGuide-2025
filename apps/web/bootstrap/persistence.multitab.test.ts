@@ -59,8 +59,7 @@ const openTab = async () => {
     }
 }
 
-const quotaError = () =>
-    new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+const quotaError = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError')
 
 const TAB_ID_KEY = 'cannaguide.persistenceTabId'
 
@@ -182,7 +181,11 @@ describe('setupPersistedStateSync across tabs (GH #669)', () => {
         vi.spyOn(tabA.storage, 'setItemIfRevision').mockRejectedValueOnce(quotaError())
         const onSaveFailure = vi.fn()
         rotatePersistenceTabSession(TAB_A)
-        const flushA = tabA.setupPersistedStateSync(makeStore('quota-tab-a'), undefined, onSaveFailure)
+        const flushA = tabA.setupPersistedStateSync(
+            makeStore('quota-tab-a'),
+            undefined,
+            onSaveFailure,
+        )
         await expect(flushA()).resolves.toBe(false)
         expect(onSaveFailure).toHaveBeenCalledOnce()
         const markersAfterFailure = getPendingSnapshotSaveFailureMarkers()
@@ -260,11 +263,38 @@ describe('ownership loss and privacy erasure across tab modules (GH #669)', () =
         await expect(erasingTab.setupPersistedStateSync(makeStore('erased'))()).resolves.toBe(false)
 
         rotatePersistenceTabSession(TAB_PEER)
-        await expect(peerTab.setupPersistedStateSync(makeStore('peer-keeps-saving'))()).resolves.toBe(
-            true,
-        )
+        await expect(
+            peerTab.setupPersistedStateSync(makeStore('peer-keeps-saving'))(),
+        ).resolves.toBe(true)
         const onDisk = await peerTab.storage.getItem(REDUX_STATE_KEY)
         expect(onDisk).toContain('peer-keeps-saving')
+    })
+
+    // GH #672. Without Web Locks a second tab runs the app; with them it never starts.
+    it('lets a tab that was open during "erase all data" write nothing back', async () => {
+        rotatePersistenceTabSession(TAB_ERASE)
+        const erasingTab = await openTab()
+        await erasingTab.revision.rememberStoredRevision()
+        await expect(erasingTab.setupPersistedStateSync(makeStore('erased'))()).resolves.toBe(true)
+
+        rotatePersistenceTabSession(TAB_PEER)
+        const peerTab = await openTab()
+        await peerTab.revision.rememberStoredRevision()
+        const onStalePeer = vi.fn()
+        const flushPeer = peerTab.setupPersistedStateSync(makeStore('erased'), onStalePeer)
+        // Control: the second tab can save before the erasure.
+        await expect(flushPeer()).resolves.toBe(true)
+
+        // The erasing page needs its own module instances, or it would close the peer's.
+        vi.resetModules()
+        const { eraseAllData } = await import('@/services/privacyService')
+        await expect(eraseAllData()).resolves.toBe(true)
+
+        rotatePersistenceTabSession(TAB_PEER)
+        await expect(flushPeer()).resolves.toBe(false)
+        // Refused because the stored revision is gone, not because a connection failed.
+        expect(onStalePeer).toHaveBeenCalledOnce()
+        expect(await peerTab.storage.getItem(REDUX_STATE_KEY)).toBeNull()
     })
 })
 

@@ -16,15 +16,14 @@ const ROOT = path.resolve(import.meta.dirname, '../..')
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8')
 
 const REVIEW_GATE =
-    '**Review coverage:** Prefer two independent qualified reviews on the exact current head from the providers listed below.'
+    '**Review coverage:** One qualified review on the exact current head is required for every risk tier (owner decision, 2026-12-22). Qualified providers are listed below.'
 const ROOT_REVIEW_GATE = REVIEW_GATE.replace(
     'listed below',
-    'in [the review runbook](docs/PR-REVIEW-LOOP.md)',
+    'listed in [the review runbook](docs/PR-REVIEW-LOOP.md)',
 )
 const REVIEW_SENTENCE = [
     REVIEW_GATE,
-    'Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback.',
-    'No third review is required once two qualified reviews cover the current head.',
+    'No second review is requested or awaited once one qualifies, and zero qualified reviews never suffices.',
     '- **Formal review allowlist.** `coderabbitai[bot]`, `codeant-ai[bot]`, `chatgpt-codex-connector[bot]`, `sourcery-ai[bot]`, `copilot-pull-request-reviewer[bot]`.',
     '| **Cubic** (GitHub App `cubic-dev-ai`, ID 1082092) | Check summary |',
     '| **Claude** (on demand, posted by `github-actions[bot]`) | Formal review |',
@@ -286,29 +285,23 @@ test('risk-based review requirements must be positive normative root and runbook
     const weakVariants = [
         [
             REVIEW_SENTENCE.replace(REVIEW_GATE, 'Do not require multiple reviews.'),
-            'two independent exact-head reviews preferred',
+            'review coverage paragraph',
         ],
-        [
-            REVIEW_SENTENCE.replace(REVIEW_GATE, '> ' + REVIEW_GATE),
-            'two independent exact-head reviews preferred',
-        ],
+        [REVIEW_SENTENCE.replace(REVIEW_GATE, '> ' + REVIEW_GATE), 'review coverage paragraph'],
         [
             REVIEW_SENTENCE.replace(REVIEW_GATE, '```md\n' + REVIEW_GATE + '\n```'),
-            'two independent exact-head reviews preferred',
+            'review coverage paragraph',
+        ],
+        [
+            REVIEW_SENTENCE.replace('for every risk tier', 'for low-risk work only'),
+            'one qualified exact-head review for every risk tier',
         ],
         [
             REVIEW_SENTENCE.replace(
-                'high-risk changes and uncertainty require two, with no fallback',
-                'high-risk changes may use one review',
+                'zero qualified reviews never suffices',
+                'zero qualified reviews may suffice',
             ),
-            'bounded low-risk fallback and high-risk protection',
-        ],
-        [
-            REVIEW_SENTENCE.replace(
-                'No third review is required once two qualified reviews cover the current head.',
-                'A third review is always required.',
-            ),
-            'no third review after two qualify',
+            'no second review after one qualifies and never zero',
         ],
     ]
     for (const [fixture, label] of weakVariants) {
@@ -367,15 +360,17 @@ test('risk-based coverage summary is required in AGENTS, CLAUDE, and the review 
     for (const file of ['AGENTS.md', 'CLAUDE.md', 'docs/PR-REVIEW-LOOP.md']) {
         const problems = problemsOf({
             [file]: REVIEW_SENTENCE.replace(
-                'No third review is required once two qualified reviews cover the current head.',
-                'Require a third reviewer.',
+                'No second review is requested or awaited once one qualifies, and zero qualified reviews never suffices.',
+                'Require a second reviewer.',
             ),
         })
         assert.ok(
             problems.some((problem) =>
-                problem.startsWith(`${file}: missing no third review after two qualify`),
+                problem.startsWith(
+                    `${file}: missing no second review after one qualifies and never zero`,
+                ),
             ),
-            `${file}: weakened third-review rule was not detected; ${problems.join('; ')}`,
+            `${file}: weakened second-review rule was not detected; ${problems.join('; ')}`,
         )
     }
 })
@@ -386,7 +381,7 @@ test('required policy coverage inside tilde-fenced examples does not count', () 
     const problems = problemsOf({ 'AGENTS.md': agents })
     assert.ok(
         problems.some((problem) =>
-            problem.includes('AGENTS.md: missing two independent exact-head reviews preferred'),
+            problem.includes('AGENTS.md: missing review coverage paragraph'),
         ),
     )
 })
@@ -416,7 +411,7 @@ test('the runbook must publish the exact formal reviewer allowlist', () => {
     }
     assert.match(
         problemsOf({ 'AGENTS.md': SOUND_AGENTS.replace(ROOT_REVIEW_GATE, REVIEW_GATE) }).join('\n'),
-        /AGENTS\.md: missing two independent exact-head reviews preferred/,
+        /AGENTS\.md: missing review coverage paragraph/,
     )
 })
 

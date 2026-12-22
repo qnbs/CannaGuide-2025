@@ -2,7 +2,7 @@
 
 Standing procedure for every pull request in this repository. It applies to findings from CodeRabbit, CodeAnt, Codex, Sourcery, GitHub Copilot, Cubic, DeepSource, Socket Security, GitGuardian, CodeQL, and humans. It is a review procedure, not a GitHub required check or an independent enforcement boundary.
 
-**Review coverage:** Prefer two independent qualified reviews on the exact current head from the providers listed below. Low-risk fallback is limited to one qualified review after one request and the documented wait; high-risk changes and uncertainty require two, with no fallback. No third review is required once two qualified reviews cover the current head.
+**Review coverage:** One qualified review on the exact current head is required for every risk tier (owner decision, 2026-12-22). No second review is requested or awaited once one qualifies, and zero qualified reviews never suffices. Qualified providers are listed below.
 
 Review evidence must bind to the full 40-character current head SHA and an allowlisted identity. Each provider counts once. Only the formal reviews, structured receipts and check-run evidence specified below qualify. All findings and relevant threads must still be dispositioned, and required GitHub checks remain mandatory.
 
@@ -159,14 +159,14 @@ node scripts/security/collect-review-evidence.mjs "$PR_NUMBER" --expect-head "$H
 
 This fallback changes only how the collector gets changed paths. It uses local Git with replacement objects disabled and unions paths relative to every best merge base. Both sides of a rename are included for risk classification. The same collector reads paginated reviews, issue comments, inline comments and Cubic check runs, verifies a Claude run and its receipt artifact when applicable, and rechecks the PR and source branch. If the evidence API remains incomplete, repeat collection when the API is healthy and the head is stable. An evidence gap leaves the affected provider unqualified.
 
-The input contains `pullNumber`, `pullScope`, `headSha`, `recheckedHeadSha`, `changedFiles`, `reviews`, `issueComments`, `reviewComments`, `checkRuns`, `claudeRuns`, and an ISO `now`. Each review must come from that PR's `pull_request_url` and each receipt from that PR's `issue_url`. The optional `--supplement` file may contain only `headEquivalence` and `secondReviewRequest`. An earlier-head proof is the unmodified output of `scripts/security/review-head-equivalence.mjs`. For low-risk fallback, `secondReviewRequest` records `provider`, `pullNumber`, `headSha`, `requestCount`, `requestedAt`, `observedAt`, `result`, and a nonempty `reference`.
+The input contains `pullNumber`, `pullScope`, `headSha`, `recheckedHeadSha`, `changedFiles`, `reviews`, `issueComments`, `reviewComments`, `checkRuns`, `claudeRuns`, and an ISO `now`. Each review must come from that PR's `pull_request_url` and each receipt from that PR's `issue_url`. The optional `--supplement` file may contain only `headEquivalence`. An earlier-head proof is the unmodified output of `scripts/security/review-head-equivalence.mjs`.
 
 ### Risk tiers and review count
 
-- **High risk:** credentials, auth, secrets, persistence, multi-tab consistency, storage/recovery, migrations, privacy erasure, CI or review trust boundaries, branch/ruleset/release/signing security, dependencies, security policy, and any uncertain scope. Require two independent qualified exact-head reviews; there is no one-review fallback. For PR #857, apply the pre-change transition rule above.
-- **Low risk:** only ordinary documentation or non-security tests, with every changed path explicitly classified low by the evaluator. Two independent reviews remain preferred.
-- **Low-risk fallback:** after one regular request to one missing reviewer for the exact head, one qualified review may suffice only if the second provider is demonstrably unavailable and the bounded wait has elapsed. An explicit rate-limit, timeout, or skip requires at least 30 minutes from the single recorded request; silence requires 24 hours. Record the request reference, provider, exact SHA, timestamps, and outcome. The evaluator rejects repeated requests, wrong-head requests, absent references, or early silence. Zero qualified reviews never satisfies the fallback.
-- Sourcery is opportunistic. A completed Sourcery review counts once when available; its absence, skip, or rate limit never creates another wait. Sourcery quota skips and CodeRabbit skips on a non-default base are recorded availability limits, not completed review evidence. Once two qualified reviews exist, request no third review, including Codex.
+- **Required coverage:** one qualified exact-head review for every pull request, whatever its risk (owner decision, 2026-12-22, made while reviewer quota was short). It replaces the earlier two-review rule for high-risk work and the low-risk fallback. Zero qualified reviews never satisfies coverage. A second review that arrives on its own still has its findings dispositioned.
+- **High risk:** credentials, auth, secrets, persistence, multi-tab consistency, storage/recovery, migrations, privacy erasure, CI or review trust boundaries, branch/ruleset/release/signing security, dependencies, security policy, and any uncertain scope. The evaluator still reports this tier: verify these changes and their findings most closely. For PR #857, apply the pre-change transition rule above.
+- **Low risk:** only ordinary documentation or non-security tests, with every changed path explicitly classified low by the evaluator.
+- Sourcery is opportunistic. A completed Sourcery review counts once when available; its absence, skip, or rate limit never creates another wait. Sourcery quota skips and CodeRabbit skips on a non-default base are recorded availability limits, not completed review evidence. Once one qualified review exists, request no further review, including Codex.
 
 ### Provider limitations, receipt gaps, and availability (GH #906)
 
@@ -174,16 +174,16 @@ CodeRabbit documents an **incremental** review model (`@coderabbitai review`) th
 
 In this repository, the only CodeRabbit attestation accepted locally is either a formal GitHub pull request review on the exact head, or the authenticated `final_review_risk_coverage` marker in the summary issue comment naming that head (see above). Observed failure mode (PR #903, GH #906): after new feature commits, CodeRabbit can edit the summary prose to describe the commit range up to the current head while leaving `sourceCommitId` / `coveredCommitId` on an **earlier** reviewed commit. Incremental analysis in prose is **not** a receipt. The evaluator correctly stays fail-closed; base-only merge carry-forward applies only with a proven `review-head-equivalence.mjs` result, not feature commits on a stack branch.
 
-**Do not** fabricate or edit markers, relax high-risk two-review rules, or invent head equivalence. **Do not** loop `@coderabbitai review` on the same head when the bot replies that incremental mode will not re-review already reviewed commits.
+**Do not** fabricate or edit markers, relax the exact-head evidence rules, or invent head equivalence. **Do not** loop `@coderabbitai review` on the same head when the bot replies that incremental mode will not re-review already reviewed commits.
 
 **Recovery without lowering quality:**
 
 1. Keep one stable head; ship one correction wave, then wait for checks and reviews on that SHA.
-2. Obtain **exact-head** qualified evidence from the provider pool. Two independent providers remain required for high risk. Sourcery is opportunistic for scheduling, and a completed Sourcery review counts once when present on the exact head.
+2. Obtain **exact-head** qualified evidence from the provider pool. One qualified review on that head is required. Sourcery is opportunistic for scheduling, and a completed Sourcery review counts once when present on the exact head.
 3. When CodeRabbit coverage is required on a **final** stable head and incremental mode is exhausted, the provider-supported option is a single `@coderabbitai full review` on that head (not repeated incremental pings). If even a full review leaves the marker stale, treat it as a provider limitation and cover the head with the other allowlisted reviewers.
 4. Run the collector with the expected head as shown above immediately before merge. It reads the changed files from an immutable base/head comparison and checks the count against the pull request metadata. The comparison endpoint returns at most 300 files. A larger, missing or incomplete list aborts collection. For such a pull, use `--local-diff` with the exact base and head in a complete clone. The collector reads reviews and comments across all API pages and rejects a snapshot if the pull head or base changes during collection.
 
-**Systemic availability:** CodeRabbit, CodeAnt, Codex, Sourcery, GitHub Copilot, Cubic and on-demand Claude are eligible under their evidence rules. Each provider counts once. Record provider gaps and skips in the PR thread. High-risk changes require two qualified providers. Low-risk work may use the bounded fallback when its conditions are met.
+**Systemic availability:** CodeRabbit, CodeAnt, Codex, Sourcery, GitHub Copilot, Cubic and on-demand Claude are eligible under their evidence rules. Each provider counts once. Record provider gaps and skips in the PR thread. Every change requires one qualified provider.
 
 **Additional provider evidence.** The collector reads review objects and issue comments across all pages. It reads all Cubic check-run pages twice and compares the snapshots before using them. Its result lists the evidence source for each qualifying provider and a reason when one of the providers below lacks evidence.
 
@@ -225,10 +225,10 @@ Every "green" claim in a PR description cites a **CI run URL + artifact**, never
 
 - [ ] 0 unresolved review threads from reviewers that attached findings; every finding in paginated issue comments is fixed or refuted.
 - [ ] Risk is classified from the actual changed paths; exact-head evidence is re-read immediately before merge.
-- [ ] Two independent qualified reviewers cover high-risk changes; no fallback is allowed. Low-risk fallback, if used, meets the single-request evidence and wait rules in section 5.
+- [ ] At least one qualified reviewer covers the exact current head.
 - [ ] A supported structured Codex receipt has a verified bot author, full exact SHA, completed status, and findings booleans; unsupported comments do not count.
 - [ ] A CodeRabbit coverage-marker receipt comes from `coderabbitai[bot]` (type Bot), has exactly one `final_review_risk_coverage` marker, names the full exact head SHA as source and covered commit, and has kind `reviewed`. A marker on an earlier head counts only with a proven base-only merge (`review-head-equivalence.mjs`).
-- [ ] Sourcery is optional; no third reviewer is requested once two qualified reviewers cover the head.
+- [ ] Sourcery is optional; no further reviewer is requested once one qualified review covers the head.
 - [ ] PR #857 itself is evaluated under the pre-change rule until merged.
 - [ ] Every finding is fixed at the root, with a reply citing the resolving commit, or refuted with evidence in-thread; a no-code refutation cites the current head SHA.
 - [ ] No new lint/type suppressions anywhere in the diff.

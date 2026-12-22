@@ -915,7 +915,7 @@
             "requirement": "Match canonical reviewer logins, exclude dismissed reviews, count each login once using its newest review on the current head",
             "scope": "Accept",
             "target": "Review runbook and deterministic API-evidence evaluator with full-SHA receipts, identity, state, risk, and fallback tests.",
-            "mechanical_verification": "node --test --test-concurrency=1 scripts/security/check-agent-instruction-architecture.test.mjs and scripts/security/review-coverage.test.mjs; review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and fallback cases; exact-PR/full-SHA binding, trusted bot identity, completed/dismissed/pending states, deduplication, receipt provenance, head recheck, and bounded fallback regressions.",
+            "mechanical_verification": "node --test --test-concurrency=1 scripts/security/check-agent-instruction-architecture.test.mjs and scripts/security/review-coverage.test.mjs; review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and coverage cases; exact-PR/full-SHA binding, trusted bot identity, completed/dismissed/pending states, deduplication, receipt provenance, head recheck, and bounded fallback regressions.",
             "empirical_verification": "Immutable PR #777 blob evidence and cited-line hashes are recorded in `pr-777-source-evidence.json`; local adoption is checked against the current branch by the rule-specific anchor test. Reread the live PR state, reviews, and checks before integration or closure; this matrix does not claim that readback.",
             "status": "FIXED_ON_BRANCH",
             "destination_paths": ["docs/PR-REVIEW-LOOP.md"]

@@ -257,7 +257,7 @@ test('complete Copilot clean and finding-bearing provider overviews count as for
     assert.deepEqual(providers(findings), ['Copilot'])
     assert.equal(findings.formalReviewers[0].state, 'COMMENTED')
     // A substantive review contributes coverage; its two findings still need disposition.
-    assert.equal(findings.satisfied, false)
+    assert.equal(findings.satisfied, true)
 })
 
 test('Copilot success headings require meaningful overview text, not a token or placeholder', () => {
@@ -292,7 +292,7 @@ test('a Copilot review with its overview on the exact head counts once, with or 
     const clean = evaluateOnPull({ reviews: [copilotReview()] })
     assert.deepEqual(providers(clean), ['Copilot'])
     assert.equal(clean.qualifiedReviewers[0].source, 'github_pull_request_review')
-    assert.equal(clean.satisfied, false)
+    assert.equal(clean.satisfied, true)
     const findings = copilotReview({
         id: 401,
         state: 'CHANGES_REQUESTED',
@@ -315,7 +315,7 @@ test('a Copilot review with its overview on the exact head counts once, with or 
         { provider: 'Copilot', login: COPILOT, state: 'CHANGES_REQUESTED' },
     ])
     // Review coverage is separate from finding disposition and the operator's thread check.
-    assert.equal(second.satisfied, false)
+    assert.equal(second.satisfied, true)
     const quorum = evaluateOnPull({
         reviews: [findings],
         issueComments: [receipt({ pullNumber: PR })],
@@ -760,7 +760,6 @@ test('Cubic cannot supply quorum coverage across pulls sharing a commit or stale
             checkRuns: [cubicRun({ pulls })],
         })
         assert.deepEqual(providers(result), ['Copilot'])
-        assert.equal(result.satisfied, false)
     }
     const wrongUrl = cubicRun({ url: 'https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/42' })
     assert.deepEqual(providers(evaluateOnPull({ checkRuns: [wrongUrl] })), [])
@@ -990,15 +989,14 @@ test('the latest cubic run for the head decides: a newer running or failed run s
     ])
 })
 
-test('two independent providers satisfy a high-risk pull without CodeRabbit; one does not', () => {
+test('one qualified provider satisfies a high-risk pull without CodeRabbit', () => {
     const cubic = cubicRun()
     const codeAnt = codeAntStatus()
-    assert.equal(evaluateOnPull({ checkRuns: [cubic] }).satisfied, false)
+    assert.equal(evaluateOnPull({ checkRuns: [cubic] }).satisfied, true)
     const issueComments = [codeAnt, ...codeAntReports()]
-    assert.equal(evaluateOnPull({ issueComments }).satisfied, false)
+    assert.equal(evaluateOnPull({ issueComments }).satisfied, true)
     const pair = evaluateOnPull({ checkRuns: [cubic], issueComments })
     assert.equal(pair.satisfied, true)
-    assert.equal(pair.fallback, false)
     assert.deepEqual(providers(pair).sort(), ['CodeAnt', 'cubic'])
     const copilotAndCubic = evaluateOnPull({ checkRuns: [cubic], reviews: [copilotReview()] })
     assert.equal(copilotAndCubic.satisfied, true)

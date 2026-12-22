@@ -81,7 +81,7 @@ const ROOT_ANCHORS = {
         ],
         [
             'exact-head reviewer coverage',
-            /Review coverage[\s\S]{0,400}two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)[\s\S]{0,400}high-risk changes and uncertainty require two, with no fallback/i,
+            /Review coverage[\s\S]{0,400}one qualified review on the exact current head is required for every risk tier[\s\S]{0,400}zero qualified reviews never suffices/i,
         ],
     ],
     'CLAUDE.md': [
@@ -129,7 +129,7 @@ const ROOT_ANCHORS = {
         ],
         [
             'exact-head reviewer coverage',
-            /two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)[\s\S]{0,400}high-risk changes and uncertainty require two, with no fallback/i,
+            /one qualified review on the exact current head is required for every risk tier[\s\S]{0,400}zero qualified reviews never suffices/i,
         ],
     ],
 }
@@ -458,35 +458,35 @@ export const PR777_ADOPTION_REQUIREMENTS = [
     {
         id: 'P-003',
         file: 'CLAUDE.md',
-        label: 'risk-based exact-head reviewer coverage',
+        label: 'single exact-head reviewer coverage',
         testRef: 'check-agent-instruction-architecture.test.mjs: P-003 adoption anchor',
         pattern:
-            /two independent qualified reviews on the exact current head from the providers in \[the review runbook\]\(docs\/PR-REVIEW-LOOP\.md\)/,
+            /one qualified review on the exact current head is required for every risk tier[\s\S]{0,400}zero qualified reviews never suffices/i,
     },
     {
         id: 'P-004',
         file: 'docs/PR-REVIEW-LOOP.md',
-        label: 'bounded low-risk fallback and strict high-risk coverage',
+        label: 'one qualified review for every risk tier',
         testRef: 'check-agent-instruction-architecture.test.mjs: P-004 adoption anchor',
         pattern:
-            /Low-risk fallback is limited to one qualified review after one request and the documented wait[\s\S]{0,250}high-risk changes and uncertainty require two, with no fallback/,
+            /one qualified exact-head review for every pull request, whatever its risk[\s\S]{0,300}Zero qualified reviews never satisfies coverage/,
     },
     {
         id: 'P-005',
         file: 'docs/PR-REVIEW-LOOP.md',
-        label: 'bounded request and no unnecessary third review',
+        label: 'bounded request and no unnecessary second review',
         testRef: 'check-agent-instruction-architecture.test.mjs: P-005 adoption anchor',
         pattern:
-            /(?=[\s\S]*each provider is requested at most once for that head)(?=[\s\S]*Once two qualified reviews exist, request no third review, including Codex)[\s\S]*/,
+            /(?=[\s\S]*each provider is requested at most once for that head)(?=[\s\S]*Once one qualified review exists, request no further review, including Codex)[\s\S]*/,
     },
     {
         id: 'P-006',
         file: 'scripts/security/review-coverage.test.mjs',
         label: 'query behavior regression cases',
         testRef:
-            'review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and fallback cases',
+            'review-coverage.test.mjs: exact-SHA, trusted identity, state, risk and coverage cases',
         pattern:
-            /(?=[\s\S]*an authentic completed Codex receipt for the exact head counts once)(?=[\s\S]*a user-authored, copied or malformed Codex receipt is rejected)(?=[\s\S]*dismissed, pending, unknown, and non-bot review records do not qualify)(?=[\s\S]*only low-risk work gets a one-review fallback)[\s\S]*/,
+            /(?=[\s\S]*an authentic completed Codex receipt for the exact head counts once)(?=[\s\S]*a user-authored, copied or malformed Codex receipt is rejected)(?=[\s\S]*dismissed, pending, unknown, and non-bot review records do not qualify)(?=[\s\S]*one qualified review covers every risk tier and zero never does)[\s\S]*/,
     },
     {
         id: 'P-007',

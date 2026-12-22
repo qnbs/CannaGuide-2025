@@ -270,7 +270,7 @@ test('the latest Claude review on the head decides; a dismissal or pending state
 test('Claude is one review, never two, and never stands in for a CodeRabbit that reviewed', () => {
     const alone = evaluate({ issueComments: [coderabbitRequest, coderabbitLimit] })
     assert.deepEqual(providers(alone), ['Claude'])
-    assert.equal(alone.satisfied, false)
+    assert.equal(alone.satisfied, true)
     const twice = evaluate({
         reviews: [
             claudeReview({ id: 1 }),
@@ -291,7 +291,7 @@ test('Claude is one review, never two, and never stands in for a CodeRabbit that
     const all = evaluate({ reviews: [coderabbit, claudeReview()] })
     assert.deepEqual(providers(all), ['Claude', 'CodeRabbit', 'Codex'])
     assert.equal(all.claudeReview.standsInFor, null)
-    assert.equal(all.requiredReviews, 2)
+    assert.equal(all.requiredReviews, 1)
 })
 
 test('the PR #857 transition rules ignore the Claude review', () => {

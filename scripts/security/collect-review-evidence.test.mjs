@@ -92,7 +92,7 @@ test('local comparison unions paths across every best merge base and keeps both 
     assert.deepEqual(actual, ['a\npath', 'docs/new.md', 'scripts/old.mjs'])
 })
 
-test('readEvidenceSupplement accepts headEquivalence and secondReviewRequest only', (t) => {
+test('readEvidenceSupplement accepts headEquivalence only', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'cg-evidence-'))
     t.after(() => rmSync(dir, { force: true, recursive: true }))
     const path = join(dir, 'extra.json')
@@ -100,21 +100,10 @@ test('readEvidenceSupplement accepts headEquivalence and secondReviewRequest onl
         path,
         JSON.stringify({
             headEquivalence: { priorHeadSha: 'a'.repeat(40), changeDigest: 'deadbeef' },
-            secondReviewRequest: {
-                provider: 'CodeRabbit',
-                pullNumber: 907,
-                headSha: 'b'.repeat(40),
-                requestCount: 1,
-                requestedAt: '2026-01-01T00:00:00.000Z',
-                observedAt: '2026-01-01T12:00:00.000Z',
-                result: 'unavailable',
-                reference: 'https://github.com/qnbs/CannaGuide-2025/pull/907#issuecomment-1',
-            },
         }),
     )
     const supplement = readEvidenceSupplement(path)
     assert.equal(supplement.headEquivalence.priorHeadSha, 'a'.repeat(40))
-    assert.equal(supplement.secondReviewRequest.provider, 'CodeRabbit')
 })
 
 test('readEvidenceSupplement rejects unsupported keys', (t) => {
@@ -383,7 +372,7 @@ test('CLI does not count a bot reply in a thread as a review', CLI_TEST, (t) => 
         [`${PULL_PATH}/comments`]: { values: [inline, inline] },
     })
 
-    assert.equal(result.status, 1)
+    assert.equal(result.status, 0)
     assert.deepEqual(
         JSON.parse(result.stdout).qualifiedReviewers.map((reviewer) => reviewer.provider),
         ['Sourcery'],

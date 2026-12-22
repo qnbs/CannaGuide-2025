@@ -505,6 +505,10 @@ export const ai = {
         unknown: 'Ein unbekannter KI-Fehler ist aufgetreten.',
         rateLimited: 'Rate-Limit erreicht. Bitte warte {{seconds}}s bevor du es erneut versuchst.',
     },
+    localFallback: {
+        notice: 'Das lokale KI-Modell ist ausgefallen. Diese Antwort stammt aus festen Regeln, nicht aus einem Modell. Prüfe das lokale Modell in den KI-Einstellungen.',
+        label: 'regelbasiert',
+    },
     advisor: 'KI-Berater',
     getAdvice: 'Rat einholen',
     diagnostics: 'Diagnose starten',

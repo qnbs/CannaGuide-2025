@@ -276,6 +276,10 @@ export const ai = {
             'No se encontro clave API. Anadela en Ajustes > General & UI > Seguridad IA.',
         unknown: 'Ocurrio un error de IA desconocido.',
     },
+    localFallback: {
+        notice: 'El modelo de IA local ha fallado. Esta respuesta procede de reglas integradas, no de un modelo. Revisa el modelo local en los ajustes de IA.',
+        label: 'basado en reglas',
+    },
     advisor: 'Asesor IA',
     getAdvice: 'Obtener consejo',
     diagnostics: 'Iniciar diagnostico',

@@ -11,6 +11,7 @@ import {
 } from '@/services/localRoutingService'
 import { runRoutedValidated, validateAiResponse } from '@/services/aiResponseValidation'
 import { sanitizeForPrompt } from '@/services/ai/safetyPipeline'
+import { withHeuristicOnError } from '@/services/localHeuristicFallback'
 import {
     AIResponseSchema,
     MentorMessageContentSchema,
@@ -201,12 +202,15 @@ const parseAiStreamResult = (
 }
 export const aiService = {
     async getEquipmentRecommendation(prompt: string, lang: Language): Promise<Recommendation> {
+        const model = () =>
+            withLocalService((local) => local.getEquipmentRecommendation(prompt, lang))
         return runRoutedValidated(
             RecommendationSchema,
             'equipmentRecommendation',
-            () => withLocalService((local) => local.getEquipmentRecommendation(prompt, lang)),
+            model,
             async () => (await getGeminiService()).getEquipmentRecommendation(prompt, lang),
-            () => withLocalService((local) => local.getEquipmentRecommendation(prompt, lang)),
+            model,
+            () => localAiFallbackService.getEquipmentRecommendation(prompt, lang),
         )
     },
 
@@ -215,10 +219,13 @@ export const aiService = {
         lang: Language,
     ): Promise<string> {
         const { runRouted } = await import('@/services/localRoutingService')
+        const model = () =>
+            withLocalService((local) => local.getNutrientRecommendation(context, lang))
         return runRouted(
-            () => withLocalService((local) => local.getNutrientRecommendation(context, lang)),
+            model,
             async () => (await getGeminiService()).getNutrientRecommendation(context, lang),
-            () => withLocalService((local) => local.getNutrientRecommendation(context, lang)),
+            model,
+            () => localAiFallbackService.getNutrientRecommendation(context, lang),
         )
     },
 
@@ -230,13 +237,14 @@ export const aiService = {
         lang: Language,
         growName?: string,
     ): Promise<PlantDiagnosisResponse> {
+        const model = () =>
+            withLocalService((local) =>
+                local.diagnosePlant(base64Image, mimeType, plant, userNotes, lang),
+            )
         return runRoutedValidated(
             PlantDiagnosisResponseSchema,
             'plantDiagnosis',
-            () =>
-                withLocalService((local) =>
-                    local.diagnosePlant(base64Image, mimeType, plant, userNotes, lang),
-                ),
+            model,
             async () =>
                 (await getGeminiService()).diagnosePlant(
                     base64Image,
@@ -246,10 +254,12 @@ export const aiService = {
                     lang,
                     growName,
                 ),
-            () =>
-                withLocalService((local) =>
-                    local.diagnosePlant(base64Image, mimeType, plant, userNotes, lang),
-                ),
+            model,
+            async () => {
+                const { fallbackDiagnosis } =
+                    await import('@/services/local-ai/vision/diagnosisService')
+                return fallbackDiagnosis(plant, lang)
+            },
         )
     },
 
@@ -308,18 +318,18 @@ export const aiService = {
         growName?: string,
     ): Promise<Omit<MentorMessage, 'role'>> {
         if (shouldRouteLocally()) {
-            const ragContext = await resolveRagContext([plant], query, growId)
-            const local = await getLocalAiService()
-
-            const prompt = buildMentorStreamPrompt(plant, query, lang, ragContext, growName)
-
-            const result = await local.generateTextStream(prompt, onToken)
-
-            if (result) {
-                return parseMentorStreamResult(result, lang)
-            }
-
-            return localAiFallbackService.getMentorResponse(plant, query, ragContext, lang)
+            let ragContext = ''
+            return withHeuristicOnError(
+                async () => {
+                    ragContext = await resolveRagContext([plant], query, growId)
+                    const local = await getLocalAiService()
+                    const prompt = buildMentorStreamPrompt(plant, query, lang, ragContext, growName)
+                    const result = await local.generateTextStream(prompt, onToken)
+                    if (!result) throw new Error('Local model returned no output')
+                    return parseMentorStreamResult(result, lang)
+                },
+                () => localAiFallbackService.getMentorResponse(plant, query, ragContext, lang),
+            )
         }
 
         // Non-local: standard batch response
@@ -336,13 +346,16 @@ export const aiService = {
         onToken: (token: string, accumulated: string) => void,
     ): Promise<AIResponse> {
         if (shouldRouteLocally()) {
-            const local = await getLocalAiService()
-            const prompt = buildAdviceStreamPrompt(plant, lang)
-            const result = await local.generateTextStream(prompt, onToken)
-            if (result) {
-                return parseAiStreamResult(result, lang, 'advisor')
-            }
-            return localAiFallbackService.getPlantAdvice(plant, lang)
+            return withHeuristicOnError(
+                async () => {
+                    const local = await getLocalAiService()
+                    const prompt = buildAdviceStreamPrompt(plant, lang)
+                    const result = await local.generateTextStream(prompt, onToken)
+                    if (!result) throw new Error('Local model returned no output')
+                    return parseAiStreamResult(result, lang, 'advisor')
+                },
+                () => localAiFallbackService.getPlantAdvice(plant, lang),
+            )
         }
         return this.getPlantAdvice(plant, lang)
     },
@@ -357,13 +370,16 @@ export const aiService = {
         onToken: (token: string, accumulated: string) => void,
     ): Promise<AIResponse> {
         if (shouldRouteLocally()) {
-            const local = await getLocalAiService()
-            const prompt = buildDiagnosisStreamPrompt(plant, lang)
-            const result = await local.generateTextStream(prompt, onToken)
-            if (result) {
-                return parseAiStreamResult(result, lang, 'diagnosis')
-            }
-            return localAiFallbackService.getPlantAdvice(plant, lang)
+            return withHeuristicOnError(
+                async () => {
+                    const local = await getLocalAiService()
+                    const prompt = buildDiagnosisStreamPrompt(plant, lang)
+                    const result = await local.generateTextStream(prompt, onToken)
+                    if (!result) throw new Error('Local model returned no output')
+                    return parseAiStreamResult(result, lang, 'diagnosis')
+                },
+                () => localAiFallbackService.getPlantAdvice(plant, lang),
+            )
         }
         return this.getProactiveDiagnosis(plant, lang)
     },
@@ -389,27 +405,32 @@ export const aiService = {
         lang: Language,
     ): Promise<string> {
         const { runRouted } = await import('@/services/localRoutingService')
+        const model = () =>
+            withLocalService((local) => local.generateStrainImage(strain, style, criteria, lang))
         return runRouted(
-            () =>
-                withLocalService((local) =>
-                    local.generateStrainImage(strain, style, criteria, lang),
-                ),
+            model,
             async () => (await getGeminiService()).generateStrainImage(strain, style, criteria),
-            () =>
-                withLocalService((local) =>
-                    local.generateStrainImage(strain, style, criteria, lang),
-                ),
+            model,
+            () => localAiFallbackService.generateStrainImage(strain, style, criteria, lang),
         )
     },
 
     async generateDeepDive(topic: string, plant: Plant, lang: Language): Promise<DeepDiveGuide> {
         const safeTopic = sanitizeForPrompt(topic, 400)
+        const model = () =>
+            withLocalService((local) => local.generateDeepDive(safeTopic, plant, lang))
         return runRoutedValidated(
             DeepDiveGuideSchema,
             'deepDive',
-            () => withLocalService((local) => local.generateDeepDive(safeTopic, plant, lang)),
+            model,
             async () => (await getGeminiService()).generateDeepDive(safeTopic, plant, lang),
-            () => withLocalService((local) => local.generateDeepDive(safeTopic, plant, lang)),
+            model,
+            async () => {
+                // The handler's own rule-based guide: a model that yields nothing.
+                const { handleDeepDive } =
+                    await import('@/services/local-ai/inference/promptHandlers')
+                return handleDeepDive(safeTopic, plant, lang, async () => null)
+            },
         )
     },
 

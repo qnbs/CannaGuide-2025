@@ -29,10 +29,10 @@ export const VoiceHUD: React.FC = () => {
     const rafRef = useRef(0)
     const streamRef = useRef<MediaStream | null>(null)
 
-    // Dynamic waveform via AnalyserNode (when voiceWorkerEnabled)
+    // Dynamic waveform via AnalyserNode (when voiceWorkerEnabled). It measures the
+    // microphone, so only while listening; speech output keeps the CSS animation.
     const voiceWorkerEnabled = settings.voiceControl.voiceWorkerEnabled
-    const showDynamicWaveform =
-        voiceWorkerEnabled && (mode === VoiceMode.LISTENING || mode === VoiceMode.SPEAKING)
+    const showDynamicWaveform = voiceWorkerEnabled && mode === VoiceMode.LISTENING
 
     useEffect(() => {
         if (!showDynamicWaveform) {

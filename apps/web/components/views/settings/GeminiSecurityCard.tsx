@@ -161,7 +161,7 @@ export const GeminiSecurityCard: React.FC = () => {
         setIsBusy(true)
         try {
             if (activeProvider === 'gemini') {
-                await apiKeyService.setApiKey(trimmed)
+                await apiKeyService.saveApiKey(trimmed)
                 setMaskedStoredKey(await apiKeyService.getMaskedApiKey())
             } else {
                 await aiProviderService.setProviderApiKey(activeProvider, trimmed)
@@ -171,7 +171,11 @@ export const GeminiSecurityCard: React.FC = () => {
             setHasStoredKey(true)
             setStatus(t('settingsView.security.saved'))
         } catch (error) {
-            setStatus(getErrorMessage(error, 'settingsView.security.saveError'), 'error')
+            const reason = getErrorMessage(error, 'settingsView.security.saveError')
+            setStatus(
+                hasStoredKey ? `${reason} ${t('settingsView.security.oldKeyKept')}` : reason,
+                'error',
+            )
         } finally {
             setIsBusy(false)
         }

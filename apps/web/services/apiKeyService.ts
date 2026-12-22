@@ -64,12 +64,6 @@ export const apiKeyService = {
             return null
         }
 
-        const metadata = loadMetadata()
-        if (isRotationDue(metadata)) {
-            await this.clearApiKey()
-            return null
-        }
-
         let resolved = key
         if (isEncryptedPayload(key)) {
             try {
@@ -113,6 +107,17 @@ export const apiKeyService = {
         const encryptedPayload = await encrypt(normalized)
         await indexedDBStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, encryptedPayload)
         saveMetadata({ updatedAt: Date.now() })
+    },
+
+    /**
+     * Save a key from the settings. A stored key is only overwritten once the new one
+     * has passed the live test, so a failed replacement keeps the old key.
+     */
+    async saveApiKey(apiKey: string): Promise<void> {
+        if (await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)) {
+            await this.validateApiKey(apiKey)
+        }
+        await this.setApiKey(apiKey)
     },
 
     async validateApiKey(apiKey: string): Promise<void> {

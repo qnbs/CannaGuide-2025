@@ -21,6 +21,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The microphone is no longer opened while the app is speaking.** The voice overlay measured the microphone to draw its waveform during speech output too; there it now shows a plain animation. [#716](https://github.com/qnbs/CannaGuide-2025/issues/716)
 - **"Water All Plants" asks before it writes.** From the command palette it now shows how many plants get a watering entry, and cancelling writes nothing; the spoken command names the number too. The "Test" button in the voice settings only describes commands that change data or settings instead of running them. [#712](https://github.com/qnbs/CannaGuide-2025/issues/712), [#713](https://github.com/qnbs/CannaGuide-2025/issues/713)
 - **A failing local AI model no longer ends in an error.** When the on-device model cannot run (out of memory, missing files, timeout, crash or unusable output), you get one answer from built-in rules instead. It is labelled "rule-based" and a notice points to the AI settings. The local failure does not trigger a cloud request. [#694](https://github.com/qnbs/CannaGuide-2025/issues/694)
 - **PDF exports with tables work again.** Exporting saved setups, plant reports, equipment plans and grow reports as PDF failed without creating a file since the March 2026 upgrade of the PDF table library.

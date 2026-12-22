@@ -41,8 +41,10 @@ test('the workflow writes the JSON report and checks it even when Stryker fails'
     const config = JSON.parse(readFileSync('stryker.conf.json', 'utf8'))
     assert.ok(config.reporters.includes('json'))
     const workflow = readFileSync('.github/workflows/mutation-testing.yml', 'utf8')
+    // Runs after a failed Stryker step too; only a skipped step or a cancelled run is excluded.
+    assert.match(workflow, /- name: Run Stryker\n\s+id: stryker\n/)
     assert.match(
         workflow,
-        /if: always\(\)\n\s+run: node scripts\/check-mutation-sanity\.mjs reports\/mutation\/mutation\.json/,
+        /if: \$\{\{ !cancelled\(\) && steps\.stryker\.outcome != 'skipped' \}\}\n\s+run: node scripts\/check-mutation-sanity\.mjs reports\/mutation\/mutation\.json/,
     )
 })

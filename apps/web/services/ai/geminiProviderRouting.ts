@@ -1,3 +1,4 @@
+import { logProviderError } from '@/utils/logProviderError'
 import {
     createGeminiClient,
     generateGeminiTextStreamed,
@@ -91,7 +92,7 @@ export const generateGeminiPlainText = async (
             reservation,
         })
     } catch (error) {
-        console.debug('Gemini API Error:', error)
+        logProviderError('Gemini API Error:', error)
         return rethrowKnownGeminiError(error, 'ai.error.generic')
     }
 }

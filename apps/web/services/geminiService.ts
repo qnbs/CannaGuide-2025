@@ -1,3 +1,4 @@
+import { logProviderError } from '@/utils/logProviderError'
 import { Modality } from '@google/genai'
 import {
     buildDiagnosePlantContext,
@@ -74,9 +75,9 @@ class GeminiService implements BaseAIProvider {
             return await getEquipmentRecommendationFromGemini(prompt, lang)
         } catch (error) {
             if (isAlternateProvider()) {
-                console.debug('Alt-provider getEquipmentRecommendation Error:', error)
+                logProviderError('Alt-provider getEquipmentRecommendation Error:', error)
             } else {
-                console.debug('Gemini getEquipmentRecommendation Error:', error)
+                logProviderError('Gemini getEquipmentRecommendation Error:', error)
             }
             return rethrowKnownGeminiError(error, 'ai.error.equipment')
         }
@@ -112,7 +113,7 @@ class GeminiService implements BaseAIProvider {
         try {
             return await diagnosePlantViaGemini(base64Image, mimeType, localizedPrompt)
         } catch (error) {
-            console.debug('Gemini diagnosePlant Error:', error)
+            logProviderError('Gemini diagnosePlant Error:', error)
             if (shouldUseLocalFallback(error)) {
                 const localAiService = await getLocalAiService()
                 return localAiService.diagnosePlant(base64Image, mimeType, plant, userNotes, lang)
@@ -184,7 +185,7 @@ class GeminiService implements BaseAIProvider {
             }
             return await getMentorResponseFromGemini(prompt, lang)
         } catch (error) {
-            console.debug('Gemini getMentorResponse Error:', error)
+            logProviderError('Gemini getMentorResponse Error:', error)
             if (shouldUseLocalFallback(error)) {
                 const localAiService = await getLocalAiService()
                 return localAiService.getMentorResponse(plant, query, lang, ragContext)
@@ -206,7 +207,7 @@ class GeminiService implements BaseAIProvider {
             }
             return await getStrainTipsFromGemini(localizedPrompt)
         } catch (e) {
-            console.debug('Gemini getStrainTips Error:', e)
+            logProviderError('Gemini getStrainTips Error:', e)
             if (shouldUseLocalFallback(e)) {
                 const localAiService = await getLocalAiService()
                 return localAiService.getStrainTips(strain, context, lang)
@@ -241,7 +242,7 @@ class GeminiService implements BaseAIProvider {
 
             return extractGeneratedImageDataOrThrow(response)
         } catch (error) {
-            console.debug('Gemini generateStrainImage Error:', error)
+            logProviderError('Gemini generateStrainImage Error:', error)
             return rethrowKnownGeminiError(error, 'ai.error.generic')
         }
     }
@@ -263,7 +264,7 @@ class GeminiService implements BaseAIProvider {
             }
             return await generateDeepDiveFromGemini(localizedPrompt)
         } catch (e) {
-            console.debug('Gemini generateDeepDive Error:', e)
+            logProviderError('Gemini generateDeepDive Error:', e)
             if (shouldUseLocalFallback(e)) {
                 const localAiService = await getLocalAiService()
                 return localAiService.generateDeepDive(topic, plant, lang)

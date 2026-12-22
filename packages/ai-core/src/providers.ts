@@ -41,8 +41,10 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
     gemini: {
         id: 'gemini',
         label: 'Google Gemini',
-        keyPattern: /^AIza[0-9A-Za-z_-]{20,}$/,
-        placeholder: 'AIza...',
+        // AI Studio has issued auth keys (AQ.) since 2026-05-28; standard keys
+        // (AIza) still exist. Google documents no length or character set.
+        keyPattern: /^(?:AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_.-]{20,})$/,
+        placeholder: 'AQ.... / AIza...',
         keyStorageKey: 'geminiApiKey',
         getKeyUrl: 'https://aistudio.google.com/app/apikey',
         models: {
@@ -125,6 +127,12 @@ export const isKeyRotationDue = (metadata: AiProviderKeyMetadata | null): boolea
     if (!metadata) return false
     return Date.now() - metadata.updatedAt >= KEY_ROTATION_WINDOW_MS
 }
+
+const GEMINI_KEY_IN_TEXT = /\b(?:AIza|AQ\.)[0-9A-Za-z_.-]{10,}/g
+
+/** Remove Gemini API keys of either format from a text before it is logged. */
+export const redactApiKeys = (text: string): string =>
+    text.replace(GEMINI_KEY_IN_TEXT, '[redacted]')
 
 /** Validate an API key against a provider's expected format. */
 export const isValidProviderKeyFormat = (provider: AiProvider, apiKey: string): boolean => {

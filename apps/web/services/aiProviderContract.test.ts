@@ -292,11 +292,11 @@ describe('Provider Configuration Contracts', () => {
             expect(config.models.json).toBeTruthy()
         })
 
-        it('has a valid key pattern that matches placeholder prefix', () => {
-            const prefix = config.placeholder.replace('...', '')
-            expect(config.keyPattern.source).toContain(
-                prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\\/g, ''),
-            )
+        it('accepts a key for every prefix its placeholder names', () => {
+            const prefixes = config.placeholder.split(' / ').map((p) => p.replace(/\.{3}$/, ''))
+            for (const prefix of prefixes) {
+                expect(config.keyPattern.test(`${prefix}${'x'.repeat(40)}`)).toBe(true)
+            }
         })
 
         it('key storage key is unique', () => {

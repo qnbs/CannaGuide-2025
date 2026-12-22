@@ -41,13 +41,20 @@ jobs:
                   # Editing the mutate list changes stryker.conf.json (hashed above), which busts the cache; the
                   # real risk is a target omitted here -- its later edits won't change the key, so Stryker reuses
                   # a stale incremental result for that file.
-                  key: stryker-incremental-${{ hashFiles('stryker.conf.json', 'apps/web/stores/slices/**/*.ts', 'apps/web/services/equipmentCalculatorService.ts', 'apps/web/services/knowledgeCalculatorService.ts', 'apps/web/services/knowledgeRagService.ts', 'apps/web/utils/lockFreeRingBuffer.ts', 'apps/web/utils/atomicsChannel.ts', 'apps/web/services/workerPool.ts', 'apps/web/stores/useIotStore.ts') }}
+                  # v10 prefix: results cached by Stryker 9.6.1 marked killable mutants as survived.
+                  key: stryker-incremental-v10-${{ hashFiles('stryker.conf.json', 'apps/web/stores/slices/**/*.ts', 'apps/web/services/equipmentCalculatorService.ts', 'apps/web/services/knowledgeCalculatorService.ts', 'apps/web/services/knowledgeRagService.ts', 'apps/web/utils/lockFreeRingBuffer.ts', 'apps/web/utils/atomicsChannel.ts', 'apps/web/services/workerPool.ts', 'apps/web/stores/useIotStore.ts') }}
                   restore-keys: |
-                      stryker-incremental-
+                      stryker-incremental-v10-
 
             - name: Run Stryker
+              id: stryker
               working-directory: apps/web
               run: pnpm exec stryker run ../../stryker.conf.json
+
+            - name: Tell a broken run apart from weak tests
+              # Only after Stryker ran: an earlier failure or a cancellation is not its doing.
+              if: ${{ !cancelled() && steps.stryker.outcome != 'skipped' }}
+              run: node scripts/check-mutation-sanity.mjs reports/mutation/mutation.json
 
             - name: Upload mutation report
               if: always()

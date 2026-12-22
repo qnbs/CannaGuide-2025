@@ -28,6 +28,11 @@ updates:
           prefix-development: 'chore'
           include: scope
       groups:
+          # core, the Vitest runner and the TypeScript checker pin each other exactly; a split bump
+          # installs a family that cannot run.
+          stryker:
+              patterns:
+                  - '@stryker-mutator/*'
           # react and react-dom must move together: a split bump stops the app from mounting.
           # No update-types filter, so a major update stays in one PR too.
           react-runtime:

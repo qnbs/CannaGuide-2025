@@ -243,16 +243,18 @@ export const initializeSimulation = createAsyncThunk<void, void, { state: RootSt
     },
 )
 
-export const waterAllPlants = createAsyncThunk<void, void, { state: RootState }>(
-    'simulation/waterAll',
-    (_, { dispatch, getState }) => {
-        const { plants } = getState().simulation
-        const plantIds = plants.ids as string[]
-        plantIds.forEach((id) => {
-            dispatch(applyWateringAction({ plantId: id, data: {}, notes: 'Watered all plants.' }))
-        })
-    },
-)
+/** `confirmedIds` limits the write to the plants a confirmation counted. */
+export const waterAllPlants = createAsyncThunk<
+    void,
+    readonly string[] | undefined,
+    { state: RootState }
+>('simulation/waterAll', (confirmedIds, { dispatch, getState }) => {
+    const plantIds = getState().simulation.plants.ids as string[]
+    const targets = confirmedIds ? plantIds.filter((id) => confirmedIds.includes(id)) : plantIds
+    targets.forEach((id) => {
+        dispatch(applyWateringAction({ plantId: id, data: {}, notes: 'Watered all plants.' }))
+    })
+})
 
 export const applyWateringAction = createAsyncThunk<
     void,

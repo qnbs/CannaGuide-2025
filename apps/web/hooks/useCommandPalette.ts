@@ -14,7 +14,7 @@ import { getUISnapshot } from '@/stores/useUIStore'
 import { setSetting, toggleSetting } from '@/stores/slices/settingsSlice'
 import { useFiltersStore } from '@/stores/useFiltersStore'
 import { useStrainsViewStore } from '@/stores/useStrainsViewStore'
-import { waterAllPlants } from '@/stores/slices/simulationSlice'
+import { requestWaterAll } from '@/services/commandSafety'
 
 export const useCommandPalette = (): { allCommands: Command[] } => {
     const { t } = useTranslation()
@@ -266,7 +266,7 @@ export const useCommandPalette = (): { allCommands: Command[] } => {
                 title: t('commandPalette.commands.waterAll'),
                 group: 'Plants',
                 icon: PhosphorIcons.Drop,
-                action: () => dispatch(waterAllPlants()),
+                action: () => dispatch(requestWaterAll()),
                 keywords: 'water irrigate hydrate all plants',
                 priority: 7,
             },

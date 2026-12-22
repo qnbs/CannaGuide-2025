@@ -363,6 +363,24 @@ test(
 
 test('CLI does not count a bot reply in a thread as a review', CLI_TEST, (t) => {
     const reply = { ...review('coderabbitai[bot]'), id: 7, body: '' }
+    const replyPage = [[reply]]
+    const inline = [
+        [{ id: 8, pull_request_url: PULL_URL, pull_request_review_id: 7, in_reply_to_id: 3 }],
+    ]
+    const result = runCollector(t, {
+        [`${PULL_PATH}/reviews`]: { values: [replyPage, replyPage] },
+        [`${PULL_PATH}/comments`]: { values: [inline, inline] },
+    })
+
+    assert.equal(result.status, 1)
+    assert.deepEqual(
+        JSON.parse(result.stdout).qualifiedReviewers.map((reviewer) => reviewer.provider),
+        [],
+    )
+})
+
+test('CLI counts only the real review beside a bot reply in a thread', CLI_TEST, (t) => {
+    const reply = { ...review('coderabbitai[bot]'), id: 7, body: '' }
     const replyPage = [[reply], [review('sourcery-ai[bot]')]]
     const inline = [
         [{ id: 8, pull_request_url: PULL_URL, pull_request_review_id: 7, in_reply_to_id: 3 }],

@@ -760,6 +760,9 @@ test('Cubic cannot supply quorum coverage across pulls sharing a commit or stale
             checkRuns: [cubicRun({ pulls })],
         })
         assert.deepEqual(providers(result), ['Copilot'])
+        const alone = evaluateOnPull({ checkRuns: [cubicRun({ pulls })] })
+        assert.deepEqual(providers(alone), [])
+        assert.equal(alone.satisfied, false)
     }
     const wrongUrl = cubicRun({ url: 'https://www.cubic.dev/pr/qnbs/CannaGuide-2025/pull/42' })
     assert.deepEqual(providers(evaluateOnPull({ checkRuns: [wrongUrl] })), [])

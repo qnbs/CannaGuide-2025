@@ -186,10 +186,10 @@ pnpm run check:i18n
 - **`main` is guarded by a GitHub _ruleset_ (not classic branch protection),** so
   `gh api .../branches/main/protection` 404s -- read it via `gh api .../rules/branches/main`.
   Keep three layers apart and never state the second as fact:
-    - **Observed live** (REST read 2026-10-28; re-read before relying on it): signed
-      commits, squash-only merges, the `✅ CI Status` check. **Not** required today:
-      review-thread resolution, an up-to-date branch (`strict` is `false`), approvals (0),
-      CodeQL.
+    - **Observed live** (REST read 2026-12-22; re-read before relying on it): signed
+      commits, squash-only merges, resolved review threads, and the `✅ CI Status` and
+      `CodeQL` checks. **Not** required today: an up-to-date branch (`strict` is `false`)
+      and approvals (0).
     - **Desired owner-gated target:** the ruleset proposal on
       [GH #582](https://github.com/qnbs/CannaGuide-2025/issues/582). Agents never change
       rulesets, branch protection, secrets or repository settings.

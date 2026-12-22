@@ -26,6 +26,12 @@ function evaluate(overrides = {}) {
     })
 }
 
+/** The negative gate: with no other provider present, rejected evidence covers nothing. */
+function assertUncovered(result, label) {
+    assert.deepEqual(result.qualifiedReviewers, [], label)
+    assert.equal(result.satisfied, false, label)
+}
+
 test('runbook documents the four-provider pool and exact-head evidence boundary', () => {
     for (const provider of ['CodeRabbit', 'CodeAnt', 'Codex', 'Sourcery']) {
         assert.ok(runbook.includes(provider), `missing ${provider}`)
@@ -316,6 +322,12 @@ test('a CodeRabbit marker for another head, kind, author, PR, or body shape is r
             ['Codex'],
             label,
         )
+        const alone = evaluate({
+            pullNumber: 866,
+            changedFiles: HIGH_FILES,
+            issueComments: [comment],
+        })
+        assertUncovered(alone, label)
     }
 
     const noSummary = coderabbitSummary()
@@ -332,6 +344,7 @@ test('a CodeRabbit marker for another head, kind, author, PR, or body shape is r
             issueComments: [comment],
         })
         assert.equal(result.qualifiedReviewers.length, 0)
+        assert.equal(result.satisfied, false)
     }
 })
 
@@ -400,6 +413,12 @@ test('a newer CodeRabbit summary without a marker voids an older valid marker', 
         result.qualifiedReviewers.map((reviewer) => reviewer.provider),
         ['Codex'],
     )
+    const alone = evaluate({
+        pullNumber: 866,
+        changedFiles: HIGH_FILES,
+        issueComments: [olderValid, newerWithoutMarker],
+    })
+    assertUncovered(alone)
 })
 
 test('a CodeRabbit marker never double-counts a formal review or overrides a dismissal', () => {
@@ -424,6 +443,13 @@ test('a CodeRabbit marker never double-counts a formal review or overrides a dis
         dismissed.qualifiedReviewers.map(({ provider }) => provider),
         ['Codex'],
     )
+    const dismissedAlone = evaluate({
+        pullNumber: 866,
+        changedFiles: HIGH_FILES,
+        reviews: [review('coderabbitai[bot]', 'DISMISSED', HEAD, { pullNumber: 866 })],
+        issueComments: [coderabbitSummary()],
+    })
+    assertUncovered(dismissedAlone)
 })
 
 test('PR #857 transition ignores the CodeRabbit marker too', () => {
@@ -473,6 +499,7 @@ function evaluateEquivalent({
     marker = {},
     reviews = [],
     reviewComments = [],
+    others = [receipt({ pullNumber: 868 })],
 } = {}) {
     return evaluate({
         pullNumber: 868,
@@ -480,7 +507,7 @@ function evaluateEquivalent({
         reviews,
         reviewComments,
         issueComments: [
-            receipt({ pullNumber: 868 }),
+            ...others,
             coderabbitSummary({ pullNumber: 868, source: PRIOR, covered: PRIOR, ...marker }),
         ],
         headEquivalence: proof,
@@ -504,6 +531,7 @@ test('after a pure base merge, the reviewed-head CodeRabbit marker counts with a
         ['Codex'],
     )
     assert.equal(withoutProof.equivalentHead, null)
+    assertUncovered(evaluateEquivalent({ proof: null, others: [] }))
 })
 
 test('a head-equivalence proof that is incomplete, inconsistent, or for other commits fails closed', () => {
@@ -569,6 +597,7 @@ test('a head-equivalence proof that is incomplete, inconsistent, or for other co
         ],
     ]
     for (const [label, proof] of rejected) {
+        assertUncovered(evaluateEquivalent({ proof, others: [] }), label)
         const result = evaluateEquivalent({ proof })
         assert.deepEqual(
             result.qualifiedReviewers.map((reviewer) => reviewer.provider),
@@ -583,6 +612,7 @@ test('a head-equivalence proof that is incomplete, inconsistent, or for other co
         ['marker kind not reviewed', { kind: 'skipped' }],
     ]
     for (const [label, marker] of otherMarkers) {
+        assertUncovered(evaluateEquivalent({ marker, others: [] }), label)
         const result = evaluateEquivalent({ marker })
         assert.deepEqual(
             result.qualifiedReviewers.map((reviewer) => reviewer.provider),
@@ -598,6 +628,7 @@ test('a dismissed CodeRabbit review on the reviewed head blocks the equivalent-h
         pullNumber: 868,
     })
     const result = evaluateEquivalent({ reviews: [dismissed] })
+    assertUncovered(evaluateEquivalent({ reviews: [dismissed], others: [] }))
     assert.deepEqual(
         result.qualifiedReviewers.map((reviewer) => reviewer.provider),
         ['Codex'],
@@ -620,6 +651,13 @@ test('a later thread reply does not hide a dismissal on the reviewed head', () =
         id: 306,
         body: '',
     }
+    const alone = evaluateEquivalent({
+        reviews: [dismissed, reply],
+        reviewComments: [{ id: 4, pull_request_review_id: 306, in_reply_to_id: 9 }],
+        others: [],
+    })
+    assertUncovered(alone)
+
     const result = evaluateEquivalent({
         reviews: [dismissed, reply],
         reviewComments: [{ id: 4, pull_request_review_id: 306, in_reply_to_id: 9 }],

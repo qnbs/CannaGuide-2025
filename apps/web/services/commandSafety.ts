@@ -20,44 +20,68 @@ export const commandEffect = (id: string): CommandEffect => {
     return SETTING_COMMAND.test(id) ? 'setting' : 'none'
 }
 
-/** The question for "water all", with the number of plants it would write to. */
-export const waterAllQuestion =
-    () =>
-    (_dispatch: AppDispatch, getState: () => RootState): string =>
-        getT()('commandPalette.confirmWaterAll.message', {
-            count: getState().simulation.plants.ids.length,
-        })
+/** The plants a "water all" question names, so that only those get water. */
+export interface WaterAllSnapshot {
+    plantIds: readonly string[]
+    question: string
+}
 
-export const requestWaterAll =
-    () =>
-    (dispatch: AppDispatch, getState: () => RootState): void => {
-        const t = getT()
-        const ui = useUIStore.getState()
-        if (getState().simulation.plants.ids.length === 0) {
-            ui.addNotification({
-                message: t('commandPalette.confirmWaterAll.none'),
-                type: 'info',
-            })
-            return
+export const snapshotWaterAll =
+    (): ((dispatch: AppDispatch, getState: () => RootState) => WaterAllSnapshot) =>
+    (_dispatch, getState) => {
+        const plantIds = [...getState().simulation.plants.ids] as string[]
+        return {
+            plantIds,
+            question: getT()('commandPalette.confirmWaterAll.message', {
+                count: plantIds.length,
+            }),
         }
-        ui.requestCommandConfirmation({
-            title: t('commandPalette.commands.waterAll'),
-            message: dispatch(waterAllQuestion()),
-            confirmLabel: t('commandPalette.confirmWaterAll.confirm'),
-            onConfirm: () => {
-                void dispatch(waterAllPlants())
-            },
-        })
     }
 
+export const requestWaterAll = (): ((dispatch: AppDispatch) => void) => (dispatch) => {
+    const t = getT()
+    const ui = useUIStore.getState()
+    const { plantIds, question } = dispatch(snapshotWaterAll())
+    if (plantIds.length === 0) {
+        ui.addNotification({
+            message: t('commandPalette.confirmWaterAll.none'),
+            type: 'info',
+        })
+        return
+    }
+    ui.requestCommandConfirmation({
+        title: t('commandPalette.commands.waterAll'),
+        message: question,
+        confirmLabel: t('commandPalette.confirmWaterAll.confirm'),
+        onConfirm: () => {
+            void dispatch(waterAllPlants(plantIds))
+        },
+    })
+}
+
+export interface VoiceWaterAll {
+    action: () => void
+    requiresConfirmation: boolean
+    confirmationQuestion: () => string
+}
+
 /** The spoken command: same marking as the palette, and the question names the count. */
-export const voiceWaterAll = (dispatch: AppDispatch) => ({
-    action: (): void => {
-        void dispatch(waterAllPlants())
-    },
-    requiresConfirmation: commandEffect('plant_water_all') === 'data',
-    confirmationQuestion: (): string => dispatch(waterAllQuestion()),
-})
+export const voiceWaterAll = (dispatch: AppDispatch): VoiceWaterAll => {
+    // Set by the question, so that an unasked run waters nothing.
+    let counted: readonly string[] = []
+    return {
+        action: () => {
+            void dispatch(waterAllPlants(counted))
+            counted = []
+        },
+        requiresConfirmation: commandEffect('plant_water_all') === 'data',
+        confirmationQuestion: () => {
+            const { plantIds, question } = dispatch(snapshotWaterAll())
+            counted = plantIds
+            return question
+        },
+    }
+}
 
 /** "Test" runs commands that only navigate or filter; the others are described. */
 export const tryCommand = (command: { id: string; title: string; action: () => void }): void => {

@@ -1,5 +1,5 @@
 // GH #712 / #713: a global plant command must not write without a confirmation.
-import { fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -9,12 +9,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/i18n', () => ({
-    getT: () => (key: string, options?: { count?: number }) =>
+    getT: () => (key: string, options?: { count?: number | undefined }) =>
         options?.count === undefined ? key : `${key}:${options.count}`,
 }))
 vi.mock('@/stores/store', () => ({ useAppDispatch: () => mocks.dispatch }))
 vi.mock('@/stores/slices/simulationSlice', () => ({
-    waterAllPlants: () => ({ type: 'simulation/waterAll' }),
+    waterAllPlants: (ids?: readonly string[]) => ({ type: 'simulation/waterAll', ids }),
 }))
 vi.mock('@/stores/slices/settingsSlice', () => ({
     setSetting: (payload: unknown) => ({ type: 'settings/set', payload }),
@@ -64,8 +64,16 @@ describe('water all from the command palette', () => {
         useUIStore.getState().confirmCommand()
         useUIStore.getState().confirmCommand()
 
-        expect(written).toEqual([{ type: 'simulation/waterAll' }])
+        expect(written).toEqual([{ type: 'simulation/waterAll', ids: ['a', 'b'] }])
         expect(confirmation()).toBeNull()
+    })
+
+    it('waters the plants that were counted, not the ones added meanwhile', () => {
+        command('plant_water_all').action()
+        mocks.plantIds = ['a', 'b', 'c']
+        useUIStore.getState().confirmCommand()
+
+        expect(written).toEqual([{ type: 'simulation/waterAll', ids: ['a', 'b'] }])
     })
 
     it('writes nothing after cancelling', () => {
@@ -120,6 +128,15 @@ describe('voice command', () => {
         expect(water?.requiresConfirmation).toBe(true)
         expect(water?.confirmationQuestion?.()).toBe('commandPalette.confirmWaterAll.message:2')
     })
+
+    it('waters the plants named in the question', () => {
+        const water = buildVoiceCommands(mocks.dispatch).find((c) => c.id === 'plant_water_all')
+        water?.confirmationQuestion?.()
+        mocks.plantIds = ['a', 'b', 'c']
+        water?.action('water all')
+
+        expect(written).toEqual([{ type: 'simulation/waterAll', ids: ['a', 'b'] }])
+    })
 })
 
 describe('confirmation dialog', () => {
@@ -152,5 +169,17 @@ describe('confirmation dialog', () => {
 
         expect(onConfirm).not.toHaveBeenCalled()
         expect(confirmation()).toBeNull()
+    })
+
+    it('returns the focus to the page when it closes', async () => {
+        const main = document.body.appendChild(document.createElement('main'))
+        main.id = 'main-content'
+        main.tabIndex = -1
+        open()
+
+        fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
+
+        await waitFor(() => expect(document.activeElement).toBe(main))
+        main.remove()
     })
 })

@@ -391,6 +391,7 @@ export const App: React.FC = () => {
                 />
                 <main
                     id="main-content"
+                    tabIndex={-1}
                     aria-label={t('common.accessibility.mainContent')}
                     className="relative flex-grow min-h-0 overflow-y-auto px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-2 scroll-pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-8 sm:pt-3 sm:scroll-pb-8 lg:px-8"
                 >

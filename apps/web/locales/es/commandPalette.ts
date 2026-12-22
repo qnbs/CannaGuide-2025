@@ -30,6 +30,8 @@ export const commandPalette = {
         confirm: 'Regar todas',
         none: 'No hay plantas que regar.',
     },
+    tryRun: 'Ejecutar {{command}}',
+    tryDescribe: 'Describir {{command}} sin ejecutarlo',
     tryPreview:
         'Solo vista previa: {{command}} cambia datos o ajustes, por eso «Probar» no lo ejecuta.',
     commands: {

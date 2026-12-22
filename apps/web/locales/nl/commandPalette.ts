@@ -30,6 +30,8 @@ export const commandPalette = {
         confirm: 'Alles water geven',
         none: 'Er zijn geen planten om water te geven.',
     },
+    tryRun: '{{command}} uitvoeren',
+    tryDescribe: '{{command}} beschrijven zonder uit te voeren',
     tryPreview:
         'Alleen voorbeeld: {{command}} wijzigt gegevens of instellingen, daarom voert "Testen" het niet uit.',
     commands: {

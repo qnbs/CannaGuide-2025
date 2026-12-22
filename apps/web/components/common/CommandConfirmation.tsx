@@ -17,6 +17,11 @@ export const CommandConfirmation: React.FC = () => {
             confirmLabel={pending.confirmLabel}
             cancelLabel={t('common.cancel')}
             onConfirm={() => useUIStore.getState().confirmCommand()}
+            onCloseAutoFocus={(event) => {
+                // The palette that asked is already gone, so go back to the page.
+                event.preventDefault()
+                document.getElementById('main-content')?.focus()
+            }}
             onOpenChange={(open) => {
                 if (!open) useUIStore.getState().cancelCommand()
             }}

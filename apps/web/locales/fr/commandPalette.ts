@@ -30,6 +30,8 @@ export const commandPalette = {
         confirm: 'Tout arroser',
         none: 'Aucune plante à arroser.',
     },
+    tryRun: 'Exécuter {{command}}',
+    tryDescribe: "Décrire {{command}} sans l'exécuter",
     tryPreview:
         "Aperçu seulement : {{command}} modifie des données ou des réglages, « Tester » ne l'exécute donc pas.",
     commands: {

@@ -30,6 +30,8 @@ export const commandPalette = {
         confirm: 'Alle gießen',
         none: 'Es gibt keine Pflanzen zum Gießen.',
     },
+    tryRun: '{{command}} ausführen',
+    tryDescribe: '{{command}} beschreiben, ohne auszuführen',
     tryPreview:
         'Nur Vorschau: {{command}} ändert Daten oder Einstellungen, daher führt „Test“ den Befehl nicht aus.',
     commands: {

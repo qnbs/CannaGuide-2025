@@ -23,6 +23,15 @@ export const commandPalette = {
         ai: 'AI',
         general: 'General',
     },
+    confirmWaterAll: {
+        message:
+            'Water all plants? A watering entry is added to each one. Plants affected: {{count}}.',
+        confirm: 'Water all',
+        none: 'There are no plants to water.',
+    },
+    tryRun: 'Run {{command}}',
+    tryDescribe: 'Describe {{command}} without running it',
+    tryPreview: 'Preview only: {{command}} changes data or settings, so Test does not run it.',
     commands: {
         goTo: 'Go to {{view}}',
         switchTheme: 'Theme: {{theme}}',

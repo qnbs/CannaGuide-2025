@@ -8,6 +8,7 @@ import { Header } from '@/components/navigation/Header'
 import { BottomNav } from '@/components/navigation/BottomNav'
 import { SideNav } from '@/components/navigation/SideNav'
 import { OnboardingModal, ONBOARDING_TOTAL_STEPS } from '@/components/common/OnboardingModal'
+import { CommandConfirmation } from '@/components/common/CommandConfirmation'
 import { CommandPalette } from '@/components/common/CommandPalette'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { usePwaInstall } from '@/hooks/usePwaInstall'
@@ -390,6 +391,7 @@ export const App: React.FC = () => {
                 />
                 <main
                     id="main-content"
+                    tabIndex={-1}
                     aria-label={t('common.accessibility.mainContent')}
                     className="relative flex-grow min-h-0 overflow-y-auto px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-2 scroll-pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-8 sm:pt-3 sm:scroll-pb-8 lg:px-8"
                 >
@@ -432,6 +434,7 @@ export const App: React.FC = () => {
                 isOpen={isCommandPaletteOpen}
                 onClose={() => useUIStore.getState().setIsCommandPaletteOpen(false)}
             />
+            <CommandConfirmation />
             {newGrowFlow.status === 'configuringSetup' && newGrowFlow.strain && (
                 <Suspense fallback={null}>
                     <GrowSetupModal

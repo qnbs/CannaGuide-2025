@@ -50,6 +50,15 @@ export const requestWaterAll =
         })
     }
 
+/** The spoken command: same marking as the palette, and the question names the count. */
+export const voiceWaterAll = (dispatch: AppDispatch) => ({
+    action: (): void => {
+        void dispatch(waterAllPlants())
+    },
+    requiresConfirmation: commandEffect('plant_water_all') === 'data',
+    confirmationQuestion: (): string => dispatch(waterAllQuestion()),
+})
+
 /** "Test" runs commands that only navigate or filter; the others are described. */
 export const tryCommand = (command: { id: string; title: string; action: () => void }): void => {
     if (commandEffect(command.id) === 'none') {

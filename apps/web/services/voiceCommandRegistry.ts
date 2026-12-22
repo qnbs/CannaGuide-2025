@@ -16,8 +16,7 @@ import { useFiltersStore } from '@/stores/useFiltersStore'
 import { useStrainsViewStore } from '@/stores/useStrainsViewStore'
 import { useTtsStore } from '@/stores/useTtsStore'
 import { setSetting, toggleSetting } from '@/stores/slices/settingsSlice'
-import { commandEffect, waterAllQuestion } from '@/services/commandSafety'
-import { waterAllPlants } from '@/stores/slices/simulationSlice'
+import { voiceWaterAll } from '@/services/commandSafety'
 import { getReduxSnapshot } from '@/services/uiStateBridge'
 import { allStrainsData } from '@/data/strains'
 import { secureRandom } from '@/utils/random'
@@ -305,9 +304,7 @@ export function buildVoiceCommands(dispatch: AppDispatch): VoiceCommandDef[] {
             label: t('commandPalette.commands.waterAll'),
             aliases: ['water all plants', 'water all', 'alle pflanzen gießen', 'alles gießen'],
             keywords: 'water irrigate hydrate all plants',
-            action: () => dispatch(waterAllPlants()),
-            requiresConfirmation: commandEffect('plant_water_all') === 'data',
-            confirmationQuestion: () => dispatch(waterAllQuestion()),
+            ...voiceWaterAll(dispatch),
         },
 
         // ── Equipment Tabs ────────────────────────────────────────────────

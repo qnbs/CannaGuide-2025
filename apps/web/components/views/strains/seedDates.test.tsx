@@ -1,6 +1,7 @@
 // GH #692: an acquired date is a calendar date; every view must show the day that was picked.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { calendarDaysSince, isoDateToTimestamp, timestampToIsoDate } from '@/services/calendarDate'
 import { csvExportService } from '@/services/csvExportService'
 import type { SeedInventoryEntry } from '@/types'
 import { SeedEntryCard } from './SeedEntryCard'
@@ -186,5 +187,43 @@ describe.each([
 
         renderCard(entry(UTC_MIDNIGHT - 731 * 86_400_000))
         expect(screen.getByText('strainsView.seedVault.viabilityDeclining')).toBeInTheDocument()
+    })
+})
+
+// The old "now" fallback stored an instant, not a picked day: it reads in local time.
+describe.each([
+    ['Los Angeles', -7],
+    ['Berlin', 1],
+    ['Tokyo', 9],
+])('a stored time of day seen from %s', (_city, offset) => {
+    beforeEach(() => viewFrom(offset))
+
+    it.each([0, 23])('is the local day at hour %i', (hour) => {
+        expect(timestampToIsoDate(onThe28th(offset, hour))).toBe('2026-10-28')
+    })
+
+    it('keeps that day when the entry is saved again', () => {
+        const { container, onSave } = renderForm(entry(onThe28th(offset, 23)))
+        expect(dateInput(container).value).toBe('2026-10-28')
+
+        fireEvent.click(screen.getByText('strainsView.seedVault.save'))
+        expect(onSave.mock.calls[0]?.[0]?.acquiredAt).toBe(UTC_MIDNIGHT)
+    })
+})
+
+describe('calendar date edges', () => {
+    it('reads an unusable value as no date', () => {
+        expect(timestampToIsoDate(Number.NaN)).toBe('')
+    })
+
+    it.each(['2028-02-29', '2026-12-31', '2027-01-01'])('keeps %s', (day) => {
+        expect(timestampToIsoDate(isoDateToTimestamp(day))).toBe(day)
+    })
+
+    it('counts the leap day', () => {
+        vi.useFakeTimers({ now: Date.UTC(2028, 2, 1, 12) })
+        viewFrom(0)
+
+        expect(calendarDaysSince(isoDateToTimestamp('2028-02-28'))).toBe(2)
     })
 })

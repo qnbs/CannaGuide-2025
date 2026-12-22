@@ -135,8 +135,8 @@ importers:
         specifier: ^3.10.1
         version: 3.10.1
       snyk:
-        specifier: ^1.1309.0
-        version: 1.1309.0
+        specifier: ^1.1310.0
+        version: 1.1310.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -7286,8 +7286,8 @@ packages:
     resolution: {integrity: sha512-RQsvleCbF8cVHEv+xuDGaA4pOizFqJ0GgjtMSRo6oP8pnN7WsigHgVGey6aILRBKv4W2YOMHLqbKdnB6hpB9fw==}
     engines: {node: '>=20.0.0'}
 
-  snyk@1.1309.0:
-    resolution: {integrity: sha512-55HKwR2tnG+MKFAXZdB6XP/SC5PrGUEQChJBfMC+uRBDxma8YynaRRBIeBAG0jQ91o/UaZ8s3wZgk7xSIW6Lpg==}
+  snyk@1.1310.0:
+    resolution: {integrity: sha512-+tB1622EgWaTO+Ea6N90CKpH7KyxZuA4ugJ8C54RgXON42hUkHOFfvUc/HNNhQ1Jx3vr/VS6XsfDFigJ4DJOaw==}
     engines: {node: '>=12'}
     hasBin: true
     bundledDependencies:
@@ -15392,7 +15392,7 @@ snapshots:
 
   smob@1.6.2: {}
 
-  snyk@1.1309.0:
+  snyk@1.1310.0:
     dependencies:
       '@sentry/node': 7.120.4
 

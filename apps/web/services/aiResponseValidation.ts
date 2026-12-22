@@ -45,11 +45,9 @@ export const runRoutedValidated = async <T>(
     fallbackCall: () => Promise<T> | T,
     heuristicCall: () => Promise<T> | T = fallbackCall,
 ): Promise<T> => {
-    // An invalid cloud answer is a cloud failure: it takes the same route as an error.
-    const checkedCloudCall =
-        heuristicCall === fallbackCall
-            ? cloudCall
-            : async () => validateAiResponse(schema, await cloudCall(), context)
+    // An invalid cloud answer is a cloud failure and takes the same route as an error,
+    // so the check below only replaces what the local model produced.
+    const checkedCloudCall = async () => validateAiResponse(schema, await cloudCall(), context)
     const raw = await runRouted(localCall, checkedCloudCall, fallbackCall, heuristicCall)
     const primaryResult = schema.safeParse(raw)
     if (primaryResult.success) {

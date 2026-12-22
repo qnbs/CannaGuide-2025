@@ -178,4 +178,13 @@ describe('cloud failure', () => {
         expect(mocks.model.getEquipmentRecommendation).toHaveBeenCalledTimes(1)
         expect(mocks.addNotification).not.toHaveBeenCalled()
     })
+
+    it('does not blame the local model for an invalid cloud answer', async () => {
+        mocks.cloud.getPlantAdvice.mockResolvedValue({ title: '' })
+
+        await expect(aiService.getPlantAdvice(plant, 'en')).resolves.toEqual(advice)
+
+        expect(mocks.model.getPlantAdvice).not.toHaveBeenCalled()
+        expect(mocks.addNotification).not.toHaveBeenCalled()
+    })
 })

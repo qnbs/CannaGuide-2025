@@ -935,7 +935,7 @@ export const settingsView = {
         clearPin: 'Supprimer le PIN',
         clearAiHistory: "Effacer l'historique IA a la fermeture",
         clearAiHistoryDesc:
-            "Efface automatiquement tous les historiques de chat IA lorsque l'application est fermee.",
+            "Supprime les réponses enregistrées du Mentor IA et du Conseiller au prochain démarrage de l'application.",
         unlockTitle: 'Deverrouiller CannaGuide',
         unlockDesc: 'Entrez votre PIN a 4 chiffres pour continuer.',
         unlockFailed: 'PIN incorrect. Reessayez.',
@@ -971,26 +971,27 @@ export const settingsView = {
                 "CannaGuide {{version}} est disponible. Installez-la depuis Param\u00E8tres > \u00C0 propos de l'application.",
         },
         whatsNew: {
-            title: 'Nouveautes de la v1.8',
+            title: 'Nouveautés de la v1.12',
             items: {
-                simulation:
-                    'Voice Pro: Detection de mot-cle WASM Porcupine (11 mots-cles), ElevenLabs Cloud TTS et orchestrateur vocal 37 commandes avec HUD forme d onde.',
-                strains:
-                    'Coffre a graines avec resultats de recolte, journal de pollen et stockage. Refonte UI glassmorphism sur toutes les vues principales.',
-                help: 'HydroMonitor avec prevision ONNX pH/EC/Temp, panneau d analyse predictive et tableau de bord en temps reel avec graphiques de tendances.',
-                settings:
-                    'Worker Pool W-06 avec lancement paresseux, timeout d inactivite et exemption hot-worker. Avertissements d accessibilite reduits de 202 a 83. 2253 tests automatises.',
+                ai: "Clés Gemini: Les nouvelles clés commençant par « AQ. » sont acceptées. Les clés enregistrées ne sont plus supprimées après 90 jours, et une nouvelle clé Gemini ne remplace l'ancienne qu'après un test réussi.",
+                watering:
+                    "Arrosage: « Arroser Toutes les Plantes » demande confirmation avant d'écrire, depuis la palette de commandes, à la voix et sur le tableau de bord.",
+                localAi:
+                    "IA locale: Si un modèle sur l'appareil ne peut pas fonctionner, vous obtenez une réponse signalée comme basée sur des règles au lieu d'une erreur.",
+                privacy:
+                    "Confidentialité: Le diagnostic photo et les images de variétés demandent votre accord avant tout envoi à Google, et le micro n'est plus ouvert pendant que l'application parle.",
+                data: "Vos données: La banque de graines affiche la date choisie, les exports PDF avec tableaux fonctionnent de nouveau et l'application de bureau propose une récupération au lieu de démarrer vide quand elle ne peut pas ouvrir vos données.",
             },
         },
         techStack: {
             title: 'Pile technologique',
-            geminiLabel: 'Google Gemini:',
-            gemini: 'Alimente toutes les fonctionnalites IA -- Multi-fournisseur BYOK (Gemini, OpenAI, xAI, Anthropic) avec 22 modules de service IA local.',
+            geminiLabel: 'IA :',
+            gemini: "Fournisseurs cloud facultatifs avec votre propre clé (Google Gemini, OpenAI, xAI, Anthropic) ; parmi eux, seul Gemini assure le diagnostic photo et les images de variétés. Les modèles sur l'appareil et les règles intégrées fonctionnent sans clé.",
             react: 'React 19 + TypeScript (strict), Redux Toolkit, Zustand, RTK Query, 9 themes cannabis.',
             indexedDb: 'Double persistance IndexedDB pour un usage offline-first.',
             webWorkersLabel: 'Web Workers:',
             webWorkers:
-                '9 workers a preemption par priorite (VPD, genealogie, inference, vision, prevision hydro) via WorkerBus type.',
+                "Les calculs lourds, comme la simulation des plantes, la généalogie, l'inférence d'IA et l'analyse d'images, s'exécutent dans des Web Workers derrière un bus de messages typé.",
         },
         credits: {
             title: 'Remerciements & Liens',
@@ -1013,7 +1014,6 @@ export const settingsView = {
             vite: 'Outils de build par Vite et TurboRepo.',
         },
         githubLinkText: 'Voir le projet sur GitHub',
-        aiStudioLinkText: 'Forker le projet dans AI Studio',
         devJourney: {
             title: 'Parcours de developpement',
             subtitle:
@@ -1028,7 +1028,8 @@ export const settingsView = {
             phase3Desc:
                 'Iteration et raffinement principaux dans GitHub Codespaces avec VS Code Copilot propulse par Claude Opus 4.6 -- la majorite du developpement de fonctionnalites, du renforcement de la securite, des tests et du travail sur le pipeline CI/CD.',
             phase4Title: 'Deploiement & Distribution',
-            phase4Desc: 'Deploiement en production sur GitHub Pages, Vercel et Cloudflare Pages.',
+            phase4Desc:
+                "L'application web est déployée sur GitHub Pages, Vercel et Cloudflare Pages ; les versions de bureau sont publiées dans GitHub Releases.",
             secondaryNote: 'Contributions mineures par GPT-4 Mini et GPT-5.3 Codex.',
         },
         disclaimer: {
@@ -1044,108 +1045,89 @@ export const settingsView = {
         `,
             philosophyTitle: 'Philosophie du projet',
             philosophyContent: `
-            <p>CannaGuide 2025 repose sur un ensemble de principes fondamentaux concus pour offrir une experience de premier ordre :</p>
-            <blockquote><strong>Offline First</strong> : Votre jardin ne s'arrete pas quand votre internet s'arrete. L'application est concue <strong>offline-first</strong> : seuls l'IA cloud, la reconnaissance vocale de certains navigateurs et le premier telechargement des modeles demandent une connexion.</blockquote>
-            <blockquote><strong>Performance is Key</strong> : Une interface fluide et reactive est non negociable. Les calculs lourds, comme la simulation multi-plantes complexe, sont delegues a un <strong>Web Worker</strong> dedie.</blockquote>
-            <blockquote><strong>Data Sovereignty</strong> : Vos donnees sont les votres, point final. La possibilite d'<strong>exporter et importer l'integralite de l'etat de votre application</strong> vous donne un controle total.</blockquote>
-            <blockquote><strong>AI as a Co-pilot</strong> : Nous utilisons l'API Google Gemini non comme un gadget, mais comme un outil puissant pour fournir des <strong>informations exploitables et contextuelles</strong>.</blockquote>
+            <blockquote><strong>Offline First</strong> : Votre jardin ne s'arrête pas quand internet s'arrête. L'application est <strong>offline-first</strong> : seuls l'IA dans le cloud, la reconnaissance vocale de certains navigateurs et le premier téléchargement des modèles demandent une connexion.</blockquote>
+            <blockquote><strong>La performance compte</strong> : L'interface reste fluide. Les calculs lourds, comme la simulation de plusieurs plantes, passent par des <strong>Web Workers</strong>.</blockquote>
+            <blockquote><strong>Souveraineté des données</strong> : Vos données sont stockées sur votre appareil ; il n'existe pas de serveur CannaGuide. Vous pouvez <strong>exporter une sauvegarde</strong> et la restaurer.</blockquote>
+            <blockquote><strong>L'IA comme copilote</strong> : L'IA est facultative. Utilisez votre propre clé Gemini, OpenAI, xAI ou Anthropic, ou restez avec les modèles sur l'appareil et les règles intégrées.</blockquote>
         `,
             featuresTitle: 'Fonctionnalites principales',
             featuresContent: `
-            <h4>1. La salle de culture (Vue <code>Plants</code>)</h4>
+            <h4>1. La salle de culture (<code>Plantes</code>)</h4>
             <ul>
-                <li><strong>Moteur de simulation avance</strong> : Decouvrez une simulation de pointe basee sur le <strong>VPD (Vapor Pressure Deficit)</strong>.</li>
-                <li><strong>Diagnostics propulses par l'IA</strong> : Telechargez une photo de votre plante pour obtenir un diagnostic instantane base sur l'IA.</li>
-                <li><strong>Journalisation complete</strong> : Suivez chaque action dans un journal detaille et filtrable pour chaque plante.</li>
+                <li><strong>Simulation</strong>: Croissance simulée autour du <strong>VPD (déficit de pression de vapeur)</strong>.</li>
+                <li><strong>Diagnostic photo</strong>: Envoyez une photo pour un diagnostic par IA. Il utilise Google Gemini, ou une analyse plus simple sur l'appareil.</li>
+                <li><strong>Journal</strong>: Chaque action dans un journal filtrable par plante.</li>
             </ul>
-            <h4>2. L'encyclopedie des varietes (Vue <code>Strains</code>)</h4>
+            <h4>2. L'encyclopédie des variétés (<code>Variétés</code>)</h4>
             <ul>
-                <li><strong>Vaste bibliotheque</strong> : Accedez a des informations detaillees sur <strong>776 varietes de cannabis</strong>.</li>
-                <li><strong>Arbre genealogique interactif</strong> : Visualisez la lignee genetique complete de n'importe quelle variete.</li>
-                <li><strong>Conseils de culture IA</strong> : Generez des conseils de culture uniques propulses par l'IA pour n'importe quelle variete.</li>
+                <li><strong>Bibliothèque</strong>: Des informations sur <strong>776 variétés de cannabis</strong>.</li>
+                <li><strong>Arbre généalogique</strong>: Consultez la lignée d'une variété.</li>
+                <li><strong>Laboratoire de croisement</strong>: Croisez les graines récoltées pour créer de nouveaux hybrides.</li>
+                <li><strong>Conseils de culture par IA</strong>: Des recommandations pour une variété.</li>
             </ul>
-            <h4>3. L'atelier (Vue <code>Equipment</code>)</h4>
+            <h4>3. L'atelier (<code>Équipement</code>)</h4>
             <ul>
-                <li><strong>Configurateur de setup IA avance</strong> : Recevez une liste d'equipements complete et specifique par marque generee par Gemini AI.</li>
-                <li><strong>Suite de calculatrices</strong> : Accedez a un ensemble complet d'outils de precision.</li>
+                <li><strong>Configurateur</strong>: Une liste de matériel par IA, ou par les règles intégrées hors ligne.</li>
+                <li><strong>Calculateurs</strong>: Des outils pour la lumière, la ventilation, les nutriments et plus.</li>
             </ul>
-            <h4>4. La bibliotheque (Vue <code>Knowledge</code>)</h4>
+            <h4>4. La bibliothèque (<code>Savoir</code>)</h4>
             <ul>
-                <li><strong>Mentor IA contextuel</strong> : Posez vos questions de culture au Mentor IA, qui exploite les donnees de votre plante active pour des conseils personnalises.</li>
-                <li><strong>Laboratoire de croisement</strong> : Croisez vos graines de haute qualite collectees pour creer de nouvelles <strong>varietes hybrides permanentes</strong>.</li>
-                <li><strong>Sandbox interactif</strong> : Executez des scenarios "et si" sans risquer vos vraies plantes.</li>
+                <li><strong>Mentor IA</strong>: Posez vos questions de culture ; la réponse peut utiliser les données de votre plante active.</li>
+                <li><strong>Bac à sable</strong>: Des scénarios hypothétiques sans risque pour vos plantes.</li>
             </ul>
-            <h4>5. Le centre d'aide (Vue <code>Help</code>)</h4>
+            <h4>5. L'aide (<code>Aide</code>)</h4>
             <ul>
-                <li>Manuel utilisateur complet, FAQ consultable, Lexique du cultivateur et Guides visuels.</li>
+                <li><strong>Aide</strong>: Manuel, FAQ avec recherche, lexique et guides visuels.</li>
             </ul>
-            <h4>6. Le centre de commande (Vue <code>Settings</code>)</h4>
+            <h4>6. Le centre de commande (<code>Paramètres</code>)</h4>
             <ul>
-                <li>Personnalisez les themes, tailles de police, options d'accessibilite, et bien plus encore.</li>
+                <li><strong>Paramètres</strong>: Thèmes, tailles de police, accessibilité, IA, confidentialité et sauvegardes.</li>
             </ul>
         `,
             techTitle: 'Approfondissement technique',
             techContent: `
-            <h4>Technologies cles</h4>
+            <h4>Technologies principales</h4>
             <ul>
-                <li><strong>Frontend</strong> : React 19 avec TypeScript</li>
-                <li><strong>Gestion d'etat</strong> : Redux Toolkit</li>
-                <li><strong>Integration IA</strong> : Google Gemini API (<code>@google/genai</code>)</li>
-                <li><strong>Operations asynchrones</strong> : RTK Query</li>
-                <li><strong>Concurrence</strong> : Web Workers</li>
-                <li><strong>Persistance des donnees</strong> : IndexedDB</li>
-                <li><strong>PWA & Hors ligne</strong> : Service Workers</li>
-                <li><strong>Style</strong> : Tailwind CSS</li>
+                <li><strong>Frontend</strong>: React 19 avec TypeScript, Tailwind CSS, Vite</li>
+                <li><strong>État</strong>: Redux Toolkit avec RTK Query, Zustand</li>
+                <li><strong>IA</strong>: Gemini, OpenAI, xAI et Anthropic avec votre propre clé ; WebLLM, Transformers.js et ONNX Runtime Web sur l'appareil ; les règles intégrées en dernier recours</li>
+                <li><strong>Concurrence</strong>: Web Workers</li>
+                <li><strong>Stockage</strong>: IndexedDB</li>
+                <li><strong>Hors ligne et bureau</strong>: Service Worker (PWA), Tauri 2</li>
             </ul>
-            <h4>Abstraction du service Gemini (<code>geminiService.ts</code>)</h4>
-            <p>Comme indique dans le <a href="https://deepwiki.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">DeepWiki du projet</a>, le fichier <code>geminiService.ts</code> est un composant essentiel qui sert de couche d'abstraction centrale pour toute communication avec l'API Google Gemini. Cette conception decouple la logique API des composants UI et de la couche de gestion d'etat Redux (RTK Query), rendant le code plus propre, plus maintenable et plus facile a tester.</p>
-            <p><strong>Responsabilites et methodes cles :</strong></p>
-            <ul>
-                <li><strong>Initialisation & Contexte</strong> : Le service initialise une seule instance <code>GoogleGenAI</code> et formate automatiquement les donnees de plantes en temps reel et les instructions de langue pour chaque prompt.</li>
-                <li><strong>Sortie JSON structuree</strong> : Pour des fonctionnalites comme <code>getEquipmentRecommendation</code> et <code>diagnosePlant</code>, le service exploite le mode JSON de Gemini avec un <code>responseSchema</code> pour garantir des objets JSON valides et typage-sur.</li>
-                <li><strong>Entree multimodale (Vision)</strong> : La methode <code>diagnosePlant</code> combine une image encodee en Base64 avec du texte dans une requete multipart, permettant au modele <code>gemini-2.5-flash</code> d'analyser a la fois les donnees visuelles et textuelles.</li>
-                <li><strong>Generation d'images</strong> : La methode <code>generateStrainImage</code> utilise le modele specialise <code>gemini-2.5-flash-image</code> pour creer des images uniques et artistiques pour la fonctionnalite AI Grow Tips.</li>
-                <li><strong>Selection de modele & Gestion d'erreurs</strong> : Le service selectionne intelligemment entre <code>gemini-2.5-flash</code> et le plus puissant <code>gemini-2.5-pro</code>. Chaque methode inclut des blocs <code>try...catch</code> robustes qui fournissent des messages d'erreur conviviaux a l'interface.</li>
-            </ul>
+            <h4>Comment une requête d'IA est acheminée</h4>
+            <p>Un service (<code>aiService.ts</code>) choisit la destination : un fournisseur cloud auquel vous avez consenti, un modèle sur l'appareil ou les règles intégrées. En mode local uniquement et dans les modes d'IA locale, aucune requête n'est envoyée à un fournisseur d'IA dans le cloud.</p>
         `,
             devTitle: 'Developpement local (Guide du developpeur)',
             devContent: `
-            <h4>Prerequis</h4>
+            <h4>Prérequis</h4>
             <ul>
-                <li>Node.js (v18.x ou ulterieur)</li>
-                <li>npm</li>
-                <li>Une cle API Google Gemini</li>
+                <li>Node.js 24.15 ou une version 24.x ultérieure</li>
+                <li>pnpm dans la version fixée dans <code>package.json</code> (via Corepack)</li>
+                <li>Une clé de fournisseur d'IA est facultative</li>
             </ul>
-            <h4>Installation & Configuration</h4>
+            <h4>Installation et démarrage</h4>
             <ol>
-                <li>Cloner le depot : <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
-                <li>Installer les dependances : <code>pnpm install</code></li>
-            <li>Lancer le serveur de developpement : <code>pnpm dev</code></li>
-            <li>Ouvrir Parametres -> General & Interface -> Securite IA (Multi-Model BYOK) et enregistrer votre cle API dans l'application.</li>
+                <li>Clonez le dépôt: <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
+                <li>Installez les dépendances: <code>corepack pnpm install --frozen-lockfile</code></li>
+                <li>Lancez le serveur de développement: <code>corepack pnpm --filter @cannaguide/web dev</code></li>
+                <li>Pour l'IA dans le cloud, ouvrez Parametres → Configuration IA → Securite IA (Multi-Model BYOK) et enregistrez votre clé.</li>
             </ol>
         `,
             troubleshootingTitle: 'Depannage',
             troubleshootingContent: `
             <ul>
-            <li><strong>Les fonctionnalites IA ne fonctionnent pas</strong> : Ouvrez Parametres -> General & Interface -> Securite IA (Multi-Model BYOK), validez votre cle et assurez-vous qu'une cle est stockee sur cet appareil.</li>
-                <li><strong>L'application ne se met pas a jour (Cache PWA)</strong> : Si vous avez fait des modifications mais ne les voyez pas, effacez les donnees du navigateur ou desenregistrez le Service Worker dans les outils de developpement.</li>
+                <li><strong>L'IA ne fonctionne pas</strong> : Ouvrez Parametres → Configuration IA → Securite IA (Multi-Model BYOK), validez votre clé et vérifiez qu'elle est enregistrée sur cet appareil. Le mode local uniquement et les modes d'IA locale désactivent l'IA dans le cloud.</li>
+                <li><strong>L'application ne se met pas à jour</strong> : Rechargez et acceptez la proposition de mise à jour. Si l'ancienne version reste, désinscrivez le Service Worker dans les outils de développement. N'effacez <strong>pas</strong> les données du site : cela supprime vos cultures. Exportez d'abord une sauvegarde.</li>
             </ul>
         `,
             aiStudioTitle: 'Parcours de developpement & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 a ete construit grace a un processus de developpement assiste par IA transparent et iteratif :</p>
-            <ol>
-                <li><strong>Prototypage</strong> : Scaffolding initial de l'application et ensemble de fonctionnalites construit avec <strong>Google Gemini 2.5 Pro & 3.1 Pro</strong> dans <strong>Google AI Studio</strong>, puis exporte vers GitHub.</li>
-                <li><strong>Evaluation & Conseil</strong> : Revue continue de l'architecture, conseil en securite et assurance qualite par <strong>xAI Grok 4.20</strong> tout au long du processus.</li>
-                <li><strong>Developpement principal</strong> : Iteration principale dans <strong>GitHub Codespaces</strong> avec <strong>VS Code Copilot propulse par Claude Opus 4.6</strong> -- la majorite du raffinement des fonctionnalites, du renforcement de la securite, des 643+ tests, du CI/CD et de la pile IA locale.</li>
-                <li><strong>Deploiement</strong> : Production via GitHub Pages, Vercel et Cloudflare Pages.</li>
-            </ol>
-            <p><em>Contributions mineures par GPT-4 Mini et GPT-5.3 Codex.</em></p>
-            <p>Ce projet est entierement open source. Plongez dans le code, forkez le projet ou contribuez sur GitHub.</p>
+            <p>CannaGuide 2025 a été construit avec l'aide de l'IA ; la page « À propos » détaille les phases dans le parcours de développement.</p>
+            <p>Le projet est open source. Lisez le code, forkez-le ou contribuez sur GitHub.</p>
             <ul>
-                <li><a href="https://ai.studio/apps/drive/1_F6ArMCdXQt-1fWzTf0R6Sgge9lXxz4-" target="_blank" rel="noopener noreferrer">Forker le projet dans AI Studio</a></li>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Voir le code source sur GitHub</a></li>
-                <li><a href="https://deepwiki.com/qnbs/CannaGuide-2025/" target="_blank" rel="noopener noreferrer">Voir la documentation du projet sur DeepWiki</a></li>
+                <li><a href="https://deepwiki.com/qnbs/CannaGuide-2025/" target="_blank" rel="noopener noreferrer">Voir la documentation sur DeepWiki</a></li>
             </ul>
         `,
             contributingTitle: 'Contribuer',

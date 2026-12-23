@@ -321,7 +321,7 @@ export const helpView = {
             autoflower: {
                 term: 'Autofloraison',
                 definition:
-                    "Genetique de cannabis portant des traits Ruderalis qui fleurit selon l'age plutot que les changements de cycle lumineux. Les autofloraisons modernes (2026) egalent les varietes a photoperiode en puissance et richesse terpenique avec des cycles de 75-90 jours de la graine a la recolte.",
+                    "Génétique de cannabis à caractères ruderalis qui fleurit selon l'âge et non selon le cycle lumineux. Beaucoup d'autofloraisons actuelles approchent les variétés photopériodiques en puissance et en terpènes, avec environ 75 à 90 jours de la graine à la récolte.",
             },
             feminized: {
                 term: 'Graines Feminisees',
@@ -346,7 +346,7 @@ export const helpView = {
             aeroponics: {
                 term: 'Aeroponie',
                 definition:
-                    "Une methode de culture sans sol ou les racines des plantes sont suspendues dans l'air et les nutriments sont distribues par brumisation fine. Atteint jusqu'a 30% de croissance plus rapide avec 90% moins d'eau que les methodes traditionnelles.",
+                    "Culture hors sol où les racines sont suspendues dans l'air et nourries par une fine brume. La croissance peut être plus rapide avec beaucoup moins d'eau qu'en terre, mais le matériel doit être fiable.",
             },
             smartFertigation: {
                 term: 'Fertigation Intelligente',
@@ -361,7 +361,7 @@ export const helpView = {
             polyploidy: {
                 term: 'Polyploidie',
                 definition:
-                    "Un etat ou les organismes possedent plus de deux jeux complets de chromosomes. Chez le cannabis, les plantes triploides (3n), tetraploides (4n) et hexaploides (6n) peuvent produire jusqu'a 65% plus de cannabinoides et une biomasse superieure. Les triploides sont steriles au pollen.",
+                    'Organismes possédant plus de deux jeux complets de chromosomes. Chez le cannabis, les plantes triploïdes (3n), tétraploïdes (4n) et hexaploïdes (6n) sont sélectionnées pour leur vigueur et leur teneur en cannabinoïdes ; les résultats varient beaucoup selon la génétique. Les triploïdes sont en grande partie stériles.',
             },
             chemovar: {
                 term: 'Chemovar',
@@ -414,7 +414,7 @@ export const helpView = {
             localAi: {
                 title: 'IA Locale et Modeles Offline',
                 content:
-                    "CannaGuide embarque une <strong>pile IA locale a trois couches</strong> :<ol><li><strong>WebLLM</strong> -- Inference acceleree GPU via WebGPU (Qwen3-0.5B).</li><li><strong>Transformers.js</strong> -- Inference ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Regles Heuristiques</strong> -- Analyse par mots-cles et VPD quand aucun modele n'est charge.</li></ol>Ouvrez <strong>Parametres -> General et UI</strong> pour precharger les modeles.",
+                    "CannaGuide embarque une <strong>pile IA locale a trois couches</strong> :<ol><li><strong>WebLLM</strong> -- Inference acceleree GPU via WebGPU (Qwen2.5 0.5B/1.5B).</li><li><strong>Transformers.js</strong> -- Inference ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Regles Heuristiques</strong> -- Analyse par mots-cles et VPD quand aucun modele n'est charge.</li></ol>Ouvrez <strong>Parametres → Configuration IA</strong> pour precharger les modeles.",
             },
             cloudSync: {
                 title: 'Synchronisation cloud (indisponible pour le moment)',
@@ -424,12 +424,12 @@ export const helpView = {
             multiProvider: {
                 title: 'IA Multi-Fournisseur (BYOK)',
                 content:
-                    'CannaGuide supporte <strong>quatre fournisseurs IA cloud</strong> via un modele Apportez-Votre-Propre-Cle (BYOK) : Google Gemini, OpenAI, Anthropic et xAI/Grok. Changez de fournisseur dans <strong>Parametres -> IA</strong>.',
+                    "CannaGuide prend en charge <strong>quatre fournisseurs d'IA dans le cloud</strong> avec votre propre clé : Google Gemini, OpenAI, Anthropic et xAI/Grok. Changez de fournisseur dans <strong>Parametres → Configuration IA</strong>. Parmi les fournisseurs cloud, seul Gemini assure le diagnostic photo et les images de variétés. Les clés sont stockées chiffrées (AES-256-GCM). Tous partagent une limite (10 requêtes par minute) et la même IA locale en secours.",
             },
             dailyStrains: {
-                title: 'Mises a Jour Quotidiennes du Catalogue de Varietes',
+                title: 'Catalogue des variétés',
                 content:
-                    'La bibliotheque de varietes est rafraichie automatiquement chaque jour a 04:20 UTC via un workflow GitHub Actions.',
+                    "Le catalogue des variétés est livré avec l'application et évolue avec ses versions. La mise à jour quotidienne automatique est désactivée dans cette version.",
             },
             proactiveCoach: {
                 title: 'Coach Intelligent Proactif',
@@ -439,7 +439,7 @@ export const helpView = {
             voiceCommands: {
                 title: 'Reference des Commandes Vocales',
                 content:
-                    'Le systeme vocal supporte 37 commandes de navigation, d actions et de requetes. Exemples : <ul><li><strong>Navigation :</strong> "Aller aux Varietes", "Ouvrir Parametres"</li><li><strong>Actions :</strong> "Arroser toutes les plantes", "Chercher Blue Dream"</li><li><strong>Controle :</strong> "Arreter d ecouter", "Annuler", "Oui/Confirmer"</li></ul>',
+                    'Le systeme vocal supporte des commandes de navigation, d actions et de requetes. Exemples : <ul><li><strong>Navigation :</strong> "Aller aux Varietes", "Ouvrir Parametres"</li><li><strong>Actions :</strong> "Arroser toutes les plantes", "Chercher Blue Dream"</li><li><strong>Controle :</strong> "Arreter d ecouter", "Annuler", "Oui/Confirmer"</li></ul>',
             },
         },
         strains: {
@@ -687,7 +687,7 @@ export const faq = {
     },
     localAiPreload: {
         question: "Comment utiliser l'IA locale offline ?",
-        answer: 'Ouvrez Parametres -> General et UI et appuyez sur <strong>Precharger les Modeles Offline</strong> pendant que vous etes en ligne.',
+        answer: "Ouvrez Parametres → Configuration IA et lancez le préchargement des modèles hors ligne tant que vous êtes connecté. Les modèles locaux de texte, de vision, d'embeddings et de TAL sont alors prêts.",
     },
     localAiStorage: {
         question: 'Combien de stockage les modeles locaux necessitent-ils ?',
@@ -731,14 +731,14 @@ export const faq = {
     },
     multiProviderAi: {
         question: "Puis-je utiliser un autre fournisseur d'IA ?",
-        answer: 'Oui. CannaGuide supporte <strong>Google Gemini, OpenAI, Anthropic et xAI/Grok</strong> via un modele BYOK. Changez dans Parametres -> IA. Toutes les cles API sont chiffrees avec AES-256-GCM.',
+        answer: "Oui. CannaGuide prend en charge <strong>Google Gemini, OpenAI, Anthropic et xAI/Grok</strong> avec votre propre clé. Changez de fournisseur dans Parametres → Configuration IA. Parmi les fournisseurs cloud, seul Gemini assure le diagnostic photo et les images de variétés. Les clés sont stockées chiffrées (AES-256-GCM). Si le fournisseur est indisponible, l'IA locale prend le relais.",
     },
     forceWasm: {
         question: 'A quoi sert le toggle Forcer WASM ?',
-        answer: "Il verrouille le backend d'inference sur WASM meme quand WebGPU est detecte. Utilisez-le quand WebGPU cause des plantages.",
+        answer: "Il force le moteur d'IA locale sur WASM même si WebGPU est détecté. Utilisez-le si WebGPU provoque des plantages ou des artefacts visuels sur votre appareil. Le réglage se trouve dans Parametres → Configuration IA.",
     },
     visionClassification: {
         question: 'Comment fonctionne le diagnostic de plantes par photo offline ?',
-        answer: "L'app utilise un modele de vision CLIP-ViT-L-14 qui reconnait 33 etiquettes specifiques au cannabis. Le modele s'execute entierement dans le navigateur via ONNX.",
+        answer: "Le diagnostic photo utilise Google Gemini une fois votre accord donné. Hors ligne, en mode local uniquement, et dans les modes d'IA locale, un modèle CLIP-ViT-L-14 sur l'appareil prend le relais : il reconnaît 33 signes propres au cannabis, des feuilles saines aux carences, ravageurs et moisissures, et aucune photo ne quitte votre appareil. Le même modèle répond si une requête à Gemini échoue ; la photo peut alors avoir déjà atteint Google. Préchargez-le dans Parametres → Configuration IA lorsque vous êtes connecté.",
     },
 }

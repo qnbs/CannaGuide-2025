@@ -12,6 +12,7 @@
 import type { Plant, AppSettings } from '@/types'
 import { getT } from '@/i18n'
 import { analyticsService } from './analyticsService'
+import { readRunningBuildVersion } from './deployIdentity'
 import { knowledgeGraph, type CrossModuleLink } from './knowledgeGraphService'
 
 // ---------------------------------------------------------------------------
@@ -62,7 +63,9 @@ class GrowBibleExporter {
             `**${t('growBible.generated', 'Generated')}:** ${new Date().toISOString().split('T')[0]}`,
         )
         lines.push(`**${t('growBible.plants', 'Plants')}:** ${plants.length}`)
-        lines.push(`**${t('growBible.appVersion', 'App Version')}:** CannaGuide 2025 v1.3.0`)
+        lines.push(
+            `**${t('growBible.appVersion', 'App Version')}:** CannaGuide 2025 v${readRunningBuildVersion()}`,
+        )
         lines.push('')
         lines.push('---')
         lines.push('')
@@ -328,7 +331,12 @@ class GrowBibleExporter {
         const t = getT()
         lines.push(`## ${t('growBible.relatedKnowledge', 'Related Knowledge')}`)
         lines.push('')
-        lines.push(t('growBible.relatedKnowledgeDesc', 'Based on your current grow, these knowledge topics are most relevant:'))
+        lines.push(
+            t(
+                'growBible.relatedKnowledgeDesc',
+                'Based on your current grow, these knowledge topics are most relevant:',
+            ),
+        )
         lines.push('')
 
         for (const link of links.slice(0, 15)) {

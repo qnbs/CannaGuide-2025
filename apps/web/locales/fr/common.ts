@@ -274,7 +274,7 @@ export const ai = {
         ...enAi.error,
         generic: "Une erreur IA s'est produite. Veuillez reessayer.",
         missingApiKey:
-            'Cle API introuvable. Ajoutez-la dans Parametres > General & UI > Securite IA.',
+            'Cle API introuvable. Ajoutez-la dans Parametres > Configuration IA > Securite IA.',
         unknown: "Une erreur IA inconnue s'est produite.",
     },
     localFallback: {

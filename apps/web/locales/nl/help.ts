@@ -319,7 +319,7 @@ export const helpView = {
             autoflower: {
                 term: 'Autoflower',
                 definition:
-                    'Cannabisgenetica met Ruderalis-eigenschappen die bloeien op basis van leeftijd in plaats van veranderingen in de lichtcyclus. Moderne autoflowers (2026) evenaren fotoperiode-varieteiten in potentie en terpeenrijkdom met 75-90 dagen zaad-tot-oogst cycli.',
+                    'Cannabisgenetica met ruderalis-eigenschappen die op leeftijd bloeit in plaats van op lichtcyclus. Veel moderne autoflowers komen in de buurt van fotoperiodesoorten qua sterkte en terpenen, met ongeveer 75-90 dagen van zaad tot oogst.',
             },
             feminized: {
                 term: 'Gefeminiseerde Zaden',
@@ -344,7 +344,7 @@ export const helpView = {
             aeroponics: {
                 term: 'Aeroponiek',
                 definition:
-                    'Een grondloze kweekmethode waarbij plantenwortels in de lucht hangen en voedingsstoffen worden toegediend via een fijne nevel. Bereikt tot 30% snellere groei met 90% minder water dan traditionele methoden.',
+                    'Telen zonder aarde: de wortels hangen in de lucht en krijgen voeding als fijne nevel. Het kan sneller groeien en veel minder water gebruiken dan aarde, maar vraagt betrouwbare apparatuur.',
             },
             smartFertigation: {
                 term: 'Slimme Fertigatie',
@@ -359,7 +359,7 @@ export const helpView = {
             polyploidy: {
                 term: 'Polyploidie',
                 definition:
-                    'Een toestand waarbij organismen meer dan twee volledige sets chromosomen bezitten. Bij cannabis kunnen triploide (3n), tetraploide (4n) en hexaploide (6n) planten tot 65% meer cannabinoiden en hogere biomassa produceren. Triploiden zijn pollenstieriel.',
+                    'Organismen met meer dan twee volledige sets chromosomen. Bij cannabis worden triploïde (3n), tetraploïde (4n) en hexaploïde (6n) planten veredeld op groeikracht en meer cannabinoïden; de resultaten verschillen sterk per genetica. Triploïde planten zijn grotendeels steriel.',
             },
             chemovar: {
                 term: 'Chemovar',
@@ -412,7 +412,7 @@ export const helpView = {
             localAi: {
                 title: 'Lokale AI en Offline Modellen',
                 content:
-                    'CannaGuide bevat een <strong>drielaagse lokale AI-stack</strong>:<ol><li><strong>WebLLM</strong> -- GPU-versnelde inferentie via WebGPU (Qwen3-0.5B).</li><li><strong>Transformers.js</strong> -- ONNX-inferentie via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Heuristische Regels</strong> -- Trefwoord- en VPD-gebaseerde analyse wanneer er geen model is geladen.</li></ol>Open <strong>Instellingen -> Algemeen en UI</strong> om modellen voor te laden.',
+                    'CannaGuide bevat een <strong>drielaagse lokale AI-stack</strong>:<ol><li><strong>WebLLM</strong> -- GPU-versnelde inferentie via WebGPU (Qwen2.5 0.5B/1.5B).</li><li><strong>Transformers.js</strong> -- ONNX-inferentie via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Heuristische Regels</strong> -- Trefwoord- en VPD-gebaseerde analyse wanneer er geen model is geladen.</li></ol>Open <strong>Instellingen → AI-configuratie</strong> om modellen voor te laden.',
             },
             cloudSync: {
                 title: 'Cloudsynchronisatie (momenteel niet beschikbaar)',
@@ -422,12 +422,12 @@ export const helpView = {
             multiProvider: {
                 title: 'Multi-Provider AI (BYOK)',
                 content:
-                    'CannaGuide ondersteunt <strong>vier cloud AI-providers</strong> via een Bring-Your-Own-Key (BYOK) model: Google Gemini, OpenAI, Anthropic en xAI/Grok. Wissel van provider in <strong>Instellingen -> AI</strong>.',
+                    'CannaGuide ondersteunt <strong>vier cloud-AI-aanbieders</strong> met je eigen sleutel: Google Gemini, OpenAI, Anthropic en xAI/Grok. Wissel van aanbieder onder <strong>Instellingen → AI-configuratie</strong>. Van de cloudaanbieders doet alleen Gemini de fotodiagnose en de soortafbeeldingen. API-sleutels worden versleuteld opgeslagen (AES-256-GCM). Alle aanbieders delen één limiet (10 verzoeken per minuut) en dezelfde lokale AI als terugval.',
             },
             dailyStrains: {
-                title: 'Dagelijkse Catalogus Updates',
+                title: 'Soortencatalogus',
                 content:
-                    'De varieteitenbibliotheek wordt dagelijks automatisch vernieuwd om 04:20 UTC via een GitHub Actions workflow.',
+                    'De soortencatalogus wordt met de app meegeleverd en verandert met nieuwe versies. De automatische dagelijkse update staat in deze versie uit.',
             },
             proactiveCoach: {
                 title: 'Proactieve Slimme Coach',
@@ -437,7 +437,7 @@ export const helpView = {
             voiceCommands: {
                 title: 'Spraakcommando Referentie',
                 content:
-                    'Het spraaksysteem ondersteunt 37 commando\'s voor navigatie, acties en queries. Voorbeelden: <ul><li><strong>Navigatie:</strong> "Ga naar Varieteiten", "Open Instellingen"</li><li><strong>Acties:</strong> "Alle planten water geven", "Zoek Blue Dream"</li><li><strong>Controle:</strong> "Stop met luisteren", "Annuleren", "Ja/Bevestigen"</li></ul>',
+                    'Het spraaksysteem ondersteunt commando\'s voor navigatie, acties en queries. Voorbeelden: <ul><li><strong>Navigatie:</strong> "Ga naar Varieteiten", "Open Instellingen"</li><li><strong>Acties:</strong> "Alle planten water geven", "Zoek Blue Dream"</li><li><strong>Controle:</strong> "Stop met luisteren", "Annuleren", "Ja/Bevestigen"</li></ul>',
             },
         },
         strains: {
@@ -684,7 +684,7 @@ export const faq = {
     },
     localAiPreload: {
         question: 'Hoe gebruik ik Lokale AI offline?',
-        answer: 'Open Instellingen -> Algemeen en UI en druk op <strong>Offline Modellen Voorladen</strong> terwijl je online bent.',
+        answer: 'Open Instellingen → AI-configuratie en start het vooraf laden van de offline modellen terwijl je online bent. Zo staan de lokale tekst-, beeld-, embedding- en NLP-modellen klaar.',
     },
     localAiStorage: {
         question: 'Hoeveel opslag hebben de lokale modellen nodig?',
@@ -728,14 +728,14 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Kan ik een andere AI-provider gebruiken?',
-        answer: 'Ja. CannaGuide ondersteunt <strong>Google Gemini, OpenAI, Anthropic en xAI/Grok</strong> via een BYOK-model. Wissel in Instellingen -> AI. Alle API-sleutels zijn versleuteld met AES-256-GCM.',
+        answer: 'Ja. CannaGuide ondersteunt <strong>Google Gemini, OpenAI, Anthropic en xAI/Grok</strong> met je eigen sleutel. Wissel van aanbieder onder Instellingen → AI-configuratie. Van de cloudaanbieders doet alleen Gemini de fotodiagnose en de soortafbeeldingen. API-sleutels worden versleuteld opgeslagen (AES-256-GCM). Is de aanbieder niet bereikbaar, dan neemt de lokale AI het over.',
     },
     forceWasm: {
         question: 'Wat doet de Force WASM toggle?',
-        answer: 'Het vergrendelt de Lokale AI-inferentie backend naar WASM, zelfs wanneer WebGPU wordt gedetecteerd. Gebruik het wanneer WebGPU crashes veroorzaakt.',
+        answer: 'Het zet de lokale AI-backend vast op WASM, ook als WebGPU wordt gevonden. Gebruik het als WebGPU op je apparaat crashes of beeldfouten geeft. De schakelaar staat onder Instellingen → AI-configuratie.',
     },
     visionClassification: {
         question: 'Hoe werkt plantdiagnose per foto offline?',
-        answer: 'De app gebruikt een CLIP-ViT-L-14 visiemodel dat 33 cannabisspecifieke labels herkent. Het model draait volledig in de browser via ONNX en stuurt geen afbeeldingen naar een server.',
+        answer: 'Fotodiagnose gebruikt Google Gemini zodra je daarvoor toestemming hebt gegeven. Offline, in de alleen-lokale modus, en in de lokale AI-modi neemt een CLIP-ViT-L-14-model op het apparaat het over: het herkent 33 cannabisspecifieke kenmerken, van gezonde bladeren tot tekorten, plagen en schimmel, en geen foto verlaat je apparaat. Hetzelfde model antwoordt als een Gemini-verzoek mislukt; de foto kan Google dan al hebben bereikt. Laad het vooraf onder Instellingen → AI-configuratie zolang je online bent.',
     },
 }

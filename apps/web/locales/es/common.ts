@@ -273,7 +273,7 @@ export const ai = {
         ...enAi.error,
         generic: 'Ocurrio un error de IA. Por favor, intentalo de nuevo.',
         missingApiKey:
-            'No se encontro clave API. Anadela en Ajustes > General & UI > Seguridad IA.',
+            'No se encontro clave API. Anadela en Configuracion > Configuracion de AI > Seguridad AI.',
         unknown: 'Ocurrio un error de IA desconocido.',
     },
     localFallback: {

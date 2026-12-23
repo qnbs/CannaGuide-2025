@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { useUIStore } from '@/stores/useUIStore'
@@ -7,6 +7,17 @@ import { useUIStore } from '@/stores/useUIStore'
 export const CommandConfirmation: React.FC = () => {
     const { t } = useTranslation()
     const pending = useUIStore((s) => s.commandConfirmation)
+    const opener = useRef<Element | null>(null)
+    // Read at the moment of asking: once the dialog renders, the focus is already inside it.
+    useEffect(
+        () =>
+            useUIStore.subscribe((state, previous) => {
+                if (state.commandConfirmation && !previous.commandConfirmation) {
+                    opener.current = document.activeElement
+                }
+            }),
+        [],
+    )
     if (!pending) return null
 
     return (
@@ -18,9 +29,14 @@ export const CommandConfirmation: React.FC = () => {
             cancelLabel={t('common.cancel')}
             onConfirm={() => useUIStore.getState().confirmCommand()}
             onCloseAutoFocus={(event) => {
-                // The palette that asked is already gone, so go back to the page.
+                // Back to the button that asked; the palette is gone by now, so then the page.
                 event.preventDefault()
-                document.getElementById('main-content')?.focus()
+                const asked = opener.current
+                if (asked instanceof HTMLElement && asked !== document.body && asked.isConnected) {
+                    asked.focus()
+                } else {
+                    document.getElementById('main-content')?.focus()
+                }
             }}
             onOpenChange={(open) => {
                 if (!open) useUIStore.getState().cancelCommand()

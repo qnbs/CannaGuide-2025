@@ -1,5 +1,5 @@
 // GH #712 / #713: a global plant command must not write without a confirmation.
-import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -180,6 +180,25 @@ describe('confirmation dialog', () => {
 
         expect(onConfirm).not.toHaveBeenCalled()
         expect(confirmation()).toBeNull()
+    })
+
+    it('returns the focus to the button that asked, while it is still there', async () => {
+        const button = document.body.appendChild(document.createElement('button'))
+        render(<CommandConfirmation />)
+        button.focus()
+        act(() => {
+            useUIStore.getState().requestCommandConfirmation({
+                title: 'Water All Plants',
+                message: 'Plants affected: 2.',
+                confirmLabel: 'Water all',
+                onConfirm: vi.fn(),
+            })
+        })
+
+        fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
+
+        await waitFor(() => expect(document.activeElement).toBe(button))
+        button.remove()
     })
 
     it('returns the focus to the page when it closes', async () => {

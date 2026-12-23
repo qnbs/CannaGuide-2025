@@ -1060,7 +1060,7 @@ export const settingsView = {
         `,
             aiStudioTitle: 'Development Journey & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 was built with AI assistance; the About page lists the phases under Development Journey.</p>
+            <p>CannaGuide 2025 was built with AI assistance; the About page describes this under Development Journey.</p>
             <p>The project is open source. Read the code, fork it or contribute on GitHub.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">View source code on GitHub</a></li>

@@ -1110,7 +1110,7 @@ export const settingsView = {
         `,
             aiStudioTitle: 'Parcours de developpement & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 a été construit avec l'aide de l'IA ; la page « À propos » détaille les phases dans le parcours de développement.</p>
+            <p>CannaGuide 2025 a été construit avec l'aide de l'IA ; la page « À propos » le décrit sous « Parcours de developpement ».</p>
             <p>Le projet est open source. Lisez le code, forkez-le ou contribuez sur GitHub.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Voir le code source sur GitHub</a></li>

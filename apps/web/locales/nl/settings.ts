@@ -1085,7 +1085,7 @@ export const settingsView = {
         `,
             aiStudioTitle: 'Ontwikkelingsreis & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 is met hulp van AI gebouwd; de infopagina noemt de fasen onder de ontwikkelgeschiedenis.</p>
+            <p>CannaGuide 2025 is met hulp van AI gebouwd; de infopagina beschrijft dit onder ‘Ontwikkelingsreis’.</p>
             <p>Het project is open source. Lees de code, fork het of draag bij op GitHub.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Broncode op GitHub bekijken</a></li>

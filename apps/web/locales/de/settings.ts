@@ -1088,7 +1088,7 @@ export const settingsView = {
         `,
             aiStudioTitle: 'Entwicklungsweg & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 entstand mit KI-Unterstützung; die Phasen stehen auf der Info-Seite unter der Entwicklungsgeschichte.</p>
+            <p>CannaGuide 2025 entstand mit KI-Unterstützung; mehr dazu steht auf der Info-Seite unter „Entwicklungsweg“.</p>
             <p>Das Projekt ist Open Source. Lies den Code, forke ihn oder wirke auf GitHub mit.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Quellcode auf GitHub ansehen</a></li>

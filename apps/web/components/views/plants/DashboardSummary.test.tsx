@@ -1,7 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DashboardSummary } from './DashboardSummary'
 import * as reduxHooks from '@/stores/store'
+import { useUIStore } from '@/stores/useUIStore'
+import { CommandConfirmation } from '@/components/common/CommandConfirmation'
 import { RootState } from '@/stores/store'
 import { Plant } from '@/types'
 import { selectGardenHealthMetrics } from '@/stores/selectors'
@@ -132,19 +134,93 @@ describe('DashboardSummary', () => {
         expect(screen.getByText('0')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'plantsView.summary.waterAll' })).toBeDisabled()
     })
+})
 
-    it('dispatches waterAllPlants action when button is clicked', () => {
+// GH #713: the visible button asks like the command palette does.
+describe('the dashboard "Water All" button', () => {
+    const written: string[] = []
+    const label = (key: string) => screen.getByRole('button', { name: `plantsView.summary.${key}` })
+    const confirmation = () => useUIStore.getState().commandConfirmation
+
+    beforeEach(() => {
+        vi.useFakeTimers()
+        written.length = 0
         const state = createMockState()
         mockUseAppSelector.mockImplementation((selector: (state: RootState) => unknown) =>
             selector(state),
         )
-
+        mockDispatch.mockReset().mockImplementation((action: unknown) => {
+            if (typeof action === 'function') return action(mockDispatch, () => state, undefined)
+            written.push((action as { type: string }).type)
+            return action
+        })
+        vi.spyOn(reduxHooks, 'useAppDispatch').mockReturnValue(mockDispatch)
+        useUIStore.setState({ commandConfirmation: null, notifications: [] })
         render(<DashboardSummary />)
+        fireEvent.click(label('waterAll'))
+    })
 
-        fireEvent.click(screen.getByRole('button', { name: 'plantsView.summary.waterAll' }))
+    afterEach(() => {
+        vi.useRealTimers()
+    })
 
-        expect(mockDispatch).toHaveBeenCalledTimes(1)
-        expect(typeof mockDispatch.mock.calls[0]![0]).toBe('function')
+    const waterings = () => written.filter((type) => type === 'simulation/waterAll/pending')
+
+    it('asks before it writes', () => {
+        expect(confirmation()).not.toBeNull()
+        expect(waterings()).toHaveLength(0)
+    })
+
+    it('waters once after confirming and only then reports it', () => {
+        act(() => {
+            useUIStore.getState().confirmCommand()
+            useUIStore.getState().confirmCommand()
+            vi.advanceTimersByTime(500)
+        })
+
+        expect(waterings()).toHaveLength(1)
+        expect(label('wateredAll')).toBeInTheDocument()
+    })
+
+    it('keeps the focus on the button through the question', () => {
+        act(() => {
+            useUIStore.getState().cancelCommand()
+        })
+        render(<CommandConfirmation />)
+        const button = label('waterAll')
+        button.focus()
+        fireEvent.click(button)
+        expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+
+        act(() => {
+            useUIStore.getState().confirmCommand()
+        })
+        act(() => {
+            vi.advanceTimersByTime(0)
+        })
+
+        expect(document.activeElement).toBe(button)
+    })
+
+    it('ignores a press while the watering is being reported', () => {
+        act(() => {
+            useUIStore.getState().confirmCommand()
+        })
+
+        expect(label('wateringAll')).toHaveAttribute('aria-disabled', 'true')
+        fireEvent.click(label('wateringAll'))
+
+        expect(confirmation()).toBeNull()
+    })
+
+    it('writes nothing and reports nothing after cancelling', () => {
+        act(() => {
+            useUIStore.getState().cancelCommand()
+            vi.advanceTimersByTime(500)
+        })
+
+        expect(waterings()).toHaveLength(0)
+        expect(label('waterAll')).toBeInTheDocument()
     })
 })
 

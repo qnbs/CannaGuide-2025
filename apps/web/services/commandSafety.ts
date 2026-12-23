@@ -38,26 +38,29 @@ export const snapshotWaterAll =
         }
     }
 
-export const requestWaterAll = (): ((dispatch: AppDispatch) => void) => (dispatch) => {
-    const t = getT()
-    const ui = getUISnapshot()
-    const { plantIds, question } = dispatch(snapshotWaterAll())
-    if (plantIds.length === 0) {
-        ui.addNotification({
-            message: t('commandPalette.confirmWaterAll.none'),
-            type: 'info',
+export const requestWaterAll =
+    (onConfirmed?: () => void): ((dispatch: AppDispatch) => void) =>
+    (dispatch) => {
+        const t = getT()
+        const ui = getUISnapshot()
+        const { plantIds, question } = dispatch(snapshotWaterAll())
+        if (plantIds.length === 0) {
+            ui.addNotification({
+                message: t('commandPalette.confirmWaterAll.none'),
+                type: 'info',
+            })
+            return
+        }
+        ui.requestCommandConfirmation({
+            title: t('commandPalette.commands.waterAll'),
+            message: question,
+            confirmLabel: t('commandPalette.confirmWaterAll.confirm'),
+            onConfirm: () => {
+                void dispatch(waterAllPlants(plantIds))
+                onConfirmed?.()
+            },
         })
-        return
     }
-    ui.requestCommandConfirmation({
-        title: t('commandPalette.commands.waterAll'),
-        message: question,
-        confirmLabel: t('commandPalette.confirmWaterAll.confirm'),
-        onConfirm: () => {
-            void dispatch(waterAllPlants(plantIds))
-        },
-    })
-}
 
 export interface VoiceWaterAll {
     action: () => void

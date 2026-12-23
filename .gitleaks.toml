@@ -12,11 +12,6 @@ regexes = [
     "LEGACY_CONSENT_STORAGE_KEY =",
     "GEO_LEGAL_DISMISSED_KEY =",
     "CONSENT_KEY =",
-    # Made-up Gemini keys of apiKeyRotation.test.ts.
-    "AIzaSyOLD1234567890abcdefgh",
-    "AIzaSyNEW1234567890abcdefgh",
-    # Made-up GitHub token of the agent policy test (alphabet followed by digits).
-    "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ[0-9]{10}",
 ]
 paths = [
     '^dist/',
@@ -25,3 +20,21 @@ paths = [
     '^artifacts/',
     '^test-results/',
 ]
+
+# Made-up values in two tests, allowed only there and only for the rule that reports them.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''apps/web/services/apiKeyRotation\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''AIzaSy(OLD|NEW)1234567890abcdefgh''']
+
+[[rules]]
+id = "github-pat"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''scripts/security/check-agent-instruction-architecture\.test\.mjs$''']
+regexTarget = "match"
+regexes = ['''ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ[0-9]{10}''']
+

@@ -39,6 +39,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 - **semver ReDoS.** Bounded overrides move every `semver` 6.x and 7.x resolution to 6.3.2 and 7.8.6, fixing [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6). [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **parse5 denial of service.** A bounded `parse5@8` override moves the unit-test DOM dependency (`jsdom`) from parse5 8.0.1 to 8.1.1, with `entities` 9.0.0, fixing [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The advisory failed the high-severity dependency audit on `main`. Development dependency only. [#594](https://github.com/qnbs/CannaGuide-2025/issues/594)
 - **API keys are removed from AI error logs.** A failed cloud AI call could write its error to the browser console unchanged. Keys of all four providers are now redacted before logging. [#1059](https://github.com/qnbs/CannaGuide-2025/pull/1059)
+- **Photo diagnosis and strain images ask before they send data to Google.** Both exist only on Gemini, but the app asked for consent for the selected provider. With OpenAI, xAI or Anthropic selected and a Gemini key stored, a plant photo went to Google without a consent for Google. [#1062](https://github.com/qnbs/CannaGuide-2025/issues/1062)
 
 ## [1.12.4] - 2026-12-12
 

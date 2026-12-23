@@ -886,7 +886,8 @@ export const settingsView = {
         savePin: 'Save PIN',
         clearPin: 'Remove PIN',
         clearAiHistory: 'Clear AI History on Exit',
-        clearAiHistoryDesc: 'Automatically clears all AI chat histories when the app is closed.',
+        clearAiHistoryDesc:
+            'Deletes the saved AI Mentor and Advisor answers the next time the app starts.',
         unlockTitle: 'Unlock CannaGuide',
         unlockDesc: 'Enter your 4-digit PIN to continue.',
         unlockFailed: 'PIN incorrect. Try again.',

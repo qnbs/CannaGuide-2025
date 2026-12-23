@@ -929,7 +929,7 @@ export const settingsView = {
         clearPin: 'Eliminar PIN',
         clearAiHistory: 'Borrar Historial AI al Salir',
         clearAiHistoryDesc:
-            'Borra automaticamente todos los historiales de chat AI cuando se cierra la aplicacion.',
+            'Borra las respuestas guardadas del Mentor IA y del Asesor la próxima vez que se abra la app.',
         unlockTitle: 'Desbloquear CannaGuide',
         unlockDesc: 'Ingresa tu PIN de 4 digitos para continuar.',
         unlockFailed: 'PIN incorrecto. Intentalo de nuevo.',

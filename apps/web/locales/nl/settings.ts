@@ -1085,13 +1085,13 @@ export const settingsView = {
                 <li>Kloon de repository: <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
                 <li>Installeer de afhankelijkheden: <code>corepack pnpm install --frozen-lockfile</code></li>
                 <li>Start de ontwikkelserver: <code>corepack pnpm --filter @cannaguide/web dev</code></li>
-                <li>Voor cloud-AI open je Instellingen -> AI-configuratie -> AI-beveiliging (Multi-Model BYOK) en sla je sleutel op.</li>
+                <li>Voor cloud-AI open je Instellingen → AI-configuratie → AI-beveiliging (Multi-Model BYOK) en sla je sleutel op.</li>
             </ol>
         `,
             troubleshootingTitle: 'Probleemoplossing',
             troubleshootingContent: `
             <ul>
-                <li><strong>AI-functies werken niet</strong>: Open Instellingen -> AI-configuratie -> AI-beveiliging (Multi-Model BYOK), valideer je sleutel en controleer of hij op dit apparaat is opgeslagen. De alleen-lokale modus en de lokale AI-modi schakelen cloud-AI uit.</li>
+                <li><strong>AI-functies werken niet</strong>: Open Instellingen → AI-configuratie → AI-beveiliging (Multi-Model BYOK), valideer je sleutel en controleer of hij op dit apparaat is opgeslagen. De alleen-lokale modus en de lokale AI-modi schakelen cloud-AI uit.</li>
                 <li><strong>App wordt niet bijgewerkt</strong>: Herlaad en accepteer de updatemelding. Blijft de oude versie, meld dan de Service Worker af in de ontwikkelaarstools. Wis <strong>niet</strong> de sitegegevens: dan zijn je kweken weg. Exporteer eerst een back-up.</li>
             </ul>
         `,

@@ -318,7 +318,7 @@ export const helpView = {
             autoflower: {
                 term: 'Autofloreciente',
                 definition:
-                    'Genetica de cannabis con rasgos de Ruderalis que florece segun la edad en lugar de cambios en el ciclo de luz. Las autoflorecientes modernas (2026) igualan a las fotoperiodicas en potencia y riqueza de terpenos con ciclos de 75-90 dias de semilla a cosecha.',
+                    'Genética de cannabis con rasgos ruderalis que florece por edad y no por el ciclo de luz. Muchas autoflorecientes actuales se acercan a las fotoperiódicas en potencia y terpenos, con unos 75-90 días de semilla a cosecha.',
             },
             feminized: {
                 term: 'Semillas Feminizadas',
@@ -343,7 +343,7 @@ export const helpView = {
             aeroponics: {
                 term: 'Aeroponia',
                 definition:
-                    'Un metodo de cultivo sin suelo donde las raices de las plantas estan suspendidas en el aire y los nutrientes se suministran mediante una neblina fina. Logra hasta un 30% de crecimiento mas rapido con un 90% menos de agua que los metodos tradicionales.',
+                    'Cultivo sin suelo en el que las raíces cuelgan en el aire y reciben los nutrientes en forma de niebla fina. Puede crecer más rápido y usar mucha menos agua que en tierra, pero exige equipos fiables.',
             },
             smartFertigation: {
                 term: 'Fertigacion Inteligente',
@@ -358,7 +358,7 @@ export const helpView = {
             polyploidy: {
                 term: 'Poliploidia',
                 definition:
-                    'Una condicion donde los organismos tienen mas de dos juegos completos de cromosomas. En cannabis, las plantas triploides (3n), tetraploides (4n) y hexaploides (6n) pueden producir hasta un 65% mas de cannabinoides y mayor biomasa. Los triploides son esteriles al polen.',
+                    'Organismos con más de dos juegos completos de cromosomas. En cannabis, las plantas triploides (3n), tetraploides (4n) y hexaploides (6n) se crían en busca de vigor y más cannabinoides; los resultados varían mucho según la genética. Las triploides son en gran parte estériles.',
             },
             chemovar: {
                 term: 'Quimiovar',
@@ -411,7 +411,7 @@ export const helpView = {
             localAi: {
                 title: 'IA Local y Modelos Offline',
                 content:
-                    'CannaGuide incluye una <strong>pila de IA local de tres capas</strong> para que los consejos nunca se detengan:<ol><li><strong>WebLLM</strong> -- Inferencia acelerada por GPU via WebGPU (Qwen3-0.5B). Mejor calidad en dispositivos de alta gama.</li><li><strong>Transformers.js</strong> -- Inferencia ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct). Funciona en cualquier navegador moderno.</li><li><strong>Reglas Heuristicas</strong> -- Analisis basado en palabras clave y VPD cuando no hay modelo cargado.</li></ol>Abre <strong>Configuracion -> General y UI</strong> para precargar modelos mientras estas en linea. El toggle <strong>Forzar WASM</strong> bloquea la inferencia a WASM cuando WebGPU causa inestabilidad. CLIP-ViT-L-14 maneja la clasificacion visual con 33 etiquetas especificas de cannabis. Los resultados de inferencia se almacenan en una cache LRU-64 para evitar trabajo repetido.',
+                    'CannaGuide incluye una <strong>pila de IA local de tres capas</strong> para que los consejos nunca se detengan:<ol><li><strong>WebLLM</strong> -- Inferencia acelerada por GPU via WebGPU (Qwen2.5 0.5B/1.5B). Mejor calidad en dispositivos de alta gama.</li><li><strong>Transformers.js</strong> -- Inferencia ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct). Funciona en cualquier navegador moderno.</li><li><strong>Reglas Heuristicas</strong> -- Analisis basado en palabras clave y VPD cuando no hay modelo cargado.</li></ol>Abre <strong>Configuracion -> General y UI</strong> para precargar modelos mientras estas en linea. El toggle <strong>Forzar WASM</strong> bloquea la inferencia a WASM cuando WebGPU causa inestabilidad. CLIP-ViT-L-14 maneja la clasificacion visual con 33 etiquetas especificas de cannabis. Los resultados de inferencia se almacenan en una cache LRU-64 para evitar trabajo repetido.',
             },
             cloudSync: {
                 title: 'Sincronizaci\u00F3n en la nube (no disponible por ahora)',
@@ -421,12 +421,12 @@ export const helpView = {
             multiProvider: {
                 title: 'IA Multi-Proveedor (BYOK)',
                 content:
-                    'CannaGuide soporta <strong>cuatro proveedores de IA en la nube</strong> a traves de un modelo Trae-Tu-Propia-Clave (BYOK): Google Gemini, OpenAI, Anthropic y xAI/Grok. Cambia de proveedor en <strong>Configuracion -> IA</strong>. Las claves API estan cifradas en reposo con AES-256-GCM a traves del servicio criptografico integrado. Todos los proveedores comparten el mismo limitador de tasa (15 sol/min ventana deslizante) y la misma cadena de respaldo de IA local.',
+                    'CannaGuide admite <strong>cuatro proveedores de IA en la nube</strong> con tu propia clave: Google Gemini, OpenAI, Anthropic y xAI/Grok. Cambia de proveedor en <strong>Configuracion → Configuracion de AI</strong>. El diagnóstico por foto y las imágenes de variedades usan siempre Gemini. Las claves se guardan cifradas (AES-256-GCM). Todos comparten un límite (10 solicitudes por minuto) y la misma IA local de respaldo.',
             },
             dailyStrains: {
-                title: 'Actualizaciones Diarias del Catalogo de Variedades',
+                title: 'Catálogo de variedades',
                 content:
-                    'La biblioteca de variedades se actualiza automaticamente cada dia a las 04:20 UTC a traves de un flujo de trabajo de GitHub Actions. Las nuevas variedades contribuidas por la comunidad se validan contra duplicados y se fusionan en el catalogo. Recibes las ultimas adiciones a traves de la proxima actualizacion PWA sin ninguna accion manual.',
+                    'El catálogo de variedades viene con la app y cambia con las nuevas versiones. La actualización diaria automática está desactivada en esta versión.',
             },
             proactiveCoach: {
                 title: 'Coach Inteligente Proactivo',
@@ -436,7 +436,7 @@ export const helpView = {
             voiceCommands: {
                 title: 'Referencia de Comandos de Voz',
                 content:
-                    'El sistema de voz soporta 37 comandos de navegacion, acciones y consultas. Ejemplos: <ul><li><strong>Navegacion:</strong> "Ir a Variedades", "Abrir Configuracion"</li><li><strong>Acciones:</strong> "Regar todas las plantas", "Buscar Blue Dream"</li><li><strong>Consultas:</strong> "Cual es el VPD?", "Mostrar estado de planta"</li><li><strong>Control:</strong> "Dejar de escuchar", "Cancelar", "Si/Confirmar"</li></ul>',
+                    'El sistema de voz soporta comandos de navegacion, acciones y consultas. Ejemplos: <ul><li><strong>Navegacion:</strong> "Ir a Variedades", "Abrir Configuracion"</li><li><strong>Acciones:</strong> "Regar todas las plantas", "Buscar Blue Dream"</li><li><strong>Consultas:</strong> "Cual es el VPD?", "Mostrar estado de planta"</li><li><strong>Control:</strong> "Dejar de escuchar", "Cancelar", "Si/Confirmar"</li></ul>',
             },
         },
         strains: {
@@ -682,7 +682,7 @@ export const faq = {
     },
     localAiPreload: {
         question: 'Como uso la IA Local offline?',
-        answer: 'Abre Configuracion -> General y UI y presiona <strong>Precargar Modelos Offline</strong> mientras estas en linea. Esto prepara los modelos de texto, vision, embeddings y NLP locales para uso offline.',
+        answer: 'Abre Configuracion → Configuracion de AI y pulsa el botón para precargar los modelos sin conexión mientras tengas internet. Así se preparan los modelos locales de texto, visión, embeddings y PLN.',
     },
     localAiStorage: {
         question: 'Cuanto almacenamiento necesitan los modelos locales?',
@@ -726,14 +726,14 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Puedo usar un proveedor de IA diferente?',
-        answer: 'Si. CannaGuide soporta <strong>Google Gemini, OpenAI, Anthropic y xAI/Grok</strong> a traves de un modelo Trae-Tu-Propia-Clave. Cambia proveedores en Configuracion -> IA. Todas las claves API estan cifradas en reposo con AES-256-GCM. Si todos los proveedores no estan disponibles, la app recurre a la pila de IA local.',
+        answer: 'Sí. CannaGuide admite <strong>Google Gemini, OpenAI, Anthropic y xAI/Grok</strong> con tu propia clave. Cambia de proveedor en Configuracion → Configuracion de AI. El diagnóstico por foto y las imágenes de variedades usan siempre Gemini. Las claves se guardan cifradas (AES-256-GCM). Si el proveedor no está disponible, responde la IA local.',
     },
     forceWasm: {
         question: 'Que hace el toggle Forzar WASM?',
-        answer: 'Bloquea el backend de inferencia de IA Local a WASM incluso cuando se detecta WebGPU. Usalo cuando WebGPU cause fallos o artefactos visuales en tu dispositivo. El toggle se encuentra en Configuracion -> General y UI.',
+        answer: 'Fija el backend de IA local en WASM aunque se detecte WebGPU. Úsalo si WebGPU provoca cierres o artefactos visuales en tu dispositivo. El interruptor está en Configuracion → Configuracion de AI.',
     },
     visionClassification: {
         question: 'Como funciona el diagnostico de plantas por foto offline?',
-        answer: 'La app usa un modelo de vision CLIP-ViT-L-14 que reconoce 33 etiquetas especificas de cannabis -- desde hojas saludables hasta deficiencias de nutrientes, plagas y moho. El modelo se ejecuta completamente en el navegador via ONNX y no envia imagenes a ningun servidor. Precargalo en Configuracion -> General y UI mientras estas en linea.',
+        answer: 'El diagnóstico por foto usa Google Gemini una vez que has dado tu consentimiento. Sin conexión, en el modo solo local, en los modos de IA local y cuando Gemini no responde, lo hace un modelo CLIP-ViT-L-14 en el dispositivo: reconoce 33 rasgos propios del cannabis, desde hojas sanas hasta carencias, plagas y moho, y entonces ninguna foto sale de tu dispositivo. Precárgalo en Configuracion → Configuracion de AI con conexión.',
     },
 }

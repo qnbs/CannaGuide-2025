@@ -329,7 +329,7 @@ export const helpView = {
             aeroponics: {
                 term: 'Aeroponics',
                 definition:
-                    'A soilless growing method where plant roots are suspended in air and nutrients are delivered via a fine mist. Achieves up to 30% faster growth with 90% less water than traditional soil methods.',
+                    'A soilless growing method where plant roots are suspended in air and nutrients are delivered as a fine mist. It can grow faster and use much less water than soil, but it needs reliable equipment.',
             },
             smartFertigation: {
                 term: 'Smart Fertigation',
@@ -354,12 +354,12 @@ export const helpView = {
             polyploidy: {
                 term: 'Polyploidy',
                 definition:
-                    'A condition where organisms have more than two complete sets of chromosomes. In cannabis, triploid (3n), tetraploid (4n), and hexaploid (6n) plants can produce up to 65% more cannabinoids and higher biomass. Triploids are pollen-sterile.',
+                    'A condition where organisms have more than two complete sets of chromosomes. In cannabis, triploid (3n), tetraploid (4n) and hexaploid (6n) plants are bred for vigor and higher cannabinoid content; results differ widely between genetics. Triploids are largely sterile.',
             },
             autoflower: {
                 term: 'Autoflowering',
                 definition:
-                    'Cannabis genetics carrying Ruderalis traits that flower based on age rather than light cycle changes. Modern autoflowers (2026) match photoperiod strains in potency and terpene richness with 75-90 day seed-to-harvest cycles.',
+                    'Cannabis genetics with Ruderalis traits that flower based on age rather than light cycle. Many modern autoflowers come close to photoperiod strains in potency and terpenes, with about 75-90 days from seed to harvest.',
             },
             chemovar: {
                 term: 'Chemovar',
@@ -582,7 +582,7 @@ export const helpView = {
             localAi: {
                 title: 'Local AI Fallback & Offline Models',
                 content:
-                    'CannaGuide ships a <strong>three-layer local AI stack</strong> so advice never stops:<ol><li><strong>WebLLM</strong> — GPU-accelerated inference via WebGPU (Qwen3-0.5B). Best quality on high-end devices.</li><li><strong>Transformers.js</strong> — ONNX-based WASM/WebGPU inference (Qwen2.5-1.5B-Instruct). Works on every modern browser.</li><li><strong>Heuristic Rules</strong> — Keyword and VPD-based analysis when no model is loaded.</li></ol>Open <strong>Settings → General & UI</strong> to preload models while online. The <strong>Force WASM</strong> toggle locks inference to WASM when WebGPU causes instability. CLIP-ViT-L-14 handles vision classification with 33 cannabis-specific labels. Inference results are cached in an LRU-64 cache to avoid repeat work.',
+                    'CannaGuide ships a <strong>three-layer local AI stack</strong> so advice never stops:<ol><li><strong>WebLLM</strong> — GPU-accelerated inference via WebGPU (Qwen2.5 0.5B/1.5B). Best quality on high-end devices.</li><li><strong>Transformers.js</strong> — ONNX-based WASM/WebGPU inference (Qwen2.5-1.5B-Instruct). Works on every modern browser.</li><li><strong>Heuristic Rules</strong> — Keyword and VPD-based analysis when no model is loaded.</li></ol>Open <strong>Settings → General & UI</strong> to preload models while online. The <strong>Force WASM</strong> toggle locks inference to WASM when WebGPU causes instability. CLIP-ViT-L-14 handles vision classification with 33 cannabis-specific labels. Inference results are cached in an LRU-64 cache to avoid repeat work.',
             },
             cloudSync: {
                 title: 'Cloud Sync (currently unavailable)',
@@ -592,12 +592,12 @@ export const helpView = {
             multiProvider: {
                 title: 'Multi-Provider AI (BYOK)',
                 content:
-                    'CannaGuide supports <strong>four cloud AI providers</strong> through a Bring-Your-Own-Key (BYOK) model: Google Gemini, OpenAI, Anthropic, and xAI/Grok. Switch providers in <strong>Settings → AI</strong>. API keys are encrypted at rest with AES-256-GCM through the integrated crypto service. All providers share the same rate limiter (15 req/min sliding window) and the same local AI fallback chain.',
+                    'CannaGuide supports <strong>four cloud AI providers</strong> with your own key: Google Gemini, OpenAI, Anthropic and xAI/Grok. Switch providers in <strong>Settings → AI Configuration</strong>. Photo diagnosis and strain images always use Gemini. API keys are encrypted at rest with AES-256-GCM. All providers share one rate limit (10 requests per minute) and the same local AI fallback.',
             },
             dailyStrains: {
-                title: 'Daily Strain Catalog Updates',
+                title: 'Strain Catalog',
                 content:
-                    'The strain library is refreshed automatically every day at 04:20 UTC via a GitHub Actions workflow. New community-contributed strains are validated for duplicates and merged into the catalog. You receive the latest additions through the next PWA update without any manual action.',
+                    'The strain catalog ships with the app and changes with app releases. Automatic daily updates are switched off in this version.',
             },
             proactiveCoach: {
                 title: 'Proactive Smart Coach',
@@ -607,7 +607,7 @@ export const helpView = {
             voiceCommands: {
                 title: 'Voice Command Reference',
                 content:
-                    'The voice system supports 37 commands across navigation, actions, and queries. Examples: <ul><li><strong>Navigation:</strong> "Go to Strains", "Open Settings", "Show Equipment", "Switch to Plants"</li><li><strong>Actions:</strong> "Water all plants", "Add a plant", "Search for Blue Dream", "Open command palette"</li><li><strong>Queries:</strong> "What is the VPD?", "Show plant status", "Get AI advice"</li><li><strong>Control:</strong> "Stop listening", "Cancel", "Yes/Confirm"</li></ul>Commands are processed with 3-pass matching (exact -> fuzzy -> intent) in the off-main-thread Voice Worker.',
+                    'The voice system supports commands across navigation, actions, and queries. Examples: <ul><li><strong>Navigation:</strong> "Go to Strains", "Open Settings", "Show Equipment", "Switch to Plants"</li><li><strong>Actions:</strong> "Water all plants", "Add a plant", "Search for Blue Dream", "Open command palette"</li><li><strong>Queries:</strong> "What is the VPD?", "Show plant status", "Get AI advice"</li><li><strong>Control:</strong> "Stop listening", "Cancel", "Yes/Confirm"</li></ul>Commands are processed with 3-pass matching (exact -> fuzzy -> intent) in the off-main-thread Voice Worker.',
             },
         },
         strains: {
@@ -782,7 +782,7 @@ export const helpView = {
         settings: {
             title: 'Settings',
             content:
-                'Customize every aspect of the app to your needs. Settings are organized into 11 tabs.',
+                'Customize every aspect of the app to your needs. Settings are organized into tabs.',
             general: {
                 title: 'General & UI',
                 content:
@@ -959,7 +959,7 @@ export const faq = {
     },
     localAiPreload: {
         question: 'How do I use Local AI offline?',
-        answer: 'Open Settings → General & UI and press <strong>Preload Offline Models</strong> while you are online. This warms the local text, vision, embedding, and NLP models for offline use.',
+        answer: 'Open Settings → AI Configuration and press <strong>Preload Offline Models</strong> while you are online. This warms the local text, vision, embedding and NLP models for offline use.',
     },
     localAiStorage: {
         question: 'How much storage do the local models need?',
@@ -1003,15 +1003,15 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Can I use a different AI provider?',
-        answer: 'Yes. CannaGuide supports <strong>Google Gemini, OpenAI, Anthropic, and xAI/Grok</strong> through a Bring-Your-Own-Key model. Switch providers in Settings → AI. All API keys are encrypted at rest with AES-256-GCM. If every provider is unavailable, the app falls back to the local AI stack.',
+        answer: 'Yes. CannaGuide supports <strong>Google Gemini, OpenAI, Anthropic and xAI/Grok</strong> with your own key. Switch providers in Settings → AI Configuration. Photo diagnosis and strain images always use Gemini. API keys are encrypted at rest with AES-256-GCM. If the provider is unavailable, the app falls back to the local AI.',
     },
     forceWasm: {
         question: 'What does the Force WASM toggle do?',
-        answer: 'It locks the Local AI inference backend to WASM even when WebGPU is detected. Use it when WebGPU causes crashes or visual artifacts on your device. The toggle is found under Settings → General & UI.',
+        answer: 'It locks the local AI inference backend to WASM even when WebGPU is detected. Use it when WebGPU causes crashes or visual artifacts on your device. The toggle is under Settings → AI Configuration.',
     },
     visionClassification: {
         question: 'How does photo-based plant diagnosis work offline?',
-        answer: 'The app uses a CLIP-ViT-L-14 vision model that recognises 33 cannabis-specific labels — from healthy leaves to nutrient deficiencies, pests, and mould. The model runs entirely in the browser via ONNX and does not send images to any server. Preload it in Settings → General & UI while online.',
+        answer: 'Photo diagnosis uses Google Gemini once you have consented to it. Offline, in Local-Only Mode, in the local AI modes and when Gemini cannot be reached, an on-device CLIP-ViT-L-14 model is used instead: it recognises 33 cannabis-specific labels, from healthy leaves to nutrient deficiencies, pests and mould, and then no photo leaves your device. Preload it in Settings → AI Configuration while online.',
     },
     dynamicLighting: {
         question: 'What is dynamic lighting and how does it help?',
@@ -1019,7 +1019,7 @@ export const faq = {
     },
     aeroponicsBasics: {
         question: 'What is aeroponics and is it suitable for home growing?',
-        answer: 'Aeroponics suspends plant roots in air and delivers nutrients via a fine mist. It can achieve up to 30% faster growth with 90% less water than soil. While it requires more initial setup, it is increasingly accessible for home growers with compact systems. CannaGuide supports Aeroponics as a grow medium with adapted EC/pH targets.',
+        answer: 'Aeroponics suspends plant roots in air and delivers nutrients as a fine mist. It can grow faster and use much less water than soil. It needs more setup and reliable pumps, and compact systems exist for home growers. CannaGuide supports Aeroponics as a grow medium with adapted EC/pH targets.',
     },
     digitalTwin: {
         question: 'What is a Digital Twin in cannabis growing?',
@@ -1047,11 +1047,11 @@ export const faq = {
     },
     autoflowerQuality: {
         question: 'Are autoflowers now as good as photoperiod strains?',
-        answer: 'Yes, in 2026 modern autoflowers have closed the gap. Advanced backcrossing techniques produce autoflower genetics that match photoperiod strains in potency, terpene richness, and yield. With 75-90 day cycles, growers can achieve 2-3 harvests per year. They are ideal for beginners and quick turnarounds.',
+        answer: 'Modern autoflowers have narrowed the gap. Good genetics come close to photoperiod strains in potency, terpenes and yield, though results vary. With about 75-90 days per cycle, several harvests a year are possible. They suit beginners and quick turnarounds.',
     },
     polyploidyBasics: {
         question: 'What is polyploidy in cannabis?',
-        answer: 'Polyploidy refers to plants with more than two sets of chromosomes. Triploid (3n), tetraploid (4n), and hexaploid (6n) cannabis plants can produce up to 65% more cannabinoids, higher biomass, and better pest resistance. Triploids are pollen-sterile, preventing accidental pollination. This is the most advanced breeding technology available in 2026.',
+        answer: 'Polyploid plants have more than two sets of chromosomes. Triploid (3n), tetraploid (4n) and hexaploid (6n) cannabis plants are bred for vigor and higher cannabinoid content, but results differ widely between genetics. Triploids are largely sterile, which limits accidental pollination.',
     },
     balancedHybrids: {
         question: 'Why are balanced hybrids trending in 2026?',

@@ -1059,13 +1059,13 @@ export const settingsView = {
                 <li>Clone the repository: <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
                 <li>Install dependencies: <code>corepack pnpm install --frozen-lockfile</code></li>
                 <li>Run the development server: <code>corepack pnpm --filter @cannaguide/web dev</code></li>
-                <li>For cloud AI, open Settings -> AI Configuration -> AI Security (Multi-Model BYOK) and save your key.</li>
+                <li>For cloud AI, open Settings → AI Configuration → AI Security (Multi-Model BYOK) and save your key.</li>
             </ol>
         `,
             troubleshootingTitle: 'Troubleshooting',
             troubleshootingContent: `
             <ul>
-                <li><strong>AI features not working</strong>: Open Settings -> AI Configuration -> AI Security (Multi-Model BYOK), validate your key and make sure it is saved on this device. Local-Only Mode and the local AI modes switch cloud AI off.</li>
+                <li><strong>AI features not working</strong>: Open Settings → AI Configuration → AI Security (Multi-Model BYOK), validate your key and make sure it is saved on this device. Local-Only Mode and the local AI modes switch cloud AI off.</li>
                 <li><strong>App not updating</strong>: Reload and accept the update prompt. If the old version stays, unregister the Service Worker in the developer tools. Do <strong>not</strong> clear the site data: that deletes your grows. Export a backup first.</li>
             </ul>
         `,

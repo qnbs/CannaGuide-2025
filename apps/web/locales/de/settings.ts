@@ -1088,13 +1088,13 @@ export const settingsView = {
                 <li>Repository klonen: <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
                 <li>Abhängigkeiten installieren: <code>corepack pnpm install --frozen-lockfile</code></li>
                 <li>Entwicklungsserver starten: <code>corepack pnpm --filter @cannaguide/web dev</code></li>
-                <li>Für Cloud-KI Einstellungen -> KI-Konfiguration -> KI-Sicherheit (Multi-Model BYOK) öffnen und den Schlüssel speichern.</li>
+                <li>Für Cloud-KI Einstellungen → KI-Konfiguration → KI-Sicherheit (Multi-Model BYOK) öffnen und den Schlüssel speichern.</li>
             </ol>
         `,
             troubleshootingTitle: 'Fehlerbehebung',
             troubleshootingContent: `
             <ul>
-                <li><strong>KI-Funktionen gehen nicht</strong>: Öffnen Sie Einstellungen -> KI-Konfiguration -> KI-Sicherheit (Multi-Model BYOK), prüfen Sie den Schlüssel und stellen Sie sicher, dass er auf diesem Gerät gespeichert ist. Local-Only-Modus und lokale KI-Modi schalten Cloud-KI ab.</li>
+                <li><strong>KI-Funktionen gehen nicht</strong>: Öffnen Sie Einstellungen → KI-Konfiguration → KI-Sicherheit (Multi-Model BYOK), prüfen Sie den Schlüssel und stellen Sie sicher, dass er auf diesem Gerät gespeichert ist. Local-Only-Modus und lokale KI-Modi schalten Cloud-KI ab.</li>
                 <li><strong>App aktualisiert sich nicht</strong>: Neu laden und den Update-Hinweis bestätigen. Bleibt die alte Version, melden Sie den Service Worker in den Entwicklertools ab. Löschen Sie <strong>nicht</strong> die Websitedaten: Damit sind Ihre Grows weg. Exportieren Sie vorher ein Backup.</li>
             </ul>
         `,

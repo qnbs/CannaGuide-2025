@@ -31,6 +31,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 - **README release and coverage badges.** The release badge follows the latest published stable GitHub release. The offline documentation check requires exactly one canonical release badge and catches missing, conflicting, or mislinked release badges. The coverage badge identifies the 43% line threshold. [#1022](https://github.com/qnbs/CannaGuide-2025/pull/1022)
 - **New Gemini API keys are accepted.** Google AI Studio has issued keys starting with `AQ.` since 28 May 2026, and the app refused them as invalid because it only allowed the older `AIza` form. Both forms now work. [#1059](https://github.com/qnbs/CannaGuide-2025/pull/1059)
 - **The About page and the project info describe the current app.** "What's New" still showed v1.8, AI was described as Gemini only, the developer guide asked for Node 18 and npm, and the troubleshooting tip advised clearing browser data, which deletes all grows. All five languages are corrected, and the link to the old AI Studio prototype is removed.
+- **The help describes what the app does.** It claimed a daily strain update that is switched off, 15 AI requests per minute instead of 10, settings under the wrong tab, and that photos are never sent to a server, although photo diagnosis uses Google Gemini after consent. Two overstated horticulture figures are removed.
 - **Backups and the Grow Bible name the running app version.** Both carried a fixed, outdated version number (1.6.0 and 1.3.0).
 
 ### Security

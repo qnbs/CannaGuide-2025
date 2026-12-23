@@ -380,7 +380,7 @@ aiFacade.ts  -->  aiService.ts  -->  Cloud available?  --yes-->  aiProviderServi
 - GPU Mutex (`gpuResourceManager.ts`): FIFO queue between `webllm` and `image-gen`
 - Model Loader Semaphore: max 3 concurrent ONNX pipeline loads
 - Inference Queue: max 1 concurrent inference task (priority-based)
-- Rate Limiter: 15 req/min sliding window for cloud AI
+- Rate Limiter: 10 req/min sliding window for cloud AI
 
 **Eco-Mode:** When `settings.localAi.ecoMode` is true, `getModelRecommendation()` forces WASM backend, smallest model (0.5B q4), disables WebLLM and image generation.
 

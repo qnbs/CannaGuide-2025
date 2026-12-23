@@ -332,7 +332,7 @@ export const helpView = {
             aeroponics: {
                 term: 'Aeroponik',
                 definition:
-                    'Eine erdlose Anbaumethode, bei der Pflanzenwurzeln in der Luft hängen und Nährstoffe über feinen Nebel zugestellt werden. Erreicht bis zu 30% schnelleres Wachstum bei 90% weniger Wasser als traditionelle Erdmethoden.',
+                    'Anbau ohne Erde: Die Wurzeln hängen in der Luft und werden mit feinem Nährstoffnebel versorgt. Kann schneller wachsen und viel weniger Wasser brauchen als Erde, verlangt aber zuverlässige Technik.',
             },
             smartFertigation: {
                 term: 'Smart Fertigation',
@@ -357,12 +357,12 @@ export const helpView = {
             polyploidy: {
                 term: 'Polyploidie',
                 definition:
-                    'Ein Zustand, bei dem Organismen mehr als zwei vollständige Chromosomensätze besitzen. Bei Cannabis können triploide (3n), tetraploide (4n) und hexaploide (6n) Pflanzen bis zu 65% mehr Cannabinoide und höhere Biomasse produzieren. Triploide sind pollen-steril.',
+                    'Organismen mit mehr als zwei vollständigen Chromosomensätzen. Bei Cannabis werden triploide (3n), tetraploide (4n) und hexaploide (6n) Pflanzen auf Wuchskraft und höheren Cannabinoidgehalt gezüchtet; die Ergebnisse unterscheiden sich je nach Genetik stark. Triploide Pflanzen sind weitgehend steril.',
             },
             autoflower: {
                 term: 'Autoflowering',
                 definition:
-                    'Cannabis-Genetik mit Ruderalis-Merkmalen, die basierend auf dem Alter statt auf Lichtzyklusaenderungen blueht. Moderne Autoflower (2026) erreichen Photoperiod-Qualitaet in Potenz und Terpen-Reichtum mit 75-90-Tage Samen-bis-Ernte-Zyklen.',
+                    'Cannabis-Genetik mit Ruderalis-Anteil, die nach Alter statt nach Lichtzyklus blüht. Viele moderne Autoflowers kommen bei Wirkstoffgehalt und Terpenen nah an photoperiodische Sorten heran, mit etwa 75-90 Tagen von der Saat bis zur Ernte.',
             },
             chemovar: {
                 term: 'Chemovar',
@@ -585,7 +585,7 @@ export const helpView = {
             localAi: {
                 title: 'Lokaler KI-Fallback & Offline-Modelle',
                 content:
-                    'CannaGuide liefert einen <strong>dreistufigen lokalen KI-Stack</strong>, damit Ratschläge nie abreißen:<ol><li><strong>WebLLM</strong> — GPU-beschleunigte Inferenz via WebGPU (Qwen3-0.5B). Beste Qualität auf leistungsstarken Geräten.</li><li><strong>Transformers.js</strong> — ONNX-basierte WASM/WebGPU-Inferenz (Qwen2.5-1.5B-Instruct). Funktioniert in jedem modernen Browser.</li><li><strong>Heuristiken</strong> — Schlüsselwort- und VPD-basierte Analyse, wenn kein Modell geladen ist.</li></ol>Öffnen Sie <strong>Einstellungen → Allgemein & UI</strong>, um Modelle im Voraus zu laden. Der <strong>Force-WASM</strong>-Schalter fixiert die Inferenz auf WASM, wenn WebGPU Instabilität verursacht. CLIP-ViT-L-14 übernimmt die Bildklassifizierung mit 33 Cannabis-spezifischen Labels. Inferenz-Ergebnisse werden in einem LRU-64-Cache gespeichert, um Wiederholungen zu vermeiden.',
+                    'CannaGuide liefert einen <strong>dreistufigen lokalen KI-Stack</strong>, damit Ratschläge nie abreißen:<ol><li><strong>WebLLM</strong> — GPU-beschleunigte Inferenz via WebGPU (Qwen2.5 0.5B/1.5B). Beste Qualität auf leistungsstarken Geräten.</li><li><strong>Transformers.js</strong> — ONNX-basierte WASM/WebGPU-Inferenz (Qwen2.5-1.5B-Instruct). Funktioniert in jedem modernen Browser.</li><li><strong>Heuristiken</strong> — Schlüsselwort- und VPD-basierte Analyse, wenn kein Modell geladen ist.</li></ol>Öffnen Sie <strong>Einstellungen → Allgemein & UI</strong>, um Modelle im Voraus zu laden. Der <strong>Force-WASM</strong>-Schalter fixiert die Inferenz auf WASM, wenn WebGPU Instabilität verursacht. CLIP-ViT-L-14 übernimmt die Bildklassifizierung mit 33 Cannabis-spezifischen Labels. Inferenz-Ergebnisse werden in einem LRU-64-Cache gespeichert, um Wiederholungen zu vermeiden.',
             },
             cloudSync: {
                 title: 'Cloud-Sync (derzeit nicht verfügbar)',
@@ -595,12 +595,12 @@ export const helpView = {
             multiProvider: {
                 title: 'Multi-Provider-KI (BYOK)',
                 content:
-                    'CannaGuide unterstützt <strong>vier Cloud-KI-Anbieter</strong> über ein Bring-Your-Own-Key-Modell (BYOK): Google Gemini, OpenAI, Anthropic und xAI/Grok. Wechseln Sie den Anbieter unter <strong>Einstellungen → KI</strong>. API-Schlüssel werden im Ruhezustand mit AES-256-GCM über den integrierten Kryptodienst verschlüsselt. Alle Anbieter teilen sich denselben Rate-Limiter (15 Anfragen/Min) und dieselbe lokale KI-Fallback-Kette.',
+                    'CannaGuide unterstützt <strong>vier Cloud-KI-Anbieter</strong> mit eigenem Schlüssel: Google Gemini, OpenAI, Anthropic und xAI/Grok. Den Anbieter wechseln Sie unter <strong>Einstellungen → KI-Konfiguration</strong>. Foto-Diagnose und Sortenbilder nutzen immer Gemini. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Alle Anbieter teilen sich ein Limit (10 Anfragen pro Minute) und dieselbe lokale KI als Rückfallebene.',
             },
             dailyStrains: {
-                title: 'Tägliche Sortenkatalog-Aktualisierungen',
+                title: 'Sortenkatalog',
                 content:
-                    'Die Sortenbibliothek wird automatisch jeden Tag um 04:20 UTC über einen GitHub-Actions-Workflow aktualisiert. Neue von der Community beigetragene Sorten werden auf Duplikate geprüft und in den Katalog integriert. Sie erhalten die neuesten Ergänzungen mit dem nächsten PWA-Update ohne manuelles Zutun.',
+                    'Der Sortenkatalog wird mit der App ausgeliefert und ändert sich mit neuen Versionen. Die automatische tägliche Aktualisierung ist in dieser Version abgeschaltet.',
             },
             proactiveCoach: {
                 title: 'Proaktiver Smart Coach',
@@ -610,7 +610,7 @@ export const helpView = {
             voiceCommands: {
                 title: 'Sprachbefehl-Referenz',
                 content:
-                    'Das Sprachsystem unterstuetzt 37 Befehle fuer Navigation, Aktionen und Abfragen. Beispiele: <ul><li><strong>Navigation:</strong> "Gehe zu Sorten", "Oeffne Einstellungen", "Zeige Ausruestung", "Wechsle zu Pflanzen"</li><li><strong>Aktionen:</strong> "Alle Pflanzen giessen", "Pflanze hinzufuegen", "Suche Blue Dream", "Oeffne Befehlspalette"</li><li><strong>Abfragen:</strong> "Was ist der VPD?", "Zeige Pflanzenstatus", "KI-Ratschlag holen"</li><li><strong>Steuerung:</strong> "Aufhoeren", "Abbrechen", "Ja/Bestaetigen"</li></ul>Befehle werden mit 3-Pass-Matching (exakt -> fuzzy -> Intent) im Off-Main-Thread Voice Worker verarbeitet.',
+                    'Das Sprachsystem unterstuetzt Befehle fuer Navigation, Aktionen und Abfragen. Beispiele: <ul><li><strong>Navigation:</strong> "Gehe zu Sorten", "Oeffne Einstellungen", "Zeige Ausruestung", "Wechsle zu Pflanzen"</li><li><strong>Aktionen:</strong> "Alle Pflanzen giessen", "Pflanze hinzufuegen", "Suche Blue Dream", "Oeffne Befehlspalette"</li><li><strong>Abfragen:</strong> "Was ist der VPD?", "Zeige Pflanzenstatus", "KI-Ratschlag holen"</li><li><strong>Steuerung:</strong> "Aufhoeren", "Abbrechen", "Ja/Bestaetigen"</li></ul>Befehle werden mit 3-Pass-Matching (exakt -> fuzzy -> Intent) im Off-Main-Thread Voice Worker verarbeitet.',
             },
         },
         strains: {
@@ -784,7 +784,7 @@ export const helpView = {
         settings: {
             title: 'Einstellungen',
             content:
-                'Passen Sie jeden Aspekt der App an Ihre Bedürfnisse an. Die Einstellungen sind in 11 Tabs organisiert.',
+                'Passen Sie jeden Aspekt der App an Ihre Bedürfnisse an. Die Einstellungen sind in Tabs organisiert.',
             general: {
                 title: 'Allgemein & UI',
                 content:
@@ -961,7 +961,7 @@ export const faq = {
     },
     localAiPreload: {
         question: 'Wie nutze ich Local AI offline?',
-        answer: 'Öffnen Sie Einstellungen → Allgemein & UI und klicken Sie auf <strong>Offline-Modelle vorladen</strong>, solange Sie online sind. Dadurch werden die lokalen Text-, Bild-, Embedding- und NLP-Modelle für den Offline-Einsatz vorbereitet.',
+        answer: 'Öffnen Sie Einstellungen → KI-Konfiguration und klicken Sie auf <strong>Offline-Modelle vorladen</strong>, solange Sie online sind. Das lädt die lokalen Text-, Bild-, Embedding- und NLP-Modelle für die Offline-Nutzung.',
     },
     localAiStorage: {
         question: 'Wie viel Speicher brauchen die lokalen Modelle?',
@@ -1005,15 +1005,15 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Kann ich einen anderen KI-Anbieter verwenden?',
-        answer: 'Ja. CannaGuide unterstützt <strong>Google Gemini, OpenAI, Anthropic und xAI/Grok</strong> über ein Bring-Your-Own-Key-Modell. Wechseln Sie den Anbieter unter Einstellungen → KI. Alle API-Schlüssel werden im Ruhezustand mit AES-256-GCM verschlüsselt. Wenn alle Anbieter nicht verfügbar sind, nutzt die App den lokalen KI-Stack als Fallback.',
+        answer: 'Ja. CannaGuide unterstützt <strong>Google Gemini, OpenAI, Anthropic und xAI/Grok</strong> mit eigenem Schlüssel. Den Anbieter wechseln Sie unter Einstellungen → KI-Konfiguration. Foto-Diagnose und Sortenbilder nutzen immer Gemini. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Ist der Anbieter nicht erreichbar, übernimmt die lokale KI.',
     },
     forceWasm: {
         question: 'Was bewirkt der Force-WASM-Schalter?',
-        answer: 'Er fixiert das lokale KI-Inferenz-Backend auf WASM, auch wenn WebGPU erkannt wird. Verwenden Sie ihn, wenn WebGPU auf Ihrem Gerät Abstürze oder visuelle Artefakte verursacht. Den Schalter finden Sie unter Einstellungen → Allgemein & UI.',
+        answer: 'Er legt das lokale KI-Backend auf WASM fest, auch wenn WebGPU erkannt wird. Nutzen Sie ihn, wenn WebGPU auf Ihrem Gerät Abstürze oder Bildfehler verursacht. Der Schalter liegt unter Einstellungen → KI-Konfiguration.',
     },
     visionClassification: {
         question: 'Wie funktioniert die fotobasierte Pflanzendiagnose offline?',
-        answer: 'Die App verwendet ein CLIP-ViT-L-14-Bildmodell, das 33 Cannabis-spezifische Labels erkennt — von gesunden Blättern über Nährstoffmängel bis hin zu Schädlingen und Schimmel. Das Modell läuft vollständig im Browser über ONNX und sendet keine Bilder an einen Server. Laden Sie es unter Einstellungen → Allgemein & UI vor, solange Sie online sind.',
+        answer: 'Die Foto-Diagnose nutzt Google Gemini, sobald Sie dem zugestimmt haben. Offline, im Local-Only-Modus, in den lokalen KI-Modi und wenn Gemini nicht erreichbar ist, übernimmt ein CLIP-ViT-L-14-Modell auf dem Gerät: Es erkennt 33 cannabisspezifische Merkmale, von gesunden Blättern über Nährstoffmängel bis zu Schädlingen und Schimmel, und dann verlässt kein Foto Ihr Gerät. Vorladen unter Einstellungen → KI-Konfiguration, solange Sie online sind.',
     },
     dynamicLighting: {
         question: 'Was ist dynamische Beleuchtung und wie hilft sie?',
@@ -1021,7 +1021,7 @@ export const faq = {
     },
     aeroponicsBasics: {
         question: 'Was ist Aeroponik und eignet sie sich für den Heimanbau?',
-        answer: 'Aeroponik hängt Pflanzenwurzeln in die Luft und liefert Nährstoffe über einen feinen Nebel. Sie kann bis zu 30% schnelleres Wachstum bei 90% weniger Wasser als Erde erreichen. Obwohl sie mehr anfängliche Einrichtung erfordert, wird sie mit kompakten Systemen zunehmend für Heimanbauer zugänglich. CannaGuide unterstützt Aeroponik als Anbaumedium mit angepassten EC/pH-Zielwerten.',
+        answer: 'Bei Aeroponik hängen die Wurzeln in der Luft und werden mit feinem Nährstoffnebel versorgt. Das kann schneller wachsen und viel weniger Wasser brauchen als Erde. Es verlangt mehr Aufbau und zuverlässige Pumpen; kompakte Systeme für zu Hause gibt es. CannaGuide unterstützt Aeroponik als Medium mit angepassten EC/pH-Zielwerten.',
     },
     digitalTwin: {
         question: 'Was ist ein Digital Twin im Cannabis-Anbau?',
@@ -1049,11 +1049,11 @@ export const faq = {
     },
     autoflowerQuality: {
         question: 'Sind Autoflower jetzt so gut wie Photoperiod-Sorten?',
-        answer: 'Ja, 2026 haben moderne Autoflower die Lücke geschlossen. Fortgeschrittene Backcrossing-Techniken produzieren Autoflower-Genetik, die Photoperiod-Sorten in Potenz, Terpen-Reichtum und Ertrag gleichkommt. Mit 75-90-Tage-Zyklen können Grower 2-3 Ernten pro Jahr erzielen. Sie sind ideal für Anfänger und schnelle Turnarounds.',
+        answer: 'Moderne Autoflowers haben stark aufgeholt. Gute Genetik kommt bei Wirkstoffgehalt, Terpenen und Ertrag nah an photoperiodische Sorten heran, die Ergebnisse schwanken aber. Mit etwa 75-90 Tagen je Durchgang sind mehrere Ernten im Jahr möglich. Sie eignen sich für Einsteiger und kurze Durchläufe.',
     },
     polyploidyBasics: {
         question: 'Was ist Polyploidie bei Cannabis?',
-        answer: 'Polyploidie bezeichnet Pflanzen mit mehr als zwei Chromosomensätzen. Triploide (3n), tetraploide (4n) und hexaploide (6n) Cannabis-Pflanzen können bis zu 65% mehr Cannabinoide, höhere Biomasse und bessere Schädlingsresistenz produzieren. Triploide sind pollen-steril und verhindern versehentliche Bestäubung. Dies ist die fortschrittlichste Züchtertechnologie 2026.',
+        answer: 'Polyploide Pflanzen haben mehr als zwei Chromosomensätze. Triploide (3n), tetraploide (4n) und hexaploide (6n) Cannabispflanzen werden auf Wuchskraft und höheren Cannabinoidgehalt gezüchtet, die Ergebnisse unterscheiden sich aber je nach Genetik stark. Triploide sind weitgehend steril, was ungewollte Bestäubung begrenzt.',
     },
     balancedHybrids: {
         question: 'Warum liegen ausgewogene Hybride 2026 im Trend?',

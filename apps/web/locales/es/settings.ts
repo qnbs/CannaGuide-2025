@@ -1104,13 +1104,13 @@ export const settingsView = {
                 <li>Clona el repositorio: <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
                 <li>Instala las dependencias: <code>corepack pnpm install --frozen-lockfile</code></li>
                 <li>Inicia el servidor de desarrollo: <code>corepack pnpm --filter @cannaguide/web dev</code></li>
-                <li>Para la IA en la nube, abre Configuracion -> Configuracion de AI -> Seguridad AI (Multi-Modelo BYOK) y guarda tu clave.</li>
+                <li>Para la IA en la nube, abre Configuracion → Configuracion de AI → Seguridad AI (Multi-Modelo BYOK) y guarda tu clave.</li>
             </ol>
         `,
             troubleshootingTitle: 'Solucion de Problemas',
             troubleshootingContent: `
             <ul>
-                <li><strong>La IA no funciona</strong>: Abre Configuracion -> Configuracion de AI -> Seguridad AI (Multi-Modelo BYOK), valida tu clave y comprueba que esté guardada en este dispositivo. El modo solo local y los modos de IA local desactivan la IA en la nube.</li>
+                <li><strong>La IA no funciona</strong>: Abre Configuracion → Configuracion de AI → Seguridad AI (Multi-Modelo BYOK), valida tu clave y comprueba que esté guardada en este dispositivo. El modo solo local y los modos de IA local desactivan la IA en la nube.</li>
                 <li><strong>La app no se actualiza</strong>: Recarga y acepta el aviso de actualización. Si sigue la versión antigua, anula el registro del Service Worker en las herramientas de desarrollo. <strong>No</strong> borres los datos del sitio: eso elimina tus cultivos. Exporta antes una copia de seguridad.</li>
             </ul>
         `,

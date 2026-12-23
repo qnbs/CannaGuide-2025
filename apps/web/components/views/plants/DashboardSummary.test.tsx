@@ -206,6 +206,7 @@ describe('the dashboard "Water All" button', () => {
             useUIStore.getState().confirmCommand()
         })
 
+        expect(label('wateringAll')).toHaveAttribute('aria-disabled', 'true')
         fireEvent.click(label('wateringAll'))
 
         expect(confirmation()).toBeNull()

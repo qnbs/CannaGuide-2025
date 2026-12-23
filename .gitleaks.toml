@@ -1,5 +1,9 @@
 title = "CannaGuide Gitleaks config"
 
+# Without this block gitleaks runs with no rule at all and reports nothing.
+[extend]
+useDefault = true
+
 [allowlist]
 description = "Allow known non-secret privacy and consent key constants"
 regexTarget = "match"
@@ -8,6 +12,9 @@ regexes = [
     "LEGACY_CONSENT_STORAGE_KEY =",
     "GEO_LEGAL_DISMISSED_KEY =",
     "CONSENT_KEY =",
+    # Made-up Gemini keys of apiKeyRotation.test.ts.
+    "AIzaSyOLD1234567890abcdefgh",
+    "AIzaSyNEW1234567890abcdefgh",
 ]
 paths = [
     '^dist/',

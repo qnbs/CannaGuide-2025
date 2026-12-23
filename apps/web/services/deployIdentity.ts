@@ -10,6 +10,11 @@ export function deployVersionFromPayload(payload: unknown, fallback: string): st
     return fallback
 }
 
+/** The release number alone, for people: without the commit a continuous build appends. */
+export function releaseNumber(buildVersion: string): string {
+    return buildVersion.replace(/\+[0-9a-f]{40}$/i, '')
+}
+
 /**
  * Identity of the document this tab actually loaded. The stamp script writes
  * the meta tag into dist/index.html after Turbo, so a stale tab keeps its own

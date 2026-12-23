@@ -190,6 +190,7 @@ describe('the dashboard "Water All" button', () => {
         const button = label('waterAll')
         button.focus()
         fireEvent.click(button)
+        expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
 
         act(() => {
             useUIStore.getState().confirmCommand()

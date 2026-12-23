@@ -12,6 +12,7 @@ import {
 import type { AppStore } from '@/stores/store'
 import settingsReducer, { setSetting } from '@/stores/slices/settingsSlice'
 import simulationReducer from '@/stores/slices/simulationSlice'
+import archivesReducer, { setArchivedMentorResponses } from '@/stores/slices/archivesSlice'
 
 const mockStrainInit = vi.fn().mockResolvedValue(undefined)
 const mockTtsInit = vi.fn()
@@ -111,6 +112,7 @@ const createTestStore = (): AppStore =>
         reducer: combineReducers({
             settings: settingsReducer,
             simulation: simulationReducer,
+            archives: archivesReducer,
         }),
     }) as unknown as AppStore
 
@@ -122,6 +124,13 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
+const storeWithSavedAnswer = (clearOnExit: boolean): AppStore => {
+    const store = createTestStore()
+    store.dispatch(setArchivedMentorResponses([{ id: 'saved' } as never]))
+    store.dispatch(setSetting({ path: 'privacy.clearAiHistoryOnExit', value: clearOnExit }))
+    return store
+}
+
 describe('runPostHydrationServices', () => {
     beforeEach(() => {
         vi.clearAllMocks()
@@ -132,6 +141,22 @@ describe('runPostHydrationServices', () => {
         platformMocks.invoke.mockReset()
         platformMocks.order.length = 0
         document.body.removeAttribute('data-app-ready')
+    })
+
+    it('clears the saved AI answers on the loaded data when the setting is on (#678)', async () => {
+        const store = storeWithSavedAnswer(true)
+
+        await runPostHydrationServices(store)
+
+        expect(store.getState().archives.archivedMentorResponses).toEqual([])
+    })
+
+    it('keeps the saved AI answers when the setting is off', async () => {
+        const store = storeWithSavedAnswer(false)
+
+        await runPostHydrationServices(store)
+
+        expect(store.getState().archives.archivedMentorResponses).toHaveLength(1)
     })
 
     it('syncs reminder data without mutating background worker consent', async () => {

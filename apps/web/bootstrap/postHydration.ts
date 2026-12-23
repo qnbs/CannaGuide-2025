@@ -9,6 +9,7 @@ import { initializeSimulation } from '@/stores/slices/simulationSlice'
 import { ttsService } from '@/services/ttsService'
 import { growReminderService } from '@/services/growReminderService'
 import { setSetting } from '@/stores/slices/settingsSlice'
+import { clearArchives } from '@/stores/slices/archivesSlice'
 import { platform } from '@/services/platformService'
 import { getNotificationPermissionState } from '@/services/nativeBridgeService'
 import {
@@ -129,10 +130,7 @@ const replayReminderConsentWhenWorkerReady = async (): Promise<boolean> => {
         return false
     }
 
-    return growReminderService.setReminderWorkerConsent(
-        true,
-        currentConsent.decisionId,
-    )
+    return growReminderService.setReminderWorkerConsent(true, currentConsent.decisionId)
 }
 
 const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
@@ -245,6 +243,12 @@ export const runPostHydrationServices = async (
     const localOnly =
         (hydratedStore.getState() as RootState).settings.settings.privacy?.localOnlyMode === true
     setLocalOnlyMode(localOnly)
+
+    // "Clear AI History on Exit" (#678): every start follows an exit, and only the loaded
+    // store holds the saved answers, so the setting is honoured here.
+    if ((hydratedStore.getState() as RootState).settings.settings.privacy?.clearAiHistoryOnExit) {
+        hydratedStore.dispatch(clearArchives())
+    }
 
     // Before any slower startup work: every desktop quit waits for this listener's
     // confirmation, so it has to exist as soon as there is state to save.

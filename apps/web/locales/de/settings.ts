@@ -964,7 +964,7 @@ export const settingsView = {
         techStack: {
             title: 'Technologie-Stack',
             geminiLabel: 'KI:',
-            gemini: 'Optionale Cloud-Anbieter mit eigenem Schlüssel (Google Gemini, OpenAI, xAI, Anthropic); Foto-Diagnose und Sortenbilder nutzen Gemini. Modelle auf dem Gerät und eingebaute Regeln funktionieren ohne Schlüssel.',
+            gemini: 'Optionale Cloud-Anbieter mit eigenem Schlüssel (Google Gemini, OpenAI, xAI, Anthropic); davon übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. Modelle auf dem Gerät und eingebaute Regeln funktionieren ohne Schlüssel.',
             react: 'React 19 + TypeScript (strikt), Redux Toolkit, Zustand, RTK Query, 9 Cannabis-Themes.',
             indexedDb: 'Doppelte IndexedDB-Persistenz für Offline-first-Nutzung.',
             webWorkersLabel: 'Web Workers:',

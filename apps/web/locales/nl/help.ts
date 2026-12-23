@@ -412,7 +412,7 @@ export const helpView = {
             localAi: {
                 title: 'Lokale AI en Offline Modellen',
                 content:
-                    'CannaGuide bevat een <strong>drielaagse lokale AI-stack</strong>:<ol><li><strong>WebLLM</strong> -- GPU-versnelde inferentie via WebGPU (Qwen2.5 0.5B/1.5B).</li><li><strong>Transformers.js</strong> -- ONNX-inferentie via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Heuristische Regels</strong> -- Trefwoord- en VPD-gebaseerde analyse wanneer er geen model is geladen.</li></ol>Open <strong>Instellingen -> Algemeen en UI</strong> om modellen voor te laden.',
+                    'CannaGuide bevat een <strong>drielaagse lokale AI-stack</strong>:<ol><li><strong>WebLLM</strong> -- GPU-versnelde inferentie via WebGPU (Qwen2.5 0.5B/1.5B).</li><li><strong>Transformers.js</strong> -- ONNX-inferentie via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Heuristische Regels</strong> -- Trefwoord- en VPD-gebaseerde analyse wanneer er geen model is geladen.</li></ol>Open <strong>Instellingen → AI-configuratie</strong> om modellen voor te laden.',
             },
             cloudSync: {
                 title: 'Cloudsynchronisatie (momenteel niet beschikbaar)',
@@ -422,7 +422,7 @@ export const helpView = {
             multiProvider: {
                 title: 'Multi-Provider AI (BYOK)',
                 content:
-                    'CannaGuide ondersteunt <strong>vier cloud-AI-aanbieders</strong> met je eigen sleutel: Google Gemini, OpenAI, Anthropic en xAI/Grok. Wissel van aanbieder onder <strong>Instellingen → AI-configuratie</strong>. Fotodiagnose en soortafbeeldingen gebruiken altijd Gemini. API-sleutels worden versleuteld opgeslagen (AES-256-GCM). Alle aanbieders delen één limiet (10 verzoeken per minuut) en dezelfde lokale AI als terugval.',
+                    'CannaGuide ondersteunt <strong>vier cloud-AI-aanbieders</strong> met je eigen sleutel: Google Gemini, OpenAI, Anthropic en xAI/Grok. Wissel van aanbieder onder <strong>Instellingen → AI-configuratie</strong>. Van de cloudaanbieders doet alleen Gemini de fotodiagnose en de soortafbeeldingen. API-sleutels worden versleuteld opgeslagen (AES-256-GCM). Alle aanbieders delen één limiet (10 verzoeken per minuut) en dezelfde lokale AI als terugval.',
             },
             dailyStrains: {
                 title: 'Soortencatalogus',
@@ -728,7 +728,7 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Kan ik een andere AI-provider gebruiken?',
-        answer: 'Ja. CannaGuide ondersteunt <strong>Google Gemini, OpenAI, Anthropic en xAI/Grok</strong> met je eigen sleutel. Wissel van aanbieder onder Instellingen → AI-configuratie. Fotodiagnose en soortafbeeldingen gebruiken altijd Gemini. API-sleutels worden versleuteld opgeslagen (AES-256-GCM). Is de aanbieder niet bereikbaar, dan neemt de lokale AI het over.',
+        answer: 'Ja. CannaGuide ondersteunt <strong>Google Gemini, OpenAI, Anthropic en xAI/Grok</strong> met je eigen sleutel. Wissel van aanbieder onder Instellingen → AI-configuratie. Van de cloudaanbieders doet alleen Gemini de fotodiagnose en de soortafbeeldingen. API-sleutels worden versleuteld opgeslagen (AES-256-GCM). Is de aanbieder niet bereikbaar, dan neemt de lokale AI het over.',
     },
     forceWasm: {
         question: 'Wat doet de Force WASM toggle?',

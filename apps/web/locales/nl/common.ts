@@ -273,7 +273,7 @@ export const ai = {
         ...enAi.error,
         generic: 'Er is een AI-fout opgetreden. Probeer het opnieuw.',
         missingApiKey:
-            'Geen API-sleutel gevonden. Voeg deze toe in Instellingen > Algemeen & UI > AI-beveiliging.',
+            'Geen API-sleutel gevonden. Voeg deze toe in Instellingen > AI-configuratie > AI-beveiliging.',
         unknown: 'Er is een onbekende AI-fout opgetreden.',
     },
     localFallback: {

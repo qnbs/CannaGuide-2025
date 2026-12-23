@@ -488,7 +488,7 @@ export const ai = {
     error: {
         generic: 'An AI error occurred. Please try again.',
         missingApiKey:
-            'No API key found. Please add your key in Settings > General & UI > AI Security.',
+            'No API key found. Please add your key in Settings > AI Configuration > AI Security.',
         equipment: 'Could not generate equipment recommendation.',
         diagnostics: 'Could not generate plant diagnosis.',
         tips: 'Could not generate strain tips.',

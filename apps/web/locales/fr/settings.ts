@@ -986,7 +986,7 @@ export const settingsView = {
         techStack: {
             title: 'Pile technologique',
             geminiLabel: 'IA :',
-            gemini: "Fournisseurs cloud facultatifs avec votre propre clé (Google Gemini, OpenAI, xAI, Anthropic) ; le diagnostic photo et les images de variétés utilisent Gemini. Les modèles sur l'appareil et les règles intégrées fonctionnent sans clé.",
+            gemini: "Fournisseurs cloud facultatifs avec votre propre clé (Google Gemini, OpenAI, xAI, Anthropic) ; parmi eux, seul Gemini assure le diagnostic photo et les images de variétés. Les modèles sur l'appareil et les règles intégrées fonctionnent sans clé.",
             react: 'React 19 + TypeScript (strict), Redux Toolkit, Zustand, RTK Query, 9 themes cannabis.',
             indexedDb: 'Double persistance IndexedDB pour un usage offline-first.',
             webWorkersLabel: 'Web Workers:',

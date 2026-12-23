@@ -414,7 +414,7 @@ export const helpView = {
             localAi: {
                 title: 'IA Locale et Modeles Offline',
                 content:
-                    "CannaGuide embarque une <strong>pile IA locale a trois couches</strong> :<ol><li><strong>WebLLM</strong> -- Inference acceleree GPU via WebGPU (Qwen2.5 0.5B/1.5B).</li><li><strong>Transformers.js</strong> -- Inference ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Regles Heuristiques</strong> -- Analyse par mots-cles et VPD quand aucun modele n'est charge.</li></ol>Ouvrez <strong>Parametres -> General et UI</strong> pour precharger les modeles.",
+                    "CannaGuide embarque une <strong>pile IA locale a trois couches</strong> :<ol><li><strong>WebLLM</strong> -- Inference acceleree GPU via WebGPU (Qwen2.5 0.5B/1.5B).</li><li><strong>Transformers.js</strong> -- Inference ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct).</li><li><strong>Regles Heuristiques</strong> -- Analyse par mots-cles et VPD quand aucun modele n'est charge.</li></ol>Ouvrez <strong>Parametres → Configuration IA</strong> pour precharger les modeles.",
             },
             cloudSync: {
                 title: 'Synchronisation cloud (indisponible pour le moment)',
@@ -424,7 +424,7 @@ export const helpView = {
             multiProvider: {
                 title: 'IA Multi-Fournisseur (BYOK)',
                 content:
-                    "CannaGuide prend en charge <strong>quatre fournisseurs d'IA dans le cloud</strong> avec votre propre clé : Google Gemini, OpenAI, Anthropic et xAI/Grok. Changez de fournisseur dans <strong>Parametres → Configuration IA</strong>. Le diagnostic photo et les images de variétés utilisent toujours Gemini. Les clés sont stockées chiffrées (AES-256-GCM). Tous partagent une limite (10 requêtes par minute) et la même IA locale en secours.",
+                    "CannaGuide prend en charge <strong>quatre fournisseurs d'IA dans le cloud</strong> avec votre propre clé : Google Gemini, OpenAI, Anthropic et xAI/Grok. Changez de fournisseur dans <strong>Parametres → Configuration IA</strong>. Parmi les fournisseurs cloud, seul Gemini assure le diagnostic photo et les images de variétés. Les clés sont stockées chiffrées (AES-256-GCM). Tous partagent une limite (10 requêtes par minute) et la même IA locale en secours.",
             },
             dailyStrains: {
                 title: 'Catalogue des variétés',
@@ -731,7 +731,7 @@ export const faq = {
     },
     multiProviderAi: {
         question: "Puis-je utiliser un autre fournisseur d'IA ?",
-        answer: "Oui. CannaGuide prend en charge <strong>Google Gemini, OpenAI, Anthropic et xAI/Grok</strong> avec votre propre clé. Changez de fournisseur dans Parametres → Configuration IA. Le diagnostic photo et les images de variétés utilisent toujours Gemini. Les clés sont stockées chiffrées (AES-256-GCM). Si le fournisseur est indisponible, l'IA locale prend le relais.",
+        answer: "Oui. CannaGuide prend en charge <strong>Google Gemini, OpenAI, Anthropic et xAI/Grok</strong> avec votre propre clé. Changez de fournisseur dans Parametres → Configuration IA. Parmi les fournisseurs cloud, seul Gemini assure le diagnostic photo et les images de variétés. Les clés sont stockées chiffrées (AES-256-GCM). Si le fournisseur est indisponible, l'IA locale prend le relais.",
     },
     forceWasm: {
         question: 'A quoi sert le toggle Forcer WASM ?',

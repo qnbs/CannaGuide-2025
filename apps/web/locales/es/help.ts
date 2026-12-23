@@ -411,7 +411,7 @@ export const helpView = {
             localAi: {
                 title: 'IA Local y Modelos Offline',
                 content:
-                    'CannaGuide incluye una <strong>pila de IA local de tres capas</strong> para que los consejos nunca se detengan:<ol><li><strong>WebLLM</strong> -- Inferencia acelerada por GPU via WebGPU (Qwen2.5 0.5B/1.5B). Mejor calidad en dispositivos de alta gama.</li><li><strong>Transformers.js</strong> -- Inferencia ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct). Funciona en cualquier navegador moderno.</li><li><strong>Reglas Heuristicas</strong> -- Analisis basado en palabras clave y VPD cuando no hay modelo cargado.</li></ol>Abre <strong>Configuracion -> General y UI</strong> para precargar modelos mientras estas en linea. El toggle <strong>Forzar WASM</strong> bloquea la inferencia a WASM cuando WebGPU causa inestabilidad. CLIP-ViT-L-14 maneja la clasificacion visual con 33 etiquetas especificas de cannabis. Los resultados de inferencia se almacenan en una cache LRU-64 para evitar trabajo repetido.',
+                    'CannaGuide incluye una <strong>pila de IA local de tres capas</strong> para que los consejos nunca se detengan:<ol><li><strong>WebLLM</strong> -- Inferencia acelerada por GPU via WebGPU (Qwen2.5 0.5B/1.5B). Mejor calidad en dispositivos de alta gama.</li><li><strong>Transformers.js</strong> -- Inferencia ONNX via WASM/WebGPU (Qwen2.5-1.5B-Instruct). Funciona en cualquier navegador moderno.</li><li><strong>Reglas Heuristicas</strong> -- Analisis basado en palabras clave y VPD cuando no hay modelo cargado.</li></ol>Abre <strong>Configuracion → Configuracion de AI</strong> para precargar modelos mientras estas en linea. El toggle <strong>Forzar WASM</strong> bloquea la inferencia a WASM cuando WebGPU causa inestabilidad. CLIP-ViT-L-14 maneja la clasificacion visual con 33 etiquetas especificas de cannabis. Los resultados de inferencia se almacenan en una cache LRU-256 para evitar trabajo repetido.',
             },
             cloudSync: {
                 title: 'Sincronizaci\u00F3n en la nube (no disponible por ahora)',
@@ -421,7 +421,7 @@ export const helpView = {
             multiProvider: {
                 title: 'IA Multi-Proveedor (BYOK)',
                 content:
-                    'CannaGuide admite <strong>cuatro proveedores de IA en la nube</strong> con tu propia clave: Google Gemini, OpenAI, Anthropic y xAI/Grok. Cambia de proveedor en <strong>Configuracion → Configuracion de AI</strong>. El diagnóstico por foto y las imágenes de variedades usan siempre Gemini. Las claves se guardan cifradas (AES-256-GCM). Todos comparten un límite (10 solicitudes por minuto) y la misma IA local de respaldo.',
+                    'CannaGuide admite <strong>cuatro proveedores de IA en la nube</strong> con tu propia clave: Google Gemini, OpenAI, Anthropic y xAI/Grok. Cambia de proveedor en <strong>Configuracion → Configuracion de AI</strong>. De los proveedores en la nube, solo Gemini hace el diagnóstico por foto y las imágenes de variedades. Las claves se guardan cifradas (AES-256-GCM). Todos comparten un límite (10 solicitudes por minuto) y la misma IA local de respaldo.',
             },
             dailyStrains: {
                 title: 'Catálogo de variedades',
@@ -726,7 +726,7 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Puedo usar un proveedor de IA diferente?',
-        answer: 'Sí. CannaGuide admite <strong>Google Gemini, OpenAI, Anthropic y xAI/Grok</strong> con tu propia clave. Cambia de proveedor en Configuracion → Configuracion de AI. El diagnóstico por foto y las imágenes de variedades usan siempre Gemini. Las claves se guardan cifradas (AES-256-GCM). Si el proveedor no está disponible, responde la IA local.',
+        answer: 'Sí. CannaGuide admite <strong>Google Gemini, OpenAI, Anthropic y xAI/Grok</strong> con tu propia clave. Cambia de proveedor en Configuracion → Configuracion de AI. De los proveedores en la nube, solo Gemini hace el diagnóstico por foto y las imágenes de variedades. Las claves se guardan cifradas (AES-256-GCM). Si el proveedor no está disponible, responde la IA local.',
     },
     forceWasm: {
         question: 'Que hace el toggle Forzar WASM?',

@@ -497,7 +497,7 @@ export const ai = {
     error: {
         generic: 'Ein KI-Fehler ist aufgetreten. Bitte versuche es erneut.',
         missingApiKey:
-            'Kein API-Key gefunden. Bitte hinterlege deinen Key in Einstellungen > Allgemein & UI > KI-Sicherheit.',
+            'Kein API-Key gefunden. Bitte hinterlege deinen Key in Einstellungen > KI-Konfiguration > KI-Sicherheit.',
         equipment: 'Ausrüstungsempfehlung konnte nicht generiert werden.',
         diagnostics: 'Pflanzendiagnose konnte nicht generiert werden.',
         tips: 'Sorten-Tipps konnten nicht generiert werden.',

@@ -582,7 +582,7 @@ export const helpView = {
             localAi: {
                 title: 'Local AI Fallback & Offline Models',
                 content:
-                    'CannaGuide ships a <strong>three-layer local AI stack</strong> so advice never stops:<ol><li><strong>WebLLM</strong> — GPU-accelerated inference via WebGPU (Qwen2.5 0.5B/1.5B). Best quality on high-end devices.</li><li><strong>Transformers.js</strong> — ONNX-based WASM/WebGPU inference (Qwen2.5-1.5B-Instruct). Works on every modern browser.</li><li><strong>Heuristic Rules</strong> — Keyword and VPD-based analysis when no model is loaded.</li></ol>Open <strong>Settings → General & UI</strong> to preload models while online. The <strong>Force WASM</strong> toggle locks inference to WASM when WebGPU causes instability. CLIP-ViT-L-14 handles vision classification with 33 cannabis-specific labels. Inference results are cached in an LRU-64 cache to avoid repeat work.',
+                    'CannaGuide ships a <strong>three-layer local AI stack</strong> so advice never stops:<ol><li><strong>WebLLM</strong> — GPU-accelerated inference via WebGPU (Qwen2.5 0.5B/1.5B). Best quality on high-end devices.</li><li><strong>Transformers.js</strong> — ONNX-based WASM/WebGPU inference (Qwen2.5-1.5B-Instruct). Works on every modern browser.</li><li><strong>Heuristic Rules</strong> — Keyword and VPD-based analysis when no model is loaded.</li></ol>Open <strong>Settings → AI Configuration</strong> to preload models while online. The <strong>Force WASM</strong> toggle locks inference to WASM when WebGPU causes instability. CLIP-ViT-L-14 handles vision classification with 33 cannabis-specific labels. Inference results are cached in an LRU-256 cache to avoid repeat work.',
             },
             cloudSync: {
                 title: 'Cloud Sync (currently unavailable)',
@@ -592,7 +592,7 @@ export const helpView = {
             multiProvider: {
                 title: 'Multi-Provider AI (BYOK)',
                 content:
-                    'CannaGuide supports <strong>four cloud AI providers</strong> with your own key: Google Gemini, OpenAI, Anthropic and xAI/Grok. Switch providers in <strong>Settings → AI Configuration</strong>. Photo diagnosis and strain images always use Gemini. API keys are encrypted at rest with AES-256-GCM. All providers share one rate limit (10 requests per minute) and the same local AI fallback.',
+                    'CannaGuide supports <strong>four cloud AI providers</strong> with your own key: Google Gemini, OpenAI, Anthropic and xAI/Grok. Switch providers in <strong>Settings → AI Configuration</strong>. Of the cloud providers, only Gemini does photo diagnosis and strain images. API keys are encrypted at rest with AES-256-GCM. All providers share one rate limit (10 requests per minute) and the same local AI fallback.',
             },
             dailyStrains: {
                 title: 'Strain Catalog',
@@ -1003,7 +1003,7 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Can I use a different AI provider?',
-        answer: 'Yes. CannaGuide supports <strong>Google Gemini, OpenAI, Anthropic and xAI/Grok</strong> with your own key. Switch providers in Settings → AI Configuration. Photo diagnosis and strain images always use Gemini. API keys are encrypted at rest with AES-256-GCM. If the provider is unavailable, the app falls back to the local AI.',
+        answer: 'Yes. CannaGuide supports <strong>Google Gemini, OpenAI, Anthropic and xAI/Grok</strong> with your own key. Switch providers in Settings → AI Configuration. Of the cloud providers, only Gemini does photo diagnosis and strain images. API keys are encrypted at rest with AES-256-GCM. If the provider is unavailable, the app falls back to the local AI.',
     },
     forceWasm: {
         question: 'What does the Force WASM toggle do?',

@@ -585,7 +585,7 @@ export const helpView = {
             localAi: {
                 title: 'Lokaler KI-Fallback & Offline-Modelle',
                 content:
-                    'CannaGuide liefert einen <strong>dreistufigen lokalen KI-Stack</strong>, damit Ratschläge nie abreißen:<ol><li><strong>WebLLM</strong> — GPU-beschleunigte Inferenz via WebGPU (Qwen2.5 0.5B/1.5B). Beste Qualität auf leistungsstarken Geräten.</li><li><strong>Transformers.js</strong> — ONNX-basierte WASM/WebGPU-Inferenz (Qwen2.5-1.5B-Instruct). Funktioniert in jedem modernen Browser.</li><li><strong>Heuristiken</strong> — Schlüsselwort- und VPD-basierte Analyse, wenn kein Modell geladen ist.</li></ol>Öffnen Sie <strong>Einstellungen → Allgemein & UI</strong>, um Modelle im Voraus zu laden. Der <strong>Force-WASM</strong>-Schalter fixiert die Inferenz auf WASM, wenn WebGPU Instabilität verursacht. CLIP-ViT-L-14 übernimmt die Bildklassifizierung mit 33 Cannabis-spezifischen Labels. Inferenz-Ergebnisse werden in einem LRU-64-Cache gespeichert, um Wiederholungen zu vermeiden.',
+                    'CannaGuide liefert einen <strong>dreistufigen lokalen KI-Stack</strong>, damit Ratschläge nie abreißen:<ol><li><strong>WebLLM</strong> — GPU-beschleunigte Inferenz via WebGPU (Qwen2.5 0.5B/1.5B). Beste Qualität auf leistungsstarken Geräten.</li><li><strong>Transformers.js</strong> — ONNX-basierte WASM/WebGPU-Inferenz (Qwen2.5-1.5B-Instruct). Funktioniert in jedem modernen Browser.</li><li><strong>Heuristiken</strong> — Schlüsselwort- und VPD-basierte Analyse, wenn kein Modell geladen ist.</li></ol>Öffnen Sie <strong>Einstellungen → KI-Konfiguration</strong>, um Modelle im Voraus zu laden. Der <strong>Force-WASM</strong>-Schalter fixiert die Inferenz auf WASM, wenn WebGPU Instabilität verursacht. CLIP-ViT-L-14 übernimmt die Bildklassifizierung mit 33 Cannabis-spezifischen Labels. Inferenz-Ergebnisse werden in einem LRU-256-Cache gespeichert, um Wiederholungen zu vermeiden.',
             },
             cloudSync: {
                 title: 'Cloud-Sync (derzeit nicht verfügbar)',
@@ -595,7 +595,7 @@ export const helpView = {
             multiProvider: {
                 title: 'Multi-Provider-KI (BYOK)',
                 content:
-                    'CannaGuide unterstützt <strong>vier Cloud-KI-Anbieter</strong> mit eigenem Schlüssel: Google Gemini, OpenAI, Anthropic und xAI/Grok. Den Anbieter wechseln Sie unter <strong>Einstellungen → KI-Konfiguration</strong>. Foto-Diagnose und Sortenbilder nutzen immer Gemini. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Alle Anbieter teilen sich ein Limit (10 Anfragen pro Minute) und dieselbe lokale KI als Rückfallebene.',
+                    'CannaGuide unterstützt <strong>vier Cloud-KI-Anbieter</strong> mit eigenem Schlüssel: Google Gemini, OpenAI, Anthropic und xAI/Grok. Den Anbieter wechseln Sie unter <strong>Einstellungen → KI-Konfiguration</strong>. Von den Cloud-Anbietern übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Alle Anbieter teilen sich ein Limit (10 Anfragen pro Minute) und dieselbe lokale KI als Rückfallebene.',
             },
             dailyStrains: {
                 title: 'Sortenkatalog',
@@ -1005,7 +1005,7 @@ export const faq = {
     },
     multiProviderAi: {
         question: 'Kann ich einen anderen KI-Anbieter verwenden?',
-        answer: 'Ja. CannaGuide unterstützt <strong>Google Gemini, OpenAI, Anthropic und xAI/Grok</strong> mit eigenem Schlüssel. Den Anbieter wechseln Sie unter Einstellungen → KI-Konfiguration. Foto-Diagnose und Sortenbilder nutzen immer Gemini. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Ist der Anbieter nicht erreichbar, übernimmt die lokale KI.',
+        answer: 'Ja. CannaGuide unterstützt <strong>Google Gemini, OpenAI, Anthropic und xAI/Grok</strong> mit eigenem Schlüssel. Den Anbieter wechseln Sie unter Einstellungen → KI-Konfiguration. Von den Cloud-Anbietern übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Ist der Anbieter nicht erreichbar, übernimmt die lokale KI.',
     },
     forceWasm: {
         question: 'Was bewirkt der Force-WASM-Schalter?',

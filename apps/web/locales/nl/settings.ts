@@ -961,7 +961,7 @@ export const settingsView = {
         techStack: {
             title: 'Technologiestack',
             geminiLabel: 'AI:',
-            gemini: 'Optionele cloudaanbieders met je eigen sleutel (Google Gemini, OpenAI, xAI, Anthropic); fotodiagnose en soortafbeeldingen gebruiken Gemini. Modellen op het apparaat en ingebouwde regels werken zonder sleutel.',
+            gemini: 'Optionele cloudaanbieders met je eigen sleutel (Google Gemini, OpenAI, xAI, Anthropic); daarvan doet alleen Gemini de fotodiagnose en de soortafbeeldingen. Modellen op het apparaat en ingebouwde regels werken zonder sleutel.',
             react: 'React 19 + TypeScript (strikt), Redux Toolkit, Zustand, RTK Query, 9 cannabisthema s.',
             indexedDb: 'Dubbele IndexedDB-opslag voor offline-first gebruik.',
             webWorkersLabel: 'Web Workers:',

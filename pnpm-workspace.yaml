@@ -146,6 +146,8 @@ overrides:
     # GHSA-rfgr-cjwv-66j6: ReDoS in range parsing, fixed in 6.3.2 and 7.8.6.
     semver@6: '>=6.3.2 <7'
     semver@7: '>=7.8.6 <8'
+    # GHSA-mc5p-3gj7-h877: compat `template` builds code from its options.
+    es-toolkit@1: '>=1.53.1 <2'
     brace-expansion@1: '>=1.1.20 <2'
     brace-expansion@2: '>=2.1.6 <3'
     brace-expansion@5: '>=5.0.11 <6'

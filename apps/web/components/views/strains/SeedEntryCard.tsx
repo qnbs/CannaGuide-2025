@@ -4,6 +4,7 @@
 
 import React, { memo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { calendarDaysSince, formatCalendarDate } from '@/services/calendarDate'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import type { SeedInventoryEntry, SeedType } from '@/types'
 import { LOW_STOCK_THRESHOLD } from '@/stores/slices/breedingSlice'
@@ -19,13 +20,13 @@ const TYPE_COLORS: Record<SeedType, string> = {
     Clone: 'bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/20',
 }
 
-const TWO_YEARS_MS = 2 * 365.25 * 24 * 60 * 60 * 1000
-const FOUR_YEARS_MS = 4 * 365.25 * 24 * 60 * 60 * 1000
+const TWO_YEARS_DAYS = 2 * 365.25
+const FOUR_YEARS_DAYS = 4 * 365.25
 
-function getViability(acquiredAt: number, now: number): 'good' | 'declining' | 'expired' {
-    const age = now - acquiredAt
-    if (age < TWO_YEARS_MS) return 'good'
-    if (age < FOUR_YEARS_MS) return 'declining'
+function getViability(acquiredAt: number): 'good' | 'declining' | 'expired' {
+    const age = calendarDaysSince(acquiredAt)
+    if (age < TWO_YEARS_DAYS) return 'good'
+    if (age < FOUR_YEARS_DAYS) return 'declining'
     return 'expired'
 }
 
@@ -33,14 +34,6 @@ function getStockStatus(quantity: number): 'ok' | 'low' | 'out' {
     if (quantity === 0) return 'out'
     if (quantity <= LOW_STOCK_THRESHOLD) return 'low'
     return 'ok'
-}
-
-function formatDate(ts: number): string {
-    return new Date(ts).toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-    })
 }
 
 // ---------------------------------------------------------------------------
@@ -67,8 +60,7 @@ export const SeedEntryCard: React.FC<SeedEntryCardProps> = memo(
         const { t } = useTranslation()
         const [expanded, setExpanded] = useState(false)
 
-        const now = Date.now()
-        const viability = getViability(entry.acquiredAt, now)
+        const viability = getViability(entry.acquiredAt)
         const stock = getStockStatus(entry.quantity)
 
         const toggleExpand = useCallback(() => setExpanded((p) => !p), [])
@@ -223,7 +215,7 @@ export const SeedEntryCard: React.FC<SeedEntryCardProps> = memo(
                                     {t('strainsView.seedVault.acquiredDate')}
                                 </span>
                                 <p className="text-text-primary font-medium">
-                                    {formatDate(entry.acquiredAt)}
+                                    {formatCalendarDate(entry.acquiredAt)}
                                 </p>
                             </div>
 

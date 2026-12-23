@@ -24,6 +24,16 @@ export const commandPalette = {
         ai: 'IA',
         general: 'General',
     },
+    confirmWaterAll: {
+        message:
+            '¿Regar todas las plantas? Se añade un registro de riego a cada una. Plantas afectadas: {{count}}.',
+        confirm: 'Regar todas',
+        none: 'No hay plantas que regar.',
+    },
+    tryRun: 'Ejecutar {{command}}',
+    tryDescribe: 'Describir {{command}} sin ejecutarlo',
+    tryPreview:
+        'Solo vista previa: {{command}} cambia datos o ajustes, por eso «Probar» no lo ejecuta.',
     commands: {
         goTo: 'Ir a {{view}}',
         switchTheme: 'Tema: {{theme}}',

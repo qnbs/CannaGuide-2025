@@ -24,7 +24,10 @@
         "dir": "."
     },
     "testFiles": ["**/*.test.ts", "**/*.test.tsx"],
-    "reporters": ["clear-text", "html"],
+    "reporters": ["clear-text", "html", "json"],
+    "jsonReporter": {
+        "fileName": "../../reports/mutation/mutation.json"
+    },
     "htmlReporter": {
         "fileName": "../../reports/mutation/mutation-report.html"
     },

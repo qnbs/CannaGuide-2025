@@ -11,19 +11,8 @@ import {
     removePollenRecord,
 } from '@/stores/slices/breedingSlice'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
+import { formatCalendarDate, isoDateToTimestamp, todayIsoDate } from '@/services/calendarDate'
 import type { PollenRecord } from '@/types'
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatDate(ts: number): string {
-    return new Date(ts).toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-    })
-}
 
 // ---------------------------------------------------------------------------
 // Component
@@ -41,16 +30,14 @@ export const SeedVaultPollenLog: React.FC = memo(() => {
 
     // -- Form state --
     const [donorName, setDonorName] = useState('')
-    const [collectedDate, setCollectedDate] = useState(
-        () => new Date().toISOString().split('T')[0] ?? '',
-    )
+    const [collectedDate, setCollectedDate] = useState(todayIsoDate)
     const [storage, setStorage] = useState('')
     const [viable, setViable] = useState(true)
     const [notes, setNotes] = useState('')
 
     const resetForm = useCallback(() => {
         setDonorName('')
-        setCollectedDate(new Date().toISOString().split('T')[0] ?? '')
+        setCollectedDate(todayIsoDate())
         setStorage('')
         setViable(true)
         setNotes('')
@@ -63,7 +50,7 @@ export const SeedVaultPollenLog: React.FC = memo(() => {
             id: `pollen-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
             donorStrainId: '',
             donorStrainName: donorName.trim(),
-            collectedAt: collectedDate ? new Date(collectedDate).getTime() : Date.now(),
+            collectedAt: isoDateToTimestamp(collectedDate || todayIsoDate()),
             storageLocation: storage.trim() || undefined,
             viable,
             notes: notes.trim() || undefined,
@@ -251,7 +238,7 @@ export const SeedVaultPollenLog: React.FC = memo(() => {
                                             </span>
                                         </div>
                                         <p className="text-xs text-text-secondary">
-                                            {formatDate(r.collectedAt)}
+                                            {formatCalendarDate(r.collectedAt)}
                                             {r.storageLocation && ` -- ${r.storageLocation}`}
                                         </p>
                                         {r.notes && (

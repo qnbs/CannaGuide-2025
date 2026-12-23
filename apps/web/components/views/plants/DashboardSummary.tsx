@@ -87,6 +87,8 @@ const DashboardSummaryComponent: React.FC = () => {
     }, [wateringState])
 
     const handleWaterAll = () => {
+        // Ignored, not disabled: a disabled button could not take the focus back.
+        if (wateringState === 'pending') return
         dispatch(
             requestWaterAll(() => {
                 setWateringState('pending')

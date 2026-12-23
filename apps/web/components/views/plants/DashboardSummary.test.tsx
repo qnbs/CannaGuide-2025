@@ -201,6 +201,16 @@ describe('the dashboard "Water All" button', () => {
         expect(document.activeElement).toBe(button)
     })
 
+    it('ignores a press while the watering is being reported', () => {
+        act(() => {
+            useUIStore.getState().confirmCommand()
+        })
+
+        fireEvent.click(label('wateringAll'))
+
+        expect(confirmation()).toBeNull()
+    })
+
     it('writes nothing and reports nothing after cancelling', () => {
         act(() => {
             useUIStore.getState().cancelCommand()

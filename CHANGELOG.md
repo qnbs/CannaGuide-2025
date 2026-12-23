@@ -16,6 +16,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 - **Download and install guides point to v1.12.5** and say that the in-app update to it was not exercised before publication. ([#1070](https://github.com/qnbs/CannaGuide-2025/pull/1070), [verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7990777828))
 - **The release guide defines the desktop gates D01-D14** that a pre-tag receipt has to cover. ([#1070](https://github.com/qnbs/CannaGuide-2025/pull/1070), [#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
 
+### Security
+
+- **Local-Only Mode downloads no AI models.** The chat model (WebLLM) loads only when every file it needs is already cached, switching the mode on stops a download under way, and the local image generator does not start. Published builds up to v1.12.5 still download the chat model on first use. ([#700](https://github.com/qnbs/CannaGuide-2025/issues/700))
+
 ## [1.12.5] - 2026-12-23
 
 Fixes for API keys, watering commands, local AI, the Seed Vault, PDF export, privacy settings and the app's own help.

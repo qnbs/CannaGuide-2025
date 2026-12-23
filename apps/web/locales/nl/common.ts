@@ -67,6 +67,9 @@ export const common = {
         italic: 'Cursief',
         list: 'Lijst',
     },
+    imageGenCapability: {
+        localOnly: 'De lokale afbeeldingsgenerator start niet in de alleen-lokaal-modus.',
+    },
     otherTab: {
         title: 'Geopend in een ander tabblad',
         description:

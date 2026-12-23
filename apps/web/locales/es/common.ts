@@ -69,6 +69,9 @@ export const common = {
         italic: 'Cursiva',
         list: 'Lista',
     },
+    imageGenCapability: {
+        localOnly: 'El generador de im\u00E1genes local no se inicia en el Modo Solo Local.',
+    },
     otherTab: {
         title: 'Abierto en otra pesta\u00F1a',
         description:

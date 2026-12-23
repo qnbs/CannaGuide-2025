@@ -69,6 +69,10 @@ export const common = {
         italic: 'Italique',
         list: 'Liste',
     },
+    imageGenCapability: {
+        localOnly:
+            "Le g\u00E9n\u00E9rateur d'images local ne d\u00E9marre pas en mode local uniquement.",
+    },
     otherTab: {
         title: 'Ouvert dans un autre onglet',
         description:

@@ -19,6 +19,7 @@ import type { ImageStyle } from '@/types/aiProvider'
 import type { ImageGenPayload, ImageGenProgressMessage } from '@/workers/imageGeneration.worker'
 import { secureRandom } from '@/utils/random'
 import { captureLocalAiError } from './errorReporting'
+import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { detectOnnxBackend } from '@/services/local-ai'
 import {
     classifyDevice,
@@ -296,6 +297,11 @@ export const generateStrainImageLocal = async (
             width: IMAGE_WIDTH,
             height: IMAGE_HEIGHT,
         }
+    }
+
+    // The pipeline offers no cache-only load, so Local-Only Mode does not start it (GH #700).
+    if (isLocalOnlyMode()) {
+        throw new Error(getT()('common.imageGenCapability.localOnly'))
     }
 
     // Check capability

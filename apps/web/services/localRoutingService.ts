@@ -8,6 +8,7 @@
  *
  * Extracted from aiService.ts (Phase 2 -- Core Decoupling).
  */
+import type { AiProvider } from '@cannaguide/ai-core'
 import { logProviderError } from '@/utils/logProviderError'
 import {
     localAiPreloadService,
@@ -114,9 +115,10 @@ export const shouldRouteLocally = (): boolean => {
  * fallback without ever touching the network. Consent is persisted per provider,
  * so the prompt appears once.
  */
-const ensureProviderConsent = async (): Promise<boolean> => {
+const ensureProviderConsent = async (receiver?: AiProvider): Promise<boolean> => {
     const { aiProviderService } = await import('@/services/aiProviderService')
-    const activeProvider = aiProviderService.getActiveProviderId()
+    // The consent that counts is the one for whoever receives the data.
+    const activeProvider = receiver ?? aiProviderService.getActiveProviderId()
     if (aiConsentService.hasProviderConsent(activeProvider)) return true
 
     const { useUIStore } = await import('@/stores/useUIStore')
@@ -151,6 +153,7 @@ const notifyIfRateLimited = async (error: unknown): Promise<string> => {
 export const withLocalFallback = async <T>(
     cloudFn: () => Promise<T>,
     localFallback: () => T | Promise<T>,
+    receiver?: AiProvider,
 ): Promise<T> => {
     if (isCloudDisabled()) return localFallback()
 
@@ -159,7 +162,7 @@ export const withLocalFallback = async <T>(
         // import, a throwing provider lookup or a rejected prompt must land in the
         // local fallback like any other failure -- otherwise the guarantee this
         // function documents ("the user always gets a response") does not hold.
-        if (!(await ensureProviderConsent())) {
+        if (!(await ensureProviderConsent(receiver))) {
             console.debug('[AI] Provider consent denied, falling back to local AI.')
             return localFallback()
         }
@@ -179,6 +182,7 @@ export const withLocalFallback = async <T>(
  * Routes an AI call through local-first, cloud, or heuristic fallback
  * based on the current AI mode and device connectivity.
  *
+ * `receiver` names the provider of a cloud call that ignores the provider selection.
  * `fallbackCall` answers for a failed cloud call. `heuristicCall` answers for a
  * failed local model; pass it when `fallbackCall` is itself the local model.
  */
@@ -187,16 +191,16 @@ export const runRouted = async <T>(
     cloudCall: () => Promise<T>,
     fallbackCall: () => Promise<T> | T,
     heuristicCall: () => Promise<T> | T = fallbackCall,
+    receiver?: AiProvider,
 ): Promise<T> => {
     if (shouldRouteLocally()) {
         return withHeuristicOnError(localCall, heuristicCall)
     }
-    if (heuristicCall === fallbackCall) {
-        return withLocalFallback(cloudCall, fallbackCall)
-    }
-    return withLocalFallback(cloudCall, () =>
-        withHeuristicOnError(async () => fallbackCall(), heuristicCall),
-    )
+    const onCloudFailure =
+        heuristicCall === fallbackCall
+            ? fallbackCall
+            : () => withHeuristicOnError(async () => fallbackCall(), heuristicCall)
+    return withLocalFallback(cloudCall, onCloudFailure, receiver)
 }
 
 /**

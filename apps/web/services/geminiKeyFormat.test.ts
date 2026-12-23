@@ -72,4 +72,17 @@ describe('Gemini keys in logs', () => {
         expect(logged).toContain('bad key [redacted]')
         expect(logged).not.toContain(authKey)
     })
+
+    it.each([
+        ['a plain object', { status: 401, message: `bad key ${authKey}` }],
+        ['an Error with a cause', new Error('request failed', { cause: `bad key ${authKey}` })],
+    ])('keeps the details of %s', (_name, error) => {
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined)
+
+        logProviderError('Gemini API Error:', error)
+
+        const logged = debug.mock.calls.flat().join(' ')
+        expect(logged).toContain('bad key [redacted]')
+        expect(logged).not.toContain(authKey)
+    })
 })

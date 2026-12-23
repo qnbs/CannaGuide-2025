@@ -946,26 +946,27 @@ export const settingsView = {
                 'CannaGuide {{version}} is beschikbaar. Installeer het via Instellingen > Over de app.',
         },
         whatsNew: {
-            title: 'Nieuw in v1.8',
+            title: 'Nieuw in v1.12',
             items: {
-                simulation:
-                    'Voice Pro: Porcupine WASM wake-word detectie (11 trefwoorden), ElevenLabs Cloud TTS en 37-commando spraakorchestratie met golfvorm-HUD.',
-                strains:
-                    'Zaadkluis met oogstresultaten, pollenlogboek en zaadopslag. Glassmorphism UI-herziening voor alle hoofdweergaven.',
-                help: 'HydroMonitor met ONNX pH/EC/Temp-voorspelling, voorspellend analysepaneel en realtime meterdashboard met trendgrafieken.',
-                settings:
-                    'Worker Pool W-06 met lazy spawning, idle timeout en hot-worker-vrijstelling. Toegankelijkheidswaarschuwingen verminderd van 202 naar 83. 2253 geautomatiseerde tests.',
+                ai: 'Gemini-sleutels: De nieuwe sleutels die met "AQ." beginnen worden geaccepteerd. Opgeslagen sleutels worden niet meer na 90 dagen gewist, en een nieuwe Gemini-sleutel vervangt de oude pas na een geslaagde test.',
+                watering:
+                    'Water geven: "Alle Planten Water Geven" vraagt eerst om bevestiging, via het commandopalet, per spraak en op het dashboard.',
+                localAi:
+                    'Lokale AI: Kan een model op het apparaat niet draaien, dan krijg je een als op regels gebaseerd gemarkeerd antwoord in plaats van een fout.',
+                privacy:
+                    'Privacy: Fotodiagnose en soortafbeeldingen vragen je toestemming voordat gegevens naar Google gaan, en de microfoon wordt niet meer geopend terwijl de app spreekt.',
+                data: 'Je gegevens: De zadenkluis toont de gekozen datum, PDF-exports met tabellen werken weer en de desktop-app toont een herstelscherm in plaats van leeg te starten als hij je gegevens niet kan openen.',
             },
         },
         techStack: {
             title: 'Technologiestack',
-            geminiLabel: 'Google Gemini:',
-            gemini: 'Drijft alle AI-functies aan -- Multi-provider BYOK (Gemini, OpenAI, xAI, Anthropic) met 22 lokale AI-servicemodules.',
+            geminiLabel: 'AI:',
+            gemini: 'Optionele cloudaanbieders met je eigen sleutel (Google Gemini, OpenAI, xAI, Anthropic); fotodiagnose en soortafbeeldingen gebruiken Gemini. Modellen op het apparaat en ingebouwde regels werken zonder sleutel.',
             react: 'React 19 + TypeScript (strikt), Redux Toolkit, Zustand, RTK Query, 9 cannabisthema s.',
             indexedDb: 'Dubbele IndexedDB-opslag voor offline-first gebruik.',
             webWorkersLabel: 'Web Workers:',
             webWorkers:
-                '9 prioriteitspreemptieve workers (VPD, genealogie, inferentie, visie, hydro-voorspelling) via getypeerde WorkerBus.',
+                'Zwaar werk zoals de plantsimulatie, genealogie, AI-inferentie en beeldanalyse draait in Web Workers achter een getypeerde berichtenbus.',
         },
         credits: {
             title: 'Dankbetuigingen & Links',
@@ -988,7 +989,6 @@ export const settingsView = {
             vite: 'Build-tooling door Vite en TurboRepo.',
         },
         githubLinkText: 'Project bekijken op GitHub',
-        aiStudioLinkText: 'Project forken in AI Studio',
         devJourney: {
             title: 'Ontwikkelingsreis',
             subtitle: 'Iteratief gebouwd met AI-ondersteunde ontwikkeling in 4 fasen:',
@@ -1002,7 +1002,8 @@ export const settingsView = {
             phase3Desc:
                 'Primaire iteratie en verfijning in GitHub Codespaces met VS Code Copilot aangedreven door Claude Opus 4.6 -- het merendeel van functieontwikkeling, beveiligingsverharding, testen en CI/CD-pipelinewerk.',
             phase4Title: 'Implementatie & Distributie',
-            phase4Desc: 'Productie-implementatie naar GitHub Pages, Vercel en Cloudflare Pages.',
+            phase4Desc:
+                'De webapp wordt uitgerold naar GitHub Pages, Vercel en Cloudflare Pages; desktopversies verschijnen op GitHub Releases.',
             secondaryNote: 'Kleine bijdragen door GPT-4 Mini en GPT-5.3 Codex.',
         },
         disclaimer: {
@@ -1018,108 +1019,89 @@ export const settingsView = {
         `,
             philosophyTitle: 'Projectfilosofie',
             philosophyContent: `
-            <p>CannaGuide 2025 is gebouwd op een set kernprincipes ontworpen om een eersteklas ervaring te bieden:</p>
-            <blockquote><strong>Offline First</strong>: Je tuin stopt niet wanneer je internet uitvalt. De app is <strong>offline-first</strong> gebouwd: alleen cloud-AI, spraakherkenning in sommige browsers en het eerste downloaden van modellen hebben een verbinding nodig.</blockquote>
-            <blockquote><strong>Prestatie is Essentieel</strong>: Een vloeiende, responsieve UI is niet onderhandelbaar. Zwaar rekenwerk, zoals de complexe multiplantensimulatie, wordt uitbesteed aan een speciale <strong>Web Worker</strong>.</blockquote>
-            <blockquote><strong>Gegevenssoevereiniteit</strong>: Je gegevens zijn van jou, punt. De mogelijkheid om je <strong>volledige applicatiestatus te exporteren en importeren</strong> geeft je volledige controle.</blockquote>
-            <blockquote><strong>AI als Co-piloot</strong>: We gebruiken de Google Gemini API niet als gimmick, maar als krachtig hulpmiddel om <strong>bruikbare, contextbewuste inzichten</strong> te bieden.</blockquote>
+            <blockquote><strong>Offline First</strong>: Je tuin stopt niet wanneer je internet uitvalt. De app is <strong>offline-first</strong>: alleen cloud-AI, spraakherkenning in sommige browsers en de eerste modeldownload hebben een verbinding nodig.</blockquote>
+            <blockquote><strong>Prestaties tellen</strong>: De interface blijft vlot. Zwaar werk, zoals de simulatie van meerdere planten, gaat naar <strong>Web Workers</strong>.</blockquote>
+            <blockquote><strong>Eigen baas over je gegevens</strong>: Je gegevens staan op je apparaat; er is geen CannaGuide-server. Je kunt een <strong>back-up exporteren</strong> en terugzetten.</blockquote>
+            <blockquote><strong>AI als co-piloot</strong>: AI is optioneel. Gebruik je eigen sleutel voor Gemini, OpenAI, xAI of Anthropic, of blijf bij de modellen op het apparaat en de ingebouwde regels.</blockquote>
         `,
             featuresTitle: 'Belangrijkste functies',
             featuresContent: `
-            <h4>1. De Kweekruimte (<code>Plants</code> Weergave)</h4>
+            <h4>1. De kweekruimte (<code>Planten</code>)</h4>
             <ul>
-                <li><strong>Geavanceerde Simulatie-engine</strong>: Ervaar een geavanceerde simulatie gebaseerd op <strong>VPD (Vapor Pressure Deficit)</strong>.</li>
-                <li><strong>AI-Aangedreven Diagnoses</strong>: Upload een foto van je plant voor een directe AI-gebaseerde diagnose.</li>
-                <li><strong>Uitgebreide Logging</strong>: Volg elke actie in een gedetailleerd, filterbaar dagboek per plant.</li>
+                <li><strong>Simulatie</strong>: Groei gesimuleerd rond <strong>VPD (dampdrukdeficit)</strong>.</li>
+                <li><strong>Fotodiagnose</strong>: Upload een foto voor een AI-diagnose. Die gebruikt Google Gemini, of een eenvoudigere analyse op het apparaat.</li>
+                <li><strong>Logboek</strong>: Elke handeling in een filterbaar logboek per plant.</li>
             </ul>
-            <h4>2. De Rassenencyclopedie (<code>Strains</code> Weergave)</h4>
+            <h4>2. De soortenencyclopedie (<code>Soorten</code>)</h4>
             <ul>
-                <li><strong>Uitgebreide Bibliotheek</strong>: Toegang tot gedetailleerde informatie over <strong>800+ cannabisrassen</strong>.</li>
-                <li><strong>Interactieve Genealogieboom</strong>: Visualiseer de volledige genetische afstamming van elk ras.</li>
-                <li><strong>AI Kweektips</strong>: Genereer unieke, AI-aangedreven teeltadviezen voor elk ras.</li>
+                <li><strong>Bibliotheek</strong>: Details over <strong>776 cannabissoorten</strong>.</li>
+                <li><strong>Stamboom</strong>: Bekijk de afstamming van een soort.</li>
+                <li><strong>Kweeklab</strong>: Kruis verzamelde zaden tot nieuwe hybriden.</li>
+                <li><strong>AI-kweektips</strong>: Advies voor het kweken van een soort.</li>
             </ul>
-            <h4>3. De Werkplaats (<code>Equipment</code> Weergave)</h4>
+            <h4>3. De werkplaats (<code>Uitrusting</code>)</h4>
             <ul>
-                <li><strong>Geavanceerde AI Setup-configurator</strong>: Ontvang een complete, merkspecifieke apparatuurlijst gegenereerd door Gemini AI.</li>
-                <li><strong>Suite van Calculators</strong>: Toegang tot een uitgebreide set precisietools.</li>
+                <li><strong>Setup-configurator</strong>: Een uitrustingslijst via AI, of offline via ingebouwde regels.</li>
+                <li><strong>Rekenhulpen</strong>: Hulpmiddelen voor licht, ventilatie, voeding en meer.</li>
             </ul>
-            <h4>4. De Bibliotheek (<code>Knowledge</code> Weergave)</h4>
+            <h4>4. De bibliotheek (<code>Kennis</code>)</h4>
             <ul>
-                <li><strong>Contextbewuste AI-Mentor</strong>: Stel kwekvragen aan de AI-Mentor, die de gegevens van je actieve plant gebruikt voor advies op maat.</li>
-                <li><strong>Kweeklab</strong>: Kruis je hoogwaardige verzamelde zaden om geheel nieuwe, <strong>permanente hybride rassen</strong> te creeren.</li>
-                <li><strong>Interactieve Sandbox</strong>: Voer "wat-als"-scenario's uit zonder je echte planten te riskeren.</li>
+                <li><strong>AI-mentor</strong>: Stel kweekvragen; het antwoord kan de gegevens van je actieve plant gebruiken.</li>
+                <li><strong>Sandbox</strong>: Wat-als-scenario's zonder risico voor je echte planten.</li>
             </ul>
-            <h4>5. De Helpdesk (<code>Help</code> Weergave)</h4>
+            <h4>5. De hulp (<code>Help</code>)</h4>
             <ul>
-                <li>Uitgebreide gebruikershandleiding, doorzoekbare FAQ, Kwekerslexicon en Visuele Gidsen.</li>
+                <li><strong>Help</strong>: Handleiding, doorzoekbare FAQ, lexicon en visuele gidsen.</li>
             </ul>
-            <h4>6. Het Commandocentrum (<code>Settings</code> Weergave)</h4>
+            <h4>6. Het commandocentrum (<code>Instellingen</code>)</h4>
             <ul>
-                <li>Pas thema's, lettergroottes, toegankelijkheidsopties en nog veel meer aan.</li>
+                <li><strong>Instellingen</strong>: Thema's, lettergroottes, toegankelijkheid, AI, privacy en back-ups.</li>
             </ul>
         `,
             techTitle: 'Technische Verdieping',
             techContent: `
-            <h4>Kerntechnologieen</h4>
+            <h4>Belangrijkste technologieën</h4>
             <ul>
-                <li><strong>Frontend</strong>: React 19 met TypeScript</li>
-                <li><strong>Statusbeheer</strong>: Redux Toolkit</li>
-                <li><strong>AI-integratie</strong>: Google Gemini API (<code>@google/genai</code>)</li>
-                <li><strong>Asynchrone Bewerkingen</strong>: RTK Query</li>
+                <li><strong>Frontend</strong>: React 19 met TypeScript, Tailwind CSS, Vite</li>
+                <li><strong>State</strong>: Redux Toolkit met RTK Query, Zustand</li>
+                <li><strong>AI</strong>: Gemini, OpenAI, xAI en Anthropic met je eigen sleutel; WebLLM, Transformers.js en ONNX Runtime Web op het apparaat; ingebouwde regels als laatste stap</li>
                 <li><strong>Gelijktijdigheid</strong>: Web Workers</li>
-                <li><strong>Gegevenspersistentie</strong>: IndexedDB</li>
-                <li><strong>PWA & Offline</strong>: Service Workers</li>
-                <li><strong>Styling</strong>: Tailwind CSS</li>
+                <li><strong>Opslag</strong>: IndexedDB</li>
+                <li><strong>Offline en desktop</strong>: Service Worker (PWA), Tauri 2</li>
             </ul>
-            <h4>Gemini Service Abstractie (<code>geminiService.ts</code>)</h4>
-            <p>Zoals vermeld in de <a href="https://deepwiki.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">DeepWiki van het project</a>, is het <code>geminiService.ts</code>-bestand een cruciaal onderdeel dat fungeert als centrale abstractielaag voor alle communicatie met de Google Gemini API. Dit ontwerp ontkoppelt de API-logica van de UI-componenten en de Redux-statusbeheerlaag (RTK Query), waardoor de code schoner, beter onderhoudbaar en gemakkelijker te testen is.</p>
-            <p><strong>Belangrijkste Verantwoordelijkheden & Methoden:</strong></p>
-            <ul>
-                <li><strong>Initialisatie & Context</strong>: De service initialiseert een enkele <code>GoogleGenAI</code>-instantie en formatteert automatisch realtime plantgegevens en taalinstructies voor elke prompt.</li>
-                <li><strong>Gestructureerde JSON-uitvoer</strong>: Voor functies zoals <code>getEquipmentRecommendation</code> en <code>diagnosePlant</code> maakt de service gebruik van Gemini's JSON-modus met een <code>responseSchema</code> om geldige, typeveilige JSON-objecten af te dwingen.</li>
-                <li><strong>Multimodale Invoer (Visie)</strong>: De <code>diagnosePlant</code>-methode combineert een Base64-gecodeerde afbeelding met tekst in een multipart-verzoek, waardoor het <code>gemini-2.5-flash</code>-model zowel visuele als tekstuele gegevens kan analyseren.</li>
-                <li><strong>Beeldgeneratie</strong>: De <code>generateStrainImage</code>-methode gebruikt het gespecialiseerde <code>gemini-2.5-flash-image</code>-model om unieke, artistieke afbeeldingen te creeren voor de AI Kweektips-functie.</li>
-                <li><strong>Modelselectie & Foutafhandeling</strong>: De service kiest intelligent tussen <code>gemini-2.5-flash</code> en het krachtigere <code>gemini-2.5-pro</code>. Elke methode bevat robuuste <code>try...catch</code>-blokken die gebruiksvriendelijke foutmeldingen aan de UI leveren.</li>
-            </ul>
+            <h4>Waar een AI-verzoek heen gaat</h4>
+            <p>Eén dienst (<code>aiService.ts</code>) bepaalt de bestemming: een cloudaanbieder waarvoor je toestemming gaf, een model op het apparaat of de ingebouwde regels. In de alleen-lokale modus en de lokale AI-modi gaat er geen verzoek naar een cloud-AI-aanbieder.</p>
         `,
             devTitle: 'Lokale Ontwikkeling (Ontwikkelaarsgids)',
             devContent: `
             <h4>Vereisten</h4>
             <ul>
-                <li>Node.js (v18.x of later)</li>
-                <li>npm</li>
-                <li>Een Google Gemini API-sleutel</li>
+                <li>Node.js 24.15 of een latere 24.x</li>
+                <li>pnpm in de versie die in <code>package.json</code> is vastgelegd (via Corepack)</li>
+                <li>Een sleutel van een AI-aanbieder is optioneel</li>
             </ul>
-            <h4>Installatie & Setup</h4>
+            <h4>Installatie en start</h4>
             <ol>
                 <li>Kloon de repository: <code>git clone https://github.com/qnbs/CannaGuide-2025.git</code></li>
-                <li>Installeer afhankelijkheden: <code>pnpm install</code></li>
-            <li>Start de ontwikkelserver: <code>pnpm dev</code></li>
-            <li>Open Instellingen -> Algemeen & UI -> AI-beveiliging (Multi-Model BYOK) en sla je API-sleutel op in de app.</li>
+                <li>Installeer de afhankelijkheden: <code>corepack pnpm install --frozen-lockfile</code></li>
+                <li>Start de ontwikkelserver: <code>corepack pnpm --filter @cannaguide/web dev</code></li>
+                <li>Voor cloud-AI open je Instellingen -> AI-configuratie -> AI-beveiliging (Multi-Model BYOK) en sla je sleutel op.</li>
             </ol>
         `,
             troubleshootingTitle: 'Probleemoplossing',
             troubleshootingContent: `
             <ul>
-            <li><strong>AI-functies werken niet</strong>: Open Instellingen -> Algemeen & UI -> AI-beveiliging (Multi-Model BYOK), valideer je sleutel en controleer of er een sleutel is opgeslagen op dit apparaat.</li>
-                <li><strong>App wordt niet bijgewerkt (PWA-caching)</strong>: Als je wijzigingen hebt aangebracht maar ze niet ziet, wis je browsergegevens of deregistreer de Service Worker in de ontwikkelaarstools.</li>
+                <li><strong>AI-functies werken niet</strong>: Open Instellingen -> AI-configuratie -> AI-beveiliging (Multi-Model BYOK), valideer je sleutel en controleer of hij op dit apparaat is opgeslagen. De alleen-lokale modus en de lokale AI-modi schakelen cloud-AI uit.</li>
+                <li><strong>App wordt niet bijgewerkt</strong>: Herlaad en accepteer de updatemelding. Blijft de oude versie, meld dan de Service Worker af in de ontwikkelaarstools. Wis <strong>niet</strong> de sitegegevens: dan zijn je kweken weg. Exporteer eerst een back-up.</li>
             </ul>
         `,
             aiStudioTitle: 'Ontwikkelingsreis & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 is gebouwd via een transparant, iteratief AI-ondersteund ontwikkelingsproces:</p>
-            <ol>
-                <li><strong>Prototyping</strong>: Eerste app-opzet en functieset gebouwd met <strong>Google Gemini 2.5 Pro & 3.1 Pro</strong> in <strong>Google AI Studio</strong>, vervolgens geexporteerd naar GitHub.</li>
-                <li><strong>Evaluatie & Advies</strong>: Continue architectuurbeoordeling, beveiligingsadvies en kwaliteitsbegeleiding door <strong>xAI Grok 4.20</strong> gedurende het hele proces.</li>
-                <li><strong>Kernontwikkeling</strong>: Primaire iteratie in <strong>GitHub Codespaces</strong> met <strong>VS Code Copilot aangedreven door Claude Opus 4.6</strong> -- het merendeel van functieverfijning, beveiligingsverharding, 643+ tests, CI/CD en de lokale AI-stack.</li>
-                <li><strong>Implementatie</strong>: Productie via GitHub Pages, Vercel en Cloudflare Pages.</li>
-            </ol>
-            <p><em>Kleine bijdragen door GPT-4 Mini en GPT-5.3 Codex.</em></p>
-            <p>Dit project is volledig open source. Duik in de code, fork het project of draag bij op GitHub.</p>
+            <p>CannaGuide 2025 is met hulp van AI gebouwd; de infopagina noemt de fasen onder de ontwikkelgeschiedenis.</p>
+            <p>Het project is open source. Lees de code, fork het of draag bij op GitHub.</p>
             <ul>
-                <li><a href="https://ai.studio/apps/drive/1_F6ArMCdXQt-1fWzTf0R6Sgge9lXxz4-" target="_blank" rel="noopener noreferrer">Project forken in AI Studio</a></li>
-                <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Broncode bekijken op GitHub</a></li>
-                <li><a href="https://deepwiki.com/qnbs/CannaGuide-2025/" target="_blank" rel="noopener noreferrer">Projectdocumentatie bekijken op DeepWiki</a></li>
+                <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Broncode op GitHub bekijken</a></li>
+                <li><a href="https://deepwiki.com/qnbs/CannaGuide-2025/" target="_blank" rel="noopener noreferrer">Projectdocumentatie op DeepWiki bekijken</a></li>
             </ul>
         `,
             contributingTitle: 'Bijdragen',

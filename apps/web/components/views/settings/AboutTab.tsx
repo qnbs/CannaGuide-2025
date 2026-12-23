@@ -166,19 +166,6 @@ const AboutAppContent = memo(() => {
                                     </a>
                                 </Button>
                             </ListItem>
-                            <ListItem icon={<PhosphorIcons.Globe />}>
-                                <Button asChild variant="secondary" size="sm">
-                                    <a
-                                        href="https://ai.studio/apps/drive/1_F6ArMCdXQt-1fWzTf0R6Sgge9lXxz4-"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center"
-                                    >
-                                        {t('settingsView.about.aiStudioLinkText')}{' '}
-                                        <PhosphorIcons.ArrowSquareOut className="w-4 h-4 ml-1.5" />
-                                    </a>
-                                </Button>
-                            </ListItem>
                         </ul>
                     </InfoSection>
                 </Card>

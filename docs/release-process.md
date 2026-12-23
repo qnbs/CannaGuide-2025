@@ -61,9 +61,12 @@ copying any text into the root changelog.
    described below. A missing permission, secret or tag-protection authorization is a blocker;
    do not alter rulesets or credentials as an automatic fallback.
 5. Release Publish creates a **draft** release only. Review the draft (asset list,
-   `SHA256SUMS`, `latest.json` URLs, attestations) and publish it by hand; nothing is public
+   `SHA256SUMS`, `latest.json` URLs, attestations) before it is published; nothing is public
    before that, and the desktop updater does not see a draft (its endpoint is
-   `releases/latest/download/latest.json`).
+   `releases/latest/download/latest.json`). The owner publishes the draft. From the release
+   after v1.12.5, the owner's explicit GO for a specific version also allows the agent
+   running that release to publish its draft, once the draft review has passed (owner
+   decision, 2026-12-23). A GO covers that one version; it is not a standing permission.
 6. Verify the published assets and attestations against the selected commit, then inspect
    actual deployed `version.json` bytes and platform-specific evidence. Do not rewrite
    existing release assets or tags to repair a failed publication.
@@ -90,7 +93,7 @@ for the current receipt digest and run links.
    the JSON shape in `scripts/release/check-pre-tag.test.mjs`, with real SHA-256
    digests, exact commit and tree, intended tag, UTC issue and expiry times and
    explicit authorized deferrals. Expire the receipt within a day or earlier
-   at the first expiring gate. Each D01–D14, CI, review and security entry
+   at the first expiring gate. Each [D01–D14](#desktop-gates-d01-d14), CI, review and security entry
    records impact, evidence, environment and limitations. A preTag PASS covers
    the tag-independent portion only. Identify final-byte checks explicitly.
 3. On the clean source checkout run
@@ -108,6 +111,38 @@ for the current receipt digest and run links.
    failed draft and preserve the signed tag. Only proceed from PUBLISHED to
    PUBLICLY_VERIFIED after public bytes, feed and live delivery checks, then
    record COMPLETED in the release register.
+
+### Desktop gates D01-D14
+
+The receipt requires one entry for each of these. The definitions come from the register
+of the unpublished v1.12.3 candidate and are kept without its versions and digests.
+
+| Gate | What a PASS shows                                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D01  | A real in-app update from an installed predecessor on the oldest supported runtime (Ubuntu 22.04), with the genuine authorization prompt: refused before any package is replaced, nothing half installed, and the old app still saves afterwards. |
+| D02  | Denying or cancelling the prompt, the refusal and one safe retry: the UI says what happened, no prompt loop, and the app never runs elevated.                                                                                                     |
+| D03  | The DEB pre-install guard of the signed candidate refuses before unpacking. Predecessor files, package state and profile stay intact, and a refused clean install leaves no partial package.                                                      |
+| D04  | A real signed DEB update through the app UI on Ubuntu 24.04, from an isolated feed, with the profile read back independently.                                                                                                                     |
+| D05  | Profile data through the actual updater: seeded, distinct records are read back after shutdown and restart. A direct `dpkg` install does not count.                                                                                               |
+| D06  | AppImage manual install: verify the downloaded `.AppImage.bin`, rename and `chmod` only the outer file, launch with FUSE as a non-root user, usable UI, profile safe.                                                                             |
+| D07  | Offline, with the final payload: navigation, save and reload work without any provider, network or updater.                                                                                                                                       |
+| D08  | The profile across DEB and AppImage. Unreadable data stays protected, empty defaults are never written over it, and a compatible runtime recovers it.                                                                                             |
+| D09  | Published AppImage clients against the final feed: no AppImage download, a safe UI, data preserved, no fallback to the DEB or a generic entry.                                                                                                    |
+| D10  | A third-party installer (AM/AppMan) run against the final inventory leaves the installed binary and version unchanged.                                                                                                                            |
+| D11  | Windows MSI and NSIS from the final bytes: install, update, restart, save and lock hand-over. Record open residuals and the signing limits of the OS.                                                                                             |
+| D12  | macOS bundles for Apple silicon and Intel: smoke and update. Report Rosetta separately from native Intel.                                                                                                                                         |
+| D13  | The PWA archive: source, version, base path, cache, service worker fallback and offline use. The public host is read back in the publication phase.                                                                                               |
+| D14  | Inventory: all assets, `SHA256SUMS`, updater signatures and feed mappings, glibc floor, SBOMs and license inventory, verified provenance and SBOM attestations with their subjects, and every platform mapped in the draft.                       |
+
+A result in one row does not stand in for another: a guard result is not an updater UI
+result, a `dpkg` install is not an update, and an upload is not a verified attestation.
+Results from an earlier candidate do not carry over to new final bytes unless the
+equivalence is documented. Record time (UTC), artifact digest, environment, command,
+expected and observed result and the evidence hash. Any change of source, policy or asset
+invalidates the affected rows. The receipt check accepts only `preTag: PASS`, for the part
+that can be shown without the tag; `finalBytes: true` says a check on the final bytes
+remains. A gate that cannot be shown goes to the owner as open. It is never written as
+`PASS`.
 
 ## Versioning (SemVer)
 
@@ -286,7 +321,8 @@ tag that is already on the remote.
 **Manual run that creates the tag:** a Release Publish run dispatched from `main` for a
 missing tag creates it in its `tag` job and pushes it with `RELEASE_PAT` (so Release Gate
 runs). That push starts the tag's own Release Publish run, which builds, verifies and
-creates the **draft** release; publishing it stays the owner's step, as for any tag. The
+creates the **draft** release; publishing it follows step 5 of
+[Release Steps](#release-steps), as for any tag. The
 manual run stops after the tag (`build` needs `created != 'true'`), so nothing is built
 twice. With an existing tag, or in dry-run, the manual run builds as before.
 
@@ -307,7 +343,7 @@ deliberate change.
 
 **Platform signing:** The updater signature (`TAURI_SIGNING_PRIVATE_KEY`) is required.
 Commercial platform signing is currently unavailable and its absence does not block publication.
-Document platform signing and any expected OS warnings in the release notes. v1.12.4 Windows
+Document platform signing and any expected OS warnings in the release notes. v1.12.5 Windows
 installers lack Authenticode signing, and the macOS apps are signed ad hoc without Developer ID
 or notarization.
 

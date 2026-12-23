@@ -126,6 +126,7 @@ vi.mock('@/i18n', () => ({
 }))
 
 import { backupService } from '@/services/backupService'
+import { readRunningBuildVersion } from '@/services/deployIdentity'
 import type { BackupExportResult } from '@/services/backupService'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { closeDB, releaseDBAfterErase } from '@/services/db/connection'
@@ -287,6 +288,14 @@ describe('backupService', () => {
             expect(result.filename).toMatch(/^cannaguide-backup-\d{4}-\d{2}-\d{2}/)
             expect(result.metadata).toBeDefined()
             expect(result.metadata?.plantCount).toBe(0)
+        })
+
+        it('names the running app version in the backup', async () => {
+            vi.mocked(indexedDBStorage.getItem).mockResolvedValue('{"simulation":{"plants":[]}}')
+
+            const result = await backupService.exportBackup()
+
+            expect(result.metadata?.appVersion).toBe(readRunningBuildVersion())
         })
 
         it('counts plants stored as an entity map', async () => {

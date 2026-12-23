@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import JSZip from 'jszip'
+import { readRunningBuildVersion } from '@/services/deployIdentity'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { REDUX_STATE_KEY } from '@/constants'
 import { openDB } from '@/services/db/connection'
@@ -200,7 +201,7 @@ const buildExportArchive = async (stateString: string): Promise<BackupExportResu
     const metadata: BackupMetadata = {
         version: '1.0',
         exportedAt: Date.now(),
-        appVersion: '1.6.0',
+        appVersion: readRunningBuildVersion(),
         plantCount: plantCountFromState(stateString),
         imageCount,
         ...archived,

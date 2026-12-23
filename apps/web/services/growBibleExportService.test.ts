@@ -4,6 +4,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { growBibleExporter } from '@/services/growBibleExportService'
+import { readRunningBuildVersion } from '@/services/deployIdentity'
 import { PlantStage } from '@/types'
 import type { Plant, AppSettings } from '@/types'
 
@@ -54,6 +55,13 @@ describe('growBibleExportService', () => {
         const md = growBibleExporter.generate(plants, mockSettings)
         expect(md).toContain('# CannaGuide Grow Bible')
         expect(md).toContain('Test Plant')
+    })
+
+    it('names the running app version', () => {
+        const plants = [makePlant()]
+        const md = growBibleExporter.generate(plants, mockSettings)
+
+        expect(md).toContain(`CannaGuide 2025 v${readRunningBuildVersion()}`)
     })
 
     it('should include plant details', () => {

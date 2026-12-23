@@ -75,7 +75,7 @@ export const settingsView = {
             'API-sleutels worden versleuteld met AES-256-GCM met een niet-exporteerbare sleutel in IndexedDB. Beschermt tegen toevallig browsen en basis XSS-aanvallen.',
         providerConsent: 'Toestemming gegevensoverdracht',
         providerConsentPrompt:
-            'U staat op het punt plantengegevens (inclusief fotos) te sturen naar {{provider}}. Stemt u in?',
+            'Je staat op het punt plantengegevens (inclusief fotos) te sturen naar {{provider}}. Stem je in?',
         providerConsentDeny: 'Gebruik in plaats daarvan lokale AI',
         providerDpaLink: 'Gegevensverwerkingsovereenkomst bekijken',
     },
@@ -91,7 +91,7 @@ export const settingsView = {
         budgetPlaceholder: 'Tokenlimiet (0 = uit)',
         setBudget: 'Instellen',
         resetHistory: 'Kostengeschiedenis wissen',
-        budgetWarning: 'U heeft uw maandelijkse tokenbudget bereikt.',
+        budgetWarning: 'Je hebt je maandelijkse tokenbudget bereikt.',
     },
     aiMode: {
         title: 'AI-uitvoeringsmodus',
@@ -771,7 +771,7 @@ export const settingsView = {
             temporarilyUnavailable:
                 'We hebben een fout gevonden waardoor elke synchronisatie meteen zou mislukken, dus deze functie is uitgeschakeld totdat dit is opgelost. Ondertussen worden er geen synchronisatiegegevens naar GitHub verzonden.',
             gistSecurityWarning:
-                'Uw gegevens worden opgeslagen in een niet-vindbare GitHub Gist. Hoewel versleuteld, is de Gist-URL publiek toegankelijk als deze bekend is. Schakel E2EE in voor bescherming.', // machine-translated, review needed
+                'Je gegevens worden opgeslagen in een niet-vindbare GitHub Gist. Hoewel versleuteld, is de Gist-URL publiek toegankelijk als deze bekend is. Schakel E2EE in voor bescherming.', // machine-translated, review needed
             encryptionKeyRequired:
                 'Deze back-up is versleuteld. Voer de versleutelingssleutel in om deze te herstellen.',
             e2ee: {
@@ -891,7 +891,7 @@ export const settingsView = {
             'Verwijder individuele databases in plaats van alle gegevens tegelijk (Art. 17 GDPR gedeeltelijke verwijdering).',
         gdprSelectiveDelete: 'Verwijderen',
         gdprSelectiveConfirm:
-            'Weet u zeker dat u de database "{{name}}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt.',
+            'Weet je zeker dat je de database "{{name}}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt.',
         gdprSelectiveSuccess: 'Database "{{name}}" succesvol verwijderd.',
         gdprSelectiveError: 'Verwijderen van database "{{name}}" mislukt.',
     },
@@ -991,20 +991,8 @@ export const settingsView = {
         githubLinkText: 'Project bekijken op GitHub',
         devJourney: {
             title: 'Ontwikkelingsreis',
-            subtitle: 'Iteratief gebouwd met AI-ondersteunde ontwikkeling in 4 fasen:',
-            phase1Title: 'Prototyping',
-            phase1Desc:
-                'App-opzet en eerste functieset gebouwd met Google Gemini 2.5 Pro & 3.1 Pro in Google AI Studio, vervolgens geexporteerd naar GitHub.',
-            phase2Title: 'Evaluatie & Advies',
-            phase2Desc:
-                'Continue architectuurevaluatie, beveiligingsadvies en kwaliteitsadvies door xAI Grok 4.20 gedurende het hele ontwikkelingsproces.',
-            phase3Title: 'Kernontwikkeling',
-            phase3Desc:
-                'Primaire iteratie en verfijning in GitHub Codespaces met VS Code Copilot aangedreven door Claude Opus 4.6 -- het merendeel van functieontwikkeling, beveiligingsverharding, testen en CI/CD-pipelinewerk.',
-            phase4Title: 'Implementatie & Distributie',
-            phase4Desc:
-                'De webapp wordt uitgerold naar GitHub Pages, Vercel en Cloudflare Pages; desktopversies verschijnen op GitHub Releases.',
-            secondaryNote: 'Kleine bijdragen door GPT-4 Mini en GPT-5.3 Codex.',
+            content:
+                'CannaGuide groeit stap voor stap met AI-ondersteunde ontwikkeling. Het eerste prototype is gebouwd in Google AI Studio en naar GitHub geëxporteerd. Sindsdien gaat de ontwikkeling daar verder, met AI-assistenten voor code en advies. De webapp draait op GitHub Pages, Vercel en Cloudflare Pages; de desktopversies staan bij GitHub Releases.',
         },
         disclaimer: {
             title: 'Disclaimer',
@@ -1097,7 +1085,7 @@ export const settingsView = {
         `,
             aiStudioTitle: 'Ontwikkelingsreis & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 is met hulp van AI gebouwd; de infopagina noemt de fasen onder de ontwikkelgeschiedenis.</p>
+            <p>CannaGuide 2025 is met hulp van AI gebouwd; de infopagina beschrijft dit onder ‘Ontwikkelingsreis’.</p>
             <p>Het project is open source. Lees de code, fork het of draag bij op GitHub.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Broncode op GitHub bekijken</a></li>

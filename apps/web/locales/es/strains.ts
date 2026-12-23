@@ -695,7 +695,7 @@ export const strainsView = {
             quality:
                 'Elige gen\u00e9tica rica en terpenos para mejor sabor y efecto -- la calidad supera a la cantidad.',
             cannaGuide:
-                'CannaGuide rastrea estas tendencias con m\u00e1s de 800 variedades, clasificaci\u00f3n quemovar, perfiles de terpenos y cannabinoides -- perfecto para tu pr\u00f3ximo plan de cr\u00eda.',
+                'CannaGuide rastrea estas tendencias con m\u00e1s de 700 variedades, clasificaci\u00f3n quemovar, perfiles de terpenos y cannabinoides -- perfecto para tu pr\u00f3ximo plan de cr\u00eda.',
         },
         conclusion:
             'La gen\u00e9tica en 2026 es m\u00e1s precisa, funcional y diversa -- lejos del hype, hacia la perfecci\u00f3n real de la planta. Terpenos complejos, h\u00edbridos equilibrados, autos potentes y l\u00edneas poliplo\u00eddas ofrecen grandes mejoras en calidad, rendimiento y consistencia.',
@@ -815,7 +815,7 @@ export const strainsView = {
         sortBy: 'Ordenar por',
         addEntry: 'Agregar entrada',
         strainName: 'Nombre de cepa',
-        strainNamePlaceholder: 'Ingrese nombre de cepa...',
+        strainNamePlaceholder: 'Introduce el nombre de la cepa...',
         cancel: 'Cancelar',
         save: 'Guardar',
         searchPlaceholder: 'Buscar semillas...',

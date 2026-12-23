@@ -186,7 +186,7 @@ export const seedbanks = {
             shipping: {
                 title: 'Vertriebsmodell',
                 points: [
-                    'Ähnlich wie andere Premium-Züchter erfolgt der Verkauf oft über limitierte Drops bei ausgewählten Händlern. Überprüfen Sie ihre Social-Media-Kanäle für Ankündigungen.',
+                    'Ähnlich wie andere Premium-Züchter erfolgt der Verkauf oft über limitierte Drops bei ausgewählten Händlern. Prüfe ihre Social-Media-Kanäle auf Ankündigungen.',
                 ],
             },
         },
@@ -417,6 +417,6 @@ export const seedbanks = {
             },
         },
         recommendation:
-            'Bei der Saatgutwahl 2026 sollte genetische Vielfalt, Terpen-Komplexität und bewährte Zuchtprogramme über reine THC-Zahlen priorisiert werden. Die CannaGuide-Sorten-Bibliothek trackt all diese Attribute für 800+ Kultivare.',
+            'Bei der Saatgutwahl 2026 sollte genetische Vielfalt, Terpen-Komplexität und bewährte Zuchtprogramme über reine THC-Zahlen priorisiert werden. Die CannaGuide-Sorten-Bibliothek trackt all diese Attribute für 700+ Kultivare.',
     },
 }

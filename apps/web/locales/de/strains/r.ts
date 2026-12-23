@@ -69,11 +69,11 @@ export const strains: Record<string, StrainTranslationData> = {
     },
     'reina-madre': {
         description:
-            'Eine Sativa-dominante Sorte mit einem wuerzigen, weihrauchartigen Aroma. Die Wirkung ist erhebend, zerebral und energetisierend.',
+            'Eine Sativa-dominante Sorte mit einem würzigen, weihrauchartigen Aroma. Die Wirkung ist erhebend, zerebral und energetisierend.',
     },
     'rocket-fuel': {
         description:
-            'Eine potente Indica-dominante Sorte mit einem starken, dieselartigen Aroma. Die Wirkung ist stark, koerperlich entspannend und sedierend.',
+            'Eine potente Indica-dominante Sorte mit einem starken, dieselartigen Aroma. Die Wirkung ist stark, körperlich entspannend und sedierend.',
     },
     romulan: {
         description:
@@ -133,15 +133,15 @@ export const strains: Record<string, StrainTranslationData> = {
     },
     'royal-highness': {
         description:
-            'Eine CBD-reiche Sorte mit einem ausgewogenen THC:CBD-Verhaeltnis. Sie bietet eine klare, funktionelle und angstloesende Wirkung ohne starke Psychoaktivitaet.',
+            'Eine CBD-reiche Sorte mit einem ausgewogenen THC:CBD-Verhältnis. Sie bietet eine klare, funktionelle und angstlösende Wirkung ohne starke Psychoaktivität.',
     },
     'rs11-rainbow-sherbert-11': {
         description:
-            'Eine potente Hybride mit einem suessen, fruchtigen und wuerzigen Aroma. Die Wirkung ist entspannend, gluecklich und erhebend.',
+            'Eine potente Hybride mit einem süßen, fruchtigen und würzigen Aroma. Die Wirkung ist entspannend, glücklich und erhebend.',
     },
     rockbud: {
         description:
-            'Eine Indica-dominante Hybride, bekannt fuer ihre dichten, steinhaerteren Knospen und entspannende Wirkung. Sie hat ein stechendes, skunkiges Aroma mit erdigen Untertönen. Sie ist einer der Elternteile von Rockstar.',
+            'Eine Indica-dominante Hybride, bekannt für ihre dichten, steinhärteren Knospen und entspannende Wirkung. Sie hat ein stechendes, skunkiges Aroma mit erdigen Untertönen. Sie ist einer der Elternteile von Rockstar.',
     },
     'rock-candy-kush': {
         description:

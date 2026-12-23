@@ -1,5 +1,5 @@
 import React, { memo, useState } from 'react'
-import { readRunningBuildVersion } from '@/services/deployIdentity'
+import { readRunningBuildVersion, releaseNumber } from '@/services/deployIdentity'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/ui/button'
@@ -40,7 +40,7 @@ const ListItem: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> =
 const AboutAppContent = memo(() => {
     const { t } = useTranslation()
     const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
-    const appVersion = readRunningBuildVersion()
+    const appVersion = releaseNumber(readRunningBuildVersion())
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const whatsNewItems = t('settingsView.about.whatsNew.items', { returnObjects: true }) as Record<
         string,
@@ -176,37 +176,8 @@ const AboutAppContent = memo(() => {
                     title={t('settingsView.about.devJourney.title')}
                     icon={<PhosphorIcons.Sparkle />}
                 >
-                    <p className="text-sm text-slate-400 mb-4">
-                        {t('settingsView.about.devJourney.subtitle')}
-                    </p>
-                    <ul className="space-y-3">
-                        <ListItem icon={<PhosphorIcons.LightbulbFilament />}>
-                            <span className="font-semibold text-slate-100">
-                                {t('settingsView.about.devJourney.phase1Title')}:
-                            </span>{' '}
-                            {t('settingsView.about.devJourney.phase1Desc')}
-                        </ListItem>
-                        <ListItem icon={<PhosphorIcons.MagnifyingGlass />}>
-                            <span className="font-semibold text-slate-100">
-                                {t('settingsView.about.devJourney.phase2Title')}:
-                            </span>{' '}
-                            {t('settingsView.about.devJourney.phase2Desc')}
-                        </ListItem>
-                        <ListItem icon={<PhosphorIcons.BracketsCurly />}>
-                            <span className="font-semibold text-slate-100">
-                                {t('settingsView.about.devJourney.phase3Title')}:
-                            </span>{' '}
-                            {t('settingsView.about.devJourney.phase3Desc')}
-                        </ListItem>
-                        <ListItem icon={<PhosphorIcons.CloudArrowUp />}>
-                            <span className="font-semibold text-slate-100">
-                                {t('settingsView.about.devJourney.phase4Title')}:
-                            </span>{' '}
-                            {t('settingsView.about.devJourney.phase4Desc')}
-                        </ListItem>
-                    </ul>
-                    <p className="text-xs text-muted mt-3 italic">
-                        {t('settingsView.about.devJourney.secondaryNote')}
+                    <p className="text-sm text-slate-300">
+                        {t('settingsView.about.devJourney.content')}
                     </p>
                 </InfoSection>
             </Card>

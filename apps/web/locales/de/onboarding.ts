@@ -1,29 +1,29 @@
 export const onboarding = {
     legalStep: {
         title: 'Willkommen bei CannaGuide 2025',
-        subtitle: 'Bitte bestaetige zunachst Folgendes.',
+        subtitle: 'Bitte bestätige zunachst Folgendes.',
         ageLabel: 'Altersverifikation',
         ageText:
-            'Gemaess dem Cannabisgesetz (KCanG) ist der Zugang auf Personen ab 18 Jahren beschraenkt. Mit dem Fortfahren bestaetigst du, mindestens 18 Jahre alt zu sein.',
+            'Gemäß dem Cannabisgesetz (KCanG) ist der Zugang auf Personen ab 18 Jahren beschränkt. Mit dem Fortfahren bestätigst du, mindestens 18 Jahre alt zu sein.',
         consentLabel: 'Datenschutz & Daten',
         consentText:
-            'Alle Daten werden lokal auf deinem Geraet gespeichert (IndexedDB & localStorage). Kein Konto erforderlich. Optionale KI-Funktionen senden Anfragen direkt an den von dir gewaehlten Anbieter -- auf unseren Servern werden keine Daten gespeichert.',
+            'Alle Daten werden lokal auf deinem Gerät gespeichert (IndexedDB & localStorage). Kein Konto erforderlich. Optionale KI-Funktionen senden Anfragen direkt an den von dir gewählten Anbieter -- auf unseren Servern werden keine Daten gespeichert.',
         geoLabel: 'Rechtlicher Hinweis',
         geoText:
-            'Die Gesetze zum Cannabisanbau variieren je nach Land und Region. Diese App ist fuer den Einsatz in Rechtsgebieten gedacht, in denen der persoenliche Cannabisanbau legal ist.',
+            'Die Gesetze zum Cannabisanbau variieren je nach Land und Region. Diese App ist für den Einsatz in Rechtsgebieten gedacht, in denen der persönliche Cannabisanbau legal ist.',
         accept: 'Ich bin 18+ und stimme zu',
         deny: 'Ich bin unter 18',
-        denied: 'Der Zugang zu dieser Anwendung ist auf Personen ab 18 Jahren beschraenkt.',
+        denied: 'Der Zugang zu dieser Anwendung ist auf Personen ab 18 Jahren beschränkt.',
         bilingualHint: 'Welcome -- Select your language in the top right',
     },
-    languageTitle: 'Sprache waehlen',
+    languageTitle: 'Sprache wählen',
     languageSubtitle: 'Wähle deine bevorzugte Sprache, um fortzufahren.',
     languageLoadFailed: 'Die gewählte Sprache konnte nicht geladen werden. Bitte erneut versuchen.',
     german: 'Deutsch',
     english: 'Englisch',
     step1: {
         title: '🧬 Sorten-Enzyklopädie',
-        text: 'Entdecke 800+ Sorten mit detaillierten Filtern, erforsche ihre genetische Abstammung in einem interaktiven Stammbaum oder füge deine eigenen hinzu. Erhalte KI-gestützte Anbau-Tipps.',
+        text: 'Entdecke 700+ Sorten mit detaillierten Filtern, erforsche ihre genetische Abstammung in einem interaktiven Stammbaum oder füge deine eigenen hinzu. Erhalte KI-gestützte Anbau-Tipps.',
     },
     step2: {
         title: '🌿 Der Digitale Grow Room',

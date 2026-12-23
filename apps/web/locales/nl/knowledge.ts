@@ -909,12 +909,12 @@ export const knowledgeView = {
         searchPlaceholder: 'Technologieen filteren...', // machine-translated, review needed
         matchToGrow: 'Koppelen aan mijn setup',
         matchScore: 'Overeenkomstscore',
-        noMatchResults: 'Geen technologieen komen overeen met uw zoekopdracht.',
+        noMatchResults: 'Geen technologieen komen overeen met je zoekopdracht.',
         aiAnalyze: 'AI-aanbeveling',
         aiAnalyzing: 'Analyseren...',
         aiInsightLabel: 'AI-inzicht',
         noSetupAvailable:
-            'Configureer uw kweekomgeving in de Instellingen om uw persoonlijke overeenkomstscore te zien.',
+            'Configureer je kweekomgeving in de Instellingen om je persoonlijke overeenkomstscore te zien.',
     },
     rechner: {
         title: 'Rekenmachinecentrum',

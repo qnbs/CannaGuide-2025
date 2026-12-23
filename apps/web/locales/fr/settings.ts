@@ -1016,21 +1016,8 @@ export const settingsView = {
         githubLinkText: 'Voir le projet sur GitHub',
         devJourney: {
             title: 'Parcours de developpement',
-            subtitle:
-                'Construit de maniere iterative avec le developpement assiste par IA en 4 phases :',
-            phase1Title: 'Prototypage',
-            phase1Desc:
-                "Scaffolding de l'application et ensemble de fonctionnalites initial construits avec Google Gemini 2.5 Pro & 3.1 Pro dans Google AI Studio, puis exportes vers GitHub.",
-            phase2Title: 'Evaluation & Conseil',
-            phase2Desc:
-                "Evaluation continue de l'architecture, conseil en securite et assurance qualite par xAI Grok 4.20 tout au long du processus de developpement.",
-            phase3Title: 'Developpement principal',
-            phase3Desc:
-                'Iteration et raffinement principaux dans GitHub Codespaces avec VS Code Copilot propulse par Claude Opus 4.6 -- la majorite du developpement de fonctionnalites, du renforcement de la securite, des tests et du travail sur le pipeline CI/CD.',
-            phase4Title: 'Deploiement & Distribution',
-            phase4Desc:
-                "L'application web est déployée sur GitHub Pages, Vercel et Cloudflare Pages ; les versions de bureau sont publiées dans GitHub Releases.",
-            secondaryNote: 'Contributions mineures par GPT-4 Mini et GPT-5.3 Codex.',
+            content:
+                "CannaGuide grandit pas à pas grâce à un développement assisté par l'IA. Le premier prototype a été créé dans Google AI Studio puis exporté vers GitHub. Le développement s'y poursuit depuis, avec des assistants IA pour le code et le conseil. L'application web est publiée sur GitHub Pages, Vercel et Cloudflare Pages ; les versions de bureau se trouvent dans GitHub Releases.",
         },
         disclaimer: {
             title: 'Avertissement',
@@ -1123,7 +1110,7 @@ export const settingsView = {
         `,
             aiStudioTitle: 'Parcours de developpement & Open Source',
             aiStudioContent: `
-            <p>CannaGuide 2025 a été construit avec l'aide de l'IA ; la page « À propos » détaille les phases dans le parcours de développement.</p>
+            <p>CannaGuide 2025 a été construit avec l'aide de l'IA ; la page « À propos » le décrit sous « Parcours de developpement ».</p>
             <p>Le projet est open source. Lisez le code, forkez-le ou contribuez sur GitHub.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Voir le code source sur GitHub</a></li>

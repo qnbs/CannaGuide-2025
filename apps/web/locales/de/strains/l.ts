@@ -207,7 +207,7 @@ export const strains: Record<string, StrainTranslationData> = {
     },
     lowryder: {
         description:
-            'Die urspruengliche Autoflowering-Sorte, die die Welt des Cannabisanbaus revolutionierte. Sie ist klein, schnell und diskret, mit einer milden, entspannenden Wirkung.',
+            'Die ursprüngliche Autoflowering-Sorte, die die Welt des Cannabisanbaus revolutionierte. Sie ist klein, schnell und diskret, mit einer milden, entspannenden Wirkung.',
         typeDetails: 'Hybrid 50% / 50% (Autoflower)',
         genetics: "Northern Lights #2 x William's Wonder x Ruderalis",
         yieldDetails: { indoor: '150-250 g/m2', outdoor: '50-100 g/Pflanze' },

@@ -11,7 +11,7 @@ export const common = {
     all: 'Alle',
     none: 'Keine',
     loadingGeneric: 'Laden...',
-    growDeleted: 'Grow geloescht.',
+    growDeleted: 'Grow gelöscht.',
     outOfStock: 'Nicht vorrätig',
     imageGenCapability: {
         webgpuRequired:
@@ -19,8 +19,7 @@ export const common = {
         deviceInsufficient: 'Die Geräte-Kapazitäten sind für die Bildgenerierung unzureichend.',
         insufficientVram:
             'Unzureichender VRAM ({{vram}}MB). Mindestens 4096MB für die Bildgenerierung erforderlich.',
-        alreadyInProgress:
-            'Bildgenerierung läuft bereits. Bitte warten Sie auf die aktuelle Aufgabe.',
+        alreadyInProgress: 'Bildgenerierung läuft bereits. Bitte warte auf die aktuelle Aufgabe.',
         serviceUnavailable: 'Bildgenerierungsdienst nicht verfügbar.',
     },
     name: 'Name',
@@ -34,8 +33,8 @@ export const common = {
     loadMore: 'Weitere laden...',
     regenerate: 'Neu generieren',
     confirm: 'Bestätigen',
-    exportConfirm: 'Möchten Sie diese Daten wirklich exportieren?',
-    downloadConfirm: 'Möchten Sie "{{name}}" jetzt herunterladen?',
+    exportConfirm: 'Möchtest du diese Daten wirklich exportieren?',
+    downloadConfirm: 'Möchtest du "{{name}}" jetzt herunterladen?',
     deleteConfirm: 'Möchtest du dieses Element wirklich löschen?',
     feedback: {
         helpful: 'Hilfreich',
@@ -58,7 +57,7 @@ export const common = {
     swUpdateAvailable: 'Eine neue Version ist verfügbar. Seite neu laden zum Aktualisieren.',
     swUpdateReload: 'Jetzt neu laden',
     remove: 'Entfernen',
-    previous: 'Zurueck',
+    previous: 'Zurück',
     complete: 'Erledigen',
     itemRemoved: 'Element entfernt.',
     itemUpdated: '"{{name}}" aktualisiert.',
@@ -183,18 +182,18 @@ export const common = {
         Terpinolene: 'Terpinolen',
     },
     simulationErrors: {
-        invalidSetup: 'Ungültige Anbau-Setup-Konfiguration. Bitte versuchen Sie es erneut.',
+        invalidSetup: 'Ungültige Anbau-Setup-Konfiguration. Bitte versuche es erneut.',
         invalidActionData: 'Ungültige Daten für Aktion übermittelt: {{action}}.',
     },
     metadataDescription:
-        'Ihr KI-gestützter digitaler Begleiter für den gesamten Cannabis-Anbauzyklus.<ul><li>Verfolgen Sie Pflanzen</li><li>Erkunden Sie 800+ Sorten</li><li>Erhalten Sie KI-Ausrüstungsberatung</li><li>Meistern Sie Ihren Anbau mit einem interaktiven Leitfaden.</li></ul>',
+        'Dein KI-gestützter digitaler Begleiter für den gesamten Cannabis-Anbauzyklus.<ul><li>Verfolge Pflanzen</li><li>Erkunde 700+ Sorten</li><li>Erhalte KI-Ausrüstungsberatung</li><li>Meistere deinen Anbau mit einem interaktiven Leitfaden.</li></ul>',
     voiceControl: {
         speechConsent: {
             title: 'Browser-Spracherkennung erlauben?',
             description:
-                'Einige Browser senden Mikrofon-Audio zur Transkription an ihren Online-Sprachdienst. CannaGuide erhaelt dieses Audio nicht.',
+                'Einige Browser senden Mikrofon-Audio zur Transkription an ihren Online-Sprachdienst. CannaGuide erhält dieses Audio nicht.',
             details:
-                'Der Browser-Anbieter bestimmt die Verarbeitung und Speicherung des Sprach-Audios. Diese Zustimmung wird auf diesem Geraet gespeichert, kann in den Einstellungen widerrufen werden und setzt den Nur-lokal-Modus nicht ausser Kraft.',
+                'Der Browser-Anbieter bestimmt die Verarbeitung und Speicherung des Sprach-Audios. Diese Zustimmung wird auf diesem Gerät gespeichert, kann in den Einstellungen widerrufen werden und setzt den Nur-lokal-Modus nicht ausser Kraft.',
             allow: 'Erlauben und fortfahren',
             cancel: 'Jetzt nicht',
         },
@@ -296,7 +295,7 @@ export const common = {
         subtitle: 'Dieser Bereich konnte nicht geladen werden.',
     },
     appShortDescription:
-        'Ihr KI-gestützter digitaler Begleiter für den gesamten Cannabis-Anbauzyklus. Verfolgen Sie Pflanzen, erkunden Sie über 700 Sorten, erhalten Sie KI-Ausrüstungsberatung und meistern Sie Ihren Anbau mit einem interaktiven Leitfaden.',
+        'Dein KI-gestützter digitaler Begleiter für den gesamten Cannabis-Anbauzyklus. Verfolge Pflanzen, erkunde über 700 Sorten, erhalte KI-Ausrüstungsberatung und meistere deinen Anbau mit einem interaktiven Leitfaden.',
     imageResizeFailed: 'Bildverkleinerung fehlgeschlagen, verwende Original.',
     imageResizeBlocked:
         'Bildverkleinerung fehlgeschlagen. Das Foto wurde nicht übernommen und wird nicht gesendet.',
@@ -381,7 +380,7 @@ export const common = {
         expandAncestors: 'Vorfahren von {{name}} anzeigen',
         collapseAncestors: 'Vorfahren von {{name}} zuklappen',
         filterByLetter: 'Sorten nach Buchstabe filtern',
-        filterResultsCount: '{{count}} Sorten entsprechen Ihren Filtern',
+        filterResultsCount: '{{count}} Sorten entsprechen deinen Filtern',
         searchResultsCount: '{{count}} Ergebnisse gefunden',
         layoutOrientation: 'Baumlayout: {{orientation}}',
         toastNotifications: 'Benachrichtigungen',
@@ -394,16 +393,16 @@ export const common = {
         defoliationTechnique: 'Entlaubungstechnik',
         harvestingTechnique: 'Erntetechnik',
         toggleViewMode: 'Zwischen Wochen- und Monatsansicht wechseln',
-        selectTimeRange: 'Zeitraum auswaehlen: {{range}}',
-        vpdChart: 'VPD-Diagramm mit Dampfdruckdefizit ueber 24 Stunden',
-        metricsChart: 'Pflanzenmetriken-Diagramm mit pH, EC und Hoehe ueber die Zeit',
+        selectTimeRange: 'Zeitraum auswählen: {{range}}',
+        vpdChart: 'VPD-Diagramm mit Dampfdruckdefizit über 24 Stunden',
+        metricsChart: 'Pflanzenmetriken-Diagramm mit pH, EC und Höhe über die Zeit',
         hydroChart: 'Hydroponik-Diagramm mit pH-, EC- und Temperaturverlauf',
         strainRadarChart: 'Radardiagramm zum Vergleich der Sorteneigenschaften',
-        comparisonChart: 'Liniendiagramm zum Vergleich von Hoehe und Gesundheit der Pflanzen',
+        comparisonChart: 'Liniendiagramm zum Vergleich von Höhe und Gesundheit der Pflanzen',
         environmentTemperatureChart:
-            'Diagramm mit Temperatur und Luftfeuchtigkeit im Grow-Raum ueber die Zeit',
+            'Diagramm mit Temperatur und Luftfeuchtigkeit im Grow-Raum über die Zeit',
         environmentVpdChart: 'Diagramm mit dem Dampfdruckdefizit im Grow-Raum',
-        environmentNutrientChart: 'Diagramm mit pH, EC und Wassermenge ueber die Zeit',
+        environmentNutrientChart: 'Diagramm mit pH, EC und Wassermenge über die Zeit',
         strainCannabinoidBalanceChart:
             'Kreisdiagramm mit der Cannabinoid-Balance: THC, CBD, Sonstige',
         strainCannabinoidChart: 'Balkendiagramm zum Vergleich von THC- und CBD-Gehalt',
@@ -411,9 +410,9 @@ export const common = {
         strainFlavonoidChart: 'Balkendiagramm mit den Flavonoid-Entourage-Werten',
         analyticsStrainTypeChart:
             'Kreisdiagramm mit der Verteilung deiner Pflanzen auf die Sortentypen',
-        analyticsJournalChart: 'Flaechendiagramm mit den Journal-Eintraegen der letzten 14 Tage',
+        analyticsJournalChart: 'Flächendiagramm mit den Journal-Einträgen der letzten 14 Tage',
         analyticsHealthChart:
-            'Flaechendiagramm mit der durchschnittlichen Pflanzengesundheit ueber die Zeit',
+            'Flächendiagramm mit der durchschnittlichen Pflanzengesundheit über die Zeit',
         analyticsStrainPerformanceChart: 'Balkendiagramm zum Leistungsvergleich nach Sorte',
         /** Spaltenueberschriften der Screenreader-Tabelle zu jedem Diagramm. */
         chart: {
@@ -435,7 +434,7 @@ export const common = {
             ph: 'pH',
             ec: 'EC (mS/cm)',
             waterTemperature: 'Wassertemperatur (\u00B0C)',
-            height: 'Hoehe (cm)',
+            height: 'Höhe (cm)',
             health: 'Gesundheit (%)',
             yield: 'Ertrag (g)',
             count: 'Anzahl',
@@ -525,7 +524,7 @@ export const ai = {
         equipmentRequest:
             'Ich möchte einen Anbau für {{plantCount}} Pflanzen in einem {{tentSize}} Zelt mit einem {{budget}} Budget einrichten.',
         equipmentRequestAdvanced:
-            'Generiere eine vollständige Cannabis-Anbau-Ausrüstungsliste für ein Setup in Europa (Preise in EUR). Das Setup sollte für {{plantCount}} Pflanzen in einer Anbaufläche von {{growSpaceWidth}}cm x {{growSpaceDepth}}cm ausgelegt sein. Der Erfahrungsgrad des Benutzers ist "{{experienceLevel}}", also empfiehl bitte entsprechende Ausrüstung. Sie bevorzugen den Anbau von "{{floweringTypePreference}}"-Pflanzen. Das Gesamtbudget beträgt ungefähr {{budget}}€. Die Hauptprioritäten für diesen Anbau sind: {{priorities}}. Passe deine Empfehlungen an, um diese Ziele zu optimieren. Berücksichtige außerdem die spezifische Anfrage des Benutzers: "{{customNotes}}".',
+            'Generiere eine vollständige Cannabis-Anbau-Ausrüstungsliste für ein Setup in Europa (Preise in EUR). Das Setup sollte für {{plantCount}} Pflanzen in einer Anbaufläche von {{growSpaceWidth}}cm x {{growSpaceDepth}}cm ausgelegt sein. Der Erfahrungsgrad des Benutzers ist "{{experienceLevel}}", also empfiehl bitte entsprechende Ausrüstung. Du bevorzugst den Anbau von "{{floweringTypePreference}}"-Pflanzen. Das Gesamtbudget beträgt ungefähr {{budget}}€. Die Hauptprioritäten für diesen Anbau sind: {{priorities}}. Passe deine Empfehlungen an, um diese Ziele zu optimieren. Berücksichtige außerdem die spezifische Anfrage des Benutzers: "{{customNotes}}".',
         advisor:
             'Du bist ein Experte für Cannabis-Anbauberatung. Basierend auf den folgenden Pflanzendaten, gib prägnante, umsetzbare Ratschläge für die nächsten 24-48 Stunden. Formatiere deine Antwort als einfaches Markdown.\n\n{{plant}}',
         proactiveDiagnosis:

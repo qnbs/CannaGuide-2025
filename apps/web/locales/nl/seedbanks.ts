@@ -2,7 +2,7 @@
 export const seedbanks = {
     searchPlaceholder: 'Zaadbanken zoeken...',
     banksLabel: 'zaadbanken',
-    noResults: 'Geen zaadbanken gevonden die overeenkomen met uw zoekopdracht.',
+    noResults: 'Geen zaadbanken gevonden die overeenkomen met je zoekopdracht.',
     sensiSeeds: {
         title: '1. Sensi Seeds',
         profile: {

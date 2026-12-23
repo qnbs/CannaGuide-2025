@@ -693,7 +693,7 @@ export const strainsView = {
             quality:
                 'Kies terpeenrijke genetica voor betere smaak en effect -- kwaliteit wint van kwantiteit.',
             cannaGuide:
-                'CannaGuide volgt deze trends met 800+ rassen, chemovar-classificatie, terpeen- en cannabino\u00efdenprofielen -- perfect voor je volgende teeltplan.',
+                'CannaGuide volgt deze trends met 700+ rassen, chemovar-classificatie, terpeen- en cannabino\u00efdenprofielen -- perfect voor je volgende teeltplan.',
         },
         conclusion:
             'Genetica in 2026 is nauwkeuriger, functioneler en diverser -- weg van hype, naar echte plantperfectie. Complexe terpen, gebalanceerde hybriden, sterke autoflowers en polyploide lijnen leveren enorme winsten in kwaliteit, opbrengst en consistentie.',
@@ -858,7 +858,7 @@ export const strainLookup = {
     notFound: 'Geen gegevens gevonden voor "{{name}}". Probeer een andere spelling.',
     lookupError: 'Opzoeking mislukt. Probeer het opnieuw.',
     addToDB: 'Toevoegen aan bibliotheek',
-    addedSuccess: '{{name}} toegevoegd aan uw bibliotheek!',
+    addedSuccess: '{{name}} toegevoegd aan je bibliotheek!',
     inLibrary: 'In bibliotheek',
     favorite: 'Favorieten',
     unfavorite: 'Verwijderen uit favorieten',

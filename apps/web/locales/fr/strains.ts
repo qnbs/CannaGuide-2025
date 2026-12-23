@@ -698,7 +698,7 @@ export const strainsView = {
             quality:
                 "Choisissez une g\u00e9n\u00e9tique riche en terp\u00e8nes pour plus de saveur et d'effet -- la qualit\u00e9 surpasse la quantit\u00e9.",
             cannaGuide:
-                'CannaGuide suit ces tendances avec 800+ vari\u00e9t\u00e9s, classification chemovar, profils de terp\u00e8nes et de cannabino\u00efdes -- parfait pour votre prochain plan de s\u00e9lection.',
+                'CannaGuide suit ces tendances avec 700+ vari\u00e9t\u00e9s, classification chemovar, profils de terp\u00e8nes et de cannabino\u00efdes -- parfait pour votre prochain plan de s\u00e9lection.',
         },
         conclusion:
             "La g\u00e9n\u00e9tique en 2026 est plus pr\u00e9cise, fonctionnelle et diverse -- loin du hype, vers la vraie perfection v\u00e9g\u00e9tale. Des terp\u00e8nes complexes, des hybrides \u00e9quilibr\u00e9s, de solides autofloraisons et des lign\u00e9es polyploides offrent d'\u00e9normes gains en qualit\u00e9, rendement et consistance.",

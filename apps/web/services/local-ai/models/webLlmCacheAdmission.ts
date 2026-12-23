@@ -36,28 +36,39 @@ const tokenizerFile = async (config: Response): Promise<string | undefined> => {
 const isCached = async (cacheName: string, url: string): Promise<boolean> =>
     Boolean(await (await caches.open(cacheName)).match(url))
 
+/** The library is cached by its own URL; a relative one is never cached. */
+const checkableRecord = (
+    webLlm: WebLlmCacheProbe,
+    modelId: string,
+): { model: string; modelLib: string } | null => {
+    const record = webLlm.prebuiltAppConfig.model_list.find((entry) => entry.model_id === modelId)
+    // A manifest renames the files a load reads.
+    if (!record || record.model_manifest !== undefined) return null
+    if (!record.model_lib?.startsWith('https://')) return null
+    return { model: record.model, modelLib: record.model_lib }
+}
+
+const hasConfigTokenizerAndLibrary = async (model: string, modelLib: string): Promise<boolean> => {
+    const base = modelBaseUrl(model)
+    const config = await (
+        await caches.open('webllm/config')
+    ).match(new URL('mlc-chat-config.json', base).href)
+    if (!config) return false
+    const tokenizer = await tokenizerFile(config)
+    if (!tokenizer) return false
+    if (!(await isCached('webllm/model', new URL(tokenizer, base).href))) return false
+    return isCached('webllm/wasm', modelLib)
+}
+
 export const isWebLlmModelCached = async (
     webLlm: WebLlmCacheProbe,
     modelId: string,
 ): Promise<boolean> => {
-    const record = webLlm.prebuiltAppConfig.model_list.find((entry) => entry.model_id === modelId)
-    // A manifest renames the files below, and a relative library is never cached.
-    if (!record?.model_lib?.startsWith('https://') || record.model_manifest !== undefined) {
-        return false
-    }
+    const record = checkableRecord(webLlm, modelId)
+    if (!record) return false
     try {
         if (!(await webLlm.hasModelInCache(modelId))) return false
-        const base = modelBaseUrl(record.model)
-        const config = await (
-            await caches.open('webllm/config')
-        ).match(new URL('mlc-chat-config.json', base).href)
-        if (!config) return false
-        const tokenizer = await tokenizerFile(config)
-        if (!tokenizer) return false
-        return (
-            (await isCached('webllm/model', new URL(tokenizer, base).href)) &&
-            (await isCached('webllm/wasm', record.model_lib))
-        )
+        return await hasConfigTokenizerAndLibrary(record.model, record.modelLib)
     } catch {
         return false
     }

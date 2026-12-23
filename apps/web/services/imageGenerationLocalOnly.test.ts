@@ -12,6 +12,7 @@ vi.mock('@/services/local-ai', () => ({
     releaseGpu: vi.fn(),
     getGpuLockState: () => ({ locked: false }),
     detectOnnxBackend: () => 'webgpu',
+    classifyDevice: () => 'high-end',
 }))
 vi.mock('./imageGenerationCacheService', () => ({
     getCachedGeneratedImage: cachedImage,

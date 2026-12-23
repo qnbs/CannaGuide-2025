@@ -197,6 +197,17 @@ export const checkImageGenCapability = (): ImageGenCapability => {
     const backend = detectOnnxBackend()
     const deviceClass = classifyDevice()
 
+    // The pipeline offers no cache-only load, so Local-Only Mode does not start it (GH #700).
+    if (isLocalOnlyMode()) {
+        return {
+            supported: false,
+            reason: getT()('common.imageGenCapability.localOnly'),
+            backend,
+            deviceClass,
+            estimatedLatencyMs: 0,
+        }
+    }
+
     if (backend !== 'webgpu') {
         return {
             supported: false,
@@ -297,11 +308,6 @@ export const generateStrainImageLocal = async (
             width: IMAGE_WIDTH,
             height: IMAGE_HEIGHT,
         }
-    }
-
-    // The pipeline offers no cache-only load, so Local-Only Mode does not start it (GH #700).
-    if (isLocalOnlyMode()) {
-        throw new Error(getT()('common.imageGenCapability.localOnly'))
     }
 
     // Check capability

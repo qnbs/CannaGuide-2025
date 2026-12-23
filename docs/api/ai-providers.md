@@ -133,6 +133,9 @@ const KEY_ROTATION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000 // 90 days
 
 `isProviderKeyRotationDue()` returns `true` when the key has not been
 updated within the rotation window.
+It drives a warning in the settings only: a due key keeps working and is never
+deleted by the app. A stored Gemini key is overwritten only after the new one has
+passed the live test; the other providers are checked for format.
 
 ### Text Generation
 

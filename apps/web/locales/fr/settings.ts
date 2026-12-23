@@ -61,8 +61,9 @@ export const settingsView = {
         rotationAdvice:
             'Changez regulierement les cles stockees et supprimez-les immediatement apres utilisation sur les appareils partages.',
         rotationDue:
-            'Cette cle a depasse la fenetre de rotation de 90 jours et doit etre remplacee avant que les requetes IA ne fonctionnent a nouveau.',
-        rotationBadge: 'Pivoter maintenant',
+            'Cette clé a plus de 90 jours. Elle fonctionne toujours ; enregistrez-en une nouvelle quand cela vous convient.',
+        rotationBadge: 'À remplacer bientôt',
+        oldKeyKept: 'Votre clé enregistrée n’a pas été modifiée.',
         auditLog: "Journal d'audit IA local",
         auditLogEmpty: "Aucune requete IA n'a encore ete enregistree.",
         clearAuditLog: "Effacer le journal d'audit",

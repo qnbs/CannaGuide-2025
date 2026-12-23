@@ -79,12 +79,6 @@ async function getProviderApiKey(provider: AiProvider): Promise<string | null> {
     const raw = await indexedDBStorage.getItem(config.keyStorageKey)
     if (!raw || typeof raw !== 'string') return null
 
-    const metadata = loadProviderMetadata(provider)
-    if (isKeyRotationDue(metadata)) {
-        await clearProviderApiKey(provider)
-        return null
-    }
-
     let resolved = raw
     if (isEncryptedPayload(raw)) {
         try {

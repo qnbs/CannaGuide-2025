@@ -60,8 +60,9 @@ export const settingsView = {
         rotationAdvice:
             'Wechsle gespeicherte Keys regelmäßig und entferne sie auf gemeinsam genutzten Geräten sofort nach Gebrauch.',
         rotationDue:
-            'Dieser Key hat das 90-Tage-Rotationsfenster überschritten und muss ersetzt werden, bevor KI-Anfragen wieder funktionieren.',
-        rotationBadge: 'Jetzt rotieren',
+            'Dieser Schlüssel ist älter als 90 Tage. Er funktioniert weiter; speichere bei Gelegenheit einen neuen.',
+        rotationBadge: 'Bald ersetzen',
+        oldKeyKept: 'Dein gespeicherter Schlüssel wurde nicht geändert.',
         auditLog: 'Lokales KI-Auditprotokoll',
         auditLogEmpty: 'Bisher wurden keine KI-Anfragen protokolliert.',
         clearAuditLog: 'Auditprotokoll löschen',

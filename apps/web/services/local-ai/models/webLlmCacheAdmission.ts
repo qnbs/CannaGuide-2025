@@ -10,8 +10,8 @@
 interface WebLlmModelRecord {
     model_id: string
     model: string
-    model_lib?: string
-    model_manifest?: string
+    model_lib?: string | undefined
+    model_manifest?: string | undefined
 }
 
 export interface WebLlmCacheProbe {

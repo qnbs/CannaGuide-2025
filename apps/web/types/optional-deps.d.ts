@@ -32,8 +32,8 @@ declare module '@mlc-ai/web-llm' {
         model_list: Array<{
             model_id: string
             model: string
-            model_lib?: string
-            model_manifest?: string
+            model_lib?: string | undefined
+            model_manifest?: string | undefined
         }>
     }
 }

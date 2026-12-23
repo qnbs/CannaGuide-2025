@@ -21,6 +21,7 @@ vi.mock('@cannaguide/ai-core/ml', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@cannaguide/ai-core/ml')>()),
     loadWebLlm: vi.fn(async () => ({
         MLCEngine: class {
+            reloadController: AbortController | undefined
             reload = engines.reload
             unload = engines.unload
         },
@@ -96,6 +97,20 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
+/** Like WebLLM: reload() creates its controller and settles later. */
+const hangingReload = () => {
+    const load: {
+        engine?: { reloadController: AbortController | undefined }
+        settle: () => void
+    } = { settle: () => undefined }
+    engines.reload.mockImplementation(function (this: NonNullable<typeof load.engine>) {
+        load.engine = this
+        this.reloadController = new AbortController()
+        return new Promise<void>((resolve) => (load.settle = resolve))
+    })
+    return load
+}
+
 describe('WebLLM in Local-Only Mode', () => {
     it('loads a fully cached model, also with little free storage', async () => {
         quota.mockResolvedValue({ ok: false, availableMB: 10 })
@@ -122,24 +137,67 @@ describe('WebLLM in Local-Only Mode', () => {
         expect(blocked).toHaveBeenCalledTimes(1)
     })
 
-    it('stops a download under way when the mode is switched on, without a retry', async () => {
+    it('aborts a download under way and keeps the aborted signal, without a retry', async () => {
         setLocalOnlyMode(false)
-        let fail: (reason: unknown) => void = () => undefined
-        engines.reload.mockImplementation(
-            () => new Promise<void>((_resolve, reject) => (fail = reject)),
-        )
-        engines.unload.mockImplementation(async () => fail('Engine.unload() is called.'))
         engines.hasModelInCache.mockResolvedValue(false)
+        const load = hangingReload()
 
         const loading = loadWebLlmEngine()
         await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(1))
         setLocalOnlyMode(true)
         await applyLocalOnlyModeToWebLlm()
 
+        // unload() would drop the controller, and later files would start without a signal.
+        expect(load.engine?.reloadController?.signal.aborted).toBe(true)
+        expect(engines.unload).not.toHaveBeenCalled()
+        load.settle()
         await expect(loading).resolves.toBeNull()
         expect(engines.unload).toHaveBeenCalledTimes(1)
         expect(engines.reload).toHaveBeenCalledTimes(1)
         expect(blocked).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not report a stopped load as ready when the mode is off again', async () => {
+        setLocalOnlyMode(false)
+        engines.hasModelInCache.mockResolvedValue(false)
+        const load = hangingReload()
+
+        const loading = loadWebLlmEngine()
+        await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(1))
+        setLocalOnlyMode(true)
+        await applyLocalOnlyModeToWebLlm()
+        setLocalOnlyMode(false)
+        load.settle()
+
+        await expect(loading).resolves.toBeNull()
+        engines.reload.mockResolvedValue(undefined)
+        await expect(loadWebLlmEngine()).resolves.not.toBeNull()
+    })
+
+    it('unloads when WebLLM offers no controller to abort', async () => {
+        setLocalOnlyMode(false)
+        engines.hasModelInCache.mockResolvedValue(false)
+        let finish: () => void = () => undefined
+        engines.reload.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+
+        const loading = loadWebLlmEngine()
+        await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(1))
+        setLocalOnlyMode(true)
+        await applyLocalOnlyModeToWebLlm()
+
+        expect(engines.unload).toHaveBeenCalled()
+        finish()
+        await expect(loading).resolves.toBeNull()
+    })
+
+    it('loads a cached model after a download was rejected for low storage', async () => {
+        setLocalOnlyMode(false)
+        quota.mockResolvedValue({ ok: false, availableMB: 10 })
+        await expect(loadWebLlmEngine()).resolves.toBeNull()
+
+        setLocalOnlyMode(true)
+
+        await expect(loadWebLlmEngine()).resolves.not.toBeNull()
     })
 
     it('leaves a load from the cache running when the mode is switched on', async () => {

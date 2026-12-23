@@ -90,18 +90,31 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
 let enginePromise: Promise<LocalWebLlmEngine | null> | null = null
 let evicted = false
 let activeAbortController: AbortController | null = null
+interface Download {
+    engine: { unload: () => Promise<void> }
+    stopped: boolean
+}
 /** The load in progress, if it may still download. */
-let downloadingEngine: { unload: () => Promise<void> } | null = null
+let download: Download | null = null
+
+/**
+ * Aborts WebLLM's requests and leaves the aborted controller in place: unload() would drop it,
+ * and the files WebLLM requests next would start without a signal (seen in 0.2.88).
+ */
+const abortRequests = async (engine: Download['engine']): Promise<void> => {
+    const controller: unknown = Reflect.get(engine, 'reloadController')
+    if (controller instanceof AbortController) controller.abort()
+    else await engine.unload()
+}
 
 /**
  * Called when Local-Only Mode changes: switching it on stops a model download
  * under way (GH #700). A load that only reads the cache keeps running.
  */
 export const applyLocalOnlyModeToWebLlm = async (): Promise<void> => {
-    if (!isLocalOnlyMode() || !downloadingEngine) return
-    const engine = downloadingEngine
-    downloadingEngine = null
-    await engine.unload()
+    if (!isLocalOnlyMode() || !download) return
+    download.stopped = true
+    await abortRequests(download.engine)
 }
 
 /** Storage and connection checks before a download of 500 MB or more. */
@@ -154,6 +167,40 @@ const progressReporter =
         console.debug('[WebLLM]', report)
     }
 
+/** Frees what a load that delivers no engine holds. */
+const releaseEngine = async (engine: Download['engine']): Promise<void> => {
+    try {
+        await engine.unload()
+    } catch (error) {
+        console.debug('[WebLLM] Could not unload the engine.', error)
+    }
+}
+
+/** False, with the engine released, when Local-Only Mode stopped or forbids the load. */
+const reloadEngine = async (
+    engine: Download['engine'] & { reload: (modelId: string) => Promise<void> },
+    modelId: string,
+    cached: boolean,
+): Promise<boolean> => {
+    const attempt = { engine, stopped: false }
+    // An aborted reload may resolve without a loaded model, also when the mode is off again.
+    const refused = (): boolean => attempt.stopped || (!cached && isLocalOnlyMode())
+    download = cached ? null : attempt
+    try {
+        await engine.reload(modelId)
+    } catch (error) {
+        if (!refused()) {
+            await releaseEngine(engine)
+            throw error
+        }
+    } finally {
+        download = null
+    }
+    if (!refused()) return true
+    await releaseEngine(engine)
+    return false
+}
+
 /** One load; null when Local-Only Mode does not allow it (GH #700). */
 const loadEngineOnce = async (
     modelId: string,
@@ -162,19 +209,11 @@ const loadEngineOnce = async (
     const webLlm = await loadWebLlm()
     // Also with the mode off: a load from the cache must survive the switch.
     const cached = await isWebLlmModelCached(webLlm, modelId)
-    const mayNotDownload = (): boolean => !cached && isLocalOnlyMode()
-    if (mayNotDownload()) return null
+    if (!cached && isLocalOnlyMode()) return null
     const engine = new webLlm.MLCEngine({
         initProgressCallback: progressReporter(loadStartTime),
     })
-    downloadingEngine = cached ? null : engine
-    try {
-        await engine.reload(modelId)
-    } finally {
-        downloadingEngine = null
-    }
-    // An aborted reload may resolve without a loaded model.
-    if (mayNotDownload()) return null
+    if (!(await reloadEngine(engine, modelId, cached))) return null
     // Safe cast: @mlc-ai/web-llm types diverge from LocalWebLlmEngine.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     return engine as unknown as LocalWebLlmEngine
@@ -182,7 +221,7 @@ const loadEngineOnce = async (
 
 /** Resets the state of a load that will not deliver an engine. */
 const abandonLoad = (): null => {
-    downloadingEngine = null
+    download = null
     activeAbortController = null
     releaseGpu('webllm')
     enginePromise = null
@@ -275,7 +314,11 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
 
         enginePromise = (async () => {
             // Local-Only downloads nothing, so the download pre-flights do not apply.
-            if (!isLocalOnlyMode() && !(await passesDownloadPreflight())) return null
+            if (!isLocalOnlyMode() && !(await passesDownloadPreflight())) {
+                // Forget the refusal: with the mode on, a cached model may load later.
+                enginePromise = null
+                return null
+            }
 
             await acquireGpu('webllm')
             activeAbortController = new AbortController()

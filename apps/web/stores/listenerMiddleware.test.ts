@@ -102,6 +102,10 @@ vi.mock('@/services/local-ai/inference/inferenceQueue', async (importOriginal) =
     applyLocalOnlyModeToInferenceWorker: vi.fn(),
 }))
 
+vi.mock('@/services/local-ai/models/webLlmService', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/services/local-ai/models/webLlmService')>()),
+    applyLocalOnlyModeToWebLlm: vi.fn(() => Promise.resolve()),
+}))
 vi.mock('@/services/mqttClientService', () => ({
     mqttClientService: { enforceLocalOnlyMode: vi.fn(), resumeAfterLocalOnlyMode: vi.fn() },
 }))
@@ -348,6 +352,21 @@ describe('listenerMiddleware', () => {
                 expect(mqttClientService.enforceLocalOnlyMode).toHaveBeenCalled()
                 expect(mqttSensorService.enforceLocalOnlyMode).toHaveBeenCalled()
             })
+        })
+
+        it('keeps Transformers.js cache-only when the WebLLM cleanup fails (GH #700)', async () => {
+            const { enforceLocalOnlyOnTransformers } =
+                await import('@/services/local-ai/models/modelLoader')
+            const { applyLocalOnlyModeToWebLlm } =
+                await import('@/services/local-ai/models/webLlmService')
+            vi.mocked(enforceLocalOnlyOnTransformers).mockClear()
+            vi.mocked(applyLocalOnlyModeToWebLlm).mockRejectedValue(new Error('unload failed'))
+            const store = createTestStore()
+
+            store.dispatch(setSetting({ path: 'privacy.localOnlyMode', value: true }))
+
+            await vi.waitFor(() => expect(enforceLocalOnlyOnTransformers).toHaveBeenCalled())
+            vi.mocked(applyLocalOnlyModeToWebLlm).mockResolvedValue(undefined)
         })
 
         it('makes local AI model loads cache-only when local-only mode is enabled (GH #700)', async () => {

@@ -10,7 +10,8 @@ import {
     selectLanguage,
     selectSettings,
 } from '@/stores/selectors'
-import { waterAllPlants, setGlobalEnvironment } from '@/stores/slices/simulationSlice'
+import { requestWaterAll } from '@/services/commandSafety'
+import { setGlobalEnvironment } from '@/stores/slices/simulationSlice'
 import { RangeSlider } from '@/components/common/RangeSlider'
 import { VPDGauge } from './VPDGauge'
 import { useGetGardenStatusSummaryMutation } from '@/stores/api'
@@ -86,9 +87,12 @@ const DashboardSummaryComponent: React.FC = () => {
     }, [wateringState])
 
     const handleWaterAll = () => {
-        setWateringState('pending')
-        dispatch(waterAllPlants())
-        setTimeout(() => setWateringState('success'), 500) // UI feedback delay
+        dispatch(
+            requestWaterAll(() => {
+                setWateringState('pending')
+                setTimeout(() => setWateringState('success'), 500) // UI feedback delay
+            }),
+        )
     }
 
     const handleGetAiStatus = () => {

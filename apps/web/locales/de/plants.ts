@@ -52,6 +52,7 @@ export const plantsView = {
         none: 'Keine aktiven Probleme erkannt.',
     },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Auf diesem Gerät diagnostizieren',
         title: 'KI-Pflanzendoktor',
         titleForPlant: 'KI-Pflanzendoktor für {{plantName}}',
         diagnoseProblem: 'Problem diagnostizieren',
@@ -78,7 +79,7 @@ export const plantsView = {
             invalidFormat: 'Nicht unterstütztes Format. Bitte JPEG, PNG, WebP oder HEIC verwenden.',
         },
         consent: {
-            banner: 'Das Bild wird zur Analyse an Google Gemini übermittelt. GPS-/EXIF-Metadaten werden automatisch entfernt.',
+            banner: 'Das Bild wird nur dann zur Analyse an Google übermittelt, wenn Google Gemini als KI-Anbieter gewählt und kein lokaler Modus aktiv ist. GPS-/EXIF-Metadaten werden automatisch entfernt.',
             accept: 'Ich verstehe und stimme zu',
             accepted: 'Zustimmung erteilt',
         },

@@ -52,6 +52,7 @@ export const plantsView = {
         none: 'No active problems detected.',
     },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Diagnose on this device',
         title: 'AI Plant Doctor',
         titleForPlant: 'AI Plant Doctor for {{plantName}}',
         diagnoseProblem: 'Diagnose Problem',
@@ -77,7 +78,7 @@ export const plantsView = {
             invalidFormat: 'Unsupported format. Please use JPEG, PNG, WebP, or HEIC.',
         },
         consent: {
-            banner: 'The image will be sent to Google Gemini for analysis. GPS/EXIF metadata is stripped automatically.',
+            banner: 'The image is sent to Google for analysis only if Google Gemini is your selected AI provider and no local mode is on. GPS/EXIF metadata is stripped automatically.',
             accept: 'I understand and consent',
             accepted: 'Consent given',
         },

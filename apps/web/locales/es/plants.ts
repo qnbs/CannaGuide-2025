@@ -45,6 +45,7 @@ export const plantsView = {
     },
     warnings: { title: 'Advertencias', none: 'No se detectaron problemas activos.' },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Diagnosticar en este dispositivo',
         title: 'Doctor IA de Plantas',
         titleForPlant: 'Doctor IA para {{plantName}}',
         diagnoseProblem: 'Diagnosticar Problema',
@@ -72,7 +73,7 @@ export const plantsView = {
             invalidFormat: 'Formato no soportado. Por favor usa JPEG, PNG, WebP o HEIC.',
         },
         consent: {
-            banner: 'La imagen sera enviada a Google Gemini para su analisis. Los metadatos GPS/EXIF se eliminan automaticamente.',
+            banner: 'La imagen solo se envía a Google para su análisis si Google Gemini es el proveedor de IA elegido y no hay ningún modo local activo. Los metadatos GPS/EXIF se eliminan automaticamente.',
             accept: 'Entiendo y doy mi consentimiento',
             accepted: 'Consentimiento otorgado',
         },

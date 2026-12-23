@@ -44,6 +44,7 @@ export const plantsView = {
     },
     warnings: { title: 'Waarschuwingen', none: 'Geen actieve problemen gedetecteerd.' },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Diagnose op dit apparaat',
         title: 'AI Plantendokter',
         titleForPlant: 'AI Dokter voor {{plantName}}',
         diagnoseProblem: 'Probleem Diagnosticeren',
@@ -70,7 +71,7 @@ export const plantsView = {
             invalidFormat: 'Niet-ondersteund formaat. Gebruik alstublieft JPEG, PNG, WebP of HEIC.',
         },
         consent: {
-            banner: 'De afbeelding wordt naar Google Gemini gestuurd voor analyse. GPS/EXIF-metadata wordt automatisch verwijderd.',
+            banner: 'De afbeelding wordt alleen voor analyse naar Google gestuurd als Google Gemini je gekozen AI-aanbieder is en er geen lokale modus aanstaat. GPS/EXIF-metadata wordt automatisch verwijderd.',
             accept: 'Ik begrijp het en geef toestemming',
             accepted: 'Toestemming verleend',
         },

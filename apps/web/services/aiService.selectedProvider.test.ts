@@ -1,4 +1,4 @@
-// Photo diagnosis and strain images exist only on Gemini, so the consent that counts is Google's.
+// Photo diagnosis and strain images go to the selected provider or to none.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Plant, Strain } from '@/types'
 
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     consented: new Set<string>(),
     grant: vi.fn(),
     ask: vi.fn(),
+    provider: 'openai',
 }))
 
 vi.mock('@/services/local-ai', () => ({
@@ -29,7 +30,7 @@ vi.mock('@/services/aiConsentService', () => ({
     },
 }))
 vi.mock('@/services/aiProviderService', () => ({
-    aiProviderService: { getActiveProviderId: () => 'openai' },
+    aiProviderService: { getActiveProviderId: () => mocks.provider },
 }))
 vi.mock('@/stores/useUIStore', () => ({
     useUIStore: {
@@ -60,6 +61,7 @@ beforeEach(() => {
     vi.clearAllMocks()
     mocks.consented.clear()
     mocks.consented.add('openai')
+    mocks.provider = 'openai'
     setAiMode('hybrid')
     mocks.ask.mockResolvedValue(false)
     mocks.model.diagnosePlant.mockResolvedValue({ ...diagnosis, title: 'local' })
@@ -68,29 +70,71 @@ beforeEach(() => {
     mocks.cloud.generateStrainImage.mockResolvedValue('google-image')
 })
 
-describe('features that only Gemini offers', () => {
-    it('does not send the photo to Google on the strength of an OpenAI consent', async () => {
-        const result = await diagnose()
+describe('photos and images with a provider that cannot do them', () => {
+    it('says so, and neither sends the photo nor asks for Google', async () => {
+        await expect(diagnose()).rejects.toMatchObject({
+            message: 'ai.error.photoUnsupported',
+            providerLabel: 'OpenAI',
+        })
 
-        expect(mocks.ask).toHaveBeenCalledExactlyOnceWith('gemini')
+        expect(mocks.ask).not.toHaveBeenCalled()
         expect(mocks.cloud.diagnosePlant).not.toHaveBeenCalled()
-        expect(result.title).toBe('local')
+        expect(mocks.model.diagnosePlant).not.toHaveBeenCalled()
     })
 
-    it('does not ask Google for a strain image without that consent', async () => {
-        await expect(draw()).resolves.toBe('local-image')
+    it('does so even when Google consent was given earlier', async () => {
+        mocks.consented.add('gemini')
 
-        expect(mocks.ask).toHaveBeenCalledExactlyOnceWith('gemini')
+        await expect(diagnose()).rejects.toThrow('ai.error.photoUnsupported')
+        await expect(draw()).rejects.toThrow('ai.error.imageUnsupported')
+
+        expect(mocks.cloud.diagnosePlant).not.toHaveBeenCalled()
         expect(mocks.cloud.generateStrainImage).not.toHaveBeenCalled()
     })
 
-    it('uses Gemini once the user agrees to Google, and remembers that answer', async () => {
+    it('diagnoses on the device when asked to, without any consent prompt', async () => {
+        mocks.consented.clear()
+
+        const result = await aiService.diagnosePlantOnDevice({
+            base64Image: 'aGk=',
+            mimeType: 'image/png',
+            plant,
+            userNotes: '',
+            lang: 'en',
+        })
+
+        expect(result.title).toBe('local')
+        expect(mocks.ask).not.toHaveBeenCalled()
+        expect(mocks.cloud.diagnosePlant).not.toHaveBeenCalled()
+    })
+
+    it('still answers on the device in local mode', async () => {
+        setAiMode('local')
+
+        await expect(diagnose()).resolves.toMatchObject({ title: 'local' })
+        await expect(draw()).resolves.toBe('local-image')
+    })
+})
+
+describe('photos and images with Gemini selected', () => {
+    beforeEach(() => {
+        mocks.provider = 'gemini'
+    })
+
+    it('stays on the device without consent', async () => {
+        await expect(diagnose()).resolves.toMatchObject({ title: 'local' })
+        await expect(draw()).resolves.toBe('local-image')
+
+        expect(mocks.ask).toHaveBeenCalledWith('gemini')
+        expect(mocks.cloud.diagnosePlant).not.toHaveBeenCalled()
+        expect(mocks.cloud.generateStrainImage).not.toHaveBeenCalled()
+    })
+
+    it('uses Gemini once the user agrees', async () => {
         mocks.ask.mockResolvedValue(true)
 
         await expect(diagnose()).resolves.toMatchObject({ title: 't' })
         await expect(draw()).resolves.toBe('google-image')
-
         expect(mocks.grant).toHaveBeenCalledWith('gemini')
-        expect(mocks.grant).not.toHaveBeenCalledWith('openai')
     })
 })

@@ -17,6 +17,7 @@ import {
 } from '@cannaguide/ai-core'
 import {
     PROVIDER_CONFIGS,
+    getCloudModelPrice,
     isValidProviderKeyFormat,
     isKeyRotationDue,
     KEY_ROTATION_WINDOW_MS,
@@ -288,8 +289,15 @@ describe('Provider Configuration Contracts', () => {
             expect(config.placeholder).toBeTruthy()
             expect(config.keyStorageKey).toBeTruthy()
             expect(config.getKeyUrl).toMatch(/^https:\/\//)
-            expect(config.models.text).toBeTruthy()
-            expect(config.models.json).toBeTruthy()
+        })
+
+        it('names a priced model, and none that is retired, for every task', () => {
+            const uses = Object.values(config.models)
+            expect(uses.length).toBeGreaterThanOrEqual(3)
+            for (const { model } of uses) {
+                expect(getCloudModelPrice(model), model).toBeDefined()
+                expect(model).not.toMatch(/^(gemini-2|claude-sonnet-4-|grok-3|gpt-4)/)
+            }
         })
 
         it('accepts a key for every prefix its placeholder names', () => {
@@ -386,7 +394,7 @@ describe('Cross-provider response conformance', () => {
         const withExtra = {
             ...VALID_AI_RESPONSE,
             provider: 'gemini',
-            model: 'gemini-2.5-flash',
+            model: 'some-model',
             usage: { tokens: 42 },
         }
         const result = AIResponseSchema.safeParse(withExtra)

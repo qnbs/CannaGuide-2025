@@ -488,6 +488,10 @@ export const problemMessages = {
 export const ai = {
     error: {
         generic: 'An AI error occurred. Please try again.',
+        photoUnsupported:
+            '{{provider}} cannot do photo diagnosis in this app. Your photo was not sent. You can run the diagnosis on this device, or select Google Gemini in the AI settings.',
+        imageUnsupported:
+            '{{provider}} cannot create strain images in this app, and nothing was sent to another provider. To get images, select Google Gemini in the AI settings.',
         missingApiKey:
             'No API key found. Please add your key in Settings > AI Configuration > AI Security.',
         equipment: 'Could not generate equipment recommendation.',

@@ -1,5 +1,4 @@
 import type { z } from 'zod'
-import type { AiProvider } from '@cannaguide/ai-core'
 import { announceHeuristic } from '@/services/localHeuristicFallback'
 import { runRouted } from '@/services/localRoutingService'
 
@@ -45,12 +44,11 @@ export const runRoutedValidated = async <T>(
     cloudCall: () => Promise<T>,
     fallbackCall: () => Promise<T> | T,
     heuristicCall: () => Promise<T> | T = fallbackCall,
-    receiver?: AiProvider,
 ): Promise<T> => {
     // An invalid cloud answer is a cloud failure and takes the same route as an error,
     // so the check below only replaces what the local model produced.
     const checkedCloudCall = async () => validateAiResponse(schema, await cloudCall(), context)
-    const raw = await runRouted(localCall, checkedCloudCall, fallbackCall, heuristicCall, receiver)
+    const raw = await runRouted(localCall, checkedCloudCall, fallbackCall, heuristicCall)
     const primaryResult = schema.safeParse(raw)
     if (primaryResult.success) {
         return primaryResult.data

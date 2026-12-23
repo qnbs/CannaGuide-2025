@@ -1,4 +1,4 @@
-import { isValidProviderKeyFormat } from '@cannaguide/ai-core'
+import { isValidProviderKeyFormat, PROVIDER_CONFIGS } from '@cannaguide/ai-core'
 import { GEMINI_API_KEY_STORAGE_KEY } from '@/constants'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { encrypt, decrypt, isEncryptedPayload, ensureEncrypted } from '@/services/cryptoService'
@@ -151,9 +151,9 @@ export const apiKeyService = {
         try {
             const ai = new GoogleGenAI({ apiKey: normalized })
             await ai.models.generateContent({
-                model: 'gemini-2.5-flash',
+                model: PROVIDER_CONFIGS.gemini.models.text.model,
                 contents: 'Healthcheck: reply with OK only.',
-                config: { automaticContinuation: false },
+                config: { automaticContinuation: false, store: false },
             })
         } catch {
             throw new Error('settingsView.security.testError')

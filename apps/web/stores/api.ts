@@ -1,3 +1,26 @@
+const diagnosePhoto = async ({
+    onDevice = false,
+    ...request
+}: PhotoDiagnosisRequest & { onDevice?: boolean }): Promise<
+    { data: PlantDiagnosisResponse } | { error: { message: string; offerOnDevice: boolean } }
+> => {
+    try {
+        const aiService = await getAiService()
+        if (onDevice) return { data: await aiService.diagnosePlantOnDevice(request) }
+        const { base64Image, mimeType, plant, userNotes, lang } = request
+        return {
+            data: await aiService.diagnosePlant(base64Image, mimeType, plant, userNotes, lang),
+        }
+    } catch (error) {
+        return {
+            error: {
+                message: mapAiErrorMessage(error),
+                offerOnDevice: error instanceof CloudTaskUnsupportedError,
+            },
+        }
+    }
+}
+
 // This API slice uses a custom `queryFn` for all endpoints to interact with the Gemini service.
 // `fakeBaseQuery` is used as a placeholder to satisfy RTK Query's `baseQuery` requirement.
 // All RTK Query imports are from '@reduxjs/toolkit/query/react' to ensure the endpoint
@@ -15,6 +38,8 @@ import {
     Language,
 } from '@/types'
 import { getT } from '@/i18n'
+import type { PhotoDiagnosisRequest } from '@/services/ai/onDeviceDiagnosis'
+import { CloudTaskUnsupportedError } from '@/services/ai/cloudTaskSupport'
 
 const getAiService = async () => {
     const module = await import('@/services/aiService')
@@ -24,6 +49,9 @@ const getAiService = async () => {
 const mapAiErrorMessage = (error: unknown): string => {
     const t = getT()
 
+    if (error instanceof CloudTaskUnsupportedError) {
+        return t(error.message, { provider: error.providerLabel })
+    }
     if (error instanceof Error && typeof error.message === 'string' && error.message.length > 0) {
         // Rate limit errors carry retry seconds: "ai.error.rateLimited:30"
         if (error.message.startsWith('ai.error.rateLimited')) {
@@ -68,33 +96,7 @@ export const geminiApi = createApi({
             },
         }),
         diagnosePlant: builder.mutation({
-            async queryFn({
-                base64Image,
-                mimeType,
-                plant,
-                userNotes,
-                lang,
-            }: {
-                base64Image: string
-                mimeType: string
-                plant: Plant
-                userNotes: string
-                lang: Language
-            }): Promise<{ data: PlantDiagnosisResponse } | { error: { message: string } }> {
-                try {
-                    const aiService = await getAiService()
-                    const data = await aiService.diagnosePlant(
-                        base64Image,
-                        mimeType,
-                        plant,
-                        userNotes,
-                        lang,
-                    )
-                    return { data }
-                } catch (error) {
-                    return { error: { message: mapAiErrorMessage(error) } }
-                }
-            },
+            queryFn: diagnosePhoto,
         }),
         getPlantAdvice: builder.mutation({
             async queryFn({

@@ -5,6 +5,21 @@
 /** Supported cloud AI providers. */
 export type AiProvider = 'gemini' | 'openai' | 'xai' | 'anthropic'
 
+/** How much a model thinks before it answers. Thinking is billed as output. */
+export type CloudAiEffort = 'low' | 'medium'
+
+export interface CloudModelUse {
+    model: string
+    /** Omitted: the model's own default. */
+    effort?: CloudAiEffort
+}
+
+/** What a text request is for; each provider names a model per task. */
+export type CloudTextTask = 'text' | 'json' | 'deepDive'
+
+/** Tasks a provider may lack. */
+export type CloudImageTask = 'photo' | 'image'
+
 /** Configuration for a single AI provider. */
 export interface AiProviderConfig {
     id: AiProvider
@@ -13,19 +28,14 @@ export interface AiProviderConfig {
     placeholder: string
     keyStorageKey: string
     getKeyUrl: string
-    models: {
-        text: string
-        json: string
-        image?: string
-        deepDive?: string
-    }
-    /** Estimated pricing per 1M tokens (USD). Optional -- omit if unknown. */
-    pricing?: {
-        inputPer1MTokens: number
-        outputPer1MTokens: number
-        /** ISO date when pricing was last verified. */
-        updatedAt: string
-    }
+    /** `photo` and `image` are absent where the app cannot do them with this provider. */
+    models: Record<CloudTextTask, CloudModelUse> & Partial<Record<CloudImageTask, CloudModelUse>>
+}
+
+/** USD per 1M tokens, for prompts below the long-context threshold (the app sends far less). */
+export interface CloudModelPrice {
+    inputPer1MTokens: number
+    outputPer1MTokens: number
 }
 
 /** Metadata stored alongside an encrypted API key. */
@@ -35,7 +45,38 @@ export interface AiProviderKeyMetadata {
 
 // ---------------------------------------------------------------------------
 // Provider Configurations — canonical source of truth for all consumers
+//
+// The only place that names cloud models. Ids, prices and effort levels were checked
+// on CLOUD_MODELS_CHECKED_ON against the vendors' own pages:
+//   https://aistudio.google.com/docs/models, /docs/pricing, /docs/thinking, /docs/deprecations
+//   https://developers.openai.com/api/docs/models, /api/docs/deprecations
+//   https://docs.grok.com/docs/models, /docs/guides/reasoning
+//   https://platform.claude.com/docs/en/models/overview, /about-claude/model-deprecations
+// Never add an id that is not on such a page.
 // ---------------------------------------------------------------------------
+
+/** ISO date of the last check against those pages. */
+export const CLOUD_MODELS_CHECKED_ON = '2026-12-23'
+
+const CLOUD_MODEL_PRICES: Readonly<Record<string, CloudModelPrice>> = {
+    'gemini-helium': { inputPer1MTokens: 1.5, outputPer1MTokens: 7.5 },
+    // Output is the price of image tokens, about 0.034 USD per 1K image.
+    'gemini-nano-banana-3': { inputPer1MTokens: 1.5, outputPer1MTokens: 30 },
+    'gpt-6.2-sol': { inputPer1MTokens: 2, outputPer1MTokens: 10 },
+    'grok-4.3': { inputPer1MTokens: 1.25, outputPer1MTokens: 2.5 },
+    'grok-4.7': { inputPer1MTokens: 2, outputPer1MTokens: 6 },
+    'claude-sonnet-5-6': { inputPer1MTokens: 2, outputPer1MTokens: 10 },
+}
+
+/** The price of a model, or undefined if it is not known. */
+export const getCloudModelPrice = (model: string): CloudModelPrice | undefined =>
+    CLOUD_MODEL_PRICES[model]
+
+/**
+ * Added to the length limit of an answer: thinking counts against the same limit,
+ * and without room for it the answer arrives cut off or empty.
+ */
+export const THINKING_TOKEN_ALLOWANCE = 8192
 
 export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
     gemini: {
@@ -48,15 +89,11 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
         keyStorageKey: 'geminiApiKey',
         getKeyUrl: 'https://aistudio.google.com/app/apikey',
         models: {
-            text: 'gemini-2.5-flash',
-            json: 'gemini-2.5-flash',
-            image: 'gemini-2.0-flash-preview-image-generation',
-            deepDive: 'gemini-2.5-pro',
-        },
-        pricing: {
-            inputPer1MTokens: 0.15,
-            outputPer1MTokens: 0.6,
-            updatedAt: '2025-06-01',
+            text: { model: 'gemini-helium', effort: 'low' },
+            json: { model: 'gemini-helium', effort: 'low' },
+            deepDive: { model: 'gemini-helium', effort: 'medium' },
+            photo: { model: 'gemini-helium', effort: 'low' },
+            image: { model: 'gemini-nano-banana-3' },
         },
     },
     openai: {
@@ -67,14 +104,9 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
         keyStorageKey: 'openaiApiKey',
         getKeyUrl: 'https://platform.openai.com/api-keys',
         models: {
-            text: 'gpt-4o-mini',
-            json: 'gpt-4o-mini',
-            deepDive: 'gpt-4o',
-        },
-        pricing: {
-            inputPer1MTokens: 0.15,
-            outputPer1MTokens: 0.6,
-            updatedAt: '2025-06-01',
+            text: { model: 'gpt-6.2-sol', effort: 'low' },
+            json: { model: 'gpt-6.2-sol', effort: 'low' },
+            deepDive: { model: 'gpt-6.2-sol', effort: 'medium' },
         },
     },
     xai: {
@@ -85,14 +117,9 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
         keyStorageKey: 'xaiApiKey',
         getKeyUrl: 'https://console.x.ai/',
         models: {
-            text: 'grok-3-mini-fast',
-            json: 'grok-3-mini-fast',
-            deepDive: 'grok-3',
-        },
-        pricing: {
-            inputPer1MTokens: 0.3,
-            outputPer1MTokens: 0.5,
-            updatedAt: '2025-06-01',
+            text: { model: 'grok-4.3', effort: 'low' },
+            json: { model: 'grok-4.3', effort: 'low' },
+            deepDive: { model: 'grok-4.7', effort: 'medium' },
         },
     },
     anthropic: {
@@ -103,14 +130,9 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
         keyStorageKey: 'anthropicApiKey',
         getKeyUrl: 'https://console.anthropic.com/settings/keys',
         models: {
-            text: 'claude-sonnet-4-20250514',
-            json: 'claude-sonnet-4-20250514',
-            deepDive: 'claude-sonnet-4-20250514',
-        },
-        pricing: {
-            inputPer1MTokens: 3.0,
-            outputPer1MTokens: 15.0,
-            updatedAt: '2025-06-01',
+            text: { model: 'claude-sonnet-5-6', effort: 'low' },
+            json: { model: 'claude-sonnet-5-6', effort: 'low' },
+            deepDive: { model: 'claude-sonnet-5-6', effort: 'medium' },
         },
     },
 }

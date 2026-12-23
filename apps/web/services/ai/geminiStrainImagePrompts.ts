@@ -104,12 +104,16 @@ export const extractGeneratedImageDataOrThrow = (response: {
     candidates?: Array<{
         content?: {
             parts?: Array<{
+                thought?: boolean
                 inlineData?: { data?: string }
             }>
         }
     }>
 }): string => {
-    const imagePart = response.candidates?.[0]?.content?.parts?.find((part) => part.inlineData)
+    const imagePart = response.candidates?.[0]?.content?.parts?.find(
+        // A thinking image model also returns its drafts, marked as thoughts.
+        (part) => part.inlineData && !part.thought,
+    )
     if (imagePart?.inlineData && typeof imagePart.inlineData.data === 'string') {
         return imagePart.inlineData.data
     }

@@ -1,3 +1,4 @@
+import { PROVIDER_CONFIGS } from '@cannaguide/ai-core'
 import { describe, it, expect, vi } from 'vitest'
 import { apiKeyService } from '@/services/apiKeyService'
 
@@ -63,9 +64,9 @@ describe('apiKeyService key test in Local-Only Mode', () => {
         try {
             await apiKeyService.validateApiKey('AIzaSyB1234567890abcdefghijklmnopqrstu')
             expect(generateContent).toHaveBeenCalledExactlyOnceWith({
-                model: 'gemini-2.5-flash',
+                model: PROVIDER_CONFIGS.gemini.models.text.model,
                 contents: 'Healthcheck: reply with OK only.',
-                config: { automaticContinuation: false },
+                config: { automaticContinuation: false, store: false },
             })
         } finally {
             vi.doUnmock('@google/genai')

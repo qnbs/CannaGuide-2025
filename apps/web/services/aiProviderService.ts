@@ -9,10 +9,18 @@ import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { encrypt, decrypt, isEncryptedPayload, ensureEncrypted } from '@/services/cryptoService'
 import {
     PROVIDER_CONFIGS,
+    THINKING_TOKEN_ALLOWANCE,
+    getCloudModelPrice,
     isKeyRotationDue,
     isValidProviderKeyFormat as coreIsValidKeyFormat,
 } from '@cannaguide/ai-core'
-import type { AiProvider, AiProviderConfig, AiProviderKeyMetadata } from '@cannaguide/ai-core'
+import type {
+    AiProvider,
+    AiProviderConfig,
+    AiProviderKeyMetadata,
+    CloudModelUse,
+    CloudTextTask,
+} from '@cannaguide/ai-core'
 import { aiRateLimiter, type MonthlyBudgetReservation } from '@/services/aiRateLimiter'
 import { egressFetch } from '@/services/net/egress'
 
@@ -197,10 +205,17 @@ const buildProviderMessages = (systemPrompt: string, userPrompt: string): OpenAi
     { role: 'user', content: userPrompt },
 ]
 
+/** OpenAI refuses max_tokens for its current models and stores chats unless told not to. */
+const providerSpecificFields = (provider: AiProvider, limit: number): Record<string, unknown> =>
+    provider === 'openai' ? { max_completion_tokens: limit, store: false } : { max_tokens: limit }
+
+const effortFields = ({ effort }: CloudModelUse): Record<string, unknown> =>
+    effort ? { reasoning_effort: effort } : {}
+
 async function callOpenAiCompatible(
     baseUrl: string,
     apiKey: string,
-    model: string,
+    use: CloudModelUse,
     messages: OpenAiMessage[],
     jsonMode: boolean,
     maxTokens: number,
@@ -208,9 +223,10 @@ async function callOpenAiCompatible(
     reservation: MonthlyBudgetReservation,
 ): Promise<string> {
     const body: Record<string, unknown> = {
-        model,
+        model: use.model,
         messages,
-        max_tokens: maxTokens,
+        ...effortFields(use),
+        ...providerSpecificFields(provider, maxTokens + THINKING_TOKEN_ALLOWANCE),
     }
     if (jsonMode) {
         body.response_format = { type: 'json_object' }
@@ -241,15 +257,16 @@ async function callOpenAiCompatible(
 
     // Report actual token usage if available
     if (data.usage && typeof data.usage.total_tokens === 'number') {
-        const pricing = provider ? PROVIDER_CONFIGS[provider].pricing : undefined
+        const promptTokens = data.usage.prompt_tokens ?? 0
         aiRateLimiter.reportActualUsage(
             reservation.endpoint,
             {
-                promptTokens: data.usage.prompt_tokens ?? 0,
-                completionTokens: data.usage.completion_tokens ?? 0,
+                promptTokens,
+                // xAI leaves thinking out of completion_tokens, but bills it.
+                completionTokens: Math.max(data.usage.total_tokens - promptTokens, 0),
                 totalTokens: data.usage.total_tokens,
             },
-            pricing,
+            getCloudModelPrice(use.model),
             reservation,
         )
     }
@@ -262,6 +279,7 @@ async function callOpenAiCompatible(
 // ---------------------------------------------------------------------------
 
 interface AnthropicResponse {
+    stop_reason?: string
     content: Array<{ type: string; text?: string }>
     usage?: {
         input_tokens?: number
@@ -269,9 +287,16 @@ interface AnthropicResponse {
     }
 }
 
+const readAnthropicText = (data: AnthropicResponse): string => {
+    const text = data.content?.find((c) => c.type === 'text')?.text
+    // A refusal can arrive after part of an answer; that part is not one.
+    if (!text || data.stop_reason === 'refusal') throw new Error('ai.error.generic')
+    return text
+}
+
 async function callAnthropic(
     apiKey: string,
-    model: string,
+    { model, effort }: CloudModelUse,
     systemPrompt: string,
     userContent: string,
     maxTokens: number,
@@ -287,7 +312,8 @@ async function callAnthropic(
         },
         body: JSON.stringify({
             model,
-            max_tokens: maxTokens,
+            max_tokens: maxTokens + THINKING_TOKEN_ALLOWANCE,
+            output_config: { effort },
             system: systemPrompt,
             messages: [{ role: 'user', content: userContent }],
         }),
@@ -304,14 +330,12 @@ async function callAnthropic(
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const data = (await response.json()) as AnthropicResponse
-    const text = data.content?.find((c) => c.type === 'text')?.text
-    if (!text) throw new Error('ai.error.generic')
+    const text = readAnthropicText(data)
 
     // Report actual token usage if available
     if (data.usage) {
         const inputTokens = data.usage.input_tokens ?? 0
         const outputTokens = data.usage.output_tokens ?? 0
-        const pricing = PROVIDER_CONFIGS.anthropic.pricing
         aiRateLimiter.reportActualUsage(
             reservation.endpoint,
             {
@@ -319,7 +343,7 @@ async function callAnthropic(
                 completionTokens: outputTokens,
                 totalTokens: inputTokens + outputTokens,
             },
-            pricing,
+            getCloudModelPrice(model),
             reservation,
         )
     }
@@ -335,18 +359,17 @@ async function generateTextWithProvider(
     provider: AiProvider,
     systemPrompt: string,
     userPrompt: string,
-    jsonMode: boolean,
+    task: CloudTextTask,
     maxTokens: number,
     reservation: MonthlyBudgetReservation,
 ): Promise<string> {
     const apiKey = await getProviderApiKey(provider)
     if (!apiKey) throw new Error('ai.error.missingApiKey')
 
-    const config = PROVIDER_CONFIGS[provider]
-    const model = jsonMode ? config.models.json : config.models.text
+    const use = PROVIDER_CONFIGS[provider].models[task]
 
     if (provider === 'anthropic') {
-        return callAnthropic(apiKey, model, systemPrompt, userPrompt, maxTokens, reservation)
+        return callAnthropic(apiKey, use, systemPrompt, userPrompt, maxTokens, reservation)
     }
 
     const baseUrl = OPENAI_COMPAT_BASE_URLS[provider]
@@ -357,9 +380,9 @@ async function generateTextWithProvider(
     return callOpenAiCompatible(
         baseUrl,
         apiKey,
-        model,
+        use,
         buildProviderMessages(systemPrompt, userPrompt),
-        jsonMode,
+        task !== 'text',
         maxTokens,
         provider,
         reservation,

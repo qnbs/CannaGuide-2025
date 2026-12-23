@@ -2,6 +2,7 @@ import type { ImageStyle } from '@/types/aiProvider'
 import { localAiFallbackService } from '@/services/local-ai'
 import { growLogRagService } from '@/services/growLogRagService'
 import {
+    assertSelectedProviderSupports,
     getGeminiService,
     getLocalAiService,
     shouldRouteLocally,
@@ -9,6 +10,7 @@ import {
     withLocalService,
     captureLocalAiError,
 } from '@/services/localRoutingService'
+import { diagnosePlantOnDevice, localDiagnosis } from '@/services/ai/onDeviceDiagnosis'
 import { runRoutedValidated, validateAiResponse } from '@/services/aiResponseValidation'
 import { sanitizeForPrompt } from '@/services/ai/safetyPipeline'
 import { withHeuristicOnError } from '@/services/localHeuristicFallback'
@@ -229,6 +231,8 @@ export const aiService = {
         )
     },
 
+    diagnosePlantOnDevice,
+
     async diagnosePlant(
         base64Image: string,
         mimeType: string,
@@ -237,31 +241,19 @@ export const aiService = {
         lang: Language,
         growName?: string,
     ): Promise<PlantDiagnosisResponse> {
-        const model = () =>
-            withLocalService((local) =>
-                local.diagnosePlant(base64Image, mimeType, plant, userNotes, lang),
-            )
+        await assertSelectedProviderSupports('photo')
+        const { model, rules } = localDiagnosis({ base64Image, mimeType, plant, userNotes, lang })
+        const cloud = async () => {
+            const gemini = await getGeminiService()
+            return gemini.diagnosePlant(base64Image, mimeType, plant, userNotes, lang, growName)
+        }
         return runRoutedValidated(
             PlantDiagnosisResponseSchema,
             'plantDiagnosis',
             model,
-            async () =>
-                (await getGeminiService()).diagnosePlant(
-                    base64Image,
-                    mimeType,
-                    plant,
-                    userNotes,
-                    lang,
-                    growName,
-                ),
+            cloud,
             model,
-            async () => {
-                const { fallbackDiagnosis } =
-                    await import('@/services/local-ai/vision/diagnosisService')
-                return fallbackDiagnosis(plant, lang)
-            },
-            // Only Gemini reads photos here, whichever provider is selected.
-            'gemini',
+            rules,
         )
     },
 
@@ -406,6 +398,7 @@ export const aiService = {
         criteria: { focus: string; composition: string; mood: string },
         lang: Language,
     ): Promise<string> {
+        await assertSelectedProviderSupports('image')
         const { runRouted } = await import('@/services/localRoutingService')
         const model = () =>
             withLocalService((local) => local.generateStrainImage(strain, style, criteria, lang))
@@ -414,8 +407,6 @@ export const aiService = {
             async () => (await getGeminiService()).generateStrainImage(strain, style, criteria),
             model,
             () => localAiFallbackService.generateStrainImage(strain, style, criteria, lang),
-            // Only Gemini draws here, whichever provider is selected.
-            'gemini',
         )
     },
 

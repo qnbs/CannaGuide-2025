@@ -496,6 +496,10 @@ export const problemMessages = {
 export const ai = {
     error: {
         generic: 'Ein KI-Fehler ist aufgetreten. Bitte versuche es erneut.',
+        photoUnsupported:
+            '{{provider}} kann in dieser App keine Foto-Diagnose. Dein Foto wurde nicht gesendet. Du kannst die Diagnose auf diesem Gerät starten oder in den KI-Einstellungen Google Gemini wählen.',
+        imageUnsupported:
+            '{{provider}} kann in dieser App keine Sortenbilder erstellen, und es wurde nichts an einen anderen Anbieter gesendet. Für Bilder wähle in den KI-Einstellungen Google Gemini.',
         missingApiKey:
             'Kein API-Key gefunden. Bitte hinterlege deinen Key in Einstellungen > KI-Konfiguration > KI-Sicherheit.',
         equipment: 'Ausrüstungsempfehlung konnte nicht generiert werden.',

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
     createGeminiClient,
-    generateWithGeminiFallback,
+    generateGeminiContent,
     getEducationalUseOnlyInstruction,
     parseGeminiJsonFromText,
     parseGeminiJsonResponse,
@@ -38,6 +38,9 @@ import {
 } from '@/types/schemas'
 import { getT } from '@/i18n'
 import { aiRateLimiter } from '@/services/aiRateLimiter'
+import { PROVIDER_CONFIGS } from '@cannaguide/ai-core'
+
+const MODELS = PROVIDER_CONFIGS.gemini.models
 
 export async function getEquipmentRecommendationFromAlternateProvider(
     prompt: string,
@@ -52,7 +55,7 @@ export async function getEquipmentRecommendationFromAlternateProvider(
         'getEquipmentRecommendation',
         systemPrompt,
         `${createLocalizedPrompt(prompt, lang)}\n\n${jsonInstruction}`,
-        true,
+        'json',
         MAX_OUTPUT_TOKENS_JSON,
     )
 
@@ -72,9 +75,9 @@ export async function getEquipmentRecommendationFromGemini(
         lang,
     )
 
-    const response = await generateWithGeminiFallback({
+    const response = await generateGeminiContent({
         ai,
-        model: 'gemini-2.5-flash',
+        use: MODELS.json,
         contents: truncatePromptForModel(`${getEducationalUseOnlyInstruction(lang)}\n\n${prompt}`),
         config: {
             systemInstruction: localizedSystemInstruction,
@@ -83,7 +86,7 @@ export async function getEquipmentRecommendationFromGemini(
             responseSchema: buildEquipmentRecommendationResponseSchema(),
         },
     })
-    reportGeminiUsage('getEquipmentRecommendation', response, budgetReservation)
+    reportGeminiUsage('getEquipmentRecommendation', MODELS.json.model, response, budgetReservation)
 
     return parseGeminiJsonResponse<Recommendation>(
         response,
@@ -104,7 +107,7 @@ export async function getMentorResponseFromAlternateProvider(
         'getMentorResponse',
         systemPrompt,
         `${createLocalizedPrompt(`${getEducationalUseOnlyInstruction(lang)}\n\n${prompt}`, lang)}\n\n${jsonInstruction}`,
-        true,
+        'json',
         MAX_OUTPUT_TOKENS_JSON,
     )
 
@@ -131,9 +134,9 @@ export async function getMentorResponseFromGemini(
         `${getEducationalUseOnlyInstruction(lang)}\n\n${prompt}`,
         lang,
     )
-    const response = await generateWithGeminiFallback({
+    const response = await generateGeminiContent({
         ai,
-        model: 'gemini-2.5-flash',
+        use: MODELS.json,
         contents: truncatePromptForModel(localizedPrompt),
         config: {
             systemInstruction: localizedSystemInstruction,
@@ -142,7 +145,7 @@ export async function getMentorResponseFromGemini(
             responseSchema: buildMentorResponseSchema(),
         },
     })
-    reportGeminiUsage('getMentorResponse', response, budgetReservation)
+    reportGeminiUsage('getMentorResponse', MODELS.json.model, response, budgetReservation)
 
     return parseGeminiJsonResponse<Omit<MentorMessage, 'role'>>(
         response,
@@ -156,14 +159,16 @@ export async function diagnosePlantViaGemini(
     mimeType: string,
     localizedPrompt: string,
 ): Promise<PlantDiagnosisResponse> {
+    const photoModel = MODELS.photo
+    if (!photoModel) throw new Error('ai.error.diagnostics')
     const budgetReservation = aiRateLimiter.acquireSlot('diagnosePlant')
     const ai = await createGeminiClient()
     const imagePart = { inlineData: { data: base64Image, mimeType } }
     const textPart = { text: localizedPrompt }
 
-    const response = await generateWithGeminiFallback({
+    const response = await generateGeminiContent({
         ai,
-        model: 'gemini-2.5-flash',
+        use: photoModel,
         contents: { parts: [imagePart, textPart] },
         config: {
             maxOutputTokens: MAX_OUTPUT_TOKENS_JSON,
@@ -171,7 +176,7 @@ export async function diagnosePlantViaGemini(
             responseSchema: buildDiagnosePlantResponseSchema(),
         },
     })
-    reportGeminiUsage('diagnosePlant', response, budgetReservation)
+    reportGeminiUsage('diagnosePlant', photoModel.model, response, budgetReservation)
 
     return parseGeminiJsonResponse<PlantDiagnosisResponse>(
         response,
@@ -190,7 +195,7 @@ export async function getStrainTipsFromAlternateProvider(
         'getStrainTips',
         getEducationalUseOnlyInstruction(lang),
         `${localizedPrompt}\n\n${jsonInstruction}`,
-        true,
+        'json',
         MAX_OUTPUT_TOKENS_JSON,
     )
     return parseGeminiJsonFromText<StructuredGrowTips>(
@@ -205,9 +210,9 @@ export async function getStrainTipsFromGemini(
 ): Promise<StructuredGrowTips> {
     const budgetReservation = aiRateLimiter.acquireSlot('getStrainTips')
     const ai = await createGeminiClient()
-    const response = await generateWithGeminiFallback({
+    const response = await generateGeminiContent({
         ai,
-        model: 'gemini-2.5-flash',
+        use: MODELS.json,
         contents: truncatePromptForModel(localizedPrompt),
         config: {
             maxOutputTokens: MAX_OUTPUT_TOKENS_JSON,
@@ -215,7 +220,7 @@ export async function getStrainTipsFromGemini(
             responseSchema: buildStrainTipsResponseSchema(),
         },
     })
-    reportGeminiUsage('getStrainTips', response, budgetReservation)
+    reportGeminiUsage('getStrainTips', MODELS.json.model, response, budgetReservation)
 
     return parseGeminiJsonResponse<StructuredGrowTips>(
         response,
@@ -234,7 +239,7 @@ export async function generateDeepDiveFromAlternateProvider(
         'generateDeepDive',
         getEducationalUseOnlyInstruction(lang),
         `${localizedPrompt}\n\n${jsonInstruction}`,
-        true,
+        'deepDive',
         MAX_OUTPUT_TOKENS_JSON,
     )
     return parseGeminiJsonFromText<DeepDiveGuide>(text, 'ai.error.deepDive', DeepDiveGuideSchema)
@@ -243,10 +248,9 @@ export async function generateDeepDiveFromAlternateProvider(
 export async function generateDeepDiveFromGemini(localizedPrompt: string): Promise<DeepDiveGuide> {
     const budgetReservation = aiRateLimiter.acquireSlot('generateDeepDive')
     const ai = await createGeminiClient()
-    const response = await generateWithGeminiFallback({
+    const response = await generateGeminiContent({
         ai,
-        model: 'gemini-2.5-pro',
-        fallbackModel: 'gemini-2.5-flash',
+        use: MODELS.deepDive,
         contents: truncatePromptForModel(localizedPrompt),
         config: {
             maxOutputTokens: MAX_OUTPUT_TOKENS_JSON,
@@ -254,7 +258,7 @@ export async function generateDeepDiveFromGemini(localizedPrompt: string): Promi
             responseSchema: buildDeepDiveResponseSchema(),
         },
     })
-    reportGeminiUsage('generateDeepDive', response, budgetReservation)
+    reportGeminiUsage('generateDeepDive', MODELS.deepDive.model, response, budgetReservation)
 
     return parseGeminiJsonResponse<DeepDiveGuide>(
         response,

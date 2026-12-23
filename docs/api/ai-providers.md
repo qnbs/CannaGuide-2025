@@ -19,12 +19,20 @@
 Four cloud AI providers are supported. Users bring their own API keys
 (BYOK model -- no server-side key management).
 
-| Provider      | ID          | Default Text Model       | Default JSON Model       | Deep Dive Model          |
-| ------------- | ----------- | ------------------------ | ------------------------ | ------------------------ |
-| Google Gemini | `gemini`    | gemini-2.5-flash         | gemini-2.5-flash         | gemini-2.5-pro           |
-| OpenAI        | `openai`    | gpt-4o-mini              | gpt-4o-mini              | gpt-4o                   |
-| xAI (Grok)    | `xai`       | grok-3-mini-fast         | grok-3-mini-fast         | grok-3                   |
-| Anthropic     | `anthropic` | claude-sonnet-4-20250514 | claude-sonnet-4-20250514 | claude-sonnet-4-20250514 |
+| Provider      | ID          | Text, JSON, deep dive | Photo diagnosis | Strain images |
+| ------------- | ----------- | --------------------- | --------------- | ------------- |
+| Google Gemini | `gemini`    | yes                   | yes             | yes           |
+| OpenAI        | `openai`    | yes                   | no              | no            |
+| xAI (Grok)    | `xai`       | yes                   | no              | no            |
+| Anthropic     | `anthropic` | yes                   | no              | no            |
+
+`packages/ai-core/src/providers.ts` is the only file that names cloud models, with
+their prices, the vendor pages they were checked against and the date of that check.
+To change a model, edit it there; do not repeat ids in services, tests or docs.
+
+A request goes to the selected provider or to none. If that provider has no `photo`
+or `image` model, the call rejects with `CloudTaskUnsupportedError`
+(`services/ai/cloudTaskSupport.ts`); the photo dialog then offers the on-device diagnosis.
 
 ---
 
@@ -44,17 +52,14 @@ interface AiProviderConfig {
     placeholder: string // UI placeholder (e.g. "AQ.... / AIza...")
     keyStorageKey: string // IndexedDB encryption key name
     getKeyUrl: string // URL to obtain an API key
-    models: {
-        text: string
-        json: string
-        image?: string // Only Gemini has image gen
-        deepDive?: string
-    }
-    pricing?: {
-        inputPer1MTokens: number // USD per 1M input tokens
-        outputPer1MTokens: number // USD per 1M output tokens
-        updatedAt: string // ISO date of last price check
-    }
+    // A missing `photo` or `image` means the app cannot do it with this provider.
+    models: Record<'text' | 'json' | 'deepDive', CloudModelUse> &
+        Partial<Record<'photo' | 'image', CloudModelUse>>
+}
+
+interface CloudModelUse {
+    model: string
+    effort?: 'low' | 'medium' // how much the model thinks; omitted: its own default
 }
 ```
 
@@ -67,14 +72,10 @@ interface AiProviderConfig {
 | xAI       | `/^xai-[A-Za-z0-9_-]{20,}$/`                              | `xai-...`             |
 | Anthropic | `/^sk-ant-[A-Za-z0-9_-]{20,}$/`                           | `sk-ant-...`          |
 
-### Pricing (as of 2025-06-01)
+### Pricing
 
-| Provider  | Input ($/1M tokens) | Output ($/1M tokens) |
-| --------- | ------------------- | -------------------- |
-| Gemini    | 0.15                | 0.60                 |
-| OpenAI    | 0.15                | 0.60                 |
-| xAI       | 0.30                | 0.50                 |
-| Anthropic | 3.00                | 15.00                |
+`getCloudModelPrice(model)` returns USD per 1M input and output tokens, or `undefined`
+for an unknown model. Thinking counts as output.
 
 ---
 
@@ -144,8 +145,9 @@ async generateTextWithProvider(
     provider: AiProvider,
     systemPrompt: string,
     userPrompt: string,
-    jsonMode: boolean,
+    task: 'text' | 'json' | 'deepDive',
     maxTokens: number,
+    reservation: MonthlyBudgetReservation,
 ): Promise<string>
 ```
 
@@ -158,8 +160,12 @@ Routes to provider-specific API:
 - **Anthropic:** Uses the Messages API (`/v1/messages`) with
   system prompt in dedicated field.
 
-JSON mode sets `response_format: { type: 'json_object' }` for
-OpenAI-compatible providers.
+The `json` and `deepDive` tasks set `response_format: { type: 'json_object' }` for
+OpenAI-compatible providers. `maxTokens` is the length of the answer; the request adds
+`THINKING_TOKEN_ALLOWANCE`, because thinking counts against the same limit.
+
+Gemini and OpenAI requests carry `store: false`, so they stay out of the project's
+request logs. The vendors' own retention rules still apply.
 
 **Rate limit handling:** Reads `Retry-After` header on 429 responses.
 Falls back to 60s default.
@@ -183,7 +189,7 @@ const result = await aiService.getPlantAdvice(plant, question)
 
 ### Rate Limiter
 
-`aiRateLimiter.ts` enforces a 15 req/min sliding window across all
+`aiRateLimiter.ts` enforces a 10 req/min sliding window across all
 providers. Provider-specific rate limits (429 Retry-After) are handled
 within `aiProviderService`.
 

@@ -70,6 +70,7 @@ export const common = {
         list: 'Lista',
     },
     imageGenCapability: {
+        ...enCommon.imageGenCapability,
         localOnly: 'El generador de im\u00E1genes local no se inicia en el Modo Solo Local.',
     },
     otherTab: {

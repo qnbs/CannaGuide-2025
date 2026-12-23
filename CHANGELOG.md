@@ -18,7 +18,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
-- **Local-Only Mode downloads no AI models.** The chat model (WebLLM) loads only when every file it needs is already cached, switching the mode on stops a download under way, and the local image generator does not start. Published builds up to v1.12.5 still download the chat model on first use. ([#700](https://github.com/qnbs/CannaGuide-2025/issues/700))
+- **Local-Only Mode starts no AI model download.** The chat model (WebLLM) loads only when every file it needs is already cached, switching the mode on stops a download under way (a file already in progress may still arrive), and the local image generator does not start. Published builds up to v1.12.5 still download the chat model on first use. ([#700](https://github.com/qnbs/CannaGuide-2025/issues/700))
 
 ## [1.12.5] - 2026-12-23
 

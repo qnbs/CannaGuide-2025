@@ -68,6 +68,7 @@ export const common = {
         list: 'Lijst',
     },
     imageGenCapability: {
+        ...enCommon.imageGenCapability,
         localOnly: 'De lokale afbeeldingsgenerator start niet in de alleen-lokaal-modus.',
     },
     otherTab: {

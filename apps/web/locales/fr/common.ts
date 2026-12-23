@@ -70,6 +70,7 @@ export const common = {
         list: 'Liste',
     },
     imageGenCapability: {
+        ...enCommon.imageGenCapability,
         localOnly:
             "Le g\u00E9n\u00E9rateur d'images local ne d\u00E9marre pas en mode local uniquement.",
     },

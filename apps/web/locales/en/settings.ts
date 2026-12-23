@@ -875,7 +875,7 @@ export const settingsView = {
         title: 'Privacy & Security',
         localOnlyMode: 'Local-Only Mode',
         localOnlyModeDesc:
-            "Keeps your data on this device and your local network. While it is on, CannaGuide sends no error reports and no cloud AI or cloud text-to-speech requests, skips online strain lookups and community sharing, connects MQTT sensors only to brokers on your local network, turns off voice commands and dictation, because the browser's speech recognition may process audio online, and downloads no local AI models: the ones already on this device keep working. That includes the chat model (WebLLM). The image generator does not start in this mode.",
+            "Keeps your data on this device and your local network. While it is on, CannaGuide sends no error reports and no cloud AI or cloud text-to-speech requests, skips online strain lookups and community sharing, connects MQTT sensors only to brokers on your local network, turns off voice commands and dictation, because the browser's speech recognition may process audio online, and downloads no local AI models: the ones already on this device keep working. That includes the chat model (WebLLM). The image generator does not start in this mode. A download running when you switch it on is stopped, but a file already in progress may still arrive.",
         localOnlyModeActive:
             'Local-Only Mode is active. Error reports, cloud AI, cloud text-to-speech, online strain lookups, community sharing, voice commands, dictation and new local AI model downloads are off, and MQTT is limited to your local network. The image generator does not start in this mode. Turn this off to restore cloud features.',
         requirePin: 'Require PIN on Launch',

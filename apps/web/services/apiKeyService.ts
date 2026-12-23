@@ -1,9 +1,9 @@
+import { isValidProviderKeyFormat } from '@cannaguide/ai-core'
 import { GEMINI_API_KEY_STORAGE_KEY } from '@/constants'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { encrypt, decrypt, isEncryptedPayload, ensureEncrypted } from '@/services/cryptoService'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 
-const GEMINI_API_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{20,}$/
 const GEMINI_API_KEY_METADATA_KEY = 'cg.gemini.apiKey.meta.v1'
 const KEY_ROTATION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
 
@@ -52,21 +52,25 @@ const loadGeminiSdk = async (): Promise<typeof import('@google/genai')> => {
     }
 }
 
+/** A key that cannot be read right now is not one to overwrite without its test. */
+const assertReadable = async (stored: string): Promise<void> => {
+    if (!isEncryptedPayload(stored)) return
+    try {
+        await decrypt(stored)
+    } catch {
+        throw new Error('settingsView.security.saveError')
+    }
+}
+
 export const apiKeyService = {
     isValidApiKeyFormat(apiKey: string): boolean {
         const normalized = normalizeApiKey(apiKey)
-        return GEMINI_API_KEY_PATTERN.test(normalized)
+        return isValidProviderKeyFormat('gemini', normalized)
     },
 
     async getApiKey(): Promise<string | null> {
         const key = await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)
         if (!key || typeof key !== 'string') {
-            return null
-        }
-
-        const metadata = loadMetadata()
-        if (isRotationDue(metadata)) {
-            await this.clearApiKey()
             return null
         }
 
@@ -113,6 +117,23 @@ export const apiKeyService = {
         const encryptedPayload = await encrypt(normalized)
         await indexedDBStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, encryptedPayload)
         saveMetadata({ updatedAt: Date.now() })
+    },
+
+    /**
+     * Save a key from the settings. A stored key is only overwritten once the new one
+     * has passed the live test, so a failed replacement keeps the old key.
+     */
+    async saveApiKey(apiKey: string): Promise<void> {
+        const stored = await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)
+        if (typeof stored === 'string' && stored.trim().length > 0) {
+            await assertReadable(stored)
+            await this.validateApiKey(apiKey)
+            // Removed or replaced while the test ran: that decision stands.
+            if ((await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)) !== stored) {
+                throw new Error('settingsView.security.saveError')
+            }
+        }
+        await this.setApiKey(apiKey)
     },
 
     async validateApiKey(apiKey: string): Promise<void> {

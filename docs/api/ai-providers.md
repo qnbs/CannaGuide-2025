@@ -41,7 +41,7 @@ interface AiProviderConfig {
     id: AiProvider
     label: string
     keyPattern: RegExp // Regex for key format validation
-    placeholder: string // UI placeholder (e.g. "AIza...")
+    placeholder: string // UI placeholder (e.g. "AQ.... / AIza...")
     keyStorageKey: string // IndexedDB encryption key name
     getKeyUrl: string // URL to obtain an API key
     models: {
@@ -60,12 +60,12 @@ interface AiProviderConfig {
 
 ### Key Patterns
 
-| Provider  | Pattern                         | Example      |
-| --------- | ------------------------------- | ------------ |
-| Gemini    | `/^AIza[0-9A-Za-z_-]{20,}$/`    | `AIza...`    |
-| OpenAI    | `/^sk-[A-Za-z0-9_-]{20,}$/`     | `sk-...`     |
-| xAI       | `/^xai-[A-Za-z0-9_-]{20,}$/`    | `xai-...`    |
-| Anthropic | `/^sk-ant-[A-Za-z0-9_-]{20,}$/` | `sk-ant-...` |
+| Provider  | Pattern                                                   | Example               |
+| --------- | --------------------------------------------------------- | --------------------- |
+| Gemini    | `/^(?:AIza[0-9A-Za-z_-]{20,}\|AQ\.[0-9A-Za-z_.-]{20,})$/` | `AQ....` or `AIza...` |
+| OpenAI    | `/^sk-[A-Za-z0-9_-]{20,}$/`                               | `sk-...`              |
+| xAI       | `/^xai-[A-Za-z0-9_-]{20,}$/`                              | `xai-...`             |
+| Anthropic | `/^sk-ant-[A-Za-z0-9_-]{20,}$/`                           | `sk-ant-...`          |
 
 ### Pricing (as of 2025-06-01)
 
@@ -133,6 +133,9 @@ const KEY_ROTATION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000 // 90 days
 
 `isProviderKeyRotationDue()` returns `true` when the key has not been
 updated within the rotation window.
+It drives a warning in the settings only: a due key keeps working and is never
+deleted by the app. A stored Gemini key is overwritten only after the new one has
+passed the live test; the other providers are checked for format.
 
 ### Text Generation
 

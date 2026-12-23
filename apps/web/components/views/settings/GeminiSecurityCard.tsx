@@ -123,6 +123,8 @@ export const GeminiSecurityCard: React.FC = () => {
         aiProviderService.setActiveProviderId(provider)
         setApiKeyInput('')
         setStatus(null)
+        setHasStoredKey(false)
+        setMaskedStoredKey(null)
         loadKeyStatus(provider)
     }
 
@@ -144,6 +146,22 @@ export const GeminiSecurityCard: React.FC = () => {
         return t('settingsView.security.rotationAge', { days: ageDays })
     }
 
+    const storeKey = (key: string): Promise<void> =>
+        activeProvider === 'gemini'
+            ? apiKeyService.saveApiKey(key)
+            : aiProviderService.setProviderApiKey(activeProvider, key)
+
+    const readMaskedKey = (): Promise<string | null> =>
+        activeProvider === 'gemini'
+            ? apiKeyService.getMaskedApiKey()
+            : aiProviderService.getMaskedProviderApiKey(activeProvider)
+
+    const reportSaveFailure = (error: unknown): void => {
+        const reason = getErrorMessage(error, 'settingsView.security.saveError')
+        const kept = hasStoredKey ? ` ${t('settingsView.security.oldKeyKept')}` : ''
+        setStatus(`${reason}${kept}`, 'error')
+    }
+
     const handleSaveApiKey = async () => {
         const trimmed = apiKeyInput.trim()
         if (activeProvider === 'gemini') {
@@ -160,18 +178,21 @@ export const GeminiSecurityCard: React.FC = () => {
 
         setIsBusy(true)
         try {
-            if (activeProvider === 'gemini') {
-                await apiKeyService.setApiKey(trimmed)
-                setMaskedStoredKey(await apiKeyService.getMaskedApiKey())
-            } else {
-                await aiProviderService.setProviderApiKey(activeProvider, trimmed)
-                setMaskedStoredKey(await aiProviderService.getMaskedProviderApiKey(activeProvider))
-            }
-            setApiKeyInput('')
-            setHasStoredKey(true)
-            setStatus(t('settingsView.security.saved'))
+            await storeKey(trimmed)
         } catch (error) {
-            setStatus(getErrorMessage(error, 'settingsView.security.saveError'), 'error')
+            reportSaveFailure(error)
+            setIsBusy(false)
+            return
+        }
+        // Stored from here on: a failing read must not claim the old key is still there.
+        setApiKeyInput('')
+        setHasStoredKey(true)
+        setStatus(t('settingsView.security.saved'))
+        setMaskedStoredKey(null)
+        try {
+            setMaskedStoredKey(await readMaskedKey())
+        } catch {
+            setStatus(t('settingsView.security.loadError'), 'error')
         } finally {
             setIsBusy(false)
         }
@@ -255,6 +276,8 @@ export const GeminiSecurityCard: React.FC = () => {
                             value={activeProvider}
                             options={providers.map((p) => ({ value: p.id, label: p.label }))}
                             onChange={handleProviderChange}
+                            // A pending save belongs to the provider that was chosen.
+                            disabled={isBusy}
                         />
                     </SettingsRow>
                     <SettingsRow

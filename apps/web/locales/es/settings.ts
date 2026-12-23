@@ -61,8 +61,9 @@ export const settingsView = {
         rotationAdvice:
             'Rota las claves almacenadas regularmente y eliminalas inmediatamente despues de usarlas en dispositivos compartidos.',
         rotationDue:
-            'Esta clave ha superado la ventana de rotacion de 90 dias y debe ser reemplazada antes de que las solicitudes AI funcionen de nuevo.',
-        rotationBadge: 'Rotar ahora',
+            'Esta clave tiene más de 90 días. Sigue funcionando; guarda una nueva cuando te venga bien.',
+        rotationBadge: 'Sustituir pronto',
+        oldKeyKept: 'Tu clave guardada no ha cambiado.',
         auditLog: 'Registro de auditoria AI local',
         auditLogEmpty: 'Aun no se han registrado solicitudes AI.',
         clearAuditLog: 'Borrar registro de auditoria',

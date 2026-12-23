@@ -788,7 +788,7 @@ export const helpView = {
             general: {
                 title: 'Allgemein & UI',
                 content:
-                    'Wählen Sie aus 9 Cannabis-Themes, ändern Sie die Sprache (DE/EN/ES/FR/NL), setzen Sie Masseinheiten (metrisch/imperial), aktivieren Sie die legasthenikerfreundliche Schriftart, reduzierte Bewegungen oder Farbfehlsichtigkeitsfilter. Hier finden Sie auch den Schalter zum Vorladen lokaler KI-Modelle und den Force-WASM-Schalter.',
+                    'Wählen Sie aus 9 Cannabis-Themes, ändern Sie die Sprache (DE/EN/ES/FR/NL), setzen Sie Masseinheiten (metrisch/imperial), aktivieren Sie die legasthenikerfreundliche Schriftart, reduzierte Bewegungen oder Farbfehlsichtigkeitsfilter. Das Vorladen lokaler KI-Modelle und den Force-WASM-Schalter finden Sie unter KI-Konfiguration.',
             },
             ai: {
                 title: 'KI-Konfiguration',
@@ -1013,7 +1013,7 @@ export const faq = {
     },
     visionClassification: {
         question: 'Wie funktioniert die fotobasierte Pflanzendiagnose offline?',
-        answer: 'Die Foto-Diagnose nutzt Google Gemini, sobald Sie dem zugestimmt haben. Offline, im Local-Only-Modus, in den lokalen KI-Modi und wenn Gemini nicht erreichbar ist, übernimmt ein CLIP-ViT-L-14-Modell auf dem Gerät: Es erkennt 33 cannabisspezifische Merkmale, von gesunden Blättern über Nährstoffmängel bis zu Schädlingen und Schimmel, und dann verlässt kein Foto Ihr Gerät. Vorladen unter Einstellungen → KI-Konfiguration, solange Sie online sind.',
+        answer: 'Die Foto-Diagnose nutzt Google Gemini, sobald Sie dem zugestimmt haben. Offline, im Local-Only-Modus, und in den lokalen KI-Modi übernimmt ein CLIP-ViT-L-14-Modell auf dem Gerät: Es erkennt 33 cannabisspezifische Merkmale, von gesunden Blättern über Nährstoffmängel bis zu Schädlingen und Schimmel, und kein Foto verlässt Ihr Gerät. Dasselbe Modell antwortet, wenn eine Gemini-Anfrage fehlschlägt; das Foto kann Google dann schon erreicht haben. Vorladen unter Einstellungen → KI-Konfiguration, solange Sie online sind.',
     },
     dynamicLighting: {
         question: 'Was ist dynamische Beleuchtung und wie hilft sie?',

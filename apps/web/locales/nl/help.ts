@@ -736,6 +736,6 @@ export const faq = {
     },
     visionClassification: {
         question: 'Hoe werkt plantdiagnose per foto offline?',
-        answer: 'Fotodiagnose gebruikt Google Gemini zodra je daarvoor toestemming hebt gegeven. Offline, in de alleen-lokale modus, in de lokale AI-modi en als Gemini niet bereikbaar is, neemt een CLIP-ViT-L-14-model op het apparaat het over: het herkent 33 cannabisspecifieke kenmerken, van gezonde bladeren tot tekorten, plagen en schimmel, en dan verlaat geen foto je apparaat. Laad het vooraf onder Instellingen → AI-configuratie zolang je online bent.',
+        answer: 'Fotodiagnose gebruikt Google Gemini zodra je daarvoor toestemming hebt gegeven. Offline, in de alleen-lokale modus, en in de lokale AI-modi neemt een CLIP-ViT-L-14-model op het apparaat het over: het herkent 33 cannabisspecifieke kenmerken, van gezonde bladeren tot tekorten, plagen en schimmel, en geen foto verlaat je apparaat. Hetzelfde model antwoordt als een Gemini-verzoek mislukt; de foto kan Google dan al hebben bereikt. Laad het vooraf onder Instellingen → AI-configuratie zolang je online bent.',
     },
 }

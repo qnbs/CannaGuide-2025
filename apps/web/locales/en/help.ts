@@ -786,7 +786,7 @@ export const helpView = {
             general: {
                 title: 'General & UI',
                 content:
-                    'Choose from 9 cannabis themes, change language (EN/DE/ES/FR/NL), set units (metric/imperial), enable dyslexia-friendly font, reduced motion, or color vision filters. Also find the local AI model preload toggle and Force-WASM switch here.',
+                    'Choose from 9 cannabis themes, change language (EN/DE/ES/FR/NL), set units (metric/imperial), enable dyslexia-friendly font, reduced motion, or color vision filters. The local AI model preload and the Force-WASM switch are under AI Configuration.',
             },
             ai: {
                 title: 'AI Configuration',
@@ -1011,7 +1011,7 @@ export const faq = {
     },
     visionClassification: {
         question: 'How does photo-based plant diagnosis work offline?',
-        answer: 'Photo diagnosis uses Google Gemini once you have consented to it. Offline, in Local-Only Mode, in the local AI modes and when Gemini cannot be reached, an on-device CLIP-ViT-L-14 model is used instead: it recognises 33 cannabis-specific labels, from healthy leaves to nutrient deficiencies, pests and mould, and then no photo leaves your device. Preload it in Settings → AI Configuration while online.',
+        answer: 'Photo diagnosis uses Google Gemini once you have consented to it. Offline, in Local-Only Mode, and in the local AI modes, an on-device CLIP-ViT-L-14 model is used instead: it recognises 33 cannabis-specific labels, from healthy leaves to nutrient deficiencies, pests and mould, and no photo leaves your device. The same model answers if a Gemini request fails; the photo may then already have reached Google. Preload it in Settings → AI Configuration while online.',
     },
     dynamicLighting: {
         question: 'What is dynamic lighting and how does it help?',

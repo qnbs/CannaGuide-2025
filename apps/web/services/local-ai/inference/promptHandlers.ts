@@ -29,6 +29,7 @@ import { localAiFallbackService } from '../fallback/fallbackService'
 import { captureLocalAiError } from '@/services/errorReporting'
 import { ensureLocaleLoaded } from '@/i18n'
 import { z } from 'zod'
+import { getCachedGeneratedImage } from '../../imageGenerationCacheService'
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -166,10 +167,12 @@ export async function handleStrainImageGeneration(
     lang: Language = 'en',
 ): Promise<string> {
     try {
-        const { checkImageGenCapability, generateStrainImageLocal } =
+        const { buildImagePrompt, checkImageGenCapability, generateStrainImageLocal } =
             await import('../../imageGenerationService')
-        const capability = checkImageGenCapability()
-        if (capability.supported) {
+        // A picture generated earlier is returned also when none may be generated now.
+        const cached = await getCachedGeneratedImage(buildImagePrompt(strain, style, criteria))
+        if (cached) return cached.dataUrl
+        if (checkImageGenCapability().supported) {
             const result = await generateStrainImageLocal({
                 id: `strain-${strain.id}-${Date.now()}`,
                 strain,

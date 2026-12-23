@@ -384,6 +384,9 @@ const executeInWorker = async (
     payload: ImageGenPayload,
     onProgress?: (progress: ImageGenerationProgress) => void,
 ): Promise<{ dataUrl: string; latencyMs: number; backend: string }> => {
+    // The mode may have been switched on while waiting for the GPU.
+    if (isLocalOnlyMode()) throw new Error(getT()('common.imageGenCapability.localOnly'))
+
     const w = ensureWorker()
 
     // Listen for progress messages (no messageId — bypasses WorkerBus)

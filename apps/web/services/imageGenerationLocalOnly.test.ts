@@ -5,14 +5,16 @@ import { StrainType } from '@/types'
 
 const acquireGpu = vi.hoisted(() => vi.fn())
 const cachedImage = vi.hoisted(() => vi.fn())
+const releaseGpu = vi.hoisted(() => vi.fn())
 
 vi.mock('@/i18n', () => ({ getT: () => (key: string) => key }))
 vi.mock('@/services/local-ai', () => ({
     acquireGpu,
-    releaseGpu: vi.fn(),
+    releaseGpu,
     getGpuLockState: () => ({ locked: false }),
     detectOnnxBackend: () => 'webgpu',
     classifyDevice: () => 'high-end',
+    isVramInsufficient: () => false,
 }))
 vi.mock('./imageGenerationCacheService', () => ({
     getCachedGeneratedImage: cachedImage,
@@ -72,6 +74,16 @@ describe('image generation in Local-Only Mode', () => {
             'common.imageGenCapability.localOnly',
         )
         expect(acquireGpu).not.toHaveBeenCalled()
+    })
+
+    it('does not dispatch when the mode is switched on while waiting for the GPU', async () => {
+        cachedImage.mockResolvedValue(null)
+        acquireGpu.mockImplementationOnce(async () => setLocalOnlyMode(true))
+
+        await expect(generateStrainImageLocal(request)).rejects.toThrow(
+            'common.imageGenCapability.localOnly',
+        )
+        expect(releaseGpu).toHaveBeenCalledWith('image-gen')
     })
 
     it('still returns an image generated earlier', async () => {

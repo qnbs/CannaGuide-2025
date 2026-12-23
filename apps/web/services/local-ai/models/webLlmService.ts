@@ -123,8 +123,15 @@ const passesDownloadPreflight = async (): Promise<boolean> => {
 }
 
 /** A failed load that would need a download the mode no longer allows. */
-const isDownloadStopped = async (modelId: string): Promise<boolean> =>
-    isLocalOnlyMode() && !(await isWebLlmModelCached(await loadWebLlm(), modelId))
+const isDownloadStopped = async (modelId: string): Promise<boolean> => {
+    if (!isLocalOnlyMode()) return false
+    try {
+        return !(await isWebLlmModelCached(await loadWebLlm(), modelId))
+    } catch {
+        // Without the library nothing is known: the retry path ends the load cleanly.
+        return false
+    }
+}
 
 interface WebLlmProgress {
     progress?: number

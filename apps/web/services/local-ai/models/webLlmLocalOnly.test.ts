@@ -50,6 +50,7 @@ vi.mock('../cache/progressEmitter', () => ({
     reportWebLlmError: vi.fn(),
 }))
 
+import { loadWebLlm } from '@cannaguide/ai-core/ml'
 import { setLocalOnlyMode } from '@/services/localOnlyModeService'
 import { applyLocalOnlyModeToWebLlm, disposeWebLlm, loadWebLlmEngine } from './webLlmService'
 
@@ -154,6 +155,19 @@ describe('WebLLM in Local-Only Mode', () => {
 
         await expect(loading).resolves.not.toBeNull()
         expect(engines.unload).not.toHaveBeenCalled()
+    })
+
+    it('tries again later when the library itself could not be loaded', async () => {
+        vi.mocked(loadWebLlm)
+            .mockRejectedValueOnce(new Error('chunk not cached'))
+            .mockRejectedValueOnce(new Error('chunk not cached'))
+            .mockRejectedValueOnce(new Error('chunk not cached'))
+            .mockRejectedValueOnce(new Error('chunk not cached'))
+            .mockRejectedValueOnce(new Error('chunk not cached'))
+            .mockRejectedValueOnce(new Error('chunk not cached'))
+
+        await expect(loadWebLlmEngine()).resolves.toBeNull()
+        await expect(loadWebLlmEngine()).resolves.not.toBeNull()
     })
 
     it('downloads as before with the mode off', async () => {

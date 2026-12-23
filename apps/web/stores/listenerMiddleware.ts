@@ -74,13 +74,22 @@ const applyLocalOnlyModeToLocalAi = async (): Promise<void> => {
         { isLocalOnlyMode },
         { enforceLocalOnlyOnTransformers },
         { applyLocalOnlyModeToInferenceWorker },
+        { applyLocalOnlyModeToWebLlm },
     ] = await Promise.all([
         import('@/services/localOnlyModeService'),
         import('@/services/local-ai/models/modelLoader'),
         import('@/services/local-ai/inference/inferenceQueue'),
+        import('@/services/local-ai/models/webLlmService'),
     ])
     applyLocalOnlyModeToInferenceWorker(isLocalOnlyMode())
-    await enforceLocalOnlyOnTransformers()
+    // Independently: a failed WebLLM cleanup must not leave Transformers.js able to download.
+    const results = await Promise.allSettled([
+        applyLocalOnlyModeToWebLlm(),
+        enforceLocalOnlyOnTransformers(),
+    ])
+    for (const result of results) {
+        if (result.status === 'rejected') throw result.reason
+    }
 }
 
 const syncLocalOnlyMode = async (enabled: boolean) => {

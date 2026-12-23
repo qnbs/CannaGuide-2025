@@ -6,8 +6,11 @@
  */
 
 import { captureLocalAiError } from '@/services/errorReporting'
-import { loadWebLlm } from '@cannaguide/ai-core/ml'
+import { loadWebLlm, ModelDownloadBlockedError } from '@cannaguide/ai-core/ml'
+import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { getResolvedProfile } from './modelLoader'
+import { reportModelDownloadBlocked } from './modelDownloadBlocked'
+import { isWebLlmModelCached } from './webLlmCacheAdmission'
 import { createInferenceTimer } from '../core/infrastructureService'
 import {
     setEvictWebLlmHook,
@@ -87,6 +90,182 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
 let enginePromise: Promise<LocalWebLlmEngine | null> | null = null
 let evicted = false
 let activeAbortController: AbortController | null = null
+interface Download {
+    engine: { unload: () => Promise<void> }
+    stopped: boolean
+}
+/** The load in progress, if it may still download. */
+let download: Download | null = null
+
+/**
+ * Aborts WebLLM's requests and leaves the aborted controller in place: unload() would drop it,
+ * and the files WebLLM requests next would start without a signal (seen in 0.2.88).
+ */
+const abortRequests = async (engine: Download['engine']): Promise<void> => {
+    const controller: unknown = Reflect.get(engine, 'reloadController')
+    if (controller instanceof AbortController) controller.abort()
+    else await engine.unload()
+}
+
+/**
+ * Called when Local-Only Mode changes: switching it on stops a model download
+ * under way (GH #700). A load that only reads the cache keeps running.
+ */
+export const applyLocalOnlyModeToWebLlm = async (): Promise<void> => {
+    if (!isLocalOnlyMode() || !download) return
+    download.stopped = true
+    await abortRequests(download.engine)
+}
+
+/** Storage and connection checks before a download of 500 MB or more. */
+const passesDownloadPreflight = async (): Promise<boolean> => {
+    const quota = await checkStorageQuota(500)
+    if (!quota.ok) {
+        const avail = quota.availableMB !== null ? `${quota.availableMB}` : 'unknown'
+        const errorMsg = `Insufficient storage for WebLLM model (${avail} MB available, ~500 MB needed)`
+        reportWebLlmError(errorMsg)
+        captureLocalAiError(new Error(errorMsg), { stage: 'webllm-storage-check' })
+        return false
+    }
+    const conn = getConnectionInfo()
+    if (conn.isCellular || conn.saveData) {
+        console.debug('[WebLLM] Skipping auto-load on cellular/data-saver connection')
+        return false
+    }
+    return true
+}
+
+/** A failed load that would need a download the mode no longer allows. */
+const isDownloadStopped = async (modelId: string): Promise<boolean> => {
+    if (!isLocalOnlyMode()) return false
+    try {
+        return !(await isWebLlmModelCached(await loadWebLlm(), modelId))
+    } catch {
+        // Without the library nothing is known: the retry path ends the load cleanly.
+        return false
+    }
+}
+
+interface WebLlmProgress {
+    progress?: number
+    text?: string
+    timeElapsed?: number
+}
+
+const progressReporter =
+    (loadStartTime: number) =>
+    (report: WebLlmProgress): void => {
+        const elapsed =
+            typeof report.timeElapsed === 'number'
+                ? report.timeElapsed
+                : (performance.now() - loadStartTime) / 1000
+        reportWebLlmProgress({
+            progress: typeof report.progress === 'number' ? report.progress : 0,
+            text: typeof report.text === 'string' ? report.text : '',
+            timeElapsed: elapsed,
+        })
+        console.debug('[WebLLM]', report)
+    }
+
+/** Frees what a load that delivers no engine holds. */
+const releaseEngine = async (engine: Download['engine']): Promise<void> => {
+    try {
+        await engine.unload()
+    } catch (error) {
+        console.debug('[WebLLM] Could not unload the engine.', error)
+    }
+}
+
+/** False, with the engine released, when Local-Only Mode stopped or forbids the load. */
+const reloadEngine = async (
+    engine: Download['engine'] & { reload: (modelId: string) => Promise<void> },
+    modelId: string,
+    cached: boolean,
+): Promise<boolean> => {
+    const attempt = { engine, stopped: false }
+    // An aborted reload may resolve without a loaded model, also when the mode is off again.
+    const refused = (): boolean => attempt.stopped || (!cached && isLocalOnlyMode())
+    download = cached ? null : attempt
+    try {
+        await engine.reload(modelId)
+    } catch (error) {
+        if (!refused()) {
+            await releaseEngine(engine)
+            throw error
+        }
+    } finally {
+        download = null
+    }
+    if (!refused()) return true
+    await releaseEngine(engine)
+    return false
+}
+
+/** One load; null when Local-Only Mode does not allow it (GH #700). */
+const loadEngineOnce = async (
+    modelId: string,
+    loadStartTime: number,
+): Promise<LocalWebLlmEngine | null> => {
+    const webLlm = await loadWebLlm()
+    // Also with the mode off: a load from the cache must survive the switch.
+    const cached = await isWebLlmModelCached(webLlm, modelId)
+    if (!cached && isLocalOnlyMode()) return null
+    const engine = new webLlm.MLCEngine({
+        initProgressCallback: progressReporter(loadStartTime),
+    })
+    if (!(await reloadEngine(engine, modelId, cached))) return null
+    // Safe cast: @mlc-ai/web-llm types diverge from LocalWebLlmEngine.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    return engine as unknown as LocalWebLlmEngine
+}
+
+/** Resets the state of a load that will not deliver an engine. */
+const abandonLoad = (): null => {
+    download = null
+    activeAbortController = null
+    releaseGpu('webllm')
+    enginePromise = null
+    return null
+}
+
+/** Ends a load that Local-Only Mode does not allow; the caller falls back. */
+const refuseDownload = (modelId: string): null => {
+    reportModelDownloadBlocked(new ModelDownloadBlockedError(modelId))
+    return abandonLoad()
+}
+
+const giveUp = (error: unknown): null => {
+    console.debug('[WebLLM] Unavailable after retries, falling back to Transformers.js.', error)
+    reportWebLlmError('WebLLM failed to load after retries')
+    return abandonLoad()
+}
+
+const wasCancelled = (): boolean => activeAbortController?.signal.aborted === true
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+const loadWithRetries = async (modelId: string): Promise<LocalWebLlmEngine | null> => {
+    const retries = isMobileDevice() ? 1 : 2
+    const loadStartTime = performance.now()
+    for (let attempt = 0; ; attempt++) {
+        if (wasCancelled()) {
+            console.debug('[WebLLM] Download cancelled by user')
+            return abandonLoad()
+        }
+        try {
+            const engine = await loadEngineOnce(modelId, loadStartTime)
+            if (!engine) return refuseDownload(modelId)
+            reportWebLlmReady()
+            activeAbortController = null
+            return engine
+        } catch (error) {
+            if (await isDownloadStopped(modelId)) return refuseDownload(modelId)
+            captureLocalAiError(error, { model: modelId, stage: 'webllm', retryAttempt: attempt })
+            if (attempt >= retries) return giveUp(error)
+            await pause(1000 * (attempt + 1))
+        }
+    }
+}
 
 /** Cancel an in-progress WebLLM model download. */
 export const cancelWebLlmDownload = (): void => {
@@ -134,84 +313,16 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
         })
 
         enginePromise = (async () => {
-            // Pre-flight: check storage quota before large download
-            const quota = await checkStorageQuota(500) // WebLLM models are 500MB+
-            if (!quota.ok) {
-                const avail = quota.availableMB !== null ? `${quota.availableMB}` : 'unknown'
-                const errorMsg = `Insufficient storage for WebLLM model (${avail} MB available, ~500 MB needed)`
-                reportWebLlmError(errorMsg)
-                captureLocalAiError(new Error(errorMsg), { stage: 'webllm-storage-check' })
-                return null
-            }
-
-            // Pre-flight: warn about mobile data usage
-            const conn = getConnectionInfo()
-            if (conn.isCellular || conn.saveData) {
-                console.debug('[WebLLM] Skipping auto-load on cellular/data-saver connection')
+            // Local-Only downloads nothing, so the download pre-flights do not apply.
+            if (!isLocalOnlyMode() && !(await passesDownloadPreflight())) {
+                // Forget the refusal: with the mode on, a cached model may load later.
+                enginePromise = null
                 return null
             }
 
             await acquireGpu('webllm')
             activeAbortController = new AbortController()
-            const PRELOAD_RETRIES = isMobileDevice() ? 1 : 2
-            const loadStartTime = performance.now()
-            for (let attempt = 0; attempt <= PRELOAD_RETRIES; attempt++) {
-                // Check if download was cancelled
-                if (activeAbortController?.signal.aborted) {
-                    console.debug('[WebLLM] Download cancelled by user')
-                    activeAbortController = null
-                    releaseGpu('webllm')
-                    enginePromise = null
-                    return null
-                }
-                try {
-                    const { CreateMLCEngine } = await loadWebLlm()
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-                    const engine = (await CreateMLCEngine(webLlmId, {
-                        initProgressCallback: (report: {
-                            progress?: number
-                            text?: string
-                            timeElapsed?: number
-                        }) => {
-                            const elapsed =
-                                typeof report.timeElapsed === 'number'
-                                    ? report.timeElapsed
-                                    : (performance.now() - loadStartTime) / 1000
-                            reportWebLlmProgress({
-                                progress: typeof report.progress === 'number' ? report.progress : 0,
-                                text: typeof report.text === 'string' ? report.text : '',
-                                timeElapsed: elapsed,
-                            })
-                            console.debug('[WebLLM]', report)
-                        },
-                        // Safe cast: CreateMLCEngine returns a compatible engine but
-                        // @mlc-ai/web-llm types diverge from our LocalWebLlmEngine interface
-                    })) as unknown as LocalWebLlmEngine
-                    reportWebLlmReady()
-                    activeAbortController = null
-                    return engine
-                } catch (error) {
-                    captureLocalAiError(error, {
-                        model: webLlmId,
-                        stage: 'webllm',
-                        retryAttempt: attempt,
-                    })
-                    if (attempt < PRELOAD_RETRIES) {
-                        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)))
-                        continue
-                    }
-                    console.debug(
-                        '[WebLLM] Unavailable after retries, falling back to Transformers.js.',
-                        error,
-                    )
-                    reportWebLlmError('WebLLM failed to load after retries')
-                    activeAbortController = null
-                    releaseGpu('webllm')
-                    enginePromise = null
-                    return null
-                }
-            }
-            return null
+            return loadWithRetries(webLlmId)
         })()
     }
     return enginePromise

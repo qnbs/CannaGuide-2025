@@ -65,7 +65,11 @@ vi.mock('@/i18n', async (importOriginal) => ({
     ensureLocaleLoaded: ensureLocaleLoadedMock,
 }))
 
+vi.mock('../../imageGenerationCacheService', () => ({
+    getCachedGeneratedImage: vi.fn(async () => null),
+}))
 vi.mock('../../imageGenerationService', () => ({
+    buildImagePrompt: vi.fn(() => 'prompt'),
     checkImageGenCapability: vi.fn(() => ({ supported: false })),
     generateStrainImageLocal: vi.fn(),
 }))
@@ -481,6 +485,25 @@ describe('localAiPromptHandlers', () => {
     // ── Strain image generation ──────────────────────────────────────
 
     describe('handleStrainImageGeneration', () => {
+        it('returns a picture generated earlier, also when the device may not generate now', async () => {
+            const { generateStrainImageLocal } = await import('../../imageGenerationService')
+            const { getCachedGeneratedImage } = await import('../../imageGenerationCacheService')
+            const dataUrl = 'data:image/png;base64,AA=='
+            vi.mocked(getCachedGeneratedImage).mockResolvedValueOnce({
+                dataUrl,
+            } as Awaited<ReturnType<typeof getCachedGeneratedImage>>)
+
+            const result = await handleStrainImageGeneration(
+                buildPlant().strain,
+                'botanical',
+                { focus: 'flower', composition: 'close-up', mood: 'warm' },
+                'en',
+            )
+
+            expect(result).toBe(dataUrl)
+            expect(generateStrainImageLocal).not.toHaveBeenCalled()
+        })
+
         it('falls back to SVG when image gen is unsupported', async () => {
             const result = await handleStrainImageGeneration(
                 buildPlant().strain,

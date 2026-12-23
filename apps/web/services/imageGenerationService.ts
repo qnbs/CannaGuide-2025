@@ -19,6 +19,7 @@ import type { ImageStyle } from '@/types/aiProvider'
 import type { ImageGenPayload, ImageGenProgressMessage } from '@/workers/imageGeneration.worker'
 import { secureRandom } from '@/utils/random'
 import { captureLocalAiError } from './errorReporting'
+import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { detectOnnxBackend } from '@/services/local-ai'
 import {
     classifyDevice,
@@ -196,6 +197,17 @@ export const checkImageGenCapability = (): ImageGenCapability => {
     const backend = detectOnnxBackend()
     const deviceClass = classifyDevice()
 
+    // The pipeline offers no cache-only load, so Local-Only Mode does not start it (GH #700).
+    if (isLocalOnlyMode()) {
+        return {
+            supported: false,
+            reason: getT()('common.imageGenCapability.localOnly'),
+            backend,
+            deviceClass,
+            estimatedLatencyMs: 0,
+        }
+    }
+
     if (backend !== 'webgpu') {
         return {
             supported: false,
@@ -372,6 +384,9 @@ const executeInWorker = async (
     payload: ImageGenPayload,
     onProgress?: (progress: ImageGenerationProgress) => void,
 ): Promise<{ dataUrl: string; latencyMs: number; backend: string }> => {
+    // The mode may have been switched on while waiting for the GPU.
+    if (isLocalOnlyMode()) throw new Error(getT()('common.imageGenCapability.localOnly'))
+
     const w = ensureWorker()
 
     // Listen for progress messages (no messageId — bypasses WorkerBus)

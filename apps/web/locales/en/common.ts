@@ -14,6 +14,7 @@ export const common = {
     growDeleted: 'Grow deleted.',
     outOfStock: 'Out of stock',
     imageGenCapability: {
+        localOnly: 'The local image generator does not start in Local-Only Mode.',
         webgpuRequired: 'WebGPU is required for image generation. This device only supports WASM.',
         deviceInsufficient: 'Device capabilities are insufficient for image generation.',
         insufficientVram:

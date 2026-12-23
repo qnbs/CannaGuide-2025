@@ -14,6 +14,7 @@ declare module '@xenova/transformers' {
 
 declare module '@mlc-ai/web-llm' {
     export class MLCEngine {
+        constructor(config?: Record<string, unknown>)
         reload(model: string, config?: Record<string, unknown>): Promise<void>
         chat: {
             completions: {
@@ -26,6 +27,15 @@ declare module '@mlc-ai/web-llm' {
         model: string,
         config?: Record<string, unknown>,
     ): Promise<MLCEngine>
+    export function hasModelInCache(modelId: string): Promise<boolean>
+    export const prebuiltAppConfig: {
+        model_list: Array<{
+            model_id: string
+            model: string
+            model_lib?: string
+            model_manifest?: string
+        }>
+    }
 }
 
 // WebGPU types (not available in all TS lib targets)

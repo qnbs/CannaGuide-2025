@@ -54,6 +54,7 @@ const request: Parameters<typeof generateStrainImageLocal>[0] = {
     id: 'local-only-request',
     strain: mockStrain,
     style: 'botanical',
+    lang: 'en',
     criteria: { focus: 'buds', composition: 'closeup', mood: 'natural' },
 }
 

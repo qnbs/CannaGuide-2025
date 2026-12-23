@@ -35,6 +35,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 - **"Clear AI History on Exit" says what it does.** It deletes the saved Mentor and Advisor answers at the next start, not every chat history at close. [#678](https://github.com/qnbs/CannaGuide-2025/issues/678) stays open for the lifecycle itself.
 - **Backups and the Grow Bible name the running app version.** Both carried a fixed, outdated version number (1.6.0 and 1.3.0). [#1064](https://github.com/qnbs/CannaGuide-2025/pull/1064)
 - **"Clear AI History on Exit" deletes again.** The clearing ran before the saved data was loaded, so the saved Mentor and Advisor answers stayed. They are now deleted at the next start. [#678](https://github.com/qnbs/CannaGuide-2025/issues/678)
+- **Rule-based advice titles stay within the limit.** Adding the fallback label could push a title past the 200 characters the advice format allows.
 
 ### Security
 

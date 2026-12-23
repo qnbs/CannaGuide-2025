@@ -104,7 +104,7 @@ export const extractGeneratedImageDataOrThrow = (response: {
     candidates?: Array<{
         content?: {
             parts?: Array<{
-                thought?: boolean
+                thought?: boolean | undefined
                 inlineData?: { data?: string }
             }>
         }

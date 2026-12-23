@@ -71,7 +71,7 @@ export const legal = {
             'CannaGuide 2025 es un proyecto de codigo abierto alojado en GitHub. Esta es una aplicacion educativa sin fines comerciales. La identificacion del proveedor se describia antes bajo el paragrafo 5 TMG. Esa norma fue sustituida por la Digitale-Dienste-Gesetz (DDG). Si este proyecto debe publicar un Impressum es una cuestion juridica y esta aplicacion no la decide. La revision legal sigue pendiente.',
     },
     imageConsent: {
-        banner: 'La imagen sera enviada a tu proveedor de IA seleccionado para su analisis. Los metadatos EXIF/GPS se eliminan automaticamente antes de la transmision.',
+        banner: 'Si tu proveedor de IA seleccionado admite el diagnóstico por foto, la imagen se le envía para su análisis. En los modos locales y con otros proveedores, se queda en tu dispositivo. Los metadatos EXIF/GPS se eliminan automáticamente antes de la transmisión.',
         accept: 'Entiendo y consiento',
         accepted: 'Consentimiento otorgado',
         revoke: 'Revocar consentimiento de imagen',

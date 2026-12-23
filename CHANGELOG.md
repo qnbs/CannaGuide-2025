@@ -8,13 +8,13 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
-- **Cloud AI works again with current models.** The app still asked for models that Google, xAI and Anthropic have retired, also in the Gemini key test and for strain images; the OpenAI ones end in January 2027. It now uses Gemini Helium and Nano Banana 3, GPT-6.2 Sol, Grok 4.3 and 4.7, and Claude Sonnet 5.6. These cost more per request than the old models, and strain images need a paid Gemini key.
-- **Deep dives use the deep-dive model of every provider.** OpenAI, xAI and Claude always answered with their standard model.
-- **The cost estimate uses the price of the model that answered** and counts thinking, which providers bill as output.
+- **Cloud AI works again with current models.** The app still asked for models that Google, xAI and Anthropic have retired, also in the Gemini key test and for strain images; the OpenAI ones end in January 2027. It now uses Gemini Helium and Nano Banana 3, GPT-6.2 Sol, Grok 4.3 and 4.7, and Claude Sonnet 5.6. These cost more per request than the old models, and strain images need a paid Gemini key. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
+- **Deep dives use the deep-dive model of every provider.** OpenAI, xAI and Claude always answered with their standard model. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
+- **The cost estimate uses the price of the model that answered** and counts thinking, which providers bill as output. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 
 ### Changed
 
-- **Photos and image requests go only to the provider you selected.** Photo diagnosis and strain images used Google Gemini even with another provider selected, after a separate consent. If your provider cannot do it, the app now says so, sends nothing and offers the photo diagnosis on your device.
+- **Photos and image requests go only to the provider you selected.** Photo diagnosis and strain images used Google Gemini even with another provider selected, after a separate consent. If your provider cannot do it, the app now says so, sends nothing and offers the photo diagnosis on your device. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 - **German texts address you as "du" throughout** and use real umlauts; stray formal texts in Dutch and Spanish follow their informal form. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
 - **The About page shows the release number alone**, without the build commit that broke its layout. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
 - **The development journey on the About page is one short paragraph** without model versions. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
@@ -25,7 +25,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
-- **Gemini and OpenAI are asked not to store requests** in your project's logs (`store: false`), which newer projects otherwise do by default. The providers' own retention rules still apply.
+- **Gemini and OpenAI are asked not to store requests** in your project's logs (`store: false`), which newer projects otherwise do by default. The providers' own retention rules still apply. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 - **Local-Only Mode starts no AI model download.** The chat model (WebLLM) loads only when every file it needs is already cached, switching the mode on stops a download under way (a file already in progress may still arrive), and the local image generator does not start. Published builds up to v1.12.5 still download the chat model on first use. ([#700](https://github.com/qnbs/CannaGuide-2025/issues/700))
 
 ## [1.12.5] - 2026-12-23

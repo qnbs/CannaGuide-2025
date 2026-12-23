@@ -5,6 +5,8 @@
 // All state is in-memory (rate limiter) or localStorage (cost tracker).
 // ---------------------------------------------------------------------------
 
+import type { CloudModelPrice } from '@cannaguide/ai-core'
+
 const RATE_LIMIT_WINDOW_MS = 60_000 // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 10
 
@@ -140,11 +142,31 @@ export interface MonthlyBudgetReservation {
     estimatedTokens: number
 }
 
+interface ActualUsage {
+    promptTokens: number
+    /** Everything billed as output, thinking included. */
+    completionTokens: number
+    totalTokens: number
+    /** The thinking part of completionTokens, where the provider reports it. */
+    thinkingTokens?: number | undefined
+}
+
+const costUsd = (usage: ActualUsage, price: CloudModelPrice): number => {
+    const thinking = usage.thinkingTokens ?? 0
+    const thinkingPrice = price.thinkingPer1MTokens ?? price.outputPer1MTokens
+    return (
+        (usage.promptTokens * price.inputPer1MTokens +
+            (usage.completionTokens - thinking) * price.outputPer1MTokens +
+            thinking * thinkingPrice) /
+        1_000_000
+    )
+}
+
 /** Report actual token usage from API response metadata + compute cost. */
 function reportActualUsage(
     endpoint: string,
-    metadata: { promptTokens: number; completionTokens: number; totalTokens: number },
-    pricing: { inputPer1MTokens: number; outputPer1MTokens: number } | undefined,
+    metadata: ActualUsage,
+    pricing: CloudModelPrice | undefined,
     reservation: MonthlyBudgetReservation,
 ): void {
     if (reservation.endpoint !== endpoint) return
@@ -169,11 +191,7 @@ function reportActualUsage(
 
     // Compute cost if pricing is available
     if (pricing && existing) {
-        const cost =
-            (metadata.promptTokens * pricing.inputPer1MTokens +
-                metadata.completionTokens * pricing.outputPer1MTokens) /
-            1_000_000
-        existing.estimatedCostUsd += cost
+        existing.estimatedCostUsd += costUsd(metadata, pricing)
     }
 
     saveCostState(state)

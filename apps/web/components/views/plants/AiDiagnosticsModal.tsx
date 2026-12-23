@@ -203,7 +203,7 @@ interface AiDiagnosticsModalProps {
         plant: Plant
         userNotes: string
         lang: Language
-        onDevice?: boolean
+        onDevice?: boolean | undefined
     }) => unknown
     isLoading: boolean
     response: PlantDiagnosisResponse | undefined

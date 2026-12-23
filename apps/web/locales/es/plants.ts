@@ -72,11 +72,6 @@ export const plantsView = {
                 'La imagen es demasiado grande (max 10 MB). Por favor elige un archivo mas pequeno.',
             invalidFormat: 'Formato no soportado. Por favor usa JPEG, PNG, WebP o HEIC.',
         },
-        consent: {
-            banner: 'La imagen solo se envía a Google para su análisis si Google Gemini es el proveedor de IA elegido y no hay ningún modo local activo. Los metadatos GPS/EXIF se eliminan automaticamente.',
-            accept: 'Entiendo y doy mi consentimiento',
-            accepted: 'Consentimiento otorgado',
-        },
         retake: 'Repetir',
         stepContextTitle: 'Paso 2: Agregar Contexto (Opcional)',
         stepContextDesc:

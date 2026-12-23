@@ -39,6 +39,8 @@ vi.mock('@/stores/useUIStore', () => ({
 }))
 vi.mock('@/i18n', () => ({ getT: () => (key: string) => key }))
 
+import type { AiProvider } from '@cannaguide/ai-core'
+import { assertProviderSupports } from './ai/cloudTaskSupport'
 import { aiService, setAiMode } from './aiService'
 
 const diagnosis = {
@@ -128,6 +130,24 @@ describe('photos and images with Gemini selected', () => {
         expect(mocks.ask).toHaveBeenCalledWith('gemini')
         expect(mocks.cloud.diagnosePlant).not.toHaveBeenCalled()
         expect(mocks.cloud.generateStrainImage).not.toHaveBeenCalled()
+    })
+
+    it('says so when another provider was selected while the consent was open', async () => {
+        mocks.ask.mockImplementation(async () => {
+            mocks.provider = 'openai'
+            return true
+        })
+        // As geminiService does right before it sends.
+        const recheck = (task: 'photo' | 'image') => async () =>
+            assertProviderSupports(mocks.provider as AiProvider, task)
+        mocks.cloud.diagnosePlant.mockImplementation(recheck('photo'))
+        mocks.cloud.generateStrainImage.mockImplementation(recheck('image'))
+
+        await expect(diagnose()).rejects.toThrow('ai.error.photoUnsupported')
+        mocks.provider = 'gemini'
+        await expect(draw()).rejects.toThrow('ai.error.imageUnsupported')
+        expect(mocks.model.diagnosePlant).not.toHaveBeenCalled()
+        expect(mocks.model.generateStrainImage).not.toHaveBeenCalled()
     })
 
     it('uses Gemini once the user agrees', async () => {

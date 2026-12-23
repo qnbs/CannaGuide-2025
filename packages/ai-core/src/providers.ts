@@ -11,7 +11,7 @@ export type CloudAiEffort = 'low' | 'medium'
 export interface CloudModelUse {
     model: string
     /** Omitted: the model's own default. */
-    effort?: CloudAiEffort
+    effort?: CloudAiEffort | undefined
 }
 
 /** What a text request is for; each provider names a model per task. */
@@ -36,6 +36,8 @@ export interface AiProviderConfig {
 export interface CloudModelPrice {
     inputPer1MTokens: number
     outputPer1MTokens: number
+    /** Only where thinking has a price of its own; otherwise it costs the same as output. */
+    thinkingPer1MTokens?: number | undefined
 }
 
 /** Metadata stored alongside an encrypted API key. */
@@ -61,7 +63,11 @@ export const CLOUD_MODELS_CHECKED_ON = '2026-12-23'
 const CLOUD_MODEL_PRICES: Readonly<Record<string, CloudModelPrice>> = {
     'gemini-helium': { inputPer1MTokens: 1.5, outputPer1MTokens: 7.5 },
     // Output is the price of image tokens, about 0.034 USD per 1K image.
-    'gemini-nano-banana-3': { inputPer1MTokens: 1.5, outputPer1MTokens: 30 },
+    'gemini-nano-banana-3': {
+        inputPer1MTokens: 1.5,
+        outputPer1MTokens: 30,
+        thinkingPer1MTokens: 7.5,
+    },
     'gpt-6.2-sol': { inputPer1MTokens: 2, outputPer1MTokens: 10 },
     'grok-4.3': { inputPer1MTokens: 1.25, outputPer1MTokens: 2.5 },
     'grok-4.7': { inputPer1MTokens: 2, outputPer1MTokens: 6 },

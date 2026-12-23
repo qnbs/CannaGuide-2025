@@ -12,8 +12,13 @@ export interface PhotoDiagnosisRequest {
     lang: Language
 }
 
+interface LocalDiagnosis {
+    model: () => Promise<PlantDiagnosisResponse>
+    rules: () => Promise<PlantDiagnosisResponse>
+}
+
 /** The two ways to diagnose without a provider: the local model, and built-in rules. */
-export const localDiagnosis = (request: PhotoDiagnosisRequest) => {
+export const localDiagnosis = (request: PhotoDiagnosisRequest): LocalDiagnosis => {
     const { base64Image, mimeType, plant, userNotes, lang } = request
     return {
         model: () =>

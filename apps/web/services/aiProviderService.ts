@@ -252,10 +252,7 @@ async function callOpenAiCompatible(
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const data = (await response.json()) as OpenAiChatResponse
-    const text = data.choices?.[0]?.message?.content
-    if (!text) throw new Error('ai.error.generic')
-
-    // Report actual token usage if available
+    // Report actual token usage if available; an empty answer is billed too.
     if (data.usage && typeof data.usage.total_tokens === 'number') {
         const promptTokens = data.usage.prompt_tokens ?? 0
         aiRateLimiter.reportActualUsage(
@@ -271,6 +268,8 @@ async function callOpenAiCompatible(
         )
     }
 
+    const text = data.choices?.[0]?.message?.content
+    if (!text) throw new Error('ai.error.generic')
     return text
 }
 
@@ -279,7 +278,7 @@ async function callOpenAiCompatible(
 // ---------------------------------------------------------------------------
 
 interface AnthropicResponse {
-    stop_reason?: string
+    stop_reason?: string | undefined
     content: Array<{ type: string; text?: string }>
     usage?: {
         input_tokens?: number
@@ -330,9 +329,7 @@ async function callAnthropic(
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const data = (await response.json()) as AnthropicResponse
-    const text = readAnthropicText(data)
-
-    // Report actual token usage if available
+    // Report actual token usage if available; a refused answer is billed too.
     if (data.usage) {
         const inputTokens = data.usage.input_tokens ?? 0
         const outputTokens = data.usage.output_tokens ?? 0
@@ -348,7 +345,7 @@ async function callAnthropic(
         )
     }
 
-    return text
+    return readAnthropicText(data)
 }
 
 // ---------------------------------------------------------------------------

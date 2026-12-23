@@ -70,11 +70,6 @@ export const plantsView = {
             tooLarge: 'Afbeelding is te groot (max 10 MB). Kies alstublieft een kleiner bestand.',
             invalidFormat: 'Niet-ondersteund formaat. Gebruik alstublieft JPEG, PNG, WebP of HEIC.',
         },
-        consent: {
-            banner: 'De afbeelding wordt alleen voor analyse naar Google gestuurd als Google Gemini je gekozen AI-aanbieder is en er geen lokale modus aanstaat. GPS/EXIF-metadata wordt automatisch verwijderd.',
-            accept: 'Ik begrijp het en geef toestemming',
-            accepted: 'Toestemming verleend',
-        },
         retake: 'Opnieuw',
         stepContextTitle: 'Stap 2: Context Toevoegen (Optioneel)',
         stepContextDesc:

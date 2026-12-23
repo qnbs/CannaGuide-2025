@@ -208,9 +208,11 @@ export const reportGeminiUsage = (
         if (totalTokens <= 0) return
         // The total includes thinking, which is billed as output but not counted as an answer.
         const completionTokens = Math.max(totalTokens - promptTokens, 0)
+        const answerTokens = meta.candidatesTokenCount ?? completionTokens
+        const thinkingTokens = Math.max(completionTokens - answerTokens, 0)
         aiRateLimiter.reportActualUsage(
             endpoint,
-            { promptTokens, completionTokens, totalTokens },
+            { promptTokens, completionTokens, totalTokens, thinkingTokens },
             getCloudModelPrice(model),
             reservation,
         )

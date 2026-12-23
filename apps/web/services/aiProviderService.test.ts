@@ -154,7 +154,7 @@ describe('aiProviderService usage reporting', () => {
         )
     })
 
-    it('does not pass off a refused Claude answer as an answer', async () => {
+    it('rejects a refused Claude answer, but counts its cost', async () => {
         vi.stubGlobal(
             'fetch',
             vi.fn().mockResolvedValue({
@@ -162,6 +162,7 @@ describe('aiProviderService usage reporting', () => {
                 json: async () => ({
                     stop_reason: 'refusal',
                     content: [{ type: 'text', text: 'Partial' }],
+                    usage: { input_tokens: 100, output_tokens: 20 },
                 }),
             }),
         )
@@ -175,5 +176,11 @@ describe('aiProviderService usage reporting', () => {
                 reservation,
             ),
         ).rejects.toThrow('ai.error.generic')
+        expect(mocks.reportActualUsage).toHaveBeenCalledWith(
+            reservation.endpoint,
+            { promptTokens: 100, completionTokens: 20, totalTokens: 120 },
+            getCloudModelPrice(PROVIDER_CONFIGS.anthropic.models.text.model),
+            reservation,
+        )
     })
 })

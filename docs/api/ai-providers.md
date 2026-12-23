@@ -75,7 +75,7 @@ interface CloudModelUse {
 ### Pricing
 
 `getCloudModelPrice(model)` returns USD per 1M input and output tokens, or `undefined`
-for an unknown model. Thinking counts as output.
+for an unknown model. Thinking counts as output, at its own price where the vendor has one.
 
 ---
 

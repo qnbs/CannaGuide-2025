@@ -87,7 +87,7 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
         expect(reportActualUsage).toHaveBeenCalledTimes(1)
         expect(reportActualUsage).toHaveBeenCalledWith(
             reservation.endpoint,
-            { promptTokens: 20, completionTokens: 8, totalTokens: 28 },
+            { promptTokens: 20, completionTokens: 8, totalTokens: 28, thinkingTokens: 3 },
             { inputPer1MTokens: 1, outputPer1MTokens: 2 },
             reservation,
         )
@@ -119,7 +119,7 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
         expect(reportActualUsage).toHaveBeenCalledTimes(1)
         expect(reportActualUsage).toHaveBeenCalledWith(
             reservation.endpoint,
-            { promptTokens: 12, completionTokens: 6, totalTokens: 18 },
+            { promptTokens: 12, completionTokens: 6, totalTokens: 18, thinkingTokens: 0 },
             { inputPer1MTokens: 1, outputPer1MTokens: 2 },
             reservation,
         )

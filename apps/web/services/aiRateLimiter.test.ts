@@ -149,4 +149,21 @@ describe('aiRateLimiter', () => {
                 ?.totalTokens,
         ).toBe(1000)
     })
+
+    it.each([
+        ['at its own price', 7.5, 1.5 + 30 + 7.5],
+        ['like output without one', undefined, 1.5 + 30 + 30],
+    ])('charges thinking %s', (_label, thinkingPer1MTokens, expected) => {
+        const reservation = aiRateLimiter.acquireSlot('generateStrainImage')
+        const usage = {
+            promptTokens: 1_000_000,
+            completionTokens: 2_000_000,
+            thinkingTokens: 1_000_000,
+            totalTokens: 3_000_000,
+        }
+        const price = { inputPer1MTokens: 1.5, outputPer1MTokens: 30, thinkingPer1MTokens }
+        aiRateLimiter.reportActualUsage('generateStrainImage', usage, price, reservation)
+        const today = aiRateLimiter.getUsageHistory(1).at(-1)
+        expect(today?.estimatedCostUsd).toBeCloseTo(expected)
+    })
 })

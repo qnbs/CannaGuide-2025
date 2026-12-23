@@ -1,7 +1,7 @@
 const diagnosePhoto = async ({
     onDevice = false,
     ...request
-}: PhotoDiagnosisRequest & { onDevice?: boolean }): Promise<
+}: PhotoDiagnosisRequest & { onDevice?: boolean | undefined }): Promise<
     { data: PlantDiagnosisResponse } | { error: { message: string; offerOnDevice: boolean } }
 > => {
     try {

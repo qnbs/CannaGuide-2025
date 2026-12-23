@@ -9,7 +9,7 @@
  * Extracted from aiService.ts (Phase 2 -- Core Decoupling).
  */
 import type { CloudImageTask } from '@cannaguide/ai-core'
-import { assertProviderSupports } from '@/services/ai/cloudTaskSupport'
+import { assertProviderSupports, CloudTaskUnsupportedError } from '@/services/ai/cloudTaskSupport'
 import { logProviderError } from '@/utils/logProviderError'
 import {
     localAiPreloadService,
@@ -181,6 +181,8 @@ export const withLocalFallback = async <T>(
 
         return await cloudFn()
     } catch (error) {
+        // The provider was switched meanwhile: the user has to hear it, and choose.
+        if (error instanceof CloudTaskUnsupportedError) throw error
         const msg = await notifyIfRateLimited(error)
         logProviderError('[AI] Cloud call failed, falling back to local AI:', msg)
         return localFallback()

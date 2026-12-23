@@ -1,5 +1,9 @@
 title = "CannaGuide Gitleaks config"
 
+# Without this block gitleaks runs with no rule at all and reports nothing.
+[extend]
+useDefault = true
+
 [allowlist]
 description = "Allow known non-secret privacy and consent key constants"
 regexTarget = "match"
@@ -16,3 +20,21 @@ paths = [
     '^artifacts/',
     '^test-results/',
 ]
+
+# Made-up values in two tests, allowed only there and only for the rule that reports them.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''apps/web/services/apiKeyRotation\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''AIzaSy(OLD|NEW)1234567890abcdefgh''']
+
+[[rules]]
+id = "github-pat"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''scripts/security/check-agent-instruction-architecture\.test\.mjs$''']
+regexTarget = "match"
+regexes = ['''ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ[0-9]{10}''']
+

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GEMINI_API_KEY_STORAGE_KEY } from '@/constants'
 import { aiProviderService } from '@/services/aiProviderService'
 import { apiKeyService } from '@/services/apiKeyService'
+import { decrypt } from '@/services/cryptoService'
 
 const mocks = vi.hoisted(() => ({
     store: new Map<string, string>(),
@@ -119,6 +120,29 @@ describe('replacing a stored Gemini key', () => {
 
         expect(stored()).toBe(`enc:${NEW_KEY}`)
         expect(mocks.generateContent).not.toHaveBeenCalled()
+    })
+
+    it('keeps the old key when the encryption key cannot be loaded', async () => {
+        mocks.store.set(GEMINI_API_KEY_STORAGE_KEY, `enc:${OLD_KEY}`)
+        vi.mocked(decrypt).mockRejectedValueOnce(new Error('key load failed'))
+
+        await expect(apiKeyService.saveApiKey(NEW_KEY)).rejects.toThrow(
+            'settingsView.security.saveError',
+        )
+        expect(stored()).toBe(`enc:${OLD_KEY}`)
+    })
+
+    it('does not bring back a key that was removed during the test', async () => {
+        mocks.store.set(GEMINI_API_KEY_STORAGE_KEY, `enc:${OLD_KEY}`)
+        mocks.generateContent.mockImplementation(async () => {
+            await apiKeyService.clearApiKey()
+            return { text: 'OK' }
+        })
+
+        await expect(apiKeyService.saveApiKey(NEW_KEY)).rejects.toThrow(
+            'settingsView.security.saveError',
+        )
+        expect(stored()).toBeUndefined()
     })
 
     it('saves a first key without a request, also in Local-Only Mode', async () => {

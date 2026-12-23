@@ -52,6 +52,16 @@ const loadGeminiSdk = async (): Promise<typeof import('@google/genai')> => {
     }
 }
 
+/** A key that cannot be read right now is not one to overwrite without its test. */
+const assertReadable = async (stored: string): Promise<void> => {
+    if (!isEncryptedPayload(stored)) return
+    try {
+        await decrypt(stored)
+    } catch {
+        throw new Error('settingsView.security.saveError')
+    }
+}
+
 export const apiKeyService = {
     isValidApiKeyFormat(apiKey: string): boolean {
         const normalized = normalizeApiKey(apiKey)
@@ -114,8 +124,14 @@ export const apiKeyService = {
      * has passed the live test, so a failed replacement keeps the old key.
      */
     async saveApiKey(apiKey: string): Promise<void> {
-        if (await this.getApiKey()) {
+        const stored = await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)
+        if (typeof stored === 'string' && stored.trim().length > 0) {
+            await assertReadable(stored)
             await this.validateApiKey(apiKey)
+            // Removed or replaced while the test ran: that decision stands.
+            if ((await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)) !== stored) {
+                throw new Error('settingsView.security.saveError')
+            }
         }
         await this.setApiKey(apiKey)
     },

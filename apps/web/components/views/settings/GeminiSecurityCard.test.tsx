@@ -55,8 +55,14 @@ vi.mock('@/services/aiRateLimiter', () => ({
 vi.mock('./CostTrackingSection', () => ({ CostTrackingSection: () => null }))
 vi.mock('./SettingsShared', () => ({
     SettingsRow: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    SettingsSelect: ({ onChange }: { onChange: (value: string) => void }) => (
-        <button type="button" onClick={() => onChange('openai')}>
+    SettingsSelect: ({
+        onChange,
+        disabled,
+    }: {
+        onChange: (value: string) => void
+        disabled?: boolean
+    }) => (
+        <button type="button" disabled={disabled} onClick={() => onChange('openai')}>
             switch provider
         </button>
     ),
@@ -93,6 +99,39 @@ describe('saving a key', () => {
             expect(document.body.textContent).toMatch(/security\.loadError|read failed/),
         )
         expect(document.body.textContent).not.toContain('settingsView.security.oldKeyKept')
+    })
+
+    it('says the old key was kept when the replacement fails', async () => {
+        render(<GeminiSecurityCard />)
+        await storedKeyShown()
+        mocks.saveApiKey.mockRejectedValue(new Error('write failed'))
+
+        enterAndSave()
+
+        await waitFor(() =>
+            expect(document.body.textContent).toContain('settingsView.security.oldKeyKept'),
+        )
+    })
+
+    it('does not show the replaced key when the new one cannot be read back', async () => {
+        render(<GeminiSecurityCard />)
+        await waitFor(() => expect(screen.getByText('masked')).toBeInTheDocument())
+        mocks.getMaskedApiKey.mockRejectedValue(new Error('read failed'))
+
+        enterAndSave()
+
+        await waitFor(() => expect(mocks.saveApiKey).toHaveBeenCalled())
+        await waitFor(() => expect(screen.queryByText('masked')).not.toBeInTheDocument())
+    })
+
+    it('does not switch the provider while a save is pending', async () => {
+        render(<GeminiSecurityCard />)
+        await storedKeyShown()
+        mocks.saveApiKey.mockReturnValue(new Promise<void>(() => undefined))
+
+        enterAndSave()
+
+        expect(screen.getByRole('button', { name: 'switch provider' })).toBeDisabled()
     })
 
     it('forgets the stored key of the previous provider', async () => {

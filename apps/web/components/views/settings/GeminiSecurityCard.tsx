@@ -188,6 +188,7 @@ export const GeminiSecurityCard: React.FC = () => {
         setApiKeyInput('')
         setHasStoredKey(true)
         setStatus(t('settingsView.security.saved'))
+        setMaskedStoredKey(null)
         try {
             setMaskedStoredKey(await readMaskedKey())
         } catch {
@@ -275,6 +276,8 @@ export const GeminiSecurityCard: React.FC = () => {
                             value={activeProvider}
                             options={providers.map((p) => ({ value: p.id, label: p.label }))}
                             onChange={handleProviderChange}
+                            // A pending save belongs to the provider that was chosen.
+                            disabled={isBusy}
                         />
                     </SettingsRow>
                     <SettingsRow

@@ -74,12 +74,15 @@ const applyLocalOnlyModeToLocalAi = async (): Promise<void> => {
         { isLocalOnlyMode },
         { enforceLocalOnlyOnTransformers },
         { applyLocalOnlyModeToInferenceWorker },
+        { applyLocalOnlyModeToWebLlm },
     ] = await Promise.all([
         import('@/services/localOnlyModeService'),
         import('@/services/local-ai/models/modelLoader'),
         import('@/services/local-ai/inference/inferenceQueue'),
+        import('@/services/local-ai/models/webLlmService'),
     ])
     applyLocalOnlyModeToInferenceWorker(isLocalOnlyMode())
+    await applyLocalOnlyModeToWebLlm()
     await enforceLocalOnlyOnTransformers()
 }
 

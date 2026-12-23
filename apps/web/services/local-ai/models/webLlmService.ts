@@ -6,8 +6,11 @@
  */
 
 import { captureLocalAiError } from '@/services/errorReporting'
-import { loadWebLlm } from '@cannaguide/ai-core/ml'
+import { loadWebLlm, ModelDownloadBlockedError } from '@cannaguide/ai-core/ml'
+import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { getResolvedProfile } from './modelLoader'
+import { reportModelDownloadBlocked } from './modelDownloadBlocked'
+import { isWebLlmModelCached } from './webLlmCacheAdmission'
 import { createInferenceTimer } from '../core/infrastructureService'
 import {
     setEvictWebLlmHook,
@@ -84,9 +87,53 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
 // Service
 // ---------------------------------------------------------------------------
 
+/** Storage and connection checks before a download of 500 MB or more. */
+const passesDownloadPreflight = async (): Promise<boolean> => {
+    const quota = await checkStorageQuota(500)
+    if (!quota.ok) {
+        const avail = quota.availableMB !== null ? `${quota.availableMB}` : 'unknown'
+        const errorMsg = `Insufficient storage for WebLLM model (${avail} MB available, ~500 MB needed)`
+        reportWebLlmError(errorMsg)
+        captureLocalAiError(new Error(errorMsg), { stage: 'webllm-storage-check' })
+        return false
+    }
+    const conn = getConnectionInfo()
+    if (conn.isCellular || conn.saveData) {
+        console.debug('[WebLLM] Skipping auto-load on cellular/data-saver connection')
+        return false
+    }
+    return true
+}
+
+const isStillCached = async (modelId: string): Promise<boolean> =>
+    isWebLlmModelCached(await loadWebLlm(), modelId)
+
+/** Ends a load that Local-Only Mode does not allow; the caller falls back. */
+const refuseDownload = (modelId: string): null => {
+    downloadingEngine = null
+    reportModelDownloadBlocked(new ModelDownloadBlockedError(modelId))
+    activeAbortController = null
+    releaseGpu('webllm')
+    enginePromise = null
+    return null
+}
+
 let enginePromise: Promise<LocalWebLlmEngine | null> | null = null
 let evicted = false
 let activeAbortController: AbortController | null = null
+/** The load in progress, if it may still download. */
+let downloadingEngine: { unload: () => Promise<void> } | null = null
+
+/**
+ * Called when Local-Only Mode changes: switching it on stops a model download
+ * under way (GH #700). A load that only reads the cache keeps running.
+ */
+export const applyLocalOnlyModeToWebLlm = async (): Promise<void> => {
+    if (!isLocalOnlyMode() || !downloadingEngine) return
+    const engine = downloadingEngine
+    downloadingEngine = null
+    await engine.unload()
+}
 
 /** Cancel an in-progress WebLLM model download. */
 export const cancelWebLlmDownload = (): void => {
@@ -134,22 +181,8 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
         })
 
         enginePromise = (async () => {
-            // Pre-flight: check storage quota before large download
-            const quota = await checkStorageQuota(500) // WebLLM models are 500MB+
-            if (!quota.ok) {
-                const avail = quota.availableMB !== null ? `${quota.availableMB}` : 'unknown'
-                const errorMsg = `Insufficient storage for WebLLM model (${avail} MB available, ~500 MB needed)`
-                reportWebLlmError(errorMsg)
-                captureLocalAiError(new Error(errorMsg), { stage: 'webllm-storage-check' })
-                return null
-            }
-
-            // Pre-flight: warn about mobile data usage
-            const conn = getConnectionInfo()
-            if (conn.isCellular || conn.saveData) {
-                console.debug('[WebLLM] Skipping auto-load on cellular/data-saver connection')
-                return null
-            }
+            // Local-Only downloads nothing, so the download pre-flights do not apply.
+            if (!isLocalOnlyMode() && !(await passesDownloadPreflight())) return null
 
             await acquireGpu('webllm')
             activeAbortController = new AbortController()
@@ -165,9 +198,11 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
                     return null
                 }
                 try {
-                    const { CreateMLCEngine } = await loadWebLlm()
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-                    const engine = (await CreateMLCEngine(webLlmId, {
+                    const webLlm = await loadWebLlm()
+                    // Also with the mode off: a load from the cache must survive the switch.
+                    const cached = await isWebLlmModelCached(webLlm, webLlmId)
+                    if (isLocalOnlyMode() && !cached) return refuseDownload(webLlmId)
+                    const engine = new webLlm.MLCEngine({
                         initProgressCallback: (report: {
                             progress?: number
                             text?: string
@@ -184,13 +219,22 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
                             })
                             console.debug('[WebLLM]', report)
                         },
-                        // Safe cast: CreateMLCEngine returns a compatible engine but
-                        // @mlc-ai/web-llm types diverge from our LocalWebLlmEngine interface
-                    })) as unknown as LocalWebLlmEngine
+                    })
+                    downloadingEngine = cached ? null : engine
+                    await engine.reload(webLlmId)
+                    // An aborted reload may resolve without a loaded model.
+                    if (!cached && isLocalOnlyMode()) return refuseDownload(webLlmId)
+                    downloadingEngine = null
                     reportWebLlmReady()
                     activeAbortController = null
-                    return engine
+                    // Safe cast: @mlc-ai/web-llm types diverge from LocalWebLlmEngine.
+                    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+                    return engine as unknown as LocalWebLlmEngine
                 } catch (error) {
+                    downloadingEngine = null
+                    if (isLocalOnlyMode() && !(await isStillCached(webLlmId))) {
+                        return refuseDownload(webLlmId)
+                    }
                     captureLocalAiError(error, {
                         model: webLlmId,
                         stage: 'webllm',

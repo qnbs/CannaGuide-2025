@@ -1,6 +1,6 @@
 export const helpView = {
     title: 'Hilfe & Support',
-    subtitle: 'Finden Sie Antworten auf Ihre Fragen und lernen Sie mehr über den Anbau.',
+    subtitle: 'Finde Antworten auf deine Fragen und lerne mehr über den Anbau.',
     tabs: {
         faq: 'FAQ',
         guides: 'Visuelle Anleitungen',
@@ -272,52 +272,52 @@ export const helpView = {
             landrace: {
                 term: 'Landrasse',
                 definition:
-                    'Eine reine, urspruengliche Cannabis-Sorte, die sich ueber einen langen Zeitraum in einer bestimmten geografischen Region natuerlich angepasst und stabilisiert hat.',
+                    'Eine reine, ursprüngliche Cannabis-Sorte, die sich über einen langen Zeitraum in einer bestimmten geografischen Region natürlich angepasst und stabilisiert hat.',
             },
             mainlining: {
                 term: 'Mainlining (Manifolding)',
                 definition:
-                    'Eine fortgeschrittene High-Stress-Trainingstechnik, bei der alle Seitentriebe frueh entfernt und die Pflanze wiederholt getoppt wird, um einen symmetrischen Verteiler mit 8-16 gleichmaessig grossen Colas zu erzeugen. Produziert einheitliche Bluetengroesse und maximiert den Ertrag pro Pflanze.',
+                    'Eine fortgeschrittene High-Stress-Trainingstechnik, bei der alle Seitentriebe früh entfernt und die Pflanze wiederholt getoppt wird, um einen symmetrischen Verteiler mit 8-16 gleichmäßig grossen Colas zu erzeugen. Produziert einheitliche Bluetengroesse und maximiert den Ertrag pro Pflanze.',
             },
             superCropping: {
                 term: 'Super Cropping',
                 definition:
-                    'Eine High-Stress-Trainingstechnik, bei der Staengel vorsichtig gequetscht und gebogen werden, um eine knotenaehnliche Verdickung zu erzeugen. Dies staerkt den Ast, verbessert den Naehrstofffluss und kann die Cannabinoid-Produktion durch kontrollierte Stressreaktion steigern.',
+                    'Eine High-Stress-Trainingstechnik, bei der Stängel vorsichtig gequetscht und gebogen werden, um eine knotenähnliche Verdickung zu erzeugen. Dies stärkt den Ast, verbessert den Nährstofffluss und kann die Cannabinoid-Produktion durch kontrollierte Stressreaktion steigern.',
             },
             defoliation: {
                 term: 'Defoliation (Entlaubung)',
                 definition:
-                    'Das strategische Entfernen ausgewaehlter Faecherblaetter waehrend der vegetativen oder fruehen Bluetephase, um die Lichtdurchdringung zu tieferen Bluetenstaenden zu verbessern und die Luftzirkulation zu erhoehen, wodurch das Schimmelrisiko sinkt.',
+                    'Das strategische Entfernen ausgewählter Fächerblätter während der vegetativen oder frühen Bluetephase, um die Lichtdurchdringung zu tieferen Bluetenstaenden zu verbessern und die Luftzirkulation zu erhöhen, wodurch das Schimmelrisiko sinkt.',
             },
             runoff: {
                 term: 'Ablaufwasser (Runoff)',
                 definition:
-                    'Das ueberschuessige Wasser, das nach dem Giessen aus dem Boden des Behaelters ablaeuft. Die Messung von pH und EC des Ablaufwassers hilft, die Bedingungen in der Wurzelzone zu ueberwachen. Ein Zielwert von 10-20% Ablaufvolumen ist gaengige Praxis.',
+                    'Das überschüssige Wasser, das nach dem Giessen aus dem Boden des Behälters abläuft. Die Messung von pH und EC des Ablaufwassers hilft, die Bedingungen in der Wurzelzone zu überwachen. Ein Zielwert von 10-20% Ablaufvolumen ist gängige Praxis.',
             },
             rootBound: {
                 term: 'Wurzelgebunden',
                 definition:
-                    'Ein Zustand, bei dem eine Pflanze ihren Topf ueberwaechst und die Wurzeln sich eng an der Innenseite des Topfes entlangwinden, was Wachstum und Naehrstoffaufnahme einschraenkt. Umtopfen in einen groesseren Behaelter oder die Verwendung von Stofftoepfen verhindert dies.',
+                    'Ein Zustand, bei dem eine Pflanze ihren Topf überwächst und die Wurzeln sich eng an der Innenseite des Topfes entlangwinden, was Wachstum und Nährstoffaufnahme einschränkt. Umtopfen in einen größeren Behälter oder die Verwendung von Stofftöpfen verhindert dies.',
             },
             dlt: {
                 term: 'DLT (Deep Litter Technique)',
                 definition:
-                    'Eine Living-Soil-Methode, bei der organisches Material auf das Substrat geschichtet wird und ein sich selbst kompostierendes Oekosystem entsteht. Nuetzliche Mikroben zersetzen die Streu und versorgen die Pflanze mit langsam freigesetzten Naehrstoffen.',
+                    'Eine Living-Soil-Methode, bei der organisches Material auf das Substrat geschichtet wird und ein sich selbst kompostierendes Ökosystem entsteht. Nützliche Mikroben zersetzen die Streu und versorgen die Pflanze mit langsam freigesetzten Nährstoffen.',
             },
             ipm: {
-                term: 'IPM (Integriertes Schaedlingsmanagement)',
+                term: 'IPM (Integriertes Schädlingsmanagement)',
                 definition:
-                    'Ein systematischer Ansatz zur Schaedlingsbekaempfung, der Praevention, Ueberwachung, biologische Kontrollen und gezielte Behandlungen als letztes Mittel kombiniert. Betont Nuetzlinge, Mischkultur und Umweltkontrollen gegenueber chemischen Pestiziden.',
+                    'Ein systematischer Ansatz zur Schädlingsbekämpfung, der Prävention, Überwachung, biologische Kontrollen und gezielte Behandlungen als letztes Mittel kombiniert. Betont Nützlinge, Mischkultur und Umweltkontrollen gegenüber chemischen Pestiziden.',
             },
             feminized: {
                 term: 'Feminisierte Samen',
                 definition:
-                    'Samen, die genetisch manipuliert werden (typischerweise mit kolloidalem Silber oder STS), um ausschliesslich weibliche Pflanzen (99,9%) hervorzubringen. Eliminiert die Notwendigkeit, maennliche Pflanzen zu identifizieren und zu entfernen, und maximiert das produktive Blattdach.',
+                    'Samen, die genetisch manipuliert werden (typischerweise mit kolloidalem Silber oder STS), um ausschliesslich weibliche Pflanzen (99,9%) hervorzubringen. Eliminiert die Notwendigkeit, männliche Pflanzen zu identifizieren und zu entfernen, und maximiert das produktive Blattdach.',
             },
             cloning: {
                 term: 'Klonen (Stecklinge)',
                 definition:
-                    'Der Prozess, einen Steckling von einer Mutterpflanze zu nehmen und ihn zu bewurzeln, um eine genetisch identische Kopie zu erzeugen. Stellt Konsistenz in Wuchsmuster, Potenz und Terpenprofilen ueber mehrere Grows hinweg sicher.',
+                    'Der Prozess, einen Steckling von einer Mutterpflanze zu nehmen und ihn zu bewurzeln, um eine genetisch identische Kopie zu erzeugen. Stellt Konsistenz in Wuchsmuster, Potenz und Terpenprofilen über mehrere Grows hinweg sicher.',
             },
             dynamicLighting: {
                 term: 'Dynamische Beleuchtung',
@@ -552,50 +552,50 @@ export const helpView = {
         introduction: {
             title: 'Einführung & Philosophie',
             content:
-                'Willkommen bei CannaGuide 2025, Ihrem ultimativen Co-Piloten für den Cannabisanbau. Dieses Handbuch führt Sie durch die hochentwickelten Funktionen der App.<h4>Unsere Kernprinzipien:</h4><ul><li><strong>Offline-First:</strong> Pflanzen, Tagebuch und Einstellungen funktionieren ohne Internetverbindung; Cloud-KI, die Spracherkennung mancher Browser und erstmalige Modelldownloads brauchen eine. Offline ausgeführte Aktionen werden vorgemerkt und ausgeführt, sobald Sie wieder online sind. Ein dreistufiger lokaler KI-Stack stellt sicher, dass Diagnosen und Ratschläge auch ohne Netzwerk verfügbar bleiben.</li><li><strong>Performance-Driven:</strong> Eine flüssige UI dank Auslagerung komplexer Simulationen in einen Web Worker und ONNX-optimierter Inferenz mit LRU-Caching.</li><li><strong>Datensouveränität:</strong> Vollständige Kontrolle durch Backup und Wiederherstellung auf Ihrem Gerät (ZIP-Backup). Der Cloud-Sync ist in dieser Version abgeschaltet.</li><li><strong>Multi-Provider-KI:</strong> Bringen Sie Ihren eigenen Schlüssel mit für Google Gemini, OpenAI, Anthropic oder xAI/Grok — oder nutzen Sie den lokalen KI-Stack ganz ohne API-Schlüssel.</li></ul>',
+                'Willkommen bei CannaGuide 2025, deinem ultimativen Co-Piloten für den Cannabisanbau. Dieses Handbuch führt dich durch die hochentwickelten Funktionen der App.<h4>Unsere Kernprinzipien:</h4><ul><li><strong>Offline-First:</strong> Pflanzen, Tagebuch und Einstellungen funktionieren ohne Internetverbindung; Cloud-KI, die Spracherkennung mancher Browser und erstmalige Modelldownloads brauchen eine. Offline ausgeführte Aktionen werden vorgemerkt und ausgeführt, sobald du wieder online bist. Ein dreistufiger lokaler KI-Stack stellt sicher, dass Diagnosen und Ratschläge auch ohne Netzwerk verfügbar bleiben.</li><li><strong>Performance-Driven:</strong> Eine flüssige UI dank Auslagerung komplexer Simulationen in einen Web Worker und ONNX-optimierter Inferenz mit LRU-Caching.</li><li><strong>Datensouveränität:</strong> Vollständige Kontrolle durch Backup und Wiederherstellung auf deinem Gerät (ZIP-Backup). Der Cloud-Sync ist in dieser Version abgeschaltet.</li><li><strong>Multi-Provider-KI:</strong> Bringe deinen eigenen Schlüssel mit für Google Gemini, OpenAI, Anthropic oder xAI/Grok — oder nutze den lokalen KI-Stack ganz ohne API-Schlüssel.</li></ul>',
         },
         general: {
             title: 'Plattformweite Funktionen',
-            content: 'Funktionen, die Ihr Erlebnis in der gesamten App verbessern.',
+            content: 'Funktionen, die dein Erlebnis in der gesamten App verbessern.',
             pwa: {
                 title: 'PWA & Offline-Nutzung',
                 content:
-                    'Installieren Sie CannaGuide als <strong>Progressive Web App</strong> für ein natives App-Erlebnis über das Icon in der Kopfzeile. Der Service Worker hält die App selbst offline verfügbar; Ihre Pflanzen, Notizen und Archive liegen in der Datenbank des Browsers auf diesem Gerät. Offline funktioniert alles außer Live-KI-Anfragen, der Spracherkennung mancher Browser und erstmaligen Modelldownloads.',
+                    'Installiere CannaGuide als <strong>Progressive Web App</strong> für ein natives App-Erlebnis über das Icon in der Kopfzeile. Der Service Worker hält die App selbst offline verfügbar; deine Pflanzen, Notizen und Archive liegen in der Datenbank des Browsers auf diesem Gerät. Offline funktioniert alles außer Live-KI-Anfragen, der Spracherkennung mancher Browser und erstmaligen Modelldownloads.',
             },
             commandPalette: {
                 title: 'Befehlspalette (Cmd/Ctrl + K)',
                 content:
-                    'Drücken Sie <code>Cmd/Ctrl + K</code>, um die Befehlspalette zu öffnen. Dies ist das Power-User-Werkzeug für sofortige Navigation und Aktionen, wie das Suchen von Sorten oder das Gießen von Pflanzen, ohne die Tastatur verlassen zu müssen.',
+                    'Drücke <code>Cmd/Ctrl + K</code>, um die Befehlspalette zu öffnen. Dies ist das Power-User-Werkzeug für sofortige Navigation und Aktionen, wie das Suchen von Sorten oder das Gießen von Pflanzen, ohne die Tastatur verlassen zu müssen.',
             },
             voiceControl: {
                 title: 'Sprachsteuerung & Sprachausgabe',
                 content:
-                    'Steuern Sie die App freihändig. Drücken Sie den <strong>Mikrofon-Button</strong> in der Kopfzeile, um die Erkennung zu aktivieren, und sprechen Sie Befehle wie "Gehe zu Sorten" oder "Suche nach Blue Dream". Sie können auch die <strong>Text-zu-Sprache (TTS)</strong> in den Einstellungen aktivieren, um sich Anleitungen, KI-Ratschläge und Beschreibungen vorlesen zu lassen. Die Spracherkennung übernimmt Ihr Browser: Manche Browser, etwa Chrome, senden die Aufnahme an den Online-Sprachdienst des Browser-Herstellers; Sprachbefehle funktionieren dann offline nicht. Vor dem Start fragt CannaGuide nach Ihrer Zustimmung; Sie können sie in den Spracheinstellungen widerrufen. Der Nur-lokal-Modus blockiert sie weiterhin.',
+                    'Steuere die App freihändig. Drücke den <strong>Mikrofon-Button</strong> in der Kopfzeile, um die Erkennung zu aktivieren, und sprich Befehle wie "Gehe zu Sorten" oder "Suche nach Blue Dream". Du kannst auch die <strong>Text-zu-Sprache (TTS)</strong> in den Einstellungen aktivieren, um sich Anleitungen, KI-Ratschläge und Beschreibungen vorlesen zu lassen. Die Spracherkennung übernimmt dein Browser: Manche Browser, etwa Chrome, senden die Aufnahme an den Online-Sprachdienst des Browser-Herstellers; Sprachbefehle funktionieren dann offline nicht. Vor dem Start fragt CannaGuide nach deiner Zustimmung; du kannst sie in den Spracheinstellungen widerrufen. Der Nur-lokal-Modus blockiert sie weiterhin.',
             },
             dataManagement: {
                 title: 'Datensouveränität: Backup & Wiederherstellung',
                 content:
-                    'Unter <code>Einstellungen > Datenverwaltung</code> haben Sie die volle Kontrolle. Das <strong>ZIP-Backup</strong> enthält Ihre App-Daten, auch Fotos und archivierte Tagebücher, und stellt sie auf jedem Gerät wieder her; API-Schlüssel sind nicht enthalten und müssen neu eingegeben werden. Das JSON-Backup (Sichern und Wiederherstellen) enthält nur den App-Zustand (Pflanzen, Einstellungen usw.), ohne Fotos und archivierte Tagebücher.',
+                    'Unter <code>Einstellungen > Datenverwaltung</code> hast du die volle Kontrolle. Das <strong>ZIP-Backup</strong> enthält deine App-Daten, auch Fotos und archivierte Tagebücher, und stellt sie auf jedem Gerät wieder her; API-Schlüssel sind nicht enthalten und müssen neu eingegeben werden. Das JSON-Backup (Sichern und Wiederherstellen) enthält nur den App-Zustand (Pflanzen, Einstellungen usw.), ohne Fotos und archivierte Tagebücher.',
             },
             accessibility: {
                 title: 'Erweiterte Barrierefreiheit',
                 content:
-                    'Die App bietet umfassende Zugänglichkeitsoptionen in den Einstellungen. Aktivieren Sie eine <strong>legasthenikerfreundliche Schriftart</strong>, einen <strong>Modus mit reduzierter Bewegung</strong>, verschiedene <strong>Farbfehlsichtigkeitsfilter</strong> und nutzen Sie die integrierte <strong>Text-zu-Sprache (TTS)</strong>-Funktion, um sich Inhalte vorlesen zu lassen.',
+                    'Die App bietet umfassende Zugänglichkeitsoptionen in den Einstellungen. Aktiviere eine <strong>legasthenikerfreundliche Schriftart</strong>, einen <strong>Modus mit reduzierter Bewegung</strong>, verschiedene <strong>Farbfehlsichtigkeitsfilter</strong> und nutze die integrierte <strong>Text-zu-Sprache (TTS)</strong>-Funktion, um sich Inhalte vorlesen zu lassen.',
             },
             localAi: {
                 title: 'Lokaler KI-Fallback & Offline-Modelle',
                 content:
-                    'CannaGuide liefert einen <strong>dreistufigen lokalen KI-Stack</strong>, damit Ratschläge nie abreißen:<ol><li><strong>WebLLM</strong> — GPU-beschleunigte Inferenz via WebGPU (Qwen2.5 0.5B/1.5B). Beste Qualität auf leistungsstarken Geräten.</li><li><strong>Transformers.js</strong> — ONNX-basierte WASM/WebGPU-Inferenz (Qwen2.5-1.5B-Instruct). Funktioniert in jedem modernen Browser.</li><li><strong>Heuristiken</strong> — Schlüsselwort- und VPD-basierte Analyse, wenn kein Modell geladen ist.</li></ol>Öffnen Sie <strong>Einstellungen → KI-Konfiguration</strong>, um Modelle im Voraus zu laden. Der <strong>Force-WASM</strong>-Schalter fixiert die Inferenz auf WASM, wenn WebGPU Instabilität verursacht. CLIP-ViT-L-14 übernimmt die Bildklassifizierung mit 33 Cannabis-spezifischen Labels. Inferenz-Ergebnisse werden in einem LRU-256-Cache gespeichert, um Wiederholungen zu vermeiden.',
+                    'CannaGuide liefert einen <strong>dreistufigen lokalen KI-Stack</strong>, damit Ratschläge nie abreißen:<ol><li><strong>WebLLM</strong> — GPU-beschleunigte Inferenz via WebGPU (Qwen2.5 0.5B/1.5B). Beste Qualität auf leistungsstarken Geräten.</li><li><strong>Transformers.js</strong> — ONNX-basierte WASM/WebGPU-Inferenz (Qwen2.5-1.5B-Instruct). Funktioniert in jedem modernen Browser.</li><li><strong>Heuristiken</strong> — Schlüsselwort- und VPD-basierte Analyse, wenn kein Modell geladen ist.</li></ol>Öffne <strong>Einstellungen → KI-Konfiguration</strong>, um Modelle im Voraus zu laden. Der <strong>Force-WASM</strong>-Schalter fixiert die Inferenz auf WASM, wenn WebGPU Instabilität verursacht. CLIP-ViT-L-14 übernimmt die Bildklassifizierung mit 33 Cannabis-spezifischen Labels. Inferenz-Ergebnisse werden in einem LRU-256-Cache gespeichert, um Wiederholungen zu vermeiden.',
             },
             cloudSync: {
                 title: 'Cloud-Sync (derzeit nicht verfügbar)',
                 content:
-                    'Der Cloud-Sync über ein privates GitHub Gist ist <strong>in dieser Version abgeschaltet</strong>. Um Ihre Daten zu sichern oder auf ein anderes Gerät zu übertragen, erstellen Sie unter <strong>Einstellungen → Datenverwaltung</strong> ein <strong>ZIP-Backup</strong> und stellen es dort wieder her.',
+                    'Der Cloud-Sync über ein privates GitHub Gist ist <strong>in dieser Version abgeschaltet</strong>. Um deine Daten zu sichern oder auf ein anderes Gerät zu übertragen, erstelle unter <strong>Einstellungen → Datenverwaltung</strong> ein <strong>ZIP-Backup</strong> und stellen es dort wieder her.',
             },
             multiProvider: {
                 title: 'Multi-Provider-KI (BYOK)',
                 content:
-                    'CannaGuide unterstützt <strong>vier Cloud-KI-Anbieter</strong> mit eigenem Schlüssel: Google Gemini, OpenAI, Anthropic und xAI/Grok. Den Anbieter wechseln Sie unter <strong>Einstellungen → KI-Konfiguration</strong>. Von den Cloud-Anbietern übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Alle Anbieter teilen sich ein Limit (10 Anfragen pro Minute) und dieselbe lokale KI als Rückfallebene.',
+                    'CannaGuide unterstützt <strong>vier Cloud-KI-Anbieter</strong> mit eigenem Schlüssel: Google Gemini, OpenAI, Anthropic und xAI/Grok. Den Anbieter wechselst du unter <strong>Einstellungen → KI-Konfiguration</strong>. Von den Cloud-Anbietern übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Alle Anbieter teilen sich ein Limit (10 Anfragen pro Minute) und dieselbe lokale KI als Rückfallebene.',
             },
             dailyStrains: {
                 title: 'Sortenkatalog',
@@ -605,165 +605,166 @@ export const helpView = {
             proactiveCoach: {
                 title: 'Proaktiver Smart Coach',
                 content:
-                    'Der Smart Coach ueberwacht Ihre Pflanzen-Umgebungswerte (Temperatur, Luftfeuchtigkeit, VPD, pH, EC) in Echtzeit und vergleicht sie mit sicheren Schwellwerten. Bei Ueberschreitung fordert der Coach pflanzenspezifische KI-Ratschlaege an und sendet einen <strong>Smart Alert</strong> an Ihr Dashboard. Eine 2-Stunden-Abklingzeit pro Messwert und Pflanze verhindert Alarm-Muedigkeit. Konfigurieren Sie Schwellwerte unter <strong>Einstellungen -> Benachrichtigungen</strong>. Alarme loesen auch Browser-Push-Benachrichtigungen aus, wenn die Berechtigung erteilt wurde.',
+                    'Der Smart Coach überwacht deine Pflanzen-Umgebungswerte (Temperatur, Luftfeuchtigkeit, VPD, pH, EC) in Echtzeit und vergleicht sie mit sicheren Schwellwerten. Bei Überschreitung fordert der Coach pflanzenspezifische KI-Ratschläge an und sendet einen <strong>Smart Alert</strong> an dein Dashboard. Eine 2-Stunden-Abklingzeit pro Messwert und Pflanze verhindert Alarm-Müdigkeit. Konfiguriere Schwellwerte unter <strong>Einstellungen -> Benachrichtigungen</strong>. Alarme lösen auch Browser-Push-Benachrichtigungen aus, wenn die Berechtigung erteilt wurde.',
             },
             voiceCommands: {
                 title: 'Sprachbefehl-Referenz',
                 content:
-                    'Das Sprachsystem unterstuetzt Befehle fuer Navigation, Aktionen und Abfragen. Beispiele: <ul><li><strong>Navigation:</strong> "Gehe zu Sorten", "Oeffne Einstellungen", "Zeige Ausruestung", "Wechsle zu Pflanzen"</li><li><strong>Aktionen:</strong> "Alle Pflanzen giessen", "Pflanze hinzufuegen", "Suche Blue Dream", "Oeffne Befehlspalette"</li><li><strong>Abfragen:</strong> "Was ist der VPD?", "Zeige Pflanzenstatus", "KI-Ratschlag holen"</li><li><strong>Steuerung:</strong> "Aufhoeren", "Abbrechen", "Ja/Bestaetigen"</li></ul>Befehle werden mit 3-Pass-Matching (exakt -> fuzzy -> Intent) im Off-Main-Thread Voice Worker verarbeitet.',
+                    'Das Sprachsystem unterstützt Befehle für Navigation, Aktionen und Abfragen. Beispiele: <ul><li><strong>Navigation:</strong> "Gehe zu Sorten", "Öffne Einstellungen", "Zeige Ausrüstung", "Wechsle zu Pflanzen"</li><li><strong>Aktionen:</strong> "Alle Pflanzen giessen", "Pflanze hinzufügen", "Suche Blue Dream", "Öffne Befehlspalette"</li><li><strong>Abfragen:</strong> "Was ist der VPD?", "Zeige Pflanzenstatus", "KI-Ratschlag holen"</li><li><strong>Steuerung:</strong> "Aufhören", "Abbrechen", "Ja/Bestätigen"</li></ul>Befehle werden mit 3-Pass-Matching (exakt -> fuzzy -> Intent) im Off-Main-Thread Voice Worker verarbeitet.',
             },
         },
         strains: {
             title: 'Sorten-Ansicht',
             content:
-                'Das Herzstück Ihrer Cannabis-Wissensdatenbank. Erkunden Sie über 700 Sorten, fügen Sie Ihre eigenen hinzu und nutzen Sie leistungsstarke Analysewerkzeuge.',
+                'Das Herzstück deiner Cannabis-Wissensdatenbank. Erkunde über 700 Sorten, füge deine eigenen hinzu und nutze leistungsstarke Analysewerkzeuge.',
             library: {
                 title: 'Bibliothek (Alle/Meine/Favoriten)',
                 content:
-                    'Wechseln Sie zwischen der gesamten Bibliothek, Ihren benutzerdefinierten Sorten und Ihren Favoriten. Verwenden Sie die leistungsstarke Suche, den alphabetischen Filter und die erweiterte Filterleiste, um genau das zu finden, was Sie brauchen. Wechseln Sie zwischen Listen- und Rasteransicht für Ihr bevorzugtes Layout.',
+                    'Wechsle zwischen der gesamten Bibliothek, deinen benutzerdefinierten Sorten und deinen Favoriten. Verwende die leistungsstarke Suche, den alphabetischen Filter und die erweiterte Filterleiste, um genau das zu finden, was du brauchst. Wechsle zwischen Listen- und Rasteransicht für dein bevorzugtes Layout.',
             },
             genealogy: {
                 title: 'Stammbaum-Explorer',
                 content:
-                    'Visualisieren Sie die genetische Abstammung jeder Sorte. Verwenden Sie die <strong>Analysewerkzeuge</strong>, um Landrassen hervorzuheben, Sativa/Indica-Linien zu verfolgen und den genetischen Einfluss der Top-Vorfahren zu berechnen. Sie können auch bekannte Nachkommen einer ausgewählten Sorte entdecken.',
+                    'Visualisiere die genetische Abstammung jeder Sorte. Verwende die <strong>Analysewerkzeuge</strong>, um Landrassen hervorzuheben, Sativa/Indica-Linien zu verfolgen und den genetischen Einfluss der Top-Vorfahren zu berechnen. Du kannst auch bekannte Nachkommen einer ausgewählten Sorte entdecken.',
             },
             aiTips: {
                 title: 'KI-Anbau-Tipps',
                 content:
-                    'Generieren Sie einzigartige, KI-gestützte Anbauratschläge für jede Sorte basierend auf Ihrem Erfahrungslevel und Ihren Zielen. Jede Anfrage generiert auch ein einzigartiges, künstlerisches Bild für die Sorte. Speichern Sie Ihre Lieblingstipps im "Tipps"-Archiv für den Offline-Zugriff.',
+                    'Generiere einzigartige, KI-gestützte Anbauratschläge für jede Sorte basierend auf deinem Erfahrungslevel und deinen Zielen. Jede Anfrage generiert auch ein einzigartiges, künstlerisches Bild für die Sorte. Speichere deine Lieblingstipps im "Tipps"-Archiv für den Offline-Zugriff.',
             },
             exports: {
                 title: 'Exporte & Datenverwaltung',
                 content:
-                    'Wählen Sie eine oder mehrere Sorten aus und verwenden Sie den Export-Button in der Werkzeugleiste, um eine PDF- oder TXT-Datei zu erstellen. Verwalten Sie alle Ihre bisherigen Exporte im Tab "Exporte", wo Sie sie erneut herunterladen oder löschen können.',
+                    'Wähle eine oder mehrere Sorten aus und verwende den Export-Button in der Werkzeugleiste, um eine PDF- oder TXT-Datei zu erstellen. Verwalte alle deine bisherigen Exporte im Tab "Exporte", wo du sie erneut herunterladen oder löschen kannst.',
             },
             geneticTrends: {
                 title: 'Genetik 2026 Trends',
                 content:
-                    'Entdecken Sie die neuesten Cannabis-Genetik-Trends für 2026 in einem eigenen Tab. Umfasst Terpen-Diversität (herzhafte/gassige Aromen), ultra-hohe Potenz mit Full-Spectrum-Effekten, ausgewogene Hybride für bewussten Konsum, die Autoflowering-Revolution, fortgeschrittene Züchtertechniken (Polyploidie, F1-Hybride, Marker-gestützte Selektion) und die Landrace-Revival-Bewegung. Jeder Trend beinhaltet detaillierte Beschreibungen, Schlüsselbeispiele und Relevanz-Bewertungen.',
+                    'Entdecke die neuesten Cannabis-Genetik-Trends für 2026 in einem eigenen Tab. Umfasst Terpen-Diversität (herzhafte/gassige Aromen), ultra-hohe Potenz mit Full-Spectrum-Effekten, ausgewogene Hybride für bewussten Konsum, die Autoflowering-Revolution, fortgeschrittene Züchtertechniken (Polyploidie, F1-Hybride, Marker-gestützte Selektion) und die Landrace-Revival-Bewegung. Jeder Trend beinhaltet detaillierte Beschreibungen, Schlüsselbeispiele und Relevanz-Bewertungen.',
             },
             seedVault: {
                 title: 'Saatgut-Tresor',
                 content:
-                    'Verfolgen Sie Ihre Ernteergebnisse, fuehren Sie ein Pollen-Logbuch und lagern Sie gesammelte Samen aus Ihren Anbauten. Der Saatgut-Tresor bietet eine zentrale Uebersicht ueber Ihr gesamtes gewonnenes oder gesammeltes genetisches Material, um zukuenftige Zuchtprojekte im Zuchtlabor zu planen.',
+                    'Verfolge deine Ernteergebnisse, führe ein Pollen-Logbuch und lagere gesammelte Samen aus deinen Anbauten. Der Saatgut-Tresor bietet eine zentrale Übersicht über dein gesamtes gewonnenes oder gesammeltes genetisches Material, um zukünftige Zuchtprojekte im Zuchtlabor zu planen.',
             },
         },
         plants: {
             title: 'Pflanzen-Ansicht (Der Grow Room)',
             content:
-                'Ihre Kommandozentrale zur Verwaltung und Simulation von bis zu drei gleichzeitigen Anbauprojekten.',
+                'Deine Kommandozentrale zur Verwaltung und Simulation von bis zu drei gleichzeitigen Anbauprojekten.',
             dashboard: {
                 title: 'Dashboard & Garten-Vitalwerte',
                 content:
-                    'Erhalten Sie einen schnellen Überblick über die allgemeine Gesundheit Ihres Gartens, die Anzahl der aktiven Pflanzen und die durchschnittlichen Umgebungsbedingungen. Nutzen Sie die <strong>VPD-Anzeige</strong>, um das Transpirationspotenzial zu bewerten. Hier können Sie auch globale Aktionen wie "Alle Pflanzen gießen" ausführen oder eine KI-Statuszusammenfassung anfordern.',
+                    'Erhalte einen schnellen Überblick über die allgemeine Gesundheit deines Gartens, die Anzahl der aktiven Pflanzen und die durchschnittlichen Umgebungsbedingungen. Nutze die <strong>VPD-Anzeige</strong>, um das Transpirationspotenzial zu bewerten. Hier kannst du auch globale Aktionen wie "Alle Pflanzen gießen" ausführen oder eine KI-Statuszusammenfassung anfordern.',
             },
             simulation: {
                 title: 'Fortschrittliche Simulation',
                 content:
-                    'Die App simuliert das Pflanzenwachstum in Echtzeit basierend auf wissenschaftlichen Prinzipien wie dem <strong>Dampfdruckdefizit (VPD)</strong>. Dieser Wert kombiniert Temperatur und Luftfeuchtigkeit, um die Fähigkeit der Pflanze zur Transpiration zu bestimmen. Wechseln Sie zum <strong>Expertenprofil</strong> unter <code>Einstellungen > Pflanzen & Simulation</code>, um erweiterte Physikparameter für eine detailliertere Simulation anzuzeigen und anzupassen.',
+                    'Die App simuliert das Pflanzenwachstum in Echtzeit basierend auf wissenschaftlichen Prinzipien wie dem <strong>Dampfdruckdefizit (VPD)</strong>. Dieser Wert kombiniert Temperatur und Luftfeuchtigkeit, um die Fähigkeit der Pflanze zur Transpiration zu bestimmen. Wechsle zum <strong>Expertenprofil</strong> unter <code>Einstellungen > Pflanzen & Simulation</code>, um erweiterte Physikparameter für eine detailliertere Simulation anzuzeigen und anzupassen.',
             },
             diagnostics: {
                 title: 'KI-Diagnose & Berater',
                 content:
-                    'Nutzen Sie KI-Werkzeuge, um Ihre Pflanzen gesund zu halten.<ul><li><strong>Foto-Diagnose:</strong> Laden Sie ein Foto eines Blattes oder einer Problemzone hoch, um eine sofortige KI-basierte Diagnose von Problemen zu erhalten.</li><li><strong>Proaktiver Berater:</strong> Erhalten Sie datengesteuerte Ratschläge von der KI basierend auf den Echtzeit-Vitalwerten und der jüngsten Historie Ihrer Pflanze.</li></ul>Alle KI-Antworten können im Berater-Archiv gespeichert werden.',
+                    'Nutze KI-Werkzeuge, um deine Pflanzen gesund zu halten.<ul><li><strong>Foto-Diagnose:</strong> Lade ein Foto eines Blattes oder einer Problemzone hoch, um eine sofortige KI-basierte Diagnose von Problemen zu erhalten.</li><li><strong>Proaktiver Berater:</strong> Erhalte datengesteuerte Ratschläge von der KI basierend auf den Echtzeit-Vitalwerten und der jüngsten Historie deiner Pflanze.</li></ul>Alle KI-Antworten können im Berater-Archiv gespeichert werden.',
             },
             journal: {
                 title: 'Umfassendes Journaling',
                 content:
-                    'Protokollieren Sie jede Aktion – von der Bewässerung über das Training bis hin zur Schädlingsbekämpfung und Bodenverbesserungen. Das Journal ist Ihre detaillierte, mit Zeitstempel versehene Aufzeichnung des gesamten Lebenszyklus der Pflanze, die nach Ereignistyp gefiltert werden kann.',
+                    'Protokolliere jede Aktion – von der Bewässerung über das Training bis hin zur Schädlingsbekämpfung und Bodenverbesserungen. Das Journal ist deine detaillierte, mit Zeitstempel versehene Aufzeichnung des gesamten Lebenszyklus der Pflanze, die nach Ereignistyp gefiltert werden kann.',
             },
             growPlanner: {
                 title: 'Grow-Planer',
                 content:
-                    'Planen Sie Ihren Anbau mit einem aufgabenbasierten Kalender. Erstellen Sie Aufgaben mit Faelligkeitsdaten, markieren Sie sie als erledigt und verfolgen Sie ueberfaellige Eintraege mit visuellen Warnungen. Der Planer unterstuetzt Wochen- und Monatsansichten und speichert bis zu 500 Aufgaben pro Pflanze mit FIFO-Bereinigung. Planen Sie Bewaesserungen, Duengungen, Trainingseinheiten und Ernte-Meilensteine.',
+                    'Plane deinen Anbau mit einem aufgabenbasierten Kalender. Erstelle Aufgaben mit Fälligkeitsdaten, markiere sie als erledigt und verfolge überfällige Einträge mit visuellen Warnungen. Der Planer unterstützt Wochen- und Monatsansichten und speichert bis zu 500 Aufgaben pro Pflanze mit FIFO-Bereinigung. Plane Bewässerungen, Düngungen, Trainingseinheiten und Ernte-Meilensteine.',
             },
             problemTracker: {
                 title: 'Problem-Tracker',
                 content:
-                    'Protokollieren und verfolgen Sie Pflanzengesundheitsprobleme von der Identifizierung bis zur Loesung. Erstellen Sie Eintraege mit Beschreibungen und Schweregrad, fuegen Sie Behandlungsaufzeichnungen hinzu und aendern Sie den Status (offen -> in Bearbeitung -> geloest). Der Tracker speichert bis zu 200 Probleme mit pflanzenspezifischen Selektoren zum Filtern. Kombinieren Sie ihn mit der KI-Fotodiagnose fuer datengestuetztes Problemmanagement.',
+                    'Protokolliere und verfolge Pflanzengesundheitsprobleme von der Identifizierung bis zur Lösung. Erstelle Einträge mit Beschreibungen und Schweregrad, füge Behandlungsaufzeichnungen hinzu und ändere den Status (offen -> in Bearbeitung -> gelöst). Der Tracker speichert bis zu 200 Probleme mit pflanzenspezifischen Selektoren zum Filtern. Kombiniere ihn mit der KI-Fotodiagnose für datengestütztes Problemmanagement.',
             },
             qrTags: {
                 title: 'QR-Pflanzenschilder',
                 content:
-                    'Erstellen Sie QR-Code-Pflanzenschilder zur physischen Nachverfolgung. Jedes Schild kodiert den Pflanzennamen, die Sorte und eine eindeutige Kennung. Drucken Sie Schilder direkt aus dem Browser oder exportieren Sie sie als PDF-Dateien zum Beschriften Ihrer Toepfe und Behaelter.',
+                    'Erstelle QR-Code-Pflanzenschilder zur physischen Nachverfolgung. Jedes Schild kodiert den Pflanzennamen, die Sorte und eine eindeutige Kennung. Drucke Schilder direkt aus dem Browser oder exportiere sie als PDF-Dateien zum Beschriften deiner Töpfe und Behälter.',
             },
             growRoom3d: {
                 title: '3D Grow Room',
                 content:
-                    'Visualisieren Sie Ihren Anbauraum in einem interaktiven 3D-Canvas mit automatischer Orbit-Kamera. Die 3D-Ansicht zeigt Pflanzenpositionen und integriert IoT-Sensor-Badges fuer Echtzeit-Umgebungskontext. Basiert auf Three.js mit OrbitControls.',
+                    'Visualisiere deinen Anbauraum in einem interaktiven 3D-Canvas mit automatischer Orbit-Kamera. Die 3D-Ansicht zeigt Pflanzenpositionen und integriert IoT-Sensor-Badges für Echtzeit-Umgebungskontext. Basiert auf Three.js mit OrbitControls.',
             },
         },
         equipment: {
             title: 'Ausrüstungs-Ansicht (Die Werkstatt)',
-            content: 'Ihr Werkzeugkasten zur Planung und Optimierung Ihres Anbau-Setups.',
+            content: 'Dein Werkzeugkasten zur Planung und Optimierung deines Anbau-Setups.',
             configurator: {
                 title: 'KI-Setup-Konfigurator',
                 content:
-                    'Beantworten Sie ein paar einfache Fragen zu Ihrem Budget, Ihrer Erfahrung und Ihren Prioritäten (wie Ertrag vs. Qualität), um eine vollständige, markenspezifische Ausrüstungsliste von der Gemini-KI zu erhalten.',
+                    'Beantworte ein paar einfache Fragen zu deinem Budget, deiner Erfahrung und deinen Prioritäten (wie Ertrag vs. Qualität), um eine vollständige, markenspezifische Ausrüstungsliste von der Gemini-KI zu erhalten.',
             },
             calculators: {
                 title: 'Präzisionsrechner',
                 content:
-                    'Nutzen Sie eine Reihe von Rechnern für <strong>Lüftung</strong>, <strong>Beleuchtung (PPFD/DLI)</strong>, <strong>Stromkosten</strong>, <strong>Nährstoffmischungen</strong>, <strong>CO2-Anreicherung</strong>, <strong>Humidity Deficit (Buck SVP)</strong> und <strong>Lampenaufhängehöhe</strong>, um jeden Aspekt Ihres Anbaus zu optimieren. Alle Rechner verwenden Zod-validierte Formeln für präzise Ergebnisse.',
+                    'Nutze eine Reihe von Rechnern für <strong>Lüftung</strong>, <strong>Beleuchtung (PPFD/DLI)</strong>, <strong>Stromkosten</strong>, <strong>Nährstoffmischungen</strong>, <strong>CO2-Anreicherung</strong>, <strong>Humidity Deficit (Buck SVP)</strong> und <strong>Lampenaufhängehöhe</strong>, um jeden Aspekt deines Anbaus zu optimieren. Alle Rechner verwenden Zod-validierte Formeln für präzise Ergebnisse.',
             },
             shops: {
                 title: 'Grow Shops & Saatgutbanken',
                 content:
-                    'Durchsuchen Sie kuratierte, regionalspezifische Listen empfohlener Grow Shops und Saatgutbanken, komplett mit Bewertungen, Stärken und Versandinformationen. Saatgutpreise nutzen deterministische Mock-Daten von 5 fest programmierten Saatgutbanken.',
+                    'Durchsuche kuratierte, regionalspezifische Listen empfohlener Grow Shops und Saatgutbanken, komplett mit Bewertungen, Stärken und Versandinformationen. Saatgutpreise nutzen deterministische Mock-Daten von 5 fest programmierten Saatgutbanken.',
             },
             hydroMonitor: {
                 title: 'Hydro-Monitor Dashboard',
                 content:
-                    'Überwachen Sie Ihr hydroponisches System in Echtzeit mit Anzeigekarten für pH, EC und Temperatur. Sehen Sie Trends über Recharts-Diagramme, protokollieren Sie manuelle Messwerte, verfolgen Sie Alarme bei Schwellenwertüberschreitungen und nutzen Sie die Dosierungsreferenztabelle. Ein ONNX-gestütztes Vorhersage-Panel prognostiziert zukünftige pH/EC-Werte mit einem Moving-Average-Fallback, wenn das Modell nicht verfügbar ist.',
+                    'Überwache dein hydroponisches System in Echtzeit mit Anzeigekarten für pH, EC und Temperatur. Sieh dir Trends über Recharts-Diagramme an, protokolliere manuelle Messwerte, verfolge Alarme bei Schwellenwertüberschreitungen und nutze die Dosierungsreferenztabelle. Ein ONNX-gestütztes Vorhersage-Panel prognostiziert zukünftige pH/EC-Werte mit einem Moving-Average-Fallback, wenn das Modell nicht verfügbar ist.',
             },
             growTech: {
                 title: 'Grow Tech 2026',
                 content:
-                    'Entdecken Sie 8 innovative Cannabis-Anbau-Technologien für 2026: Dynamische LED-Beleuchtung, Sensoren & IoT, KI-Automatisierung, Digital Twins, Hydroponik & Aeroponik, Gewebekultur, Smarte Grow-Boxen und Nachhaltigkeit. Jeder Bereich enthält Hauptvorteile, praktische Tipps, Querverweise zu Genetik-Trends und eine KI-Analysefunktion.',
+                    'Entdecke 8 innovative Cannabis-Anbau-Technologien für 2026: Dynamische LED-Beleuchtung, Sensoren & IoT, KI-Automatisierung, Digital Twins, Hydroponik & Aeroponik, Gewebekultur, Smarte Grow-Boxen und Nachhaltigkeit. Jeder Bereich enthält Hauptvorteile, praktische Tipps, Querverweise zu Genetik-Trends und eine KI-Analysefunktion.',
             },
             iotDashboard: {
                 title: 'IoT-Sensor-Dashboard',
                 content:
-                    'Verbinden Sie ESP32-Sensoren für Echtzeit-Umgebungsüberwachung. Sehen Sie Live-Messwerte für Temperatur, Luftfeuchtigkeit, CO2 und Bodenfeuchte. Konfigurieren Sie Geräteadressen und Polling-Intervalle in den IoT-Einstellungen.',
+                    'Verbinde ESP32-Sensoren für Echtzeit-Umgebungsüberwachung. Sieh dir Live-Messwerte für Temperatur, Luftfeuchtigkeit, CO2 und Bodenfeuchte an. Konfiguriere Geräteadressen und Polling-Intervalle in den IoT-Einstellungen.',
             },
         },
         knowledge: {
             title: 'Wissens-Ansicht (Die Bibliothek)',
-            content: 'Ihre zentrale Ressource zum Lernen, Experimentieren und Meistern des Anbaus.',
+            content:
+                'Deine zentrale Ressource zum Lernen, Experimentieren und Meistern des Anbaus.',
             mentor: {
                 title: 'Kontextsensitiver KI-Mentor',
                 content:
-                    'Stellen Sie dem KI-Mentor Anbaufragen. Wählen Sie eine Ihrer aktiven Pflanzen aus, damit der Mentor deren spezifische Echtzeitdaten in seine Ratschläge einbeziehen kann, für eine wirklich personalisierte Beratung.',
+                    'Stelle dem KI-Mentor Anbaufragen. Wähle eine deiner aktiven Pflanzen aus, damit der Mentor deren spezifische Echtzeitdaten in seine Ratschläge einbeziehen kann, für eine wirklich personalisierte Beratung.',
             },
             breeding: {
                 title: 'Zuchtlabor',
                 content:
-                    'Geerntete, hochwertige Pflanzen können Samen ergeben. Im Zuchtlabor können Sie zwei dieser gesammelten Samen kreuzen, um eine völlig neue, <strong>permanente Hybridsorte</strong> zu erschaffen, die dann Ihrer persönlichen "Meine Sorten"-Bibliothek für zukünftige Anbauten hinzugefügt wird.',
+                    'Geerntete, hochwertige Pflanzen können Samen ergeben. Im Zuchtlabor kannst du zwei dieser gesammelten Samen kreuzen, um eine völlig neue, <strong>permanente Hybridsorte</strong> zu erschaffen, die dann deiner persönlichen "Meine Sorten"-Bibliothek für zukünftige Anbauten hinzugefügt wird.',
             },
             sandbox: {
                 title: 'Interaktive Sandbox',
                 content:
-                    'Führen Sie risikofreie "Was-wäre-wenn"-Szenarien durch. Klonen Sie eine Ihrer aktiven Pflanzen und führen Sie eine beschleunigte 14-tägige Simulation durch, um die Auswirkungen verschiedener Trainingstechniken (z.B. Topping vs. LST) zu vergleichen, ohne Ihre echten Pflanzen zu gefährden.',
+                    'Führe risikofreie "Was-wäre-wenn"-Szenarien durch. Klone eine deiner aktiven Pflanzen und führe eine beschleunigte 14-tägige Simulation durch, um die Auswirkungen verschiedener Trainingstechniken (z.B. Topping vs. LST) zu vergleichen, ohne deine echten Pflanzen zu gefährden.',
             },
             guide: {
                 title: 'Integrierter Grow Guide',
                 content:
-                    'Greifen Sie auf ein umfassendes Nachschlagewerk zu, das dieses Benutzerhandbuch, ein Grower-Lexikon, klar getrennte visuelle Anleitungen und eine nach App- und Grow-Themen strukturierte FAQ enthält.',
+                    'Greife auf ein umfassendes Nachschlagewerk zu, das dieses Benutzerhandbuch, ein Grower-Lexikon, klar getrennte visuelle Anleitungen und eine nach App- und Grow-Themen strukturierte FAQ enthält.',
             },
             growTech: {
                 title: 'Grow Tech 2026',
                 content:
-                    'Entdecken Sie die neuesten Cannabis-Anbau-Technologien für 2026 -- von dynamischen LED-Spektren und KI-gesteuerten Controllern bis hin zu Digital Twins, Aeroponik, Gewebekultur und smarten Grow-Boxen. Jeder Technologiebereich enthält Hauptvorteile, praktische Tipps und Integrationspunkte mit bereits in der App verfügbaren CannaGuide-Funktionen.',
+                    'Entdecke die neuesten Cannabis-Anbau-Technologien für 2026 -- von dynamischen LED-Spektren und KI-gesteuerten Controllern bis hin zu Digital Twins, Aeroponik, Gewebekultur und smarten Grow-Boxen. Jeder Technologiebereich enthält Hauptvorteile, praktische Tipps und Integrationspunkte mit bereits in der App verfügbaren CannaGuide-Funktionen.',
             },
             diseaseAtlas: {
                 title: 'Krankheitsatlas',
                 content:
-                    'Ein diagnostisches Nachschlagewerk mit 22 häufigen Cannabis-Krankheiten, Mängeln, Toxizitäten, Umweltstressoren und Schädlingen. Jeder Eintrag enthält Symptome, Ursachen, Präventionsstrategien und Behandlungsoptionen. Nutzen Sie ihn zusammen mit der KI-Fotodiagnose für ein umfassendes Pflanzengesundheitsmanagement.',
+                    'Ein diagnostisches Nachschlagewerk mit 22 häufigen Cannabis-Krankheiten, Mängeln, Toxizitäten, Umweltstressoren und Schädlingen. Jeder Eintrag enthält Symptome, Ursachen, Präventionsstrategien und Behandlungsoptionen. Nutze ihn zusammen mit der KI-Fotodiagnose für ein umfassendes Pflanzengesundheitsmanagement.',
             },
             learningPaths: {
                 title: 'Lernpfade',
                 content:
-                    'Folgen Sie 5 strukturierten Schritt-für-Schritt-Bildungsprogrammen, die den gesamten Grow-Zyklus abdecken -- vom Samen bis zur Ernte. Verfolgen Sie Ihren Fortschritt durch jeden Lernpfad mit Redux-persistierten Checkpoints. Ideal für Anfänger, die eine geführte Einführung in den Cannabisanbau wünschen.',
+                    'Folge 5 strukturierten Schritt-für-Schritt-Bildungsprogrammen, die den gesamten Grow-Zyklus abdecken -- vom Samen bis zur Ernte. Verfolge deinen Fortschritt durch jeden Lernpfad mit Redux-persistierten Checkpoints. Ideal für Anfänger, die eine geführte Einführung in den Cannabisanbau wünschen.',
             },
             calculatorHub: {
                 title: 'Rechner-Hub',
@@ -773,62 +774,62 @@ export const helpView = {
             lexikon: {
                 title: 'Wissensglossar',
                 content:
-                    'Durchsuchen Sie 91 Grower-Begriffe in 6 Kategorien: Allgemein, Cannabinoid, Terpen, Flavonoid, Naehrstoff und Krankheit. Jeder Begriff enthaelt eine klare Definition und ist in allen 5 Sprachen verfuegbar.',
+                    'Durchsuche 91 Grower-Begriffe in 6 Kategorien: Allgemein, Cannabinoid, Terpen, Flavonoid, Nährstoff und Krankheit. Jeder Begriff enthält eine klare Definition und ist in allen 5 Sprachen verfügbar.',
             },
             analytics: {
                 title: 'Analyse-Dashboard',
                 content:
-                    'Sehen Sie Anbaustatistiken, Trendanalysen und Leistungskennzahlen ueber Ihre gesamte Anbauhistorie. Das Analyse-Dashboard visualisiert Daten aus Ihren Pflanzenmetriken, Journaleintraegen und Umgebungsmesswerten, um Muster zu erkennen und zukuenftige Anbauten zu optimieren.',
+                    'Sieh dir Anbaustatistiken, Trendanalysen und Leistungskennzahlen über deine gesamte Anbauhistorie an. Das Analyse-Dashboard visualisiert Daten aus deinen Pflanzenmetriken, Journaleinträgen und Umgebungsmesswerten, um Muster zu erkennen und zukünftige Anbauten zu optimieren.',
             },
         },
         settings: {
             title: 'Einstellungen',
             content:
-                'Passen Sie jeden Aspekt der App an Ihre Bedürfnisse an. Die Einstellungen sind in Tabs organisiert.',
+                'Passe jeden Aspekt der App an deine Bedürfnisse an. Die Einstellungen sind in Tabs organisiert.',
             general: {
                 title: 'Allgemein & UI',
                 content:
-                    'Wählen Sie aus 9 Cannabis-Themes, ändern Sie die Sprache (DE/EN/ES/FR/NL), setzen Sie Masseinheiten (metrisch/imperial), aktivieren Sie die legasthenikerfreundliche Schriftart, reduzierte Bewegungen oder Farbfehlsichtigkeitsfilter. Das Vorladen lokaler KI-Modelle und den Force-WASM-Schalter finden Sie unter KI-Konfiguration.',
+                    'Wähle aus 9 Cannabis-Themes, ändere die Sprache (DE/EN/ES/FR/NL), lege die Maßeinheiten fest (metrisch/imperial), aktiviere die legasthenikerfreundliche Schriftart, reduzierte Bewegungen oder Farbfehlsichtigkeitsfilter. Das Vorladen lokaler KI-Modelle und den Force-WASM-Schalter findest du unter KI-Konfiguration.',
             },
             ai: {
                 title: 'KI-Konfiguration',
                 content:
-                    'Verwalten Sie Ihre API-Schlüssel für bis zu vier Cloud-KI-Anbieter: Google Gemini, OpenAI, Anthropic und xAI/Grok. Wählen Sie den KI-Modus (Cloud/Lokal/Hybrid/Eco). Alle Schlüssel werden mit AES-256-GCM verschlüsselt gespeichert. <strong>Tipp: Der Gemini API-Schlüssel von Google AI Studio ist kostenlos mit einem Google-Konto.</strong>',
+                    'Verwalte deine API-Schlüssel für bis zu vier Cloud-KI-Anbieter: Google Gemini, OpenAI, Anthropic und xAI/Grok. Wähle den KI-Modus (Cloud/Lokal/Hybrid/Eco). Alle Schlüssel werden mit AES-256-GCM verschlüsselt gespeichert. <strong>Tipp: Der Gemini API-Schlüssel von Google AI Studio ist kostenlos mit einem Google-Konto.</strong>',
             },
             tts: {
                 title: 'Sprachausgabe (TTS)',
                 content:
-                    'Aktivieren Sie Text-zu-Sprache, wählen Sie die Stimme und Sprechgeschwindigkeit. Lassen Sie sich KI-Ratschläge, Anleitungen und Sortenbeschreibungen vorlesen.',
+                    'Aktiviere Text-zu-Sprache, wähle die Stimme und Sprechgeschwindigkeit. Lass dir KI-Ratschläge, Anleitungen und Sortenbeschreibungen vorlesen.',
             },
             strains: {
                 title: 'Sorten-Einstellungen',
                 content:
-                    'Konfigurieren Sie die Sorten-Datenquelle und aktivieren oder deaktivieren Sie die automatische Aktualisierung des Sortenkatalogs.',
+                    'Konfiguriere die Sorten-Datenquelle und aktiviere oder deaktiviere die automatische Aktualisierung des Sortenkatalogs.',
             },
             plants: {
                 title: 'Pflanzen & Simulation',
                 content:
-                    'Stellen Sie die maximale Anzahl Pflanzenslots ein (bis zu 6), wählen Sie zwischen Anfänger- und Expertenprofil für die Simulation, und konfigurieren Sie Standard-Lichtzyklus und Topfgröße.',
+                    'Wähle das Anfänger- oder Expertenprofil für die Simulation, lege fest, ob archivierte Pflanzen angezeigt und Aufgaben automatisch erzeugt werden, und stelle Schädlingsdruck, Nährstoffempfindlichkeit und Umgebungsstabilität ein. Lichtzyklus und Topfgröße findest du unter Standardwerte.',
             },
             notifications: {
                 title: 'Benachrichtigungen',
                 content:
-                    'Aktivieren Sie proaktive Smart-Coach-Benachrichtigungen, die Sie warnen, wenn Umgebungswerte (Temperatur, Luftfeuchtigkeit, VPD, pH, EC) kritische Schwellwerte überschreiten.',
+                    'Aktiviere proaktive Smart-Coach-Benachrichtigungen, die dich warnen, wenn Umgebungswerte (Temperatur, Luftfeuchtigkeit, VPD, pH, EC) kritische Schwellwerte überschreiten.',
             },
             privacy: {
                 title: 'Datenschutz & Sicherheit',
                 content:
-                    'Schützen Sie die App mit einer PIN-Sperre, verwalten Sie Datenexport/-import und den Nur-Lokal-Modus und löschen Sie bei Bedarf alle App-Daten.',
+                    'Schütze die App mit einer PIN-Sperre, verwalte Datenexport/-import und den Nur-Lokal-Modus und lösche bei Bedarf alle App-Daten.',
             },
             iot: {
                 title: 'IoT-Einstellungen',
                 content:
-                    'Konfigurieren Sie die Verbindung zu ESP32-Sensoren für Echtzeit-Umgebungsüberwachung (Temperatur, Luftfeuchtigkeit, CO2, Bodenfeuchte). Verwalten Sie Geräteadressen und Polling-Intervalle.',
+                    'Konfiguriere die Verbindung zu ESP32-Sensoren für Echtzeit-Umgebungsüberwachung (Temperatur, Luftfeuchtigkeit, CO2, Bodenfeuchte). Verwalte Geräteadressen und Polling-Intervalle.',
             },
             dataManagement: {
                 title: 'Datenverwaltung',
                 content:
-                    'Nutzen Sie das ZIP-Backup, um Ihre App-Daten zu sichern oder auf ein anderes Gerät zu übertragen; es enthält auch Fotos und archivierte Tagebücher, aber keine API-Schlüssel. Das JSON-Backup enthält nur den App-Zustand. Leeren Sie bei Bedarf die IndexedDB-Caches und setzen Sie die App zurück.',
+                    'Nutze das ZIP-Backup, um deine App-Daten zu sichern oder auf ein anderes Gerät zu übertragen; es enthält auch Fotos und archivierte Tagebücher, aber keine API-Schlüssel. Das JSON-Backup enthält nur den App-Zustand. Leere bei Bedarf die IndexedDB-Caches und setze die App zurück.',
             },
             about: {
                 title: 'Info / About',
@@ -843,53 +844,53 @@ export const visualGuides = {
     topping: {
         title: 'Topping',
         description:
-            'Lernen Sie, wie Sie die Spitze Ihrer Pflanze beschneiden, um buschigeres Wachstum und mehr Hauptblüten zu fördern.',
+            'Lerne, wie du die Spitze deiner Pflanze beschneidest, um buschigeres Wachstum und mehr Hauptblüten zu fördern.',
     },
     lst: {
         title: 'Low-Stress-Training (LST)',
         description:
-            'Biegen und binden Sie die Zweige Ihrer Pflanze, um das Kronendach zu öffnen und die Lichtausbeute zu maximieren.',
+            'Biege und binde die Zweige deiner Pflanze, um das Kronendach zu öffnen und die Lichtausbeute zu maximieren.',
     },
     defoliation: {
         title: 'Entlaubung',
         description:
-            'Entfernen Sie gezielt Blätter, um die Luftzirkulation zu verbessern und mehr Licht an die unteren Blüten zu lassen.',
+            'Entferne gezielt Blätter, um die Luftzirkulation zu verbessern und mehr Licht an die unteren Blüten zu lassen.',
     },
     harvesting: {
         title: 'Ernten',
         description:
-            'Erkennen Sie den perfekten Zeitpunkt für die Ernte, um die Potenz und das Aroma Ihrer Blüten zu maximieren.',
+            'Erkenne den perfekten Zeitpunkt für die Ernte, um die Potenz und das Aroma deiner Blüten zu maximieren.',
     },
 }
 
 export const faq = {
     phValue: {
         question: 'Warum ist der pH-Wert so wichtig?',
-        answer: 'Der pH-Wert des Gießwassers und des Substrats bestimmt, wie gut Ihre Pflanze Nährstoffe aufnehmen kann. Ein falscher pH-Wert führt zu Nährstoffsperren, auch wenn genügend Nährstoffe vorhanden sind. Für Erde liegt der ideale Bereich bei 6.0-6.8, für Hydro/Coco bei 5.5-6.5.',
+        answer: 'Der pH-Wert des Gießwassers und des Substrats bestimmt, wie gut deine Pflanze Nährstoffe aufnehmen kann. Ein falscher pH-Wert führt zu Nährstoffsperren, auch wenn genügend Nährstoffe vorhanden sind. Für Erde liegt der ideale Bereich bei 6.0-6.8, für Hydro/Coco bei 5.5-6.5.',
     },
     yellowLeaves: {
         question: 'Was bedeuten gelbe Blätter?',
-        answer: 'Gelbe Blätter (Chlorose) können viele Ursachen haben. Beginnen sie unten und wandern nach oben, ist es oft ein Stickstoffmangel. Flecken können auf Kalzium- oder Magnesiummangel hindeuten. Über- oder Unterwässerung kann ebenfalls zu gelben Blättern führen. Überprüfen Sie immer zuerst den pH-Wert und die Bewässerungsgewohnheiten.',
+        answer: 'Gelbe Blätter (Chlorose) können viele Ursachen haben. Beginnen sie unten und wandern nach oben, ist es oft ein Stickstoffmangel. Flecken können auf Kalzium- oder Magnesiummangel hindeuten. Über- oder Unterwässerung kann ebenfalls zu gelben Blättern führen. Überprüfe immer zuerst den pH-Wert und die Bewässerungsgewohnheiten.',
     },
     whenToHarvest: {
         question: 'Wann weiß ich, dass es Zeit für die Ernte ist?',
-        answer: 'Der beste Indikator sind die Trichome (die kleinen Harzkristalle auf den Blüten). Verwenden Sie eine Lupe. Die Ernte ist optimal, wenn die meisten Trichome milchig-weiß sind und einige wenige bernsteinfarben. Klare Trichome sind zu früh, zu viele bernsteinfarbene Trichome führen zu einer eher sedierenden Wirkung.',
+        answer: 'Der beste Indikator sind die Trichome (die kleinen Harzkristalle auf den Blüten). Verwende eine Lupe. Die Ernte ist optimal, wenn die meisten Trichome milchig-weiß sind und einige wenige bernsteinfarben. Klare Trichome sind zu früh, zu viele bernsteinfarbene Trichome führen zu einer eher sedierenden Wirkung.',
     },
     lightDistanceSeedling: {
         question: 'Wie weit sollte meine Lampe von den Sämlingen entfernt sein?',
-        answer: 'Dies hängt stark vom Lampentyp und der Leistung ab. Eine gute Faustregel für die meisten LED-Lampen ist ein Abstand von 45-60 cm. Beobachten Sie Ihre Sämlinge genau. Wenn sie sich zu sehr strecken (lang und dünn werden), ist die Lampe zu weit weg. Wenn die Blätter Anzeichen von Verbrennungen oder Ausbleichen zeigen, ist sie zu nah.',
+        answer: 'Dies hängt stark vom Lampentyp und der Leistung ab. Eine gute Faustregel für die meisten LED-Lampen ist ein Abstand von 45-60 cm. Beobachte deine Sämlinge genau. Wenn sie sich zu sehr strecken (lang und dünn werden), ist die Lampe zu weit weg. Wenn die Blätter Anzeichen von Verbrennungen oder Ausbleichen zeigen, ist sie zu nah.',
     },
     whenToFeed: {
         question: 'Wann sollte ich anfangen zu düngen?',
-        answer: 'Die meisten vorgedüngten Erden enthalten genug Nährstoffe für die ersten 2-3 Wochen. Bei Sämlingen sollten Sie warten, bis sie 3-4 Sätze echter Blätter haben, bevor Sie mit einer sehr schwachen Nährlösung (1/4 der empfohlenen Dosis) beginnen. Beobachten Sie die Reaktion der Pflanze, bevor Sie die Dosis erhöhen.',
+        answer: 'Die meisten vorgedüngten Erden enthalten genug Nährstoffe für die ersten 2-3 Wochen. Bei Sämlingen solltest du warten, bis sie 3-4 Sätze echter Blätter haben, bevor du mit einer sehr schwachen Nährlösung (1/4 der empfohlenen Dosis) beginnst. Beobachte die Reaktion der Pflanze, bevor du die Dosis erhöhst.',
     },
     npkMeaning: {
         question: 'Was bedeuten die N-P-K-Zahlen auf Düngemitteln?',
-        answer: 'N-P-K steht für Stickstoff (N), Phosphor (P) und Kalium (K). Dies sind die drei primären Makronährstoffe, die Ihre Pflanze benötigt. Die Zahlen geben den prozentualen Anteil jedes Nährstoffs im Dünger an. <ul><li><strong>N (Stickstoff):</strong> Entscheidend für das vegetative Wachstum (Blätter, Stängel).</li><li><strong>P (Phosphor):</strong> Unverzichtbar für die Wurzelentwicklung und die Blütenproduktion.</li><li><strong>K (Kalium):</strong> Wichtig für die allgemeine Pflanzengesundheit, die Krankheitsresistenz und die Blütendichte.</li></ul>',
+        answer: 'N-P-K steht für Stickstoff (N), Phosphor (P) und Kalium (K). Dies sind die drei primären Makronährstoffe, die deine Pflanze benötigt. Die Zahlen geben den prozentualen Anteil jedes Nährstoffs im Dünger an. <ul><li><strong>N (Stickstoff):</strong> Entscheidend für das vegetative Wachstum (Blätter, Stängel).</li><li><strong>P (Phosphor):</strong> Unverzichtbar für die Wurzelentwicklung und die Blütenproduktion.</li><li><strong>K (Kalium):</strong> Wichtig für die allgemeine Pflanzengesundheit, die Krankheitsresistenz und die Blütendichte.</li></ul>',
     },
     calmagUsage: {
         question: 'Wann und warum sollte ich Cal-Mag verwenden?',
-        answer: 'Cal-Mag (Kalzium-Magnesium-Ergänzung) ist wichtig, wenn Sie mit gefiltertem Wasser (z.B. Umkehrosmose) gießen, das diese sekundären Nährstoffe nicht enthält, oder wenn Sie Kokossubstrat verwenden, das dazu neigt, Kalzium zu binden. Mangelerscheinungen zeigen sich oft als kleine, rostbraune Flecken auf den Blättern.',
+        answer: 'Cal-Mag (Kalzium-Magnesium-Ergänzung) ist wichtig, wenn du mit gefiltertem Wasser (z.B. Umkehrosmose) gießt, das diese sekundären Nährstoffe nicht enthält, oder wenn du Kokossubstrat verwendest, das dazu neigt, Kalzium zu binden. Mangelerscheinungen zeigen sich oft als kleine, rostbraune Flecken auf den Blättern.',
     },
     flushingPlants: {
         question: 'Was ist "Spülen" und muss ich das tun?',
@@ -917,7 +918,7 @@ export const faq = {
     },
     stretchingCauses: {
         question: 'Warum streckt sich meine Pflanze so sehr?',
-        answer: 'Übermäßiges Strecken, bei dem die Pflanze lange, dünne Stängel mit großen Abständen zwischen den Blattknoten entwickelt, wird fast immer durch unzureichendes Licht verursacht. Die Pflanze "sucht" nach der Lichtquelle. Bringen Sie Ihre Lampe näher an die Pflanze oder verwenden Sie eine stärkere Lampe. Einige Sativa-Sorten neigen auch genetisch bedingt zum Strecken, besonders zu Beginn der Blütephase.',
+        answer: 'Übermäßiges Strecken, bei dem die Pflanze lange, dünne Stängel mit großen Abständen zwischen den Blattknoten entwickelt, wird fast immer durch unzureichendes Licht verursacht. Die Pflanze "sucht" nach der Lichtquelle. Bringe deine Lampe näher an die Pflanze oder verwende eine stärkere Lampe. Einige Sativa-Sorten neigen auch genetisch bedingt zum Strecken, besonders zu Beginn der Blütephase.',
     },
     toppingVsFimming: {
         question: 'Was ist der Unterschied zwischen Topping und FIMing?',
@@ -949,11 +950,11 @@ export const faq = {
     },
     howOftenToWater: {
         question: 'Wie oft muss ich gießen?',
-        answer: 'Es gibt keine feste Regel. Die beste Methode ist, den Topf anzuheben und sein Gewicht zu fühlen. Gießen Sie gründlich, bis etwas Wasser unten herausläuft (Drainage), und warten Sie dann, bis der Topf wieder deutlich leichter ist. Dies stellt sicher, dass die Wurzeln zwischen den Gießvorgängen genügend Sauerstoff bekommen. Stecken Sie auch Ihren Finger etwa 2-3 cm tief in die Erde; wenn er trocken herauskommt, ist es wahrscheinlich Zeit zu gießen.',
+        answer: 'Es gibt keine feste Regel. Die beste Methode ist, den Topf anzuheben und sein Gewicht zu fühlen. Gieße gründlich, bis etwas Wasser unten herausläuft (Drainage), und warte dann, bis der Topf wieder deutlich leichter ist. Dies stellt sicher, dass die Wurzeln zwischen den Gießvorgängen genügend Sauerstoff bekommen. Stecke auch deinen Finger etwa 2-3 cm tief in die Erde; wenn er trocken herauskommt, ist es wahrscheinlich Zeit zu gießen.',
     },
     potSize: {
         question: 'Welche Topfgröße sollte ich verwenden?',
-        answer: 'Die Topfgröße hängt von der Art der Pflanze und der gewünschten Endgröße ab. Eine gute Faustregel:<ul><li><strong>Autoflowers:</strong> 10-15 Liter Töpfe sind ideal, da sie nicht gerne umgetopft werden.</li><li><strong>Photoperiodische Pflanzen:</strong> Beginnen Sie in kleineren Töpfen (1-3 Liter) und topfen Sie 1-2 Mal in größere um, z.B. 15-25 Liter für die Endphase. Dies fördert ein gesundes Wurzelsystem.</li></ul>Größere Töpfe bedeuten mehr Platz für Wurzeln und potenziell größere Pflanzen, müssen aber seltener gegossen werden.',
+        answer: 'Die Topfgröße hängt von der Art der Pflanze und der gewünschten Endgröße ab. Eine gute Faustregel:<ul><li><strong>Autoflowers:</strong> 10-15 Liter Töpfe sind ideal, da sie nicht gerne umgetopft werden.</li><li><strong>Photoperiodische Pflanzen:</strong> Beginne in kleineren Töpfen (1-3 Liter) und topfe 1-2 Mal in größere um, z.B. 15-25 Liter für die Endphase. Dies fördert ein gesundes Wurzelsystem.</li></ul>Größere Töpfe bedeuten mehr Platz für Wurzeln und potenziell größere Pflanzen, müssen aber seltener gegossen werden.',
     },
     localAiFallback: {
         question: 'Was passiert, wenn Gemini nicht verfügbar ist?',
@@ -961,11 +962,11 @@ export const faq = {
     },
     localAiPreload: {
         question: 'Wie nutze ich Local AI offline?',
-        answer: 'Öffnen Sie Einstellungen → KI-Konfiguration und klicken Sie auf <strong>Offline-Modelle vorladen</strong>, solange Sie online sind. Das lädt die lokalen Text-, Bild-, Embedding- und NLP-Modelle für die Offline-Nutzung.',
+        answer: 'Öffne Einstellungen → KI-Konfiguration und klicke auf <strong>Offline-Modelle vorladen</strong>, solange du online bist. Das lädt die lokalen Text-, Bild-, Embedding- und NLP-Modelle für die Offline-Nutzung.',
     },
     localAiStorage: {
         question: 'Wie viel Speicher brauchen die lokalen Modelle?',
-        answer: 'Für die aktuellen lokalen KI-Modelle sollten Sie mit einigen hundert Megabyte Browser-Speicher rechnen. Nutzen Sie nach Möglichkeit ein Gerät mit ausreichend freiem Speicher und aktiviertem persistentem Speicher.',
+        answer: 'Für die aktuellen lokalen KI-Modelle solltest du mit einigen hundert Megabyte Browser-Speicher rechnen. Nutze nach Möglichkeit ein Gerät mit ausreichend freiem Speicher und aktiviertem persistentem Speicher.',
     },
     localAiWebGpu: {
         question: 'Brauche ich WebGPU?',
@@ -973,7 +974,7 @@ export const faq = {
     },
     localAiTroubleshooting: {
         question: 'Was tun, wenn das Offline-Preload fehlschlägt?',
-        answer: 'Versuchen Sie es erneut mit stabiler Verbindung, stellen Sie sicher, dass der Browser-Speicher nicht voll ist, und prüfen Sie, ob persistenter Speicher erlaubt ist. Bei Bedarf können Sie den Offline-Cache in den Einstellungen löschen und erneut vorladen.',
+        answer: 'Versuche es erneut mit stabiler Verbindung, stelle sicher, dass der Browser-Speicher nicht voll ist, und prüfe, ob persistenter Speicher erlaubt ist. Bei Bedarf kannst du den Offline-Cache in den Einstellungen löschen und erneut vorladen.',
     },
     localAiSemanticRag: {
         question: 'Was ist Semantisches RAG?',
@@ -981,15 +982,15 @@ export const faq = {
     },
     localAiSentiment: {
         question: 'Was macht die Journal-Stimmungsanalyse?',
-        answer: 'Das lokale Stimmungsmodell analysiert den emotionalen Ton Ihrer Tagebucheinträge, um Muster im Zeitverlauf zu erkennen. Es zeigt, ob Ihre Anbauerfahrung positiv, negativ oder stabil tendiert — und hilft, Probleme frühzeitig zu erkennen.',
+        answer: 'Das lokale Stimmungsmodell analysiert den emotionalen Ton deiner Tagebucheinträge, um Muster im Zeitverlauf zu erkennen. Es zeigt, ob deine Anbauerfahrung positiv, negativ oder stabil tendiert — und hilft, Probleme frühzeitig zu erkennen.',
     },
     localAiSummarization: {
         question: 'Wie funktioniert lokale Textzusammenfassung?',
-        answer: 'Das Zusammenfassungsmodell verdichtet lange Grow-Logs und Mentor-Chatverläufe in prägnante Zusammenfassungen. So können Sie vergangene Sitzungen schnell überblicken, ohne durch Hunderte von Einträgen zu scrollen.',
+        answer: 'Das Zusammenfassungsmodell verdichtet lange Grow-Logs und Mentor-Chatverläufe in prägnante Zusammenfassungen. So kannst du vergangene Sitzungen schnell überblicken, ohne durch Hunderte von Einträgen zu scrollen.',
     },
     localAiQueryRouting: {
         question: 'Was ist intelligentes Frage-Routing?',
-        answer: 'Das Zero-Shot-Klassifikationsmodell kategorisiert Ihre Fragen automatisch (z.B. Bewässerung, Nährstoffe, Schädlinge), damit die KI relevantere Antworten liefert — auch ohne Internetverbindung.',
+        answer: 'Das Zero-Shot-Klassifikationsmodell kategorisiert deine Fragen automatisch (z.B. Bewässerung, Nährstoffe, Schädlinge), damit die KI relevantere Antworten liefert — auch ohne Internetverbindung.',
     },
     localAiPersistentCache: {
         question: 'Was ist der persistente Inferenz-Cache?',
@@ -997,23 +998,23 @@ export const faq = {
     },
     localAiTelemetry: {
         question: 'Was misst die lokale KI-Telemetrie?',
-        answer: 'Die Telemetrie misst Inferenzgeschwindigkeit, Token-Durchsatz, Cache-Trefferquoten und Modellnutzung — alles lokal auf Ihrem Gerät. Keine Daten verlassen den Browser. So verstehen Sie, ob Ihr Gerät leistungsfähig genug für lokale KI ist.',
+        answer: 'Die Telemetrie misst Inferenzgeschwindigkeit, Token-Durchsatz, Cache-Trefferquoten und Modellnutzung — alles lokal auf deinem Gerät. Keine Daten verlassen den Browser. So verstehst du, ob dein Gerät leistungsfähig genug für lokale KI ist.',
     },
     cloudSync: {
         question: 'Gibt es einen Cloud-Sync?',
-        answer: 'Derzeit nicht. Der Cloud-Sync über ein privates GitHub Gist ist in dieser Version abgeschaltet. Um Ihre Daten zu sichern oder auf ein anderes Gerät zu übertragen, erstellen Sie unter Einstellungen → Datenverwaltung ein ZIP-Backup und stellen es dort wieder her.',
+        answer: 'Derzeit nicht. Der Cloud-Sync über ein privates GitHub Gist ist in dieser Version abgeschaltet. Um deine Daten zu sichern oder auf ein anderes Gerät zu übertragen, erstelle unter Einstellungen → Datenverwaltung ein ZIP-Backup und stelle es dort wieder her.',
     },
     multiProviderAi: {
         question: 'Kann ich einen anderen KI-Anbieter verwenden?',
-        answer: 'Ja. CannaGuide unterstützt <strong>Google Gemini, OpenAI, Anthropic und xAI/Grok</strong> mit eigenem Schlüssel. Den Anbieter wechseln Sie unter Einstellungen → KI-Konfiguration. Von den Cloud-Anbietern übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Ist der Anbieter nicht erreichbar, übernimmt die lokale KI.',
+        answer: 'Ja. CannaGuide unterstützt <strong>Google Gemini, OpenAI, Anthropic und xAI/Grok</strong> mit eigenem Schlüssel. Den Anbieter wechselst du unter Einstellungen → KI-Konfiguration. Von den Cloud-Anbietern übernimmt nur Gemini die Foto-Diagnose und die Sortenbilder. API-Schlüssel werden verschlüsselt gespeichert (AES-256-GCM). Ist der Anbieter nicht erreichbar, übernimmt die lokale KI.',
     },
     forceWasm: {
         question: 'Was bewirkt der Force-WASM-Schalter?',
-        answer: 'Er legt das lokale KI-Backend auf WASM fest, auch wenn WebGPU erkannt wird. Nutzen Sie ihn, wenn WebGPU auf Ihrem Gerät Abstürze oder Bildfehler verursacht. Der Schalter liegt unter Einstellungen → KI-Konfiguration.',
+        answer: 'Er legt das lokale KI-Backend auf WASM fest, auch wenn WebGPU erkannt wird. Nutze ihn, wenn WebGPU auf deinem Gerät Abstürze oder Bildfehler verursacht. Der Schalter liegt unter Einstellungen → KI-Konfiguration.',
     },
     visionClassification: {
         question: 'Wie funktioniert die fotobasierte Pflanzendiagnose offline?',
-        answer: 'Die Foto-Diagnose nutzt Google Gemini, sobald Sie dem zugestimmt haben. Offline, im Local-Only-Modus, und in den lokalen KI-Modi übernimmt ein CLIP-ViT-L-14-Modell auf dem Gerät: Es erkennt 33 cannabisspezifische Merkmale, von gesunden Blättern über Nährstoffmängel bis zu Schädlingen und Schimmel, und kein Foto verlässt Ihr Gerät. Dasselbe Modell antwortet, wenn eine Gemini-Anfrage fehlschlägt; das Foto kann Google dann schon erreicht haben. Vorladen unter Einstellungen → KI-Konfiguration, solange Sie online sind.',
+        answer: 'Die Foto-Diagnose nutzt Google Gemini, sobald du dem zugestimmt hast. Offline, im Local-Only-Modus, und in den lokalen KI-Modi übernimmt ein CLIP-ViT-L-14-Modell auf dem Gerät: Es erkennt 33 cannabisspezifische Merkmale, von gesunden Blättern über Nährstoffmängel bis zu Schädlingen und Schimmel, und kein Foto verlässt dein Gerät. Dasselbe Modell antwortet, wenn eine Gemini-Anfrage fehlschlägt; das Foto kann Google dann schon erreicht haben. Vorladen unter Einstellungen → KI-Konfiguration, solange du online bist.',
     },
     dynamicLighting: {
         question: 'Was ist dynamische Beleuchtung und wie hilft sie?',

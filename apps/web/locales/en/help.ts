@@ -806,7 +806,7 @@ export const helpView = {
             plants: {
                 title: 'Plants & Simulation',
                 content:
-                    'Set the maximum number of plant slots (up to 6), choose between beginner and expert simulation profiles, and configure default light cycle and pot size.',
+                    'Choose the beginner or expert simulation profile, decide whether archived plants are shown and tasks are generated automatically, and fine-tune pest pressure, nutrient sensitivity and environmental stability. Default light cycle and pot size are set under Defaults.',
             },
             notifications: {
                 title: 'Notifications',

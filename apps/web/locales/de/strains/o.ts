@@ -139,7 +139,7 @@ export const strains: Record<string, StrainTranslationData> = {
     },
     'orange-punch': {
         description:
-            'Eine geschmacksintensive, Indica-dominante Hybride mit einer starken, entspannenden Wirkung. Sie hat ein sueszes und spritziges Zitrusaroma, das an frische Orangen erinnert. Sie ist eine Elternsorte von Runtz Muffin.',
+            'Eine geschmacksintensive, Indica-dominante Hybride mit einer starken, entspannenden Wirkung. Sie hat ein süßes und spritziges Zitrusaroma, das an frische Orangen erinnert. Sie ist eine Elternsorte von Runtz Muffin.',
     },
     'orange-skunk': {
         description:

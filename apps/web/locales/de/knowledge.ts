@@ -1190,15 +1190,15 @@ export const analytics = {
     predictive: {
         title: 'Vorhersage-Einblicke',
         analyzing: 'Sensordaten werden analysiert...',
-        noData: 'Nicht genug Sensordaten fuer Vorhersagen',
+        noData: 'Nicht genug Sensordaten für Vorhersagen',
         samples: 'Messwerte',
         botrytisRisk: 'Botrytis-Risiko',
         envAlerts: 'Umgebungswarnungen',
         yieldImpact: 'Ertragsauswirkung',
-        selectPlant: 'Pflanze auswaehlen',
+        selectPlant: 'Pflanze auswählen',
         risk: {
             low: 'Niedrig',
-            moderate: 'Maessig',
+            moderate: 'Mäßig',
             high: 'Hoch',
             critical: 'Kritisch',
         },

@@ -184,7 +184,7 @@ export const common = {
         invalidActionData: 'Invalid data submitted for action: {{action}}.',
     },
     metadataDescription:
-        'Your AI-powered digital companion for the entire cannabis cultivation cycle.<ul><li>Track plants</li><li>Explore 800+ strains</li><li>Get AI equipment advice</li><li>Master your grow with an interactive guide.</li></ul>',
+        'Your AI-powered digital companion for the entire cannabis cultivation cycle.<ul><li>Track plants</li><li>Explore 700+ strains</li><li>Get AI equipment advice</li><li>Master your grow with an interactive guide.</li></ul>',
     voiceControl: {
         speechConsent: {
             title: 'Allow browser speech recognition?',
@@ -292,7 +292,7 @@ export const common = {
         subtitle: 'This section could not be loaded.',
     },
     appShortDescription:
-        'Your AI-powered digital companion for the entire cannabis cultivation cycle. Track plants, explore 800+ strains, get AI equipment advice, and master your grow with an interactive guide.',
+        'Your AI-powered digital companion for the entire cannabis cultivation cycle. Track plants, explore 700+ strains, get AI equipment advice, and master your grow with an interactive guide.',
     imageResizeFailed: 'Image resizing failed, using original.',
     imageResizeBlocked:
         'Image resizing failed. The photo was not kept, so it cannot be sent with its original metadata.',

@@ -76,14 +76,14 @@ export const settingsView = {
             'API-Keys werden mit AES-256-GCM unter Verwendung eines nicht-exportierbaren Schlüssels in IndexedDB verschlüsselt. Dies schützt vor Gelegenheits-Browsing und einfachen XSS-Angriffen, kann aber nicht vor einem entschlossenen Angreifer mit vollem Browser-Zugriff schützen. Entferne Keys nach jeder Sitzung auf geteilten Geräten.',
         providerConsent: 'Datenübermittlungs-Einwilligung',
         providerConsentPrompt:
-            'Sie sind dabei, Pflanzendaten (einschließlich Fotos) an {{provider}} zu senden. Stimmen Sie zu?',
+            'Du bist dabei, Pflanzendaten (einschließlich Fotos) an {{provider}} zu senden. Stimmst du zu?',
         providerConsentDeny: 'Stattdessen lokale KI verwenden',
         providerDpaLink: 'Auftragsverarbeitungsvertrag anzeigen',
     },
     costTracking: {
         title: 'KI-Kostentracking',
         disclaimer:
-            'Kostenschaetzungen basieren auf veroeffentlichten API-Preisen und sind ungefaehr. Tatsaechliche Kosten koennen abweichen.',
+            'Kostenschätzungen basieren auf veröffentlichten API-Preisen und sind ungefähr. Tatsächliche Kosten können abweichen.',
         tokensToday: 'Tokens heute',
         costToday: 'Gesch. Kosten heute',
         last7Days: 'Letzte 7 Tage',
@@ -91,8 +91,8 @@ export const settingsView = {
         unlimited: 'Unbegrenzt',
         budgetPlaceholder: 'Token-Limit (0 = aus)',
         setBudget: 'Setzen',
-        resetHistory: 'Kostenhistorie zuruecksetzen',
-        budgetWarning: 'Sie haben Ihr monatliches Token-Budget erreicht.',
+        resetHistory: 'Kostenhistorie zurücksetzen',
+        budgetWarning: 'Du hast dein monatliches Token-Budget erreicht.',
     },
     aiMode: {
         title: 'KI-Ausführungsmodus',
@@ -150,9 +150,9 @@ export const settingsView = {
         preloadBlockedLocalOnly:
             'Der Local-Only-Modus ist aktiv, deshalb sind Modell-Downloads blockiert. Zum Herunterladen in den Datenschutz-Einstellungen deaktivieren.',
         preloadFailed:
-            'Der Modell-Download wurde nicht abgeschlossen. Pruefe die Verbindung und versuche es erneut.',
+            'Der Modell-Download wurde nicht abgeschlossen. Prüfe die Verbindung und versuche es erneut.',
         autoPreloadHint:
-            'Laedt die Offline-KI-Modelle im Hintergrund beim App-Start. Standardmaessig aus -- es sind mehrere hundert Megabyte vom HuggingFace-CDN. Wird bei getakteten oder langsamen Verbindungen automatisch uebersprungen, sofern der Browser Verbindungsinformationen bereitstellt.',
+            'Lädt die Offline-KI-Modelle im Hintergrund beim App-Start. Standardmäßig aus -- es sind mehrere hundert Megabyte vom HuggingFace-CDN. Wird bei getakteten oder langsamen Verbindungen automatisch übersprungen, sofern der Browser Verbindungsinformationen bereitstellt.',
         forceWasmHint:
             'WebGPU-Erkennung übersteuern und immer das WASM-Backend verwenden. Nützlich zur Fehlersuche.',
         enableWebGpu: 'WebGPU-Beschleunigung aktivieren',
@@ -176,20 +176,20 @@ export const settingsView = {
         // LLM-Modellauswahl
         modelSelector: {
             title: 'LLM-Modellauswahl',
-            subtitle: 'Waehle welches lokale KI-Modell fuer Textgenerierung verwendet wird.',
+            subtitle: 'Wähle welches lokale KI-Modell für Textgenerierung verwendet wird.',
             autoLabel: 'Auto (Empfohlen)',
-            autoDesc: 'Waehlt automatisch das beste Modell fuer dein Geraet.',
-            currentAuto: 'Dein Geraet: {{model}}',
+            autoDesc: 'Wählt automatisch das beste Modell für dein Gerät.',
+            currentAuto: 'Dein Gerät: {{model}}',
             recommended: 'Empfohlen',
             downloadSize: '{{size}} MB Download',
             largeDownload: 'Grosser Download',
             loading: 'Modell wird geladen...',
             model_05B_desc:
-                'Ultraleichtes Modell fuer jedes Geraet. Schnell, aber begrenzte Qualitaet.',
+                'Ultraleichtes Modell für jedes Gerät. Schnell, aber begrenzte Qualität.',
             model_15B_desc:
-                'Ausgewogenes Modell fuer mittlere GPUs. Gute mehrsprachige Unterstuetzung.',
-            model_3B_desc: 'Hohe Qualitaet beim Reasoning. Beste Wahl fuer leistungsfaehige GPUs.',
-            model_4B_desc: 'Starkes Reasoning und Instruktionsbefolgung. Groesste Option.',
+                'Ausgewogenes Modell für mittlere GPUs. Gute mehrsprachige Unterstützung.',
+            model_3B_desc: 'Hohe Qualität beim Reasoning. Beste Wahl für leistungsfähige GPUs.',
+            model_4B_desc: 'Starkes Reasoning und Instruktionsbefolgung. Größte Option.',
             webGpu: 'WebGPU',
         },
         // Embedding & Semantic RAG
@@ -225,7 +225,7 @@ export const settingsView = {
         batteryGatingToast:
             'Akku bei {{level}}% -- lokale KI pausiert, Weiterleitung an Cloud/Heuristiken.',
         ecoAutoActivatedToast: 'Eco-Modus automatisch aktiviert wegen niedrigem Akku (<25%).',
-        ecoAutoDeactivatedToast: 'Akku erholt -- Eco-Modus deaktiviert, zurueck zu Hybrid-Modus.',
+        ecoAutoDeactivatedToast: 'Akku erholt -- Eco-Modus deaktiviert, zurück zu Hybrid-Modus.',
         oomPressureToast:
             'Speicherdruck ({{percent}}% Heap) -- {{level}}: Worker beendet um Absturz zu verhindern.',
         batteryStatusLabel: 'Akku',
@@ -311,7 +311,7 @@ export const settingsView = {
         warningMobileDataTitle: 'Großer Download',
         warningMobileDataConfirm: 'Herunterladen',
         warningMobileDataCancel: 'Abbrechen',
-        infoUsingLocal: 'Wird lokal auf Ihrem Gerät ausgeführt',
+        infoUsingLocal: 'Wird lokal auf deinem Gerät ausgeführt',
         infoUsingCloud: 'Cloud-KI wird verwendet',
         infoUsingHeuristic: 'Schnellanalyse wird verwendet',
         // Download Progress Stages
@@ -415,28 +415,28 @@ export const settingsView = {
             browserSpeechConsent: 'Sprachverarbeitung im Browser',
             browserSpeechConsentDesc:
                 'Erlaube dem Sprachdienst des Browsers, Mikrofon-Audio zu verarbeiten. Du kannst diese Zustimmung jederzeit widerrufen; der Nur-lokal-Modus blockiert Browser-Spracherkennung weiterhin.',
-            allowBrowserSpeechConsent: 'Pruefen und erlauben',
+            allowBrowserSpeechConsent: 'Prüfen und erlauben',
             revokeBrowserSpeechConsent: 'Zustimmung widerrufen',
             enabled: 'Sprachsteuerung aktivieren',
             enabledDesc:
-                'Steuere die App mit einfachen Sprachbefehlen. Sie nutzen die Spracherkennung deines Browsers, die manche Browser online verarbeiten; im Nur-Lokal-Modus sind sie aus.',
+                'Steuere die App mit einfachen Sprachbefehlen. Die Befehle nutzen die Spracherkennung deines Browsers, die manche Browser online verarbeiten; im Nur-Lokal-Modus sind sie aus.',
             hotwordEnabled: 'Permanentes Hotword',
             hotwordEnabledDesc:
                 'Hält das Mikrofon für freihändige Aktivierungswörter bereit, sofern der Browser dies unterstützt.',
             continuousListening: 'Dauerhaftes Zuhören',
             continuousListeningDesc:
                 'Hört nach jedem Befehl weiter zu, sodass mehrere Sprachbefehle ohne erneute Aktivierung verkettet werden können.',
-            confirmationSound: 'Bestaetigungstoene',
+            confirmationSound: 'Bestätigungstöne',
             confirmationSoundDesc:
                 'Spielt einen kurzen Ton ab, wenn ein Sprachbefehl erfolgreich erkannt wurde.',
             offlineStt: 'Offline-Spracherkennung',
             offlineSttDesc:
-                'Nutzt Whisper-Tiny (75 MB) fuer geraetelokale Spracherkennung im Offline-Modus. Erstmalige Nutzung erfordert einen einmaligen Modell-Download.',
+                'Nutzt Whisper-Tiny (75 MB) für gerätelokale Spracherkennung im Offline-Modus. Erstmalige Nutzung erfordert einen einmaligen Modell-Download.',
             offlineSttStatus: 'Modell-Status',
             offlineSttReady: 'Bereit',
             offlineSttLoading: 'Wird geladen...',
             offlineSttNotLoaded: 'Nicht geladen',
-            offlineSttUnavailable: 'In diesem Browser nicht unterstuetzt',
+            offlineSttUnavailable: 'In diesem Browser nicht unterstützt',
         },
         commands: {
             title: 'Befehlsreferenz',
@@ -464,37 +464,37 @@ export const settingsView = {
         wakeWord: {
             title: 'Wake-Word-Engine',
             engine: 'Wake-Word-Engine',
-            engineDesc: 'Waehle die Engine, die auf das Aktivierungswort hoert.',
+            engineDesc: 'Wähle die Engine, die auf das Aktivierungswort hört.',
             regex: 'Regex (integriert)',
             porcupine: 'Porcupine (WASM)',
             accessKey: 'Porcupine Access Key',
-            accessKeyDesc: 'Dein Picovoice-Access-Key. Wird lokal verschluesselt gespeichert.',
+            accessKeyDesc: 'Dein Picovoice-Access-Key. Wird lokal verschlüsselt gespeichert.',
             accessKeyPlaceholder: 'Porcupine Access Key eingeben...',
             keyword: 'Aktivierungswort',
         },
         cloudTts: {
             title: 'Cloud-TTS (optional)',
             enabled: 'Cloud-TTS aktivieren',
-            enabledDesc: 'Verwende einen Cloud-Sprachanbieter fuer hoehere Sprachqualitaet.',
+            enabledDesc: 'Verwende einen Cloud-Sprachanbieter für höhere Sprachqualität.',
             provider: 'Anbieter',
-            apiKey: 'API-Schluessel',
+            apiKey: 'API-Schlüssel',
             apiKeyDesc:
-                'Dein Provider-API-Schluessel. Lokal verschluesselt, wird nie an unsere Server gesendet.',
-            apiKeyPlaceholder: 'API-Schluessel eingeben...',
+                'Dein Provider-API-Schlüssel. Lokal verschlüsselt, wird nie an unsere Server gesendet.',
+            apiKeyPlaceholder: 'API-Schlüssel eingeben...',
             privacyNote:
-                'Dein API-Schluessel wird lokal verschluesselt. Keine Daten werden an unsere Server gesendet.',
+                'Dein API-Schlüssel wird lokal verschlüsselt. Keine Daten werden an unsere Server gesendet.',
         },
         advanced: {
             title: 'Erweiterte Sprachoptionen',
             workerEnabled: 'Voice Worker (Hintergrund)',
             workerEnabledDesc:
-                'Verarbeite Sprachbefehle in einem Hintergrund-Worker. Aktiviert dynamische Wellenform und fluessigerere UI.',
+                'Verarbeite Sprachbefehle in einem Hintergrund-Worker. Aktiviert dynamische Wellenform und flüssigere UI.',
             analyticsEnabled: 'Sprachanalyse (Opt-in)',
             analyticsEnabledDesc:
-                'Sammle anonyme Nutzungsstatistiken. Keine Transkripte oder persoenlichen Daten werden gespeichert.',
+                'Sammle anonyme Nutzungsstatistiken. Keine Transkripte oder persönlichen Daten werden gespeichert.',
             refreshStats: 'Aktualisieren',
             export: 'Exportieren',
-            clear: 'Loeschen',
+            clear: 'Löschen',
             totalCommands: 'Befehle gesamt',
             successRate: 'Erfolgsrate',
             avgLatency: 'Durchschn. Latenz',
@@ -623,11 +623,11 @@ export const settingsView = {
             'Globaler Schalter für Browser- und Service-Worker-Warnungen rund um den Grow.',
         browserBlocked:
             'Browser-Benachrichtigungen sind blockiert. Bitte erlaube Benachrichtigungen in deinen Browser-Einstellungen, um Grow-Warnungen zu erhalten.',
-        browserUnsupported: 'Dieser Browser unterstuetzt keine Push-Benachrichtigungen.',
+        browserUnsupported: 'Dieser Browser unterstützt keine Push-Benachrichtigungen.',
         permissionNotGranted:
-            'Die Berechtigung fuer Benachrichtigungen wurde nicht erteilt. Benachrichtigungen bleiben ausgeschaltet.',
+            'Die Berechtigung für Benachrichtigungen wurde nicht erteilt. Benachrichtigungen bleiben ausgeschaltet.',
         permissionRequestFailed:
-            'Die Berechtigung fuer Benachrichtigungen konnte nicht angefragt werden. Benachrichtigungen bleiben ausgeschaltet. Du kannst es erneut versuchen.',
+            'Die Berechtigung für Benachrichtigungen konnte nicht angefragt werden. Benachrichtigungen bleiben ausgeschaltet. Du kannst es erneut versuchen.',
         stageChange: 'Phasenwechsel',
         problemDetected: 'Problem erkannt',
         harvestReady: 'Ernte bereit',
@@ -666,13 +666,13 @@ export const settingsView = {
             retrySync: 'Sync erneut anfordern',
             syncing: 'Sync wird angefordert...',
             syncRequested:
-                'Hintergrund-Sync angefordert. Ausstehende Aktionen werden in Kuerze abgespielt.',
+                'Hintergrund-Sync angefordert. Ausstehende Aktionen werden in Kürze abgespielt.',
             syncUnavailable:
-                'Hintergrund-Sync ist in diesem Browser nicht verfuegbar. Aktionen werden abgespielt, sobald die App online wieder aktiv ist.',
+                'Hintergrund-Sync ist in diesem Browser nicht verfügbar. Aktionen werden abgespielt, sobald die App online wieder aktiv ist.',
             clear: 'Warteschlange leeren',
             clearConfirmTitle: 'Offline-Warteschlange leeren?',
             clearConfirmText:
-                'Alle ausstehenden Offline-Aktionen entfernen? Nicht synchronisierte Aenderungen aus der Warteschlange werden ggf. nicht abgespielt.',
+                'Alle ausstehenden Offline-Aktionen entfernen? Nicht synchronisierte Änderungen aus der Warteschlange werden ggf. nicht abgespielt.',
             clearConfirmButton: 'Warteschlange leeren',
             clearSuccess: 'Offline-Warteschlange geleert.',
             clearError: 'Offline-Warteschlange konnte nicht geleert werden.',
@@ -680,8 +680,8 @@ export const settingsView = {
             blocked: 'Nicht abspielbar – zur Prüfung gespeichert',
         },
         crdtDocSize: 'CRDT-Dokument',
-        crdtFallback: 'CRDT-Sync im Fallback-Modus (LWW). Offline-Zusammenfuehrung deaktiviert.',
-        crdtSizeWarning: 'CRDT-Dokument ueberschreitet 1 MB. Speicherbereinigung empfohlen.',
+        crdtFallback: 'CRDT-Sync im Fallback-Modus (LWW). Offline-Zusammenführung deaktiviert.',
+        crdtSizeWarning: 'CRDT-Dokument überschreitet 1 MB. Speicherbereinigung empfohlen.',
         backupAndRestore: 'Sicherung & Wiederherstellung',
         dangerZone: 'Gefahrenzone',
         importData: 'Daten importieren',
@@ -689,11 +689,11 @@ export const settingsView = {
             'Stelle eine App-Sicherung aus einer JSON-Datei wieder her. Dies überschreibt alle aktuellen Daten.',
         importConfirmTitle: 'Import bestätigen',
         importConfirmText:
-            'Sind Sie sicher? Alle Ihre aktuellen Daten werden durch den Inhalt der ausgewählten Datei ersetzt. Diese Aktion kann nicht rückgängig gemacht werden.',
+            'Bist du sicher? Alle deine aktuellen Daten werden durch den Inhalt der ausgewählten Datei ersetzt. Diese Aktion kann nicht rückgängig gemacht werden.',
         importConfirmButton: 'Importieren & Überschreiben',
         importSuccess: 'Daten erfolgreich importiert. Die App wird neu geladen.',
         importError:
-            'Import fehlgeschlagen. Bitte stellen Sie sicher, dass es sich um eine gueltige Backup-Datei handelt.',
+            'Import fehlgeschlagen. Bitte stelle sicher, dass es sich um eine gültige Backup-Datei handelt.',
         importNewerVersion:
             'Dieses Backup wurde mit einer neueren CannaGuide-Version erstellt. Lade die App neu, um die neuere Version zu bekommen, und importiere das Backup dann erneut. Es wurde nichts ver\u00E4ndert.',
         setAside: {
@@ -704,11 +704,11 @@ export const settingsView = {
             restore: 'Wiederherstellen',
         },
         restoreBlocked:
-            'Die Datenwiederherstellung ist voruebergehend durch eine sichere Wiederherstellung blockiert.',
+            'Die Datenwiederherstellung ist vorübergehend durch eine sichere Wiederherstellung blockiert.',
         resetError:
-            'Das Zuruecksetzen konnte nicht abgeschlossen werden. Ihre gespeicherten Daten wurden nicht geaendert.',
+            'Das Zurücksetzen konnte nicht abgeschlossen werden. Deine gespeicherten Daten wurden nicht geändert.',
         sliceResetError:
-            'Dieser Datenbereich konnte nicht zurueckgesetzt werden. Ihre gespeicherten Daten wurden nicht geaendert.',
+            'Dieser Datenbereich konnte nicht zurückgesetzt werden. Deine gespeicherten Daten wurden nicht geändert.',
         growExportTitle: 'Grow-Backup',
         growExportDesc: '"{{name}}" mit {{count}} Pflanzen als portable JSON-Datei exportieren.',
         exportGrow: 'Diesen Grow exportieren',
@@ -716,7 +716,7 @@ export const settingsView = {
         growImportDesc: 'Eine zuvor exportierte Grow-Datei importieren (v2.0-Format).',
         growImportSuccess: 'Grow "{{name}}" erfolgreich importiert.',
         growImportError:
-            'Import fehlgeschlagen. Bitte stellen Sie sicher, dass es sich um eine gueltige Grow-Exportdatei (v2.0) handelt.',
+            'Import fehlgeschlagen. Bitte stelle sicher, dass es sich um eine gültige Grow-Exportdatei (v2.0) handelt.',
         growImportLimit:
             'Import abgelehnt: Du hast bereits die Höchstzahl von {{max}} Grows. Entferne zuerst einen Grow.',
         growImportAlreadyPresent:
@@ -790,7 +790,7 @@ export const settingsView = {
             },
             conflictTitle: 'Sync-Konflikt erkannt',
             conflictDescription:
-                'Deine lokalen Daten und die Cloud-Version haben abweichende Aenderungen. Waehle eine Loesung:',
+                'Deine lokalen Daten und die Cloud-Version haben abweichende Änderungen. Wähle eine Lösung:',
             localChanges: 'Nur lokal',
             remoteChanges: 'Nur remote',
             conflictingItems: 'Konflikte',
@@ -803,9 +803,9 @@ export const settingsView = {
             syncError: 'Sync fehlgeschlagen',
             statusIdle: 'Nicht synchronisiert',
             keepLocalConfirm:
-                'Alle Remote-Aenderungen werden verworfen und dein lokaler Stand in die Cloud uebertragen. Dies kann nicht rueckgaengig gemacht werden.',
+                'Alle Remote-Änderungen werden verworfen und dein lokaler Stand in die Cloud übertragen. Dies kann nicht rückgängig gemacht werden.',
             useCloudConfirm:
-                'Alle lokalen Aenderungen werden verworfen und durch die Cloud-Version ersetzt. Dies kann nicht rueckgaengig gemacht werden.',
+                'Alle lokalen Änderungen werden verworfen und durch die Cloud-Version ersetzt. Dies kann nicht rückgängig gemacht werden.',
             migrating: 'Altes Sync-Format wird migriert -- App wird neu geladen...',
         },
         replayOnboarding: 'Einführung erneut anzeigen',
@@ -819,7 +819,7 @@ export const settingsView = {
         resetAll: 'Alle App-Daten zurücksetzen',
         resetAllConfirm:
             'WARNUNG: Dadurch werden alle deine Pflanzen, Einstellungen, Favoriten und eigenen Sorten endgültig gelöscht. Bist du absolut sicher?',
-        resetAllConfirmInput: "Um zu bestätigen, geben Sie bitte '{{phrase}}' ein.",
+        resetAllConfirmInput: "Um zu bestätigen, gib bitte '{{phrase}}' ein.",
         resetAllConfirmPhrase: 'alle daten löschen',
         resetAllSuccess: 'Alle App-Daten wurden zurückgesetzt. Die App wird neu geladen.',
         exportAll: 'Alle Daten exportieren',
@@ -887,7 +887,7 @@ export const settingsView = {
             'Einzelne Datenbanken löschen statt alle Daten auf einmal (Art. 17 DSGVO Teillöschung).',
         gdprSelectiveDelete: 'Löschen',
         gdprSelectiveConfirm:
-            'Sind Sie sicher, dass Sie die Datenbank "{{name}}" löschen möchten? Dies kann nicht rückgängig gemacht werden.',
+            'Bist du sicher, dass du die Datenbank "{{name}}" löschen möchtest? Dies kann nicht rückgängig gemacht werden.',
         gdprSelectiveSuccess: 'Datenbank "{{name}}" erfolgreich gelöscht.',
         gdprSelectiveError: 'Löschen der Datenbank "{{name}}" fehlgeschlagen.',
         gdprEraseWarning:
@@ -957,8 +957,8 @@ export const settingsView = {
                 localAi:
                     'Lokale KI: Kann ein Modell auf dem Gerät nicht laufen, kommt statt eines Fehlers eine als regelbasiert markierte Antwort.',
                 privacy:
-                    'Datenschutz: Foto-Diagnose und Sortenbilder fragen nach Ihrer Einwilligung, bevor Daten an Google gehen, und das Mikrofon wird nicht mehr geöffnet, während die App spricht.',
-                data: 'Ihre Daten: Der Samen-Tresor zeigt das gewählte Datum, PDF-Exporte mit Tabellen funktionieren wieder, und die Desktop-App zeigt eine Wiederherstellung statt leer zu starten, wenn sie Ihre Daten nicht öffnen kann.',
+                    'Datenschutz: Foto-Diagnose und Sortenbilder fragen nach deiner Einwilligung, bevor Daten an Google gehen, und das Mikrofon wird nicht mehr geöffnet, während die App spricht.',
+                data: 'Deine Daten: Der Samen-Tresor zeigt das gewählte Datum, PDF-Exporte mit Tabellen funktionieren wieder, und die Desktop-App zeigt eine Wiederherstellung statt leer zu starten, wenn sie deine Daten nicht öffnen kann.',
             },
         },
         techStack: {
@@ -1012,27 +1012,27 @@ export const settingsView = {
         disclaimer: {
             title: 'Haftungsausschluss',
             content:
-                'Alle Informationen in dieser App dienen ausschließlich zu Bildungs- und Unterhaltungszwecken. Der Anbau von Cannabis unterliegt strengen gesetzlichen Bestimmungen. Bitte informieren Sie sich über die Gesetze in Ihrer Region und handeln Sie stets verantwortungsbewusst und im Einklang mit dem Gesetz.',
+                'Alle Informationen in dieser App dienen ausschließlich zu Bildungs- und Unterhaltungszwecken. Der Anbau von Cannabis unterliegt strengen gesetzlichen Bestimmungen. Bitte informiere dich über die Gesetze in deiner Region und handle stets verantwortungsbewusst und im Einklang mit dem Gesetz.',
         },
         readmeContent: {
             header: `
           <h1>🌿 CannaGuide 2025 (Deutsch)</h1>
           <p><strong>Der definitive KI-gestützte Cannabis-Anbau-Begleiter</strong></p>
-          <p>CannaGuide 2025 ist Ihr digitaler Co-Pilot für den gesamten Lebenszyklus des Cannabisanbaus. Entwickelt für sowohl neugierige Einsteiger als auch für erfahrene Meisterzüchter, führt Sie diese hochmoderne <strong>Progressive Web App (PWA)</strong> von der Samenauswahl bis zur perfekt ausgehärteten Ernte.</p>
+          <p>CannaGuide 2025 ist dein digitaler Co-Pilot für den gesamten Lebenszyklus des Cannabisanbaus. Entwickelt für sowohl neugierige Einsteiger als auch für erfahrene Meisterzüchter, führt dich diese hochmoderne <strong>Progressive Web App (PWA)</strong> von der Samenauswahl bis zur perfekt ausgehärteten Ernte.</p>
         `,
             philosophyTitle: 'Projektphilosophie',
             philosophyContent: `
-            <blockquote><strong>Offline First</strong>: Ihr Garten macht keine Pause, wenn das Internet ausfällt. Die App ist <strong>offline-first</strong>: Nur Cloud-KI, die Spracherkennung mancher Browser und der erste Modell-Download brauchen eine Verbindung.</blockquote>
+            <blockquote><strong>Offline First</strong>: Dein Garten macht keine Pause, wenn das Internet ausfällt. Die App ist <strong>offline-first</strong>: Nur Cloud-KI, die Spracherkennung mancher Browser und der erste Modell-Download brauchen eine Verbindung.</blockquote>
             <blockquote><strong>Leistung zählt</strong>: Die Oberfläche bleibt flüssig. Rechenintensives wie die Simulation mehrerer Pflanzen läuft in <strong>Web Workern</strong>.</blockquote>
-            <blockquote><strong>Datenhoheit</strong>: Ihre Daten liegen auf Ihrem Gerät; es gibt keinen CannaGuide-Server. Sie können ein <strong>Backup exportieren</strong> und wiederherstellen.</blockquote>
-            <blockquote><strong>KI als Co-Pilot</strong>: KI ist optional. Nutzen Sie einen eigenen Schlüssel für Gemini, OpenAI, xAI oder Anthropic, oder bleiben Sie bei den Modellen auf dem Gerät und den eingebauten Regeln.</blockquote>
+            <blockquote><strong>Datenhoheit</strong>: Deine Daten liegen auf deinem Gerät; es gibt keinen CannaGuide-Server. Du kannst ein <strong>Backup exportieren</strong> und wiederherstellen.</blockquote>
+            <blockquote><strong>KI als Co-Pilot</strong>: KI ist optional. Nutze einen eigenen Schlüssel für Gemini, OpenAI, xAI oder Anthropic, oder bleib bei den Modellen auf dem Gerät und den eingebauten Regeln.</blockquote>
         `,
             featuresTitle: 'Hauptfunktionen',
             featuresContent: `
             <h4>1. Der Anbauraum (<code>Pflanzen</code>)</h4>
             <ul>
                 <li><strong>Simulation</strong>: Pflanzenwachstum, simuliert rund um das <strong>VPD (Dampfdruckdefizit)</strong>.</li>
-                <li><strong>Foto-Diagnose</strong>: Laden Sie ein Foto für eine KI-Diagnose hoch. Sie nutzt Google Gemini oder eine einfachere Analyse auf dem Gerät.</li>
+                <li><strong>Foto-Diagnose</strong>: Lade ein Foto für eine KI-Diagnose hoch. Sie nutzt Google Gemini oder eine einfachere Analyse auf dem Gerät.</li>
                 <li><strong>Journal</strong>: Jede Aktion in einem filterbaren Journal je Pflanze.</li>
             </ul>
             <h4>2. Die Sorten-Enzyklopädie (<code>Sorten</code>)</h4>
@@ -1049,7 +1049,7 @@ export const settingsView = {
             </ul>
             <h4>4. Die Bibliothek (<code>Wissen</code>)</h4>
             <ul>
-                <li><strong>KI-Mentor</strong>: Fragen zum Anbau stellen; die Antwort kann die Daten Ihrer aktiven Pflanze nutzen.</li>
+                <li><strong>KI-Mentor</strong>: Fragen zum Anbau stellen; die Antwort kann die Daten deiner aktiven Pflanze nutzen.</li>
                 <li><strong>Sandbox</strong>: Was-wäre-wenn-Szenarien, ohne echte Pflanzen zu riskieren.</li>
             </ul>
             <h4>5. Die Hilfe (<code>Hilfe</code>)</h4>
@@ -1073,7 +1073,7 @@ export const settingsView = {
                 <li><strong>Offline und Desktop</strong>: Service Worker (PWA), Tauri 2</li>
             </ul>
             <h4>Wohin eine KI-Anfrage geht</h4>
-            <p>Ein Dienst (<code>aiService.ts</code>) entscheidet über das Ziel: ein Cloud-Anbieter, dem Sie zugestimmt haben, ein Modell auf dem Gerät oder die eingebauten Regeln. Im Local-Only-Modus und in den lokalen KI-Modi geht keine Anfrage an einen Cloud-KI-Anbieter.</p>
+            <p>Ein Dienst (<code>aiService.ts</code>) entscheidet über das Ziel: ein Cloud-Anbieter, dem du zugestimmt hast, ein Modell auf dem Gerät oder die eingebauten Regeln. Im Local-Only-Modus und in den lokalen KI-Modi geht keine Anfrage an einen Cloud-KI-Anbieter.</p>
         `,
             devTitle: 'Lokale Entwicklung (Entwicklerhandbuch)',
             devContent: `
@@ -1094,14 +1094,14 @@ export const settingsView = {
             troubleshootingTitle: 'Fehlerbehebung',
             troubleshootingContent: `
             <ul>
-                <li><strong>KI-Funktionen gehen nicht</strong>: Öffnen Sie Einstellungen → KI-Konfiguration → KI-Sicherheit (Multi-Model BYOK), prüfen Sie den Schlüssel und stellen Sie sicher, dass er auf diesem Gerät gespeichert ist. Local-Only-Modus und lokale KI-Modi schalten Cloud-KI ab.</li>
-                <li><strong>App aktualisiert sich nicht</strong>: Neu laden und den Update-Hinweis bestätigen. Bleibt die alte Version, melden Sie den Service Worker in den Entwicklertools ab. Löschen Sie <strong>nicht</strong> die Websitedaten: Damit sind Ihre Grows weg. Exportieren Sie vorher ein Backup.</li>
+                <li><strong>KI-Funktionen gehen nicht</strong>: Öffne Einstellungen → KI-Konfiguration → KI-Sicherheit (Multi-Model BYOK), prüfe den Schlüssel und stelle sicher, dass er auf diesem Gerät gespeichert ist. Local-Only-Modus und lokale KI-Modi schalten Cloud-KI ab.</li>
+                <li><strong>App aktualisiert sich nicht</strong>: Neu laden und den Update-Hinweis bestätigen. Bleibt die alte Version, melde den Service Worker in den Entwicklertools ab. Lösche <strong>nicht</strong> die Websitedaten: Damit sind deine Grows weg. Exportiere vorher ein Backup.</li>
             </ul>
         `,
             aiStudioTitle: 'Entwicklungsweg & Open Source',
             aiStudioContent: `
             <p>CannaGuide 2025 entstand mit KI-Unterstützung; die Phasen stehen auf der Info-Seite unter der Entwicklungsgeschichte.</p>
-            <p>Das Projekt ist Open Source. Lesen Sie den Code, forken Sie ihn oder wirken Sie auf GitHub mit.</p>
+            <p>Das Projekt ist Open Source. Lies den Code, forke ihn oder wirke auf GitHub mit.</p>
             <ul>
                 <li><a href="https://github.com/qnbs/CannaGuide-2025" target="_blank" rel="noopener noreferrer">Quellcode auf GitHub ansehen</a></li>
                 <li><a href="https://deepwiki.com/qnbs/CannaGuide-2025/" target="_blank" rel="noopener noreferrer">Projektdokumentation auf DeepWiki ansehen</a></li>
@@ -1109,15 +1109,15 @@ export const settingsView = {
         `,
             contributingTitle: 'Mitwirken',
             contributingContent: `
-            <p>Wir freuen uns über Beiträge aus der Community! Ob Sie einen Fehler beheben, eine neue Funktion hinzufügen oder Übersetzungen verbessern möchten, Ihre Hilfe ist willkommen.</p>
+            <p>Wir freuen uns über Beiträge aus der Community! Ob du einen Fehler beheben, eine neue Funktion hinzufügen oder Übersetzungen verbessern möchtest, deine Hilfe ist willkommen.</p>
             <ol>
-                <li><strong>Probleme melden</strong>: Wenn Sie einen Fehler finden oder eine Idee haben, eröffnen Sie bitte zuerst ein Issue auf GitHub, um es zu besprechen.</li>
-                <li><strong>Änderungen vornehmen</strong>: Forken Sie das Repository, erstellen Sie einen neuen Branch, committen Sie Ihre Änderungen und erstellen Sie einen neuen Pull Request.</li>
+                <li><strong>Probleme melden</strong>: Wenn du einen Fehler findest oder eine Idee hast, eröffne bitte zuerst ein Issue auf GitHub, um es zu besprechen.</li>
+                <li><strong>Änderungen vornehmen</strong>: Forke das Repository, erstelle einen neuen Branch, committe deine Änderungen und erstelle einen neuen Pull Request.</li>
             </ol>
         `,
             disclaimerTitle: 'Haftungsausschluss',
             disclaimerContent:
-                '<p>Alle Informationen in dieser App dienen ausschließlich zu Bildungs- und Unterhaltungszwecken. Der Anbau von Cannabis unterliegt strengen gesetzlichen Bestimmungen. Bitte informieren Sie sich über die Gesetze in Ihrer Region und handeln Sie stets verantwortungsbewusst und im Einklang mit dem Gesetz.</p>',
+                '<p>Alle Informationen in dieser App dienen ausschließlich zu Bildungs- und Unterhaltungszwecken. Der Anbau von Cannabis unterliegt strengen gesetzlichen Bestimmungen. Bitte informiere dich über die Gesetze in deiner Region und handle stets verantwortungsbewusst und im Einklang mit dem Gesetz.</p>',
         },
     },
     communityShare: {
@@ -1211,7 +1211,7 @@ export const settingsView = {
         confirmDelete: 'Löschen bestätigen',
         archiveConfirmTitle: 'Grow archivieren',
         archiveConfirmDesc:
-            'Moechtest du diesen Grow wirklich archivieren? Du kannst ihn spaeter wiederherstellen.',
+            'Möchtest du diesen Grow wirklich archivieren? Du kannst ihn später wiederherstellen.',
         archived: 'Archivierte Grows',
         limitReached: 'Maximum von {{max}} Grows erreicht (deutsches CanG-Limit).',
         activeGrow: 'Aktiver Grow: {{name}}',
@@ -1220,9 +1220,9 @@ export const settingsView = {
         statsPlants_one: '{{count}} Pflanze',
         statsPlants_other: '{{count}} Pflanzen',
         statsJournal_one: '{{count}} Eintrag',
-        statsJournal_other: '{{count}} Eintraege',
+        statsJournal_other: '{{count}} Einträge',
         statsHealth: 'Gesundheit: {{value}}%',
-        statsAge: 'Aelteste: {{days}}T',
+        statsAge: 'Älteste: {{days}}T',
     },
     zipBackup: {
         title: 'ZIP-Sicherung',
@@ -1241,14 +1241,14 @@ export const settingsView = {
         importPartialSuccess_other:
             'Backup wiederhergestellt; {{count}} Bilder konnten nicht wiederhergestellt werden. Die App wird neu geladen.',
         importError:
-            'ZIP-Backup konnte nicht importiert werden. Die Datei ist moeglicherweise beschaedigt.',
+            'ZIP-Backup konnte nicht importiert werden. Die Datei ist möglicherweise beschädigt.',
         importTooLarge:
-            'Dieses Backup ist groesser, als CannaGuide sicher wiederherstellen kann, daher wurde nichts importiert -- deine Daten sind unveraendert. Verwende ein von CannaGuide exportiertes Backup.',
+            'Dieses Backup ist größer, als CannaGuide sicher wiederherstellen kann, daher wurde nichts importiert -- deine Daten sind unverändert. Verwende ein von CannaGuide exportiertes Backup.',
         exportError: 'ZIP-Backup konnte nicht erstellt werden.',
         exportImagesError:
-            'Deine Fotos konnten nicht gelesen werden, daher wurde kein ZIP-Backup erstellt -- deine Daten sind unveraendert. Schliesse andere CannaGuide-Tabs oder starte die App neu und versuche es erneut.',
+            'Deine Fotos konnten nicht gelesen werden, daher wurde kein ZIP-Backup erstellt -- deine Daten sind unverändert. Schliesse andere CannaGuide-Tabs oder starte die App neu und versuche es erneut.',
         exportArchivedJournalError:
-            'Deine archivierten Tagebucheintraege konnten nicht gelesen werden, daher wurde kein ZIP-Backup erstellt -- deine Daten sind unveraendert. Schliesse andere CannaGuide-Tabs oder starte die App neu und versuche es erneut.',
+            'Deine archivierten Tagebucheinträge konnten nicht gelesen werden, daher wurde kein ZIP-Backup erstellt -- deine Daten sind unverändert. Schliesse andere CannaGuide-Tabs oder starte die App neu und versuche es erneut.',
         includePhotos: 'Fotos einschliessen',
         photoCount_one: '{{count}} Foto',
         photoCount_other: '{{count}} Fotos',
@@ -1261,8 +1261,8 @@ export const settingsView = {
         exportTasks: 'Aufgaben exportieren (CSV)',
         exportCsv: 'CSV exportieren',
         exportMetrics: 'Pflanzen-Messwerte exportieren (CSV)',
-        exportJournal: 'Journal-Eintraege exportieren (CSV)',
-        exportNutrients: 'Naehrstoff-Messwerte exportieren (CSV)',
+        exportJournal: 'Journal-Einträge exportieren (CSV)',
+        exportNutrients: 'Nährstoff-Messwerte exportieren (CSV)',
         exportSuccess: 'CSV erfolgreich exportiert.',
         exportError: 'CSV-Export fehlgeschlagen.',
         noData: 'Keine Daten zum Exportieren vorhanden.',
@@ -1305,20 +1305,20 @@ export const settingsView = {
         idle: 'Leerlauf',
         spawned: 'Gestartet',
         terminated: 'Beendet',
-        maxPool: 'Max. Pool-Groesse',
+        maxPool: 'Max. Pool-Größe',
         perWorker: 'Worker-Metriken',
         noWorkers: 'Keine aktiven Worker',
         workerName: 'Worker',
         dispatches: 'Aufrufe',
         errors: 'Fehler',
         avgLatency: 'Mittl. Latenz',
-        preemptions: 'Verdraengungen',
-        concurrency: 'Parallelitaet',
+        preemptions: 'Verdrängungen',
+        concurrency: 'Parallelität',
         lastUpdated: 'Zuletzt aktualisiert',
         sabLiveData: 'Live-SAB-Daten',
         sabVpdStatus: 'VPD-Status',
         sabVpdValue: 'VPD-Wert',
-        sabNoData: 'Keine SAB-Daten verfuegbar (erfordert Cross-Origin-Isolation)',
+        sabNoData: 'Keine SAB-Daten verfügbar (erfordert Cross-Origin-Isolation)',
         sabBufferUtil: 'Puffer-Auslastung',
     },
 }

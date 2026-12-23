@@ -75,7 +75,7 @@ export const settingsView = {
             'API-sleutels worden versleuteld met AES-256-GCM met een niet-exporteerbare sleutel in IndexedDB. Beschermt tegen toevallig browsen en basis XSS-aanvallen.',
         providerConsent: 'Toestemming gegevensoverdracht',
         providerConsentPrompt:
-            'U staat op het punt plantengegevens (inclusief fotos) te sturen naar {{provider}}. Stemt u in?',
+            'Je staat op het punt plantengegevens (inclusief fotos) te sturen naar {{provider}}. Stem je in?',
         providerConsentDeny: 'Gebruik in plaats daarvan lokale AI',
         providerDpaLink: 'Gegevensverwerkingsovereenkomst bekijken',
     },
@@ -91,7 +91,7 @@ export const settingsView = {
         budgetPlaceholder: 'Tokenlimiet (0 = uit)',
         setBudget: 'Instellen',
         resetHistory: 'Kostengeschiedenis wissen',
-        budgetWarning: 'U heeft uw maandelijkse tokenbudget bereikt.',
+        budgetWarning: 'Je hebt je maandelijkse tokenbudget bereikt.',
     },
     aiMode: {
         title: 'AI-uitvoeringsmodus',
@@ -771,7 +771,7 @@ export const settingsView = {
             temporarilyUnavailable:
                 'We hebben een fout gevonden waardoor elke synchronisatie meteen zou mislukken, dus deze functie is uitgeschakeld totdat dit is opgelost. Ondertussen worden er geen synchronisatiegegevens naar GitHub verzonden.',
             gistSecurityWarning:
-                'Uw gegevens worden opgeslagen in een niet-vindbare GitHub Gist. Hoewel versleuteld, is de Gist-URL publiek toegankelijk als deze bekend is. Schakel E2EE in voor bescherming.', // machine-translated, review needed
+                'Je gegevens worden opgeslagen in een niet-vindbare GitHub Gist. Hoewel versleuteld, is de Gist-URL publiek toegankelijk als deze bekend is. Schakel E2EE in voor bescherming.', // machine-translated, review needed
             encryptionKeyRequired:
                 'Deze back-up is versleuteld. Voer de versleutelingssleutel in om deze te herstellen.',
             e2ee: {
@@ -891,7 +891,7 @@ export const settingsView = {
             'Verwijder individuele databases in plaats van alle gegevens tegelijk (Art. 17 GDPR gedeeltelijke verwijdering).',
         gdprSelectiveDelete: 'Verwijderen',
         gdprSelectiveConfirm:
-            'Weet u zeker dat u de database "{{name}}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt.',
+            'Weet je zeker dat je de database "{{name}}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt.',
         gdprSelectiveSuccess: 'Database "{{name}}" succesvol verwijderd.',
         gdprSelectiveError: 'Verwijderen van database "{{name}}" mislukt.',
     },

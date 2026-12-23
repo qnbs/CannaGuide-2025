@@ -8,6 +8,7 @@
  *
  * Extracted from aiService.ts (Phase 2 -- Core Decoupling).
  */
+import { logProviderError } from '@/utils/logProviderError'
 import {
     localAiPreloadService,
     setEcoModeExplicit,
@@ -169,7 +170,7 @@ export const withLocalFallback = async <T>(
         return await cloudFn()
     } catch (error) {
         const msg = await notifyIfRateLimited(error)
-        console.debug('[AI] Cloud call failed, falling back to local AI:', msg)
+        logProviderError('[AI] Cloud call failed, falling back to local AI:', msg)
         return localFallback()
     }
 }

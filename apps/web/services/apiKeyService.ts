@@ -1,9 +1,9 @@
+import { isValidProviderKeyFormat } from '@cannaguide/ai-core'
 import { GEMINI_API_KEY_STORAGE_KEY } from '@/constants'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { encrypt, decrypt, isEncryptedPayload, ensureEncrypted } from '@/services/cryptoService'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 
-const GEMINI_API_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{20,}$/
 const GEMINI_API_KEY_METADATA_KEY = 'cg.gemini.apiKey.meta.v1'
 const KEY_ROTATION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
 
@@ -55,7 +55,7 @@ const loadGeminiSdk = async (): Promise<typeof import('@google/genai')> => {
 export const apiKeyService = {
     isValidApiKeyFormat(apiKey: string): boolean {
         const normalized = normalizeApiKey(apiKey)
-        return GEMINI_API_KEY_PATTERN.test(normalized)
+        return isValidProviderKeyFormat('gemini', normalized)
     },
 
     async getApiKey(): Promise<string | null> {

@@ -12,6 +12,7 @@ export {
     KEY_ROTATION_WINDOW_MS,
     isKeyRotationDue,
     isValidProviderKeyFormat,
+    redactApiKeys,
 } from './providers'
 export type {
     AIResponse,

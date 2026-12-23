@@ -153,15 +153,16 @@ Some PRs show a failing check **Workers Builds: cannaguide-2025** from the Cloud
 
 Desktop is a separate Tauri v2 wrapper around the shared web frontend. It runs no service worker: the bundle is local and updates come from the signed updater, and a worker left by an older build is removed ([#931](https://github.com/qnbs/CannaGuide-2025/issues/931)). Platform-specific code uses `platformService.ts` (`isTauri`, `isPwa`, `isBrowser`) and native plugins. Source availability and a configured build matrix do not establish current installer availability or platform qualification.
 
-The [v1.12.4 desktop release](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.4)
+The [v1.12.5 desktop release](https://github.com/qnbs/CannaGuide-2025/releases/tag/v1.12.5)
 includes Windows x64 EXE/MSI, macOS Apple silicon and Intel DMG, Linux amd64
 `.AppImage.bin` and `.deb`, signed updater bundles and `latest.json`. The web
 hosts follow `main` independently. Use the build commit in `version.json` to
 identify the deployed source. The version string can stay the same between releases.
 
-v1.12.4 includes the launcher packaging fix from [#961](https://github.com/qnbs/CannaGuide-2025/pull/961).
-The published AppImage was qualified for manual, non-root FUSE startup on a supported runtime.
-Both AppImage updater aliases are omitted. See the [v1.12.4 verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7651998595).
+v1.12.5 keeps the launcher packaging fix from [#961](https://github.com/qnbs/CannaGuide-2025/pull/961).
+Its AppImage passed the CI runtime smoke; manual, non-root FUSE startup of a published AppImage
+was last qualified for v1.12.4. Both AppImage updater aliases are omitted. See the
+[v1.12.5 verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7990777828).
 
 **Historical delivery evidence checked 2026-10-24:**
 
@@ -201,20 +202,20 @@ The earlier Ubuntu 22.04 `.deb` split is historical.
 - **DEB upgrades.** The package declares `Depends: libc6 (>= 2.39)`. The in-app DEB updater uses
   `dpkg -i`, so the package also checks the running glibc in its pre-install script before
   `dpkg` can unpack and replace files. An unsupported or unrecognized runtime stops the upgrade.
-- **AppImage downloads.** Under the `omit` policy, use the [manual verification steps below](#verify-and-install-the-v1124-appimage).
+- **AppImage downloads.** Under the `omit` policy, use the [manual verification steps below](#verify-and-install-the-v1125-appimage).
   The published `.AppImage.bin` name excludes it from the installed AM/AppMan selector
   that matches URLs ending in `.AppImage`.
 - **FUSE and profiles.** FUSE 2 (`libfuse2t64` on Ubuntu 24.04) provides the normal AppImage
   mount. Without FUSE, run the AppImage with `--appimage-extract-and-run`. WebKitGTK 2.50 cannot read IndexedDB
   names written by 2.52. The smoke tests use synthetic profiles to verify the current runtime's
   handling, including readable data after a clean restart. Back up your profile before changing
-  your installed package. In v1.12.4, an unreadable profile triggers a recovery notice with a
+  your installed package. Since v1.12.4, an unreadable profile triggers a recovery notice with a
   Reload button and blocks saves until a compatible runtime can read the profile.
   The separate Firejail launcher issue remains in [GH #955](https://github.com/qnbs/CannaGuide-2025/issues/955).
 
-### Verify and install the v1.12.4 AppImage
+### Verify and install the v1.12.5 AppImage
 
-Download `CannaGuide-2025_1.12.4_amd64.AppImage.bin`, its matching `.AppImage.bin.sig`, and
+Download `CannaGuide-2025_1.12.5_amd64.AppImage.bin`, its matching `.AppImage.bin.sig`, and
 `SHA256SUMS` into the same directory. The checksum checks the download against the published
 manifest. Authenticating the publisher requires the updater signature and a trusted copy of
 the project's updater public key. This is the manual updater signature check. OS code signing
@@ -224,7 +225,7 @@ Use Node.js 24 and a clean, independently trusted checkout of the signed v1.12.2
 `a37e9a8f207df0fe0867fcaffcd8d98f8b4cc945`. If establishing trust from the tag, verify it
 with `git verify-tag v1.12.2` against the project's SSH signing key you already trust.
 The [v1.12.2 Tauri configuration](https://github.com/qnbs/CannaGuide-2025/blob/a37e9a8f207df0fe0867fcaffcd8d98f8b4cc945/apps/desktop/src-tauri/tauri.conf.json)
-contains the same updater public key used to qualify v1.12.4. The project verifier reads
+contains the same updater public key that signed v1.12.5. The project verifier reads
 Tauri's Base64-wrapped minisign public key and signature directly.
 
 Set `trusted_source` to the absolute path of that checkout and run the following from the
@@ -232,7 +233,7 @@ download directory.
 
 ```bash
 trusted_source=/path/to/trusted/cannaguide-v1.12.2
-asset=CannaGuide-2025_1.12.4_amd64.AppImage.bin
+asset=CannaGuide-2025_1.12.5_amd64.AppImage.bin
 node --input-type=module - "$trusted_source" "$asset" <<'NODE'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -303,8 +304,9 @@ Capabilities are organized into 10 separate JSON files in `apps/desktop/src-taur
 
 ### Auto-Updater Setup
 
-The updater plugin requires signature verification. The v1.12.4 feed contains Windows,
-macOS and DEB entries. On Ubuntu 24.04, qualification covered the signed v1.12.2 DEB update
+The updater plugin requires signature verification. The v1.12.5 feed contains Windows,
+macOS and DEB entries. No real update to v1.12.5 was exercised before publication. The last
+update qualification was for v1.12.4: on Ubuntu 24.04 it covered the signed v1.12.2 DEB update
 with Polkit authorization, package configuration and automatic restart, independent profile
 and backup readback, and a persisted edit across the manual AppImage-to-DEB transition.
 On Ubuntu 22.04, qualification covered cancellation, refusal before package replacement,
@@ -326,7 +328,7 @@ Before publishing desktop updates, agree the version/channel and stable bundle i
 
 ### Platform signing
 
-The v1.12.4 Windows installers lack Authenticode signing. The macOS apps are signed ad hoc
+The v1.12.5 Windows installers lack Authenticode signing. The macOS apps are signed ad hoc
 and lack Developer ID signing and notarization. Windows and macOS may display security warnings.
 Commercial platform signing is currently unavailable to the project. The release process requires
 minisign updater signatures and documents the platform signing limitations.

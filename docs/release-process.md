@@ -61,9 +61,12 @@ copying any text into the root changelog.
    described below. A missing permission, secret or tag-protection authorization is a blocker;
    do not alter rulesets or credentials as an automatic fallback.
 5. Release Publish creates a **draft** release only. Review the draft (asset list,
-   `SHA256SUMS`, `latest.json` URLs, attestations) and publish it by hand; nothing is public
+   `SHA256SUMS`, `latest.json` URLs, attestations) before it is published; nothing is public
    before that, and the desktop updater does not see a draft (its endpoint is
-   `releases/latest/download/latest.json`).
+   `releases/latest/download/latest.json`). The owner publishes the draft. From the release
+   after v1.12.5, the owner's explicit GO for a specific version also allows the agent
+   running that release to publish its draft, once the draft review has passed (owner
+   decision, 2026-12-23). A GO covers that one version; it is not a standing permission.
 6. Verify the published assets and attestations against the selected commit, then inspect
    actual deployed `version.json` bytes and platform-specific evidence. Do not rewrite
    existing release assets or tags to repair a failed publication.
@@ -286,7 +289,8 @@ tag that is already on the remote.
 **Manual run that creates the tag:** a Release Publish run dispatched from `main` for a
 missing tag creates it in its `tag` job and pushes it with `RELEASE_PAT` (so Release Gate
 runs). That push starts the tag's own Release Publish run, which builds, verifies and
-creates the **draft** release; publishing it stays the owner's step, as for any tag. The
+creates the **draft** release; publishing it follows step 5 of
+[Release Steps](#release-steps), as for any tag. The
 manual run stops after the tag (`build` needs `created != 'true'`), so nothing is built
 twice. With an existing tag, or in dry-run, the manual run builds as before.
 
@@ -307,7 +311,7 @@ deliberate change.
 
 **Platform signing:** The updater signature (`TAURI_SIGNING_PRIVATE_KEY`) is required.
 Commercial platform signing is currently unavailable and its absence does not block publication.
-Document platform signing and any expected OS warnings in the release notes. v1.12.4 Windows
+Document platform signing and any expected OS warnings in the release notes. v1.12.5 Windows
 installers lack Authenticode signing, and the macOS apps are signed ad hoc without Developer ID
 or notarization.
 

@@ -260,6 +260,8 @@ export const aiService = {
                     await import('@/services/local-ai/vision/diagnosisService')
                 return fallbackDiagnosis(plant, lang)
             },
+            // Only Gemini reads photos here, whichever provider is selected.
+            'gemini',
         )
     },
 
@@ -412,6 +414,8 @@ export const aiService = {
             async () => (await getGeminiService()).generateStrainImage(strain, style, criteria),
             model,
             () => localAiFallbackService.generateStrainImage(strain, style, criteria, lang),
+            // Only Gemini draws here, whichever provider is selected.
+            'gemini',
         )
     },
 

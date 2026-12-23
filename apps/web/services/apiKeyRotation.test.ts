@@ -111,6 +111,16 @@ describe('replacing a stored Gemini key', () => {
         expect(stored()).toBe(`enc:${OLD_KEY}`)
     })
 
+    it('replaces a value that cannot be read, without a request', async () => {
+        mocks.store.set(GEMINI_API_KEY_STORAGE_KEY, '   ')
+        mocks.localOnly = true
+
+        await apiKeyService.saveApiKey(NEW_KEY)
+
+        expect(stored()).toBe(`enc:${NEW_KEY}`)
+        expect(mocks.generateContent).not.toHaveBeenCalled()
+    })
+
     it('saves a first key without a request, also in Local-Only Mode', async () => {
         mocks.store.clear()
         mocks.localOnly = true

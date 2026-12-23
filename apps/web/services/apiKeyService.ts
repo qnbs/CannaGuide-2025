@@ -114,7 +114,7 @@ export const apiKeyService = {
      * has passed the live test, so a failed replacement keeps the old key.
      */
     async saveApiKey(apiKey: string): Promise<void> {
-        if (await indexedDBStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)) {
+        if (await this.getApiKey()) {
             await this.validateApiKey(apiKey)
         }
         await this.setApiKey(apiKey)

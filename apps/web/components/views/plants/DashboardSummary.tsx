@@ -251,7 +251,7 @@ const DashboardSummaryComponent: React.FC = () => {
                 <Button
                     onClick={handleWaterAll}
                     variant="secondary"
-                    disabled={!hasActiveGrows || wateringState === 'pending'}
+                    disabled={!hasActiveGrows}
                     className="w-full"
                 >
                     {renderWaterButtonContent()}

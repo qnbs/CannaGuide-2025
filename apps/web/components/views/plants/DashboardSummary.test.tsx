@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DashboardSummary } from './DashboardSummary'
 import * as reduxHooks from '@/stores/store'
 import { useUIStore } from '@/stores/useUIStore'
+import { CommandConfirmation } from '@/components/common/CommandConfirmation'
 import { RootState } from '@/stores/store'
 import { Plant } from '@/types'
 import { selectGardenHealthMetrics } from '@/stores/selectors'
@@ -179,6 +180,25 @@ describe('the dashboard "Water All" button', () => {
 
         expect(waterings()).toHaveLength(1)
         expect(label('wateredAll')).toBeInTheDocument()
+    })
+
+    it('keeps the focus on the button through the question', () => {
+        act(() => {
+            useUIStore.getState().cancelCommand()
+        })
+        render(<CommandConfirmation />)
+        const button = label('waterAll')
+        button.focus()
+        fireEvent.click(button)
+
+        act(() => {
+            useUIStore.getState().confirmCommand()
+        })
+        act(() => {
+            vi.advanceTimersByTime(0)
+        })
+
+        expect(document.activeElement).toBe(button)
     })
 
     it('writes nothing and reports nothing after cancelling', () => {

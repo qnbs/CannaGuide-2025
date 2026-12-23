@@ -8,6 +8,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Changed
 
+- **German texts address you as "du" throughout** and use real umlauts; stray formal texts in Dutch and Spanish follow their informal form. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
+- **The About page shows the release number alone**, without the build commit that broke its layout. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
+- **The development journey on the About page is one short paragraph** without model versions. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
+- **Strain count and plant settings are described correctly:** the catalog holds 700+ strains, not 800+, and the help no longer describes a plant-slot setting that does not exist. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
 - **Publishing a release draft (owner decision, 2026-12-23).** From the release after v1.12.5, an explicit GO for a specific version also allows the agent running that release to publish its draft, after the draft review. ([#1070](https://github.com/qnbs/CannaGuide-2025/pull/1070))
 - **Download and install guides point to v1.12.5** and say that the in-app update to it was not exercised before publication. ([#1070](https://github.com/qnbs/CannaGuide-2025/pull/1070), [verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-7990777828))
 - **The release guide defines the desktop gates D01-D14** that a pre-tag receipt has to cover. ([#1070](https://github.com/qnbs/CannaGuide-2025/pull/1070), [#742](https://github.com/qnbs/CannaGuide-2025/issues/742))

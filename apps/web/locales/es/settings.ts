@@ -1010,20 +1010,8 @@ export const settingsView = {
         githubLinkText: 'Ver Proyecto en GitHub',
         devJourney: {
             title: 'Trayectoria de Desarrollo',
-            subtitle: 'Construido iterativamente con desarrollo asistido por AI en 4 fases:',
-            phase1Title: 'Prototipado',
-            phase1Desc:
-                'Estructura de la aplicacion y conjunto de funciones iniciales construidas con Google Gemini 2.5 Pro y 3.1 Pro en Google AI Studio, luego exportado a GitHub.',
-            phase2Title: 'Evaluacion y Asesoria',
-            phase2Desc:
-                'Evaluacion continua de arquitectura, consultoria de seguridad y asesoria de calidad por xAI Grok 4.20 a lo largo de todo el proceso de desarrollo.',
-            phase3Title: 'Desarrollo Principal',
-            phase3Desc:
-                'Iteracion y refinamiento principales en GitHub Codespaces con VS Code Copilot potenciado por Claude Opus 4.6 -- la mayoria del desarrollo de funciones, fortalecimiento de seguridad, pruebas y trabajo de pipeline CI/CD.',
-            phase4Title: 'Despliegue y Distribucion',
-            phase4Desc:
-                'La app web se publica en GitHub Pages, Vercel y Cloudflare Pages; las versiones de escritorio, en GitHub Releases.',
-            secondaryNote: 'Contribuciones menores de GPT-4 Mini y GPT-5.3 Codex.',
+            content:
+                'CannaGuide crece paso a paso con desarrollo asistido por IA. El primer prototipo se creó en Google AI Studio y se exportó a GitHub. Desde entonces el desarrollo continúa allí, con asistentes de IA para el código y el asesoramiento. La aplicación web se publica en GitHub Pages, Vercel y Cloudflare Pages; las versiones de escritorio están en GitHub Releases.',
         },
         disclaimer: {
             title: 'Aviso Legal',

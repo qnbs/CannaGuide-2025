@@ -17,6 +17,8 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+    chmodSync,
+    copyFileSync,
     createReadStream,
     existsSync,
     mkdirSync,
@@ -221,9 +223,9 @@ const waitText = (run, pattern, ms) =>
 const countNamed = (run, name) =>
     (run.probe.dump().nodes ?? []).filter((node) => node.name === name).length
 
-async function start(run, phase) {
+async function start(run, phase, program = APP) {
     const report = join(run.profile, `${phase}.json`)
-    const app = launchApp(APP, { ...run.env, CANNAGUIDE_SMOKE_REPORT: report })
+    const app = launchApp(program, { ...run.env, CANNAGUIDE_SMOKE_REPORT: report })
     await run.waitForWindow(app)
     need(await waitFor(() => existsSync(report), START_MS), `no startup report: ${phase}`)
     return { app, report, phase }
@@ -234,7 +236,8 @@ const readReport = ({ report }) => readFileSync(report, 'utf8')
 async function quit(started) {
     const ack = `${started.report}.quit-ack`
     writeFileSync(`${started.report}.quit`, '')
-    await waitFor(() => existsSync(ack) && appUsers().length === 0, 40_000, 250)
+    const ended = () => started.app.exited() && appUsers().length === 0
+    await waitFor(() => existsSync(ack) && ended(), 40_000, 250)
     const saved = existsSync(ack) && JSON.parse(readFileSync(ack, 'utf8')).saved === true
     writeFileSync(join(options.out, `${started.phase}.log`), started.app.output())
     await started.app.stop()
@@ -327,17 +330,19 @@ function checkRequests(requests) {
     check('only the feed and one DEB were fetched', known && downloads === 1, requests)
 }
 
+// Ubuntu 22.04's older AT-SPI names WebKitGTK's heading role differently.
+const HEADING_ROLES = ['heading', 'document frame']
 /** The headings of the open view: they change only when another view is really shown. */
 const headings = (run) =>
     (run.probe.dump().nodes ?? [])
-        .filter(({ role }) => role === 'heading')
+        .filter(({ role }) => HEADING_ROLES.includes(role))
         .map(({ name, text }) => name || text)
         .filter(Boolean)
         .join(' | ')
 
 /** Offline: the saved favourites are back, navigation works and a new favourite is saved. */
-async function offlineStart(run, phase, expected) {
-    const started = await start(run, phase)
+async function offlineStart(run, phase, expected, program = APP) {
+    const started = await start(run, phase, program)
     const report = readReport(started)
     check(`${phase} start, offline: saved data loaded`, report.includes('"snapshot"'), report)
     let before = await waitFor(() => headings(run), 30_000)
@@ -359,6 +364,25 @@ async function offlineStart(run, phase, expected) {
     await quit(started)
 }
 
+/** D06 and D08: the AppImage as a user installs it, on the DEB's profile, then the DEB again. */
+async function alternatePackages(run) {
+    const name = readdirSync(options.candidate).find((file) => file.endsWith('.AppImage.bin'))
+    const appImage = join(run.profile, name.replace(/\.bin$/, ''))
+    copyFileSync(join(options.candidate, name), appImage)
+    chmodSync(appImage, 0o755)
+    const mounts = () => readFileSync('/proc/mounts', 'utf8').split('\n')
+    const both = [STRAIN, OFFLINE_STRAIN]
+    let mounted = ''
+    const watch = setInterval(() => {
+        mounted ||= mounts().find((line) => /\.mount_.*fuse/.test(line)) ?? ''
+    }, 500)
+    await offlineStart(run, 'appimage', both, appImage)
+    clearInterval(watch)
+    check('the AppImage ran through its FUSE mount', mounted, mounted)
+    check('the AppImage left the DEB alone', isInstalled(feed.version), installedPackage())
+    await offlineStart(run, 'deb-again', both)
+}
+
 async function runPhases(run) {
     check('the predecessor is installed', isInstalled(options.installed), installedPackage())
     const first = await start(run, 'first')
@@ -378,6 +402,7 @@ async function runPhases(run) {
     run.served.close()
     await offlineStart(run, 'third', [STRAIN])
     await offlineStart(run, 'fourth', [STRAIN, OFFLINE_STRAIN])
+    if (options.expect === 'update') await alternatePackages(run)
     checkRecords(before, snapshotProfile(run.profile))
     checkRequests(run.served.requests)
 }

@@ -25,13 +25,16 @@ jobs:
                     - os: ubuntu-22.04
                       installed: 1.12.2
                       expect: refuse
+                      fuse: libfuse2
                     - os: ubuntu-24.04
                       installed: 1.12.5
                       expect: update
+                      fuse: libfuse2t64
         env:
             CANDIDATE_RUN: '51507883783'
             INSTALLED: ${{ matrix.installed }}
             EXPECT: ${{ matrix.expect }}
+            FUSE_PACKAGE: ${{ matrix.fuse }}
         steps:
             - name: Harden runner
               uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -66,7 +69,7 @@ jobs:
                   sudo apt-get update
                   sudo apt-get install --no-install-recommends -y xvfb xauth dbus-x11 at-spi2-core \
                       python3-gi gir1.2-atspi-2.0 openssl xdotool imagemagick openbox zenity \
-                      policykit-1-gnome /tmp/qualify/old/*.deb
+                      policykit-1-gnome "$FUSE_PACKAGE" /tmp/qualify/old/*.deb
 
             - name: Update through the app
               run: |

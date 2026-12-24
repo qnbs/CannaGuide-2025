@@ -31,7 +31,7 @@ jobs:
                       expect: update
                       fuse: libfuse2t64
         env:
-            CANDIDATE_RUN: '51507883783'
+            CANDIDATE_RUN: '51542876252'
             INSTALLED: ${{ matrix.installed }}
             EXPECT: ${{ matrix.expect }}
             FUSE_PACKAGE: ${{ matrix.fuse }}

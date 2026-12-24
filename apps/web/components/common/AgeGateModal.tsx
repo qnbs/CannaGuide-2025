@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CannabisLeafIcon } from '@/components/icons/CannabisLeafIcon'
+import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 
 const AGE_VERIFIED_KEY = 'cg.ageVerified.v1'
 
@@ -32,7 +33,7 @@ export const AgeGateModal: React.FC<AgeGateModalProps> = ({ onVerified }) => {
                 role="alert"
             >
                 <div className="text-center max-w-md">
-                    <CannabisLeafIcon className="w-16 h-16 mx-auto mb-4" />
+                    <PhosphorIcons.WarningCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
                     <p className="text-lg text-red-400 font-semibold">
                         {t('legal.ageGate.denied')}
                     </p>

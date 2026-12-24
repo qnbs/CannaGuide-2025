@@ -2,8 +2,8 @@
 // Makes every logo file from apps/web/components/icons/brandLeaf.json:
 //   node scripts/generate-brand-icons.mjs && pnpm exec prettier --write apps/web/index.html
 // Run it after changing the drawing and commit the result. brandLeaf.test.ts checks the
-// committed files. sharp comes with the workspace install (see pnpm-workspace.yaml). The
-// share image uses an installed sans-serif font, so its text can differ between machines.
+// committed files. brand-share-text.json holds the words of the share image as outlines of
+// the app font (Inter), so the result does not depend on the fonts of the machine.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,7 +12,9 @@ import sharp from 'sharp'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PUBLIC = 'apps/web/public'
 const TAURI = 'apps/desktop/src-tauri/icons'
-const leaf = JSON.parse(readFileSync(join(ROOT, 'apps/web/components/icons/brandLeaf.json')))
+const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
+const leaf = readJson('apps/web/components/icons/brandLeaf.json')
+const shareText = readJson('scripts/brand-share-text.json')
 
 const paths = (drawing) =>
     leaf[drawing].map(({ fill, d }) => `<path fill="${leaf[fill]}" d="${d}"/>`).join('')
@@ -76,13 +78,10 @@ const icns = async (source) => {
 }
 
 const shareImage = () => {
-    const font = 'font-family="Noto Sans, DejaVu Sans, sans-serif"'
+    const words = shareText.map(({ fill, d }) => `<path fill="${fill}" d="${d}"/>`).join('')
     const body =
         '<rect width="1200" height="630" fill="#fff"/>' +
-        `<g transform="translate(70 95) scale(4.4)">${paths('full')}</g>` +
-        `<text x="560" y="300" ${font} font-weight="700" font-size="92" fill="#123F2C">CannaGuide</text>` +
-        `<text x="564" y="372" ${font} font-size="38" fill="#33483D">Plan, track and learn to grow,</text>` +
-        `<text x="564" y="424" ${font} font-size="38" fill="#33483D">on your own device.</text>`
+        `<g transform="translate(70 95) scale(4.4)">${paths('full')}</g>${words}`
     return sharp(Buffer.from(svg(body, 1200, 630)))
         .resize(1200, 630)
         .removeAlpha()

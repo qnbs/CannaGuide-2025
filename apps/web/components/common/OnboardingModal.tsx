@@ -227,7 +227,7 @@ export const OnboardingModal: React.FC<Readonly<OnboardingModalProps>> = ({ onCl
                     role="alert"
                 >
                     <div className="text-center max-w-md">
-                        <CannabisLeafIcon className="w-16 h-16 mx-auto mb-4" />
+                        <PhosphorIcons.WarningCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
                         <p className="text-lg text-red-400 font-semibold">
                             {t('onboarding.legalStep.denied')}
                         </p>

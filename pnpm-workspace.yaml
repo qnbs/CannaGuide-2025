@@ -157,8 +157,8 @@ overrides:
     # Preserve the installed minor/API families for ESLint and Rollup tooling.
     '@humanfs/node': '>=0.16.8 <0.17'
     serialize-javascript: '>=7.1.3 <8'
-    # sharp: reached only through @xenova/transformers (optional, Node-only image
-    # decode) and wrangler>miniflare. Never bundled into the browser PWA, but the
+    # sharp: used by scripts/generate-brand-icons.mjs, @xenova/transformers (optional,
+    # Node-only image decode) and wrangler>miniflare. Never bundled into the browser PWA, but the
     # libvips CVEs are real for anyone running those tools locally.
     # 0.35.4+ fixes GHSA-rgj7-g3m4-5g8c (libheif). Node-only (transformers,
     # wrangler/miniflare); not part of the browser PWA bundle.

@@ -4,6 +4,8 @@
  * introduction, then the first sentence of every entry. Entries under "### Internal"
  * stay out, because they change nothing for someone who uses the app.
  */
+import { readFileSync } from 'node:fs'
+
 const LINK = /\[([^\]]*)\]\([^)]*\)/g
 /** "([#1083](url))" or "([#742](url), [record](url))" at the end of a paragraph. */
 const TRAILING_REFERENCES = /\s*\((?:\[[^\]]*\]\([^)]*\)(?:,\s*)?)+\)(?=\.?\s*$)/
@@ -46,4 +48,14 @@ export const updaterNotes = (changelog, version) => {
         blocks.push([`${title.trim()}:`, ...entries].join('\n'))
     }
     return blocks.filter(Boolean).join('\n\n') || undefined
+}
+
+/** The notes for latest.json; a version without a changelog section gets its name. */
+export const readUpdaterNotes = ({ changelog, version, tag }) => {
+    const notes = updaterNotes(readFileSync(changelog, 'utf8'), version)
+    if (notes !== undefined) return notes
+    // The updater never offers a pre-release, so nobody misses its notes.
+    if (!version.includes('-'))
+        console.warn(`[WARN] ${changelog} has no section for ${version}; the update shows no notes`)
+    return `CannaGuide ${tag}`
 }

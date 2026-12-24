@@ -42,7 +42,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 import { effectivePolicy, updaterEntry } from './desktop-updater-entry.mjs'
-import { updaterNotes } from './updater-notes.mjs'
+import { readUpdaterNotes } from './updater-notes.mjs'
 
 /**
  * The four supported targets: required installers, and the updater bundle per install
@@ -244,14 +244,6 @@ const readAppImageUpdaterPolicy = (file) => {
     }
 }
 
-/** What the app shows before an update; a version without a changelog section gets its name. */
-const notesFromChangelog = ({ changelog, version, tag }) => {
-    const notes = updaterNotes(readFileSync(changelog, 'utf8'), version)
-    if (notes === undefined && !isPrerelease(version))
-        console.warn(`[WARN] ${changelog} has no section for ${version}; the update shows no notes`)
-    return notes ?? `CannaGuide ${tag}`
-}
-
 export function main(argv = process.argv.slice(2)) {
     let options
     try {
@@ -271,7 +263,7 @@ export function main(argv = process.argv.slice(2)) {
         tag: options.tag,
         repo: options.repo,
         pubkey,
-        notes: options.notes ?? notesFromChangelog(options),
+        notes: options.notes ?? readUpdaterNotes(options),
         now: new Date().toISOString(),
         appImageUpdater: effectivePolicy(
             readAppImageUpdaterPolicy(

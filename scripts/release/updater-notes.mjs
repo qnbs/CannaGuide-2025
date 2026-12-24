@@ -18,7 +18,10 @@ const toPlainText = (markdown) =>
         .replace(/\*\*|`/g, '')
         .trim()
 
-const firstSentence = (text) => text.split(/(?<=[.!?])\s/, 1)[0]
+/** The end of a sentence, not of an abbreviation such as "e.g.". */
+const SENTENCE_END = /(?<=[.!?])(?<!\b(?:e\.g|i\.e|vs|approx|incl)\.)\s/i
+
+const firstSentence = (text) => text.split(SENTENCE_END, 1)[0]
 
 const sectionOf = (changelog, version) => {
     const lines = changelog.split(/\r?\n/)

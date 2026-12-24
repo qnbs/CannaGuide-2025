@@ -29,6 +29,8 @@ Known limits: none (${LINK}).
 - **Version 1.2.3 is read
   correctly**, also over two lines. (${LINK}, [record](https://example.com/r))
 
+- Numbers are written out, e.g. 600 and not 0.6k. More details. (${LINK})
+
 ### Internal
 
 - **A test moved.** (${LINK})
@@ -49,6 +51,7 @@ test('the notes are the introduction and the first sentence of every entry, as p
             'Fixed:',
             '- The first fix.',
             '- Version 1.2.3 is read correctly, also over two lines.',
+            '- Numbers are written out, e.g. 600 and not 0.6k.',
         ].join('\n'),
     )
 })

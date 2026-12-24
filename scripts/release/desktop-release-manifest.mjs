@@ -22,7 +22,8 @@
  *
  * Usage: node scripts/release/desktop-release-manifest.mjs --artifacts <dir> --out <dir>
  *          --version 1.12.0 --tag v1.12.0 [--repo owner/name]
- *          [--tauri-config apps/desktop/src-tauri/tauri.conf.json] [--notes <text>]
+ *          [--tauri-config apps/desktop/src-tauri/tauri.conf.json]
+ *          [--changelog CHANGELOG.md] [--notes <text>]
  *          [--updater-policy apps/desktop/updater-policy.json]
  *          [--undecided-updater-policy fail|omit]
  */
@@ -41,6 +42,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 import { effectivePolicy, updaterEntry } from './desktop-updater-entry.mjs'
+import { updaterNotes } from './updater-notes.mjs'
 
 /**
  * The four supported targets: required installers, and the updater bundle per install
@@ -199,6 +201,7 @@ const parseArgs = (argv) => {
     const options = {
         repo: 'qnbs/CannaGuide-2025',
         tauriConfig: 'apps/desktop/src-tauri/tauri.conf.json',
+        changelog: 'CHANGELOG.md',
         undecidedUpdaterPolicy: 'fail',
     }
     const keys = {
@@ -210,6 +213,7 @@ const parseArgs = (argv) => {
         '--tauri-config': 'tauriConfig',
         '--updater-policy': 'updaterPolicy',
         '--undecided-updater-policy': 'undecidedUpdaterPolicy',
+        '--changelog': 'changelog',
         '--notes': 'notes',
     }
     for (let index = 0; index < argv.length; index += 2) {
@@ -240,6 +244,14 @@ const readAppImageUpdaterPolicy = (file) => {
     }
 }
 
+/** What the app shows before an update; a version without a changelog section gets its name. */
+const notesFromChangelog = ({ changelog, version, tag }) => {
+    const notes = updaterNotes(readFileSync(changelog, 'utf8'), version)
+    if (notes === undefined && !isPrerelease(version))
+        console.warn(`[WARN] ${changelog} has no section for ${version}; the update shows no notes`)
+    return notes ?? `CannaGuide ${tag}`
+}
+
 export function main(argv = process.argv.slice(2)) {
     let options
     try {
@@ -259,7 +271,7 @@ export function main(argv = process.argv.slice(2)) {
         tag: options.tag,
         repo: options.repo,
         pubkey,
-        notes: options.notes ?? `CannaGuide ${options.tag}`,
+        notes: options.notes ?? notesFromChangelog(options),
         now: new Date().toISOString(),
         appImageUpdater: effectivePolicy(
             readAppImageUpdaterPolicy(

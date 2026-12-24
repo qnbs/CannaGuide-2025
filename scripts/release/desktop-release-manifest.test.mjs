@@ -130,6 +130,8 @@ test('the CLI writes the assets, latest.json and SHA256SUMS', (t) => {
 
     const latest = JSON.parse(readFileSync(path.join(out, 'latest.json'), 'utf8'))
     assert.equal(Object.keys(latest.platforms).length, 10)
+    // The app shows this text before an update: more than the name of the version.
+    assert.match(latest.notes, /^- \S/m)
     const sums = readFileSync(path.join(out, 'SHA256SUMS'), 'utf8').trim().split('\n')
     assert.ok(sums.some((line) => line.endsWith('  latest.json')))
     assert.ok(sums.every((line) => /^[0-9a-f]{64} {2}\S+$/.test(line)))

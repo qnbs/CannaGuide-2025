@@ -6,6 +6,12 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ## [Unreleased]
 
+## [1.12.6] - 2026-12-24
+
+Cloud AI works again with current models, photos go only to the provider you selected, Local-Only Mode starts no model download, and the app has a new logo.
+
+Known limits: automatic AppImage updates stay paused ([#995](https://github.com/qnbs/CannaGuide-2025/issues/995)). Two intermittent Windows start issues remain open ([#931](https://github.com/qnbs/CannaGuide-2025/issues/931), [#998](https://github.com/qnbs/CannaGuide-2025/issues/998)). The Linux desktop baseline remains Ubuntu 24.04 with glibc 2.39. The Windows installers lack Authenticode signing, so SmartScreen may warn. The macOS apps are signed ad hoc, without Developer ID signing or notarization, so Gatekeeper may block the first start. The new cloud models were not tried with real API keys before this version was prepared.
+
 ### Fixed
 
 - **The app icon shows the leaf.** A broken reference left only a magnifier in the browser tab, on the home screen and on the desktop, and links shared in messengers had no usable preview picture. ([#1083](https://github.com/qnbs/CannaGuide-2025/pull/1083))

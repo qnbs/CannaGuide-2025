@@ -1,6 +1,6 @@
 [package]
 name = "cannaguide-desktop"
-version = "1.12.5"
+version = "1.12.6"
 description = "CannaGuide 2025 Desktop App"
 authors = ["CannaGuide Team"]
 edition = "2021"

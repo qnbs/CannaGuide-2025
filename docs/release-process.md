@@ -343,7 +343,7 @@ deliberate change.
 
 **Platform signing:** The updater signature (`TAURI_SIGNING_PRIVATE_KEY`) is required.
 Commercial platform signing is currently unavailable and its absence does not block publication.
-Document platform signing and any expected OS warnings in the release notes. v1.12.5 Windows
+Document platform signing and any expected OS warnings in the release notes. v1.12.6 Windows
 installers lack Authenticode signing, and the macOS apps are signed ad hoc without Developer ID
 or notarization.
 

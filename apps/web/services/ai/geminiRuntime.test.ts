@@ -21,7 +21,8 @@ vi.mock('@/services/aiRateLimiter', () => ({
     aiRateLimiter: { reportActualUsage },
 }))
 
-vi.mock('@cannaguide/ai-core', () => ({
+vi.mock('@cannaguide/ai-core', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@cannaguide/ai-core')>()),
     getCloudModelPrice: (model: string) =>
         model === 'gemini-test' ? { inputPer1MTokens: 1, outputPer1MTokens: 2 } : undefined,
     THINKING_TOKEN_ALLOWANCE: 1000,

@@ -75,6 +75,9 @@ jobs:
                   echo "::add-mask::$password"
                   sudo useradd --create-home --shell /bin/bash --groups sudo tester
                   echo "tester:$password" | sudo chpasswd
+                  # The app reaches this machine only; everything else is refused and counted.
+                  sudo iptables -I OUTPUT -m owner --uid-owner tester ! -d 127.0.0.0/8 -j REJECT
+                  sudo ip6tables -I OUTPUT -m owner --uid-owner tester ! -d ::1/128 -j REJECT
                   sudo cp -r . /home/tester/repo
                   sudo install -m 755 "$(command -v node)" /usr/local/bin/qualify-node
                   sudo chown -R tester /home/tester/repo /tmp/qualify
@@ -95,6 +98,10 @@ jobs:
                       dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" \
                       /usr/local/bin/qualify-session --candidate /tmp/qualify/candidate \
                       --installed "$INSTALLED" --expect "$EXPECT" --out /tmp/qualify/out
+
+            - name: Show refused direct connections
+              if: always()
+              run: sudo iptables -L OUTPUT -v -n | tee /tmp/qualify/out/egress.txt
 
             - name: Upload the evidence
               if: always()

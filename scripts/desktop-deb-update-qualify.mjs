@@ -53,6 +53,7 @@ const START_MS = 90_000
 const AUTH_WINDOW = 'Authenticat'
 // The first entry of the strain list: always rendered, in every version tested.
 const STRAIN = '1024'
+const OFFLINE_STRAIN = '24k Gold'
 
 if (process.env.RUNNER_ENVIRONMENT !== 'github-hosted') {
     throw new Error('this test replaces installed packages: GitHub-hosted runners only')
@@ -122,7 +123,12 @@ async function serveCandidate(work) {
         },
     )
     const proxy = createProxy(await listen(server), requests)
-    return { ca: tls.ca, proxyUrl: `http://127.0.0.1:${await listen(proxy)}`, requests }
+    const proxyUrl = `http://127.0.0.1:${await listen(proxy)}`
+    const close = () => {
+        proxy.close()
+        server.close()
+    }
+    return { ca: tls.ca, proxyUrl, requests, close }
 }
 
 // --- the installed package and the running app -----------------------------------------
@@ -206,8 +212,12 @@ const press = (run, name, role = 'push button') => {
     log(`press ${name}: ${Boolean(acted)}`)
     return acted
 }
+/** Waits for a text anywhere in the window: the update card is below the fold. */
 const waitText = (run, pattern, ms) =>
-    waitFor(() => run.probe.texts().find((text) => pattern.test(text)), ms)
+    waitFor(() => {
+        const texts = (run.probe.dump().nodes ?? []).flatMap(({ name, text }) => [name, text])
+        return texts.find((text) => pattern.test(text))
+    }, ms)
 const countNamed = (run, name) =>
     (run.probe.dump().nodes ?? []).filter((node) => node.name === name).length
 
@@ -236,15 +246,15 @@ async function openStrains(run) {
     press(run, 'I understand')
     await sleep(1500)
     need(press(run, 'Strains'), 'no way to the strain list')
-    const listed = await waitFor(() => countNamed(run, `Add ${STRAIN} to favorites`) > 0, 40_000)
+    const listed = await waitFor(() => countNamed(run, STRAIN) > 0, 40_000)
     need(listed, 'the strain list did not appear')
 }
-async function markFavourite(run) {
-    await openStrains(run)
-    need(press(run, `Add ${STRAIN} to favorites`), 'no favourite button')
-    await waitFor(() => countNamed(run, `Remove ${STRAIN} from favorites`) > 0, 15_000)
-    const count = countNamed(run, `Remove ${STRAIN} from favorites`)
-    check('a favourite was set', count === 1, count)
+const isFavourite = (run, strain) => countNamed(run, `Remove ${strain} from favorites`) === 1
+async function markFavourite(run, strain) {
+    need(press(run, `Add ${strain} to favorites`), 'no favourite button')
+    await waitFor(() => isFavourite(run, strain), 15_000)
+    check(`a favourite was set: ${strain}`, isFavourite(run, strain), strain)
+    await sleep(4000)
 }
 
 async function downloadUpdate(run) {
@@ -317,12 +327,37 @@ function checkRequests(requests) {
     check('only the feed and one DEB were fetched', known && downloads === 1, requests)
 }
 
+/** The headings of the open view: they change only when another view is really shown. */
+const headings = (run) =>
+    (run.probe.dump().nodes ?? [])
+        .filter(({ role }) => role === 'heading')
+        .map(({ name }) => name)
+        .join(' | ')
+
+/** Offline: the saved favourites are back, navigation works and a new favourite is saved. */
+async function offlineStart(run, phase, expected) {
+    const started = await start(run, phase)
+    const report = readReport(started)
+    check(`${phase} start, offline: saved data loaded`, report.includes('"snapshot"'), report)
+    for (const view of ['Knowledge', 'Equipment']) {
+        const before = headings(run)
+        const opened = press(run, view) && (await waitFor(() => headings(run) !== before, 20_000))
+        check(`${phase} start, offline: ${view} opens`, opened, headings(run))
+    }
+    await openStrains(run)
+    const kept = expected.filter((strain) => isFavourite(run, strain))
+    screenshot(`${phase}-start`)
+    check(`${phase} start, offline: favourites kept`, kept.length === expected.length, kept)
+    if (!expected.includes(OFFLINE_STRAIN)) await markFavourite(run, OFFLINE_STRAIN)
+    await quit(started)
+}
+
 async function runPhases(run) {
     check('the predecessor is installed', isInstalled(options.installed), installedPackage())
     const first = await start(run, 'first')
     log(`onboarding: ${JSON.stringify(await onboard(run.probe, log))}`)
-    await markFavourite(run)
-    await sleep(4000)
+    await openStrains(run)
+    await markFavourite(run, STRAIN)
     await quit(first)
     const before = snapshotProfile(run.profile)
 
@@ -332,14 +367,10 @@ async function runPhases(run) {
     else await expectRefusal(run)
     await quit(second)
 
-    const third = await start(run, 'third')
-    const report = readReport(third)
-    check('the saved data was loaded', report.includes('"snapshot"'), report)
-    await openStrains(run)
-    const favourites = countNamed(run, `Remove ${STRAIN} from favorites`)
-    screenshot('last-start')
-    check('the favourite is still there', favourites === 1, favourites)
-    await quit(third)
+    // From here on nothing answers: no feed, no proxy, and the job blocks every other route.
+    run.served.close()
+    await offlineStart(run, 'third', [STRAIN])
+    await offlineStart(run, 'fourth', [STRAIN, OFFLINE_STRAIN])
     checkRecords(before, snapshotProfile(run.profile))
     checkRequests(run.served.requests)
 }

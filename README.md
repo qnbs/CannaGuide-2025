@@ -1,3 +1,5 @@
+<img src="icon.svg" alt="" width="96" height="96">
+
 # CannaGuide 2025
 
 **An offline-first grow companion for home cannabis cultivation: plan, track, simulate and learn on your own device, with optional AI.**

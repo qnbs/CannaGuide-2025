@@ -57,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
             case View.Settings:
                 return <PhosphorIcons.GearSix className={`${iconClass} text-primary-400`} />
             default:
-                return <CannabisLeafIcon className={`${iconClass} text-primary-400`} />
+                return <CannabisLeafIcon className={iconClass} />
         }
     }, [activeView])
 

@@ -45,8 +45,8 @@ const showBrowserNotification = async (
     if (registration) {
         await registration.showNotification(title, {
             body,
-            icon: registration.scope + 'icon.svg',
-            badge: registration.scope + 'icon.svg',
+            icon: registration.scope + 'icon-192.png',
+            badge: registration.scope + 'icon-192.png',
             tag,
             data: { plantId },
         })

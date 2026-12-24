@@ -227,7 +227,7 @@ export const OnboardingModal: React.FC<Readonly<OnboardingModalProps>> = ({ onCl
                     role="alert"
                 >
                     <div className="text-center max-w-md">
-                        <CannabisLeafIcon className="w-16 h-16 text-red-500 mx-auto mb-4" />
+                        <PhosphorIcons.WarningCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
                         <p className="text-lg text-red-400 font-semibold">
                             {t('onboarding.legalStep.denied')}
                         </p>
@@ -270,7 +270,7 @@ export const OnboardingModal: React.FC<Readonly<OnboardingModalProps>> = ({ onCl
                     </div>
 
                     <div className="text-center">
-                        <CannabisLeafIcon className="w-14 h-14 text-primary-500 mx-auto mb-3" />
+                        <CannabisLeafIcon className="w-14 h-14 mx-auto mb-3" />
                         <h2 className="text-2xl font-bold font-display text-slate-100">
                             {t('onboarding.legalStep.title')}
                         </h2>

@@ -156,7 +156,7 @@ const LoadingGate: React.FC = () => {
             role="status"
             aria-live="polite"
         >
-            <CannabisLeafIcon className="w-24 h-24 text-primary-500 animate-pulse" />
+            <CannabisLeafIcon className="w-24 h-24 animate-pulse" />
             <p className="mt-4 text-lg font-semibold text-slate-400">
                 {t('common.preparingGuide')}
             </p>

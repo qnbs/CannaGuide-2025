@@ -72,7 +72,15 @@ const ML_MODEL_CACHE_MAX_ENTRIES = 16
 //   - Images:            Cache-First with 150-entry cap
 //   - Everything else:   Stale-While-Revalidate (JSON, non-hashed assets)
 
-const APP_SHELL_URLS = ['./', './index.html', './manifest.json', './icon.svg', './favicon.ico']
+const APP_SHELL_URLS = [
+    './',
+    './index.html',
+    './manifest.json',
+    './icon.svg',
+    './icon-192.png',
+    './favicon.svg',
+    './favicon.ico',
+]
 
 // THIRD_PARTY_URLS: The app is Vite-bundled; all dependencies are self-hosted in /assets/.
 // No external CDN URLs need to be pre-cached.
@@ -182,25 +190,13 @@ const offlineFallback = new Response(
       height: 100%;
     }
     h1 { color: #fff; }
-    svg { width: 80px; height: 80px; margin-bottom: 20px; color: #4ade80; }
+    svg { width: 80px; height: 80px; margin-bottom: 20px; }
   </style>
 </head>
 <body>
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-    <defs>
-        <linearGradient id="cannaGuideLeafGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" style="stop-color: rgb(74, 222, 128)"></stop>
-            <stop offset="100%" style="stop-color: rgb(16, 185, 129)"></stop>
-        </linearGradient>
-    </defs>
-    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"></path>
-    <g transform="translate(5.2, 5.2) scale(0.6)">
-        <path fill="url(#cannaGuideLeafGradient)" stroke="none" d="M20.21,12.79a.78.78,0,0,0,0-1.11,5.27,5.27,0,0,1-3.79-3.79.78.78,0,0,0-1.11,0L12,11.16,8.69,7.89a.78.78,0,0,0-1.11,0A5.27,5.27,0,0,1,3.79,11.68a.78.78,0,0,0,0,1.11L7.06,16a.79.79,0,0,0,1.11,0,3.15,3.15,0,0,0,4.46,0,.79.79,0,0,0,1.11,0Z"></path>
-        <path fill="url(#cannaGuideLeafGradient)" stroke="none" d="M16.94,16a.79.79,0,0,0,1.11,0L21.42,12a.79.79,0,0,0,0-1.12.78.78,0,0,0-1.11,0L18.05,13.2A5.28,5.28,0,0,1,16.94,16Z"></path>
-        <path fill="url(#cannaGuideLeafGradient)" stroke="none" d="M12,21.9a.79.79,0,0,0,.55-.22l3.27-3.27a.78.78,0,0,0-1.11-1.11L12,20,9.29,17.31a.78.78,0,0,0-1.11,1.11L11.45,21.68A.79.79,0,0,0,12,21.9Z"></path>
-        <path fill="url(#cannaGuideLeafGradient)" stroke="none" d="M2.58,12a.79.79,0,0,0,0-1.12.78.78,0,0,0-1.11,0L.1,12.21a.78.78,0,0,0,0,1.11.77.77,0,0,0,.55.22.79.79,0,0,0,.56-.22l1.37-1.37A5.28,5.28,0,0,1,2.58,12Z"></path>
-    </g>
-  </svg>
+  <!-- brand-leaf -->
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><path fill="#7CCB4C" d="M50 84C43.5 80 26.6 32 50 4Z"></path><path fill="#1F8A54" d="M50 84C56.5 80 73.4 32 50 4Z"></path><path fill="#7CCB4C" d="M50 84C43.5 85.3 5 65 4.5 33.5Z"></path><path fill="#1F8A54" d="M50 84C52 77.6 35.8 37.3 4.5 33.5Z"></path><path fill="#7CCB4C" d="M50 84C48 77.6 64.2 37.3 95.5 33.5Z"></path><path fill="#1F8A54" d="M50 84C56.5 85.3 95 65 95.5 33.5Z"></path><path fill="#7CCB4C" d="M50 84C47.2 88.2 17.9 96.9 3.3 79.1Z"></path><path fill="#1F8A54" d="M50 84C48.1 79.3 21.3 64.7 3.3 79.1Z"></path><path fill="#7CCB4C" d="M50 84C51.9 79.3 78.7 64.7 96.7 79.1Z"></path><path fill="#1F8A54" d="M50 84C52.8 88.2 82.1 96.9 96.7 79.1Z"></path><path fill="#1F8A54" d="M50 82L52.2 86v10a2.2 2.2 0 0 1-4.4 0v-10Z"></path></svg>
+  <!-- /brand-leaf -->
   <h1>You are offline</h1>
   <p>This page cannot be loaded right now. Please check your internet connection.</p>
   <p>Previously visited pages and data are still available.</p>
@@ -937,8 +933,8 @@ async function notifyDueReminders() {
         dueReminders.map(async (reminder) => {
             await self.registration.showNotification(reminder.title || 'Grow Reminder', {
                 body: reminder.body || 'You have a pending grow reminder.',
-                icon: './icon.svg',
-                badge: './icon.svg',
+                icon: './icon-192.png',
+                badge: './icon-192.png',
                 tag: `grow-reminder-${reminder.id}`,
                 data: { plantId: reminder.plantId, reminderId: reminder.id },
             })

@@ -64,7 +64,7 @@ export const SideNav: React.FC = () => {
                 className="glass-pane flex h-full w-[5.5rem] flex-col items-center rounded-[1.8rem] px-3 py-5"
             >
                 <div className="surface-badge mb-8 flex h-12 w-12 items-center justify-center rounded-2xl p-0">
-                    <CannabisLeafIcon className="h-7 w-7 text-primary-300" />
+                    <CannabisLeafIcon className="h-8 w-8" />
                 </div>
                 <div ref={navRef} className="relative flex w-full flex-col items-center gap-2">
                     <div className="side-nav-indicator" style={indicatorStyle}></div>

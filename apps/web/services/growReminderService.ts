@@ -196,8 +196,8 @@ const notifyReminderBatch = async (
     if (registration) {
         await registration.showNotification(message.title, {
             body: message.body,
-            icon: registration.scope + 'icon.svg',
-            badge: registration.scope + 'icon.svg',
+            icon: registration.scope + 'icon-192.png',
+            badge: registration.scope + 'icon-192.png',
             tag: `grow-reminder-batch-${batch.id}`,
             data: { reminderIds: reminders.map((reminder) => reminder.id), plantId: batch.plantId },
         })

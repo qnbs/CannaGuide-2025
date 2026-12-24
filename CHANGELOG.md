@@ -8,12 +8,14 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The app icon shows the leaf.** A broken reference left only a magnifier in the browser tab, on the home screen and on the desktop, and links shared in messengers had no usable preview picture. ([#1083](https://github.com/qnbs/CannaGuide-2025/pull/1083))
 - **Cloud AI works again with current models.** The app still asked for models that Google, xAI and Anthropic have retired, also in the Gemini key test and for strain images; the OpenAI ones end in January 2027. It now uses Gemini Helium and Nano Banana 3, GPT-6.2 Sol, Grok 4.3 and 4.7, and Claude Sonnet 5.6. These cost more per request than the old models, and strain images need a paid Gemini key. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 - **Deep dives use the deep-dive model of every provider.** OpenAI, xAI and Claude always answered with their standard model. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 - **The cost estimate uses the price of the model that answered** and counts thinking, which providers bill as output. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 
 ### Changed
 
+- **New logo:** a folded leaf in two greens, the same in the app, the icons on every platform and the preview of shared links. ([#1083](https://github.com/qnbs/CannaGuide-2025/pull/1083))
 - **Photos and image requests go only to the provider you selected.** Photo diagnosis and strain images used Google Gemini even with another provider selected, after a separate consent. If your provider cannot do it, the app now says so, sends nothing and offers the photo diagnosis on your device. ([#1082](https://github.com/qnbs/CannaGuide-2025/pull/1082))
 - **German texts address you as "du" throughout** and use real umlauts; stray formal texts in Dutch and Spanish follow their informal form. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))
 - **The About page shows the release number alone**, without the build commit that broke its layout. ([#908](https://github.com/qnbs/CannaGuide-2025/issues/908))

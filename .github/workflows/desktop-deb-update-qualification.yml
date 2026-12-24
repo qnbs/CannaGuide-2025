@@ -101,7 +101,7 @@ jobs:
 
             - name: Show refused direct connections
               if: always()
-              run: sudo iptables -L OUTPUT -v -n | tee /tmp/qualify/out/egress.txt
+              run: sudo iptables -L OUTPUT -v -n | sudo tee /tmp/qualify/out/egress.txt
 
             - name: Upload the evidence
               if: always()

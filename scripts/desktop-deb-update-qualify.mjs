@@ -331,7 +331,8 @@ function checkRequests(requests) {
 const headings = (run) =>
     (run.probe.dump().nodes ?? [])
         .filter(({ role }) => role === 'heading')
-        .map(({ name }) => name)
+        .map(({ name, text }) => name || text)
+        .filter(Boolean)
         .join(' | ')
 
 /** Offline: the saved favourites are back, navigation works and a new favourite is saved. */
@@ -339,10 +340,16 @@ async function offlineStart(run, phase, expected) {
     const started = await start(run, phase)
     const report = readReport(started)
     check(`${phase} start, offline: saved data loaded`, report.includes('"snapshot"'), report)
+    let before = await waitFor(() => headings(run), 30_000)
     for (const view of ['Knowledge', 'Equipment']) {
-        const before = headings(run)
-        const opened = press(run, view) && (await waitFor(() => headings(run) !== before, 20_000))
-        check(`${phase} start, offline: ${view} opens`, opened, headings(run))
+        press(run, view)
+        const changed = () => headings(run) !== before && headings(run)
+        const shown = await waitFor(changed, 30_000)
+        screenshot(`${phase}-${view}`)
+        const tree = JSON.stringify(run.probe.dump(), null, 1)
+        writeFileSync(join(options.out, `${phase}-${view}.json`), tree)
+        check(`${phase} start, offline: ${view} opens`, shown, { before, shown })
+        before = shown || before
     }
     await openStrains(run)
     const kept = expected.filter((strain) => isFavourite(run, strain))

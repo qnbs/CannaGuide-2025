@@ -29,6 +29,13 @@ entries into the new dated section and keep a single Unreleased section for late
 Use automatic commit summaries as drafts in a separate file and curate them before
 copying any text into the root changelog.
 
+The desktop app shows the section of a version before it installs the update: the
+introduction and the first sentence of every entry, as plain text
+(`scripts/release/updater-notes.mjs`). Write that first sentence for the people who use the
+app. Put entries that change nothing for them (CI, tests, release tooling, repository docs)
+under `### Internal`; they stay out of the app. CI fails when the version in `package.json`
+has no section.
+
 ## Pre-Release Checklist
 
 1. **Local prerequisites:** repository-pinned pnpm, Node matching `engines`, frozen install,
@@ -343,7 +350,7 @@ deliberate change.
 
 **Platform signing:** The updater signature (`TAURI_SIGNING_PRIVATE_KEY`) is required.
 Commercial platform signing is currently unavailable and its absence does not block publication.
-Document platform signing and any expected OS warnings in the release notes. v1.12.5 Windows
+Document platform signing and any expected OS warnings in the release notes. v1.12.6 Windows
 installers lack Authenticode signing, and the macOS apps are signed ad hoc without Developer ID
 or notarization.
 

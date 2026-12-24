@@ -1,6 +1,7 @@
 {
     "light": "#7CCB4C",
     "dark": "#1F8A54",
+    "ground": "#0F172A",
     "full": [
         {
             "fill": "light",

@@ -355,8 +355,10 @@ jobs:
               run: |
                   echo "[INFO] Checking CI status for ${COMMIT_SHA}"
 
-                  CONCLUSION=$(gh api "repos/${REPO}/commits/${COMMIT_SHA}/check-runs" \
-                    --jq '[.check_runs[] | select(.name | contains("CI Status"))] | .[0].conclusion // empty')
+                  # Read every page: a commit can have more check runs than one page holds.
+                  CONCLUSION=$(gh api --paginate "repos/${REPO}/commits/${COMMIT_SHA}/check-runs?per_page=100" \
+                    --jq '.check_runs[] | select(.name | contains("CI Status")) | "\(.id) \(.conclusion // "")"' \
+                    | sort -rn | sed -n '1s/^[0-9]* *//p')
 
                   if [ -z "${CONCLUSION}" ]; then
                     echo "[FAIL] No CI Status check found for ${COMMIT_SHA}."

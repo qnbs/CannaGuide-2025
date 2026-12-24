@@ -6,6 +6,19 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- **The update card in the desktop app shows what is new.** The release notes there held only the name and number of the version. This works for updates to versions after v1.12.6. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
+
+### Changed
+
+- **The app icon has a dark ground** in the colour of the app: browser tab, home screen, desktop and shared links. ([#1083](https://github.com/qnbs/CannaGuide-2025/pull/1083))
+
+### Internal
+
+- **Download and install guides point to v1.12.6** and name what was tested: the in-app DEB update with the released package, but no update from an earlier version on Windows and macOS. ([verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-8027700632))
+- **Release Publish finds the CI result of a commit with many checks.** It read only the first 30 check runs, so v1.12.6 stopped before the build although CI had passed. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
+
 ## [1.12.6] - 2026-12-24
 
 Cloud AI works again with current models, photos go only to the provider you selected, Local-Only Mode starts no model download, and the app has a new logo.

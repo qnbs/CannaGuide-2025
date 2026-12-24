@@ -382,3 +382,46 @@ test('Ensure tag exists reports created only for a tag it pushed', (t) => {
     assert.equal(failed.status, 1)
     assert.equal(failed.output, '')
 })
+
+for (const [name, conclusions, expected] of [
+    ['a pass beyond the first page', [[], ['success']], 0],
+    ['the newest result when it failed', [['failure'], ['success']], 1],
+    ['a missing result', [[], []], 1],
+]) {
+    test(`the CI check reads every page of check runs: ${name}`, (t) => {
+        const dir = mkdtempSync(path.join(tmpdir(), 'ci-status-'))
+        t.after(() => rmSync(dir, { recursive: true, force: true }))
+        // Newest first, as GitHub returns them; unrelated checks fill the first page.
+        conclusions.forEach((page, index) => {
+            const runs = page.map((conclusion) => ({
+                id: 100 - index,
+                name: 'CI Status',
+                conclusion,
+            }))
+            const noise = { id: 200 - index, name: 'Other', conclusion: 'success' }
+            writeFileSync(
+                path.join(dir, `page${index}.json`),
+                JSON.stringify({ check_runs: [noise, ...runs] }),
+            )
+        })
+        const gh = [
+            '#!/bin/bash',
+            'filter="${@: -1}"',
+            `pages=("${dir}/page0.json")`,
+            `case " $* " in *" --paginate "*) pages+=("${dir}/page1.json") ;; esac`,
+            'for page in "${pages[@]}"; do jq -r "$filter" "$page"; done',
+        ].join('\n')
+        writeFileSync(path.join(dir, 'gh'), gh)
+        chmodSync(path.join(dir, 'gh'), 0o755)
+        const script = runScript(WORKFLOW, 'Verify CI passed on the release commit')
+        const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+            encoding: 'utf8',
+            env: {
+                PATH: `${dir}:${process.env.PATH}`,
+                REPO: 'owner/repo',
+                COMMIT_SHA: 'a'.repeat(40),
+            },
+        })
+        assert.equal(result.status, expected, result.stdout + result.stderr)
+    })
+}

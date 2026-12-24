@@ -506,6 +506,24 @@ export const ai = {
         diagnostics: 'Pflanzendiagnose konnte nicht generiert werden.',
         tips: 'Sorten-Tipps konnten nicht generiert werden.',
         deepDive: 'Deep Dive konnte nicht generiert werden.',
+        providerInvalidKey:
+            '{{provider}} hat deinen API-Key abgelehnt. Prüfe ihn unter Einstellungen > KI-Konfiguration > KI-Sicherheit oder erstelle einen neuen.',
+        providerNoCredit:
+            'Dein Guthaben bei {{provider}} reicht für {{model}} nicht aus. Lade es dort auf oder wähle ein kostenloses Modell.',
+        providerKeyLimit:
+            'Das Ausgabenlimit deines Keys bei {{provider}} ist aufgebraucht. Erhöhe es dort oder warte, bis es zurückgesetzt wird.',
+        providerBlocked:
+            '{{provider}} erlaubt diese Anfrage mit deinem Key nicht. Prüfe dort die Rechte des Keys.',
+        providerRefused:
+            '{{model}} hat eine Antwort zu diesem Thema abgelehnt. Das ist kein technischer Fehler. Versuche ein anderes Modell.',
+        providerModelUnavailable:
+            '{{model}} ist nicht verfügbar. Es wurde entfernt, oder kein Betreiber erfüllt deine Datenschutz-Einstellung. Wähle ein anderes Modell.',
+        providerRateLimited:
+            'Das Anfragelimit für {{model}} bei {{provider}} ist erreicht. Kostenlose Modelle haben ein Tageslimit. Versuche es später oder wähle ein anderes Modell.',
+        providerUnavailable:
+            '{{model}} ist bei {{provider}} gerade nicht erreichbar. Versuche es später oder wähle ein anderes Modell.',
+        providerTimeout:
+            '{{model}} hat nicht rechtzeitig geantwortet. Versuche es erneut oder wähle ein anderes Modell.',
         unknown: 'Ein unbekannter KI-Fehler ist aufgetreten.',
         rateLimited: 'Rate-Limit erreicht. Bitte warte {{seconds}}s bevor du es erneut versuchst.',
     },

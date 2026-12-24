@@ -498,6 +498,23 @@ export const ai = {
         diagnostics: 'Could not generate plant diagnosis.',
         tips: 'Could not generate strain tips.',
         deepDive: 'Could not generate deep dive.',
+        providerInvalidKey:
+            '{{provider}} rejected your API key. Check it in Settings > AI Configuration > AI Security, or create a new one.',
+        providerNoCredit:
+            'Your {{provider}} account has no credit left for {{model}}. Add credit there or select a free model.',
+        providerKeyLimit:
+            'The spending limit of your {{provider}} key is used up. Raise the limit there or wait until it resets.',
+        providerBlocked:
+            '{{provider}} does not allow this request for your key. Check the permissions of the key there.',
+        providerRefused:
+            '{{model}} declined to answer this topic. This is not a technical error. Try another model.',
+        providerModelUnavailable:
+            '{{model}} is not available. It was removed, or no host meets your privacy setting. Select another model.',
+        providerRateLimited:
+            'The request limit for {{model}} at {{provider}} is reached. Free models have a daily limit. Try again later or select another model.',
+        providerUnavailable:
+            '{{model}} cannot be reached at {{provider}} right now. Try again later or select another model.',
+        providerTimeout: '{{model}} did not answer in time. Try again or select another model.',
         unknown: 'An unknown AI error occurred.',
         rateLimited: 'Rate limit reached. Please wait {{seconds}}s before trying again.',
     },

@@ -282,6 +282,24 @@ export const ai = {
             '{{provider}} kan in deze app geen soortafbeeldingen maken, en er is niets naar een andere aanbieder verzonden. Kies voor afbeeldingen Google Gemini in de AI-instellingen.',
         missingApiKey:
             'Geen API-sleutel gevonden. Voeg deze toe in Instellingen > AI-configuratie > AI-beveiliging.',
+        providerInvalidKey:
+            '{{provider}} heeft je API-sleutel geweigerd. Controleer hem in de AI-beveiligingsinstellingen of maak een nieuwe aan.',
+        providerNoCredit:
+            'Je tegoed bij {{provider}} is niet genoeg voor {{model}}. Vul het daar aan of kies een gratis model.',
+        providerKeyLimit:
+            'De bestedingslimiet van je {{provider}}-sleutel is bereikt. Verhoog die daar of wacht tot hij wordt gereset.',
+        providerBlocked:
+            '{{provider}} staat dit verzoek met jouw sleutel niet toe. Controleer daar de rechten van de sleutel.',
+        providerRefused:
+            '{{model}} wilde niet antwoorden over dit onderwerp. Dit is geen technische fout. Probeer een ander model.',
+        providerModelUnavailable:
+            '{{model}} is niet beschikbaar. Het is verwijderd, of geen enkele host voldoet aan je privacy-instelling. Kies een ander model.',
+        providerRateLimited:
+            'De verzoeklimiet voor {{model}} bij {{provider}} is bereikt. Gratis modellen hebben een daglimiet. Probeer het later of kies een ander model.',
+        providerUnavailable:
+            '{{model}} is nu niet bereikbaar bij {{provider}}. Probeer het later of kies een ander model.',
+        providerTimeout:
+            '{{model}} heeft niet op tijd geantwoord. Probeer het opnieuw of kies een ander model.',
         unknown: 'Er is een onbekende AI-fout opgetreden.',
     },
     localFallback: {

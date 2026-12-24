@@ -277,7 +277,7 @@ describe('AI Response Schema Contracts', () => {
 // ---------------------------------------------------------------------------
 
 describe('Provider Configuration Contracts', () => {
-    const PROVIDERS: AiProvider[] = ['gemini', 'openai', 'xai', 'anthropic']
+    const PROVIDERS: AiProvider[] = ['gemini', 'openai', 'xai', 'anthropic', 'openrouter']
 
     describe.each(PROVIDERS)('%s provider config', (provider) => {
         const config = PROVIDER_CONFIGS[provider]
@@ -336,6 +336,11 @@ describe('Provider Configuration Contracts', () => {
                 true,
             )
             expect(isValidProviderKeyFormat('anthropic', 'sk-wrong-format')).toBe(false)
+        })
+
+        it('validates OpenRouter key format', () => {
+            expect(isValidProviderKeyFormat('openrouter', `sk-or-v1-${'0'.repeat(64)}`)).toBe(true)
+            expect(isValidProviderKeyFormat('openrouter', `sk-${'0'.repeat(64)}`)).toBe(false)
         })
 
         it('rejects empty keys for all providers', () => {

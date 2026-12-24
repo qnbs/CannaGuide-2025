@@ -36,6 +36,7 @@ import {
 } from '@/services/ai/geminiRuntime'
 import { apiKeyService } from '@/services/apiKeyService'
 import { setLocalOnlyMode } from '@/services/localOnlyModeService'
+import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import { EgressBlockedError } from '@/services/net/egress'
 
 type GeminiClient = Parameters<typeof generateGeminiTextStreamed>[0]['ai']
@@ -159,6 +160,8 @@ describe('Local-Only refusals of Gemini requests', () => {
 
     it('keeps an EgressBlockedError instead of replacing it with a generic error key', () => {
         const refusal = new EgressBlockedError('https://generativelanguage.googleapis.com')
+        const failure = new CloudProviderError('refused', 'openrouter', 'a/b')
+        expect(() => rethrowKnownGeminiError(failure, 'ai.error.generic')).toThrow(failure)
         expect(() => rethrowKnownGeminiError(refusal, 'ai.error.generic')).toThrow(refusal)
         expect(() => rethrowKnownGeminiError(new Error('boom'), 'ai.error.generic')).toThrow(
             'ai.error.generic',

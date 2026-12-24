@@ -149,6 +149,8 @@ interface ActualUsage {
     totalTokens: number
     /** The thinking part of completionTokens, where the provider reports it. */
     thinkingTokens?: number | undefined
+    /** What the provider says it charged; preferred to the estimate from the price list. */
+    chargedUsd?: number | undefined
 }
 
 const costUsd = (usage: ActualUsage, price: CloudModelPrice): number => {
@@ -160,6 +162,11 @@ const costUsd = (usage: ActualUsage, price: CloudModelPrice): number => {
             thinking * thinkingPrice) /
         1_000_000
     )
+}
+
+const requestCostUsd = (usage: ActualUsage, price: CloudModelPrice | undefined): number => {
+    if (isFiniteNonNegativeNumber(usage.chargedUsd)) return usage.chargedUsd
+    return price ? costUsd(usage, price) : 0
 }
 
 /** Report actual token usage from API response metadata + compute cost. */
@@ -187,11 +194,7 @@ function reportActualUsage(
     if (existing) {
         // Correct the estimated tokens with actual values
         existing.totalTokens += delta
-    }
-
-    // Compute cost if pricing is available
-    if (pricing && existing) {
-        existing.estimatedCostUsd += costUsd(metadata, pricing)
+        existing.estimatedCostUsd += requestCostUsd(metadata, pricing)
     }
 
     saveCostState(state)

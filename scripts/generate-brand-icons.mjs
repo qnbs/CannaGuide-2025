@@ -22,13 +22,21 @@ const paths = (drawing) =>
 const svg = (body, width = 100, height = 100, attributes = '') =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"${attributes}>${body}</svg>`
 
-/** The leaf on a white ground; `scale` leaves the margin the platform crops or expects. */
-const onWhite = (scale, ground = '<rect width="100" height="100" fill="#fff"/>') => {
+/** The leaf on the dark ground of the app; `scale` leaves the margin the platform crops or expects. */
+const onGround = (scale, ground, drawing = 'full') => {
     const offset = (100 - 100 * scale) / 2
     return svg(
-        `${ground}<g transform="translate(${offset} ${offset}) scale(${scale})">${paths('full')}</g>`,
+        `${ground}<g transform="translate(${offset} ${offset}) scale(${scale})">${paths(drawing)}</g>`,
     )
 }
+/** For platforms that cut the shape themselves. */
+const fullGround = `<rect width="100" height="100" fill="${leaf.ground}"/>`
+const tile = onGround(0.78, `<rect width="100" height="100" rx="22" fill="${leaf.ground}"/>`)
+const smallTile = onGround(
+    0.86,
+    `<rect width="100" height="100" rx="18" fill="${leaf.ground}"/>`,
+    'small',
+)
 
 const png = (source, size) =>
     sharp(Buffer.from(source), { density: Math.min(72 * (size / 100) * 4, 2400) })
@@ -38,10 +46,10 @@ const png = (source, size) =>
         .toBuffer()
 
 /** Small sizes get the simpler drawing. */
-const leafPng = (size) => png(svg(paths(size <= 24 ? 'small' : 'full')), size)
+const tilePng = (size) => png(size <= 32 ? smallTile : tile, size)
 
 const ico = async (sizes) => {
-    const images = await Promise.all(sizes.map(leafPng))
+    const images = await Promise.all(sizes.map(tilePng))
     const header = Buffer.alloc(6 + 16 * sizes.length)
     header.writeUInt16LE(1, 2)
     header.writeUInt16LE(sizes.length, 4)
@@ -80,7 +88,7 @@ const icns = async (source) => {
 const shareImage = () => {
     const words = shareText.map(({ fill, d }) => `<path fill="${fill}" d="${d}"/>`).join('')
     const body =
-        '<rect width="1200" height="630" fill="#fff"/>' +
+        `<rect width="1200" height="630" fill="${leaf.ground}"/>` +
         `<g transform="translate(70 95) scale(4.4)">${paths('full')}</g>${words}`
     return sharp(Buffer.from(svg(body, 1200, 630)))
         .resize(1200, 630)
@@ -103,25 +111,25 @@ const inline = (path, attributes, indent) => {
     write(path, page.replace(marked, `$1\n${indent}${drawing}\n${indent}$2`))
 }
 
-const icon = `${svg(paths('full'))}\n`
+const icon = `${tile}\n`
 write('icon.svg', icon)
 write(`${PUBLIC}/icon.svg`, icon)
-write(`${PUBLIC}/favicon.svg`, `${svg(paths('small'))}\n`)
+write(`${PUBLIC}/favicon.svg`, `${smallTile}\n`)
 write(`${PUBLIC}/favicon.ico`, await ico([16, 32, 48]))
-write(`${PUBLIC}/icon-192.png`, await leafPng(192))
-write(`${PUBLIC}/icon-512.png`, await leafPng(512))
-write(`${PUBLIC}/icon-192-maskable.png`, await png(onWhite(0.62), 192))
-write(`${PUBLIC}/icon-512-maskable.png`, await png(onWhite(0.62), 512))
-write(`${PUBLIC}/apple-touch-icon.png`, await png(onWhite(0.76), 180))
+write(`${PUBLIC}/icon-192.png`, await tilePng(192))
+write(`${PUBLIC}/icon-512.png`, await tilePng(512))
+write(`${PUBLIC}/icon-192-maskable.png`, await png(onGround(0.62, fullGround), 192))
+write(`${PUBLIC}/icon-512-maskable.png`, await png(onGround(0.62, fullGround), 512))
+write(`${PUBLIC}/apple-touch-icon.png`, await png(onGround(0.76, fullGround), 180))
 write(`${PUBLIC}/og-image.png`, await shareImage())
 
-write(`${TAURI}/32x32.png`, await leafPng(32))
-write(`${TAURI}/128x128.png`, await leafPng(128))
-write(`${TAURI}/128x128@2x.png`, await leafPng(256))
-write(`${TAURI}/icon.png`, await leafPng(512))
+write(`${TAURI}/32x32.png`, await tilePng(32))
+write(`${TAURI}/128x128.png`, await tilePng(128))
+write(`${TAURI}/128x128@2x.png`, await tilePng(256))
+write(`${TAURI}/icon.png`, await tilePng(512))
 write(`${TAURI}/icon.ico`, await ico([16, 24, 32, 48, 64, 256]))
-const macTile = '<rect x="10" y="10" width="80" height="80" rx="18" fill="#fff"/>'
-write(`${TAURI}/icon.icns`, await icns(onWhite(0.7, macTile)))
+const macTile = `<rect x="10" y="10" width="80" height="80" rx="18" fill="${leaf.ground}"/>`
+write(`${TAURI}/icon.icns`, await icns(onGround(0.64, macTile)))
 
 inline(
     'apps/web/index.html',

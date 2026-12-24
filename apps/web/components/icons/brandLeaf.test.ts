@@ -91,6 +91,8 @@ const share = ({ width, height, channels, pixels }: Picture, hex: string) => {
 const expectLeaf = (picture: Picture, minimum = 0.05) => {
     expect(share(picture, leaf.light)).toBeGreaterThan(minimum)
     expect(share(picture, leaf.dark)).toBeGreaterThan(minimum)
+    // The dark ground of the app, not a white or missing one.
+    expect(share(picture, leaf.ground)).toBeGreaterThan(0.3)
 }
 
 const icoImages = (file: Buffer) =>

@@ -51,6 +51,8 @@ const APP = '/usr/bin/cannaguide-desktop'
 const HOST = 'github.com'
 const START_MS = 90_000
 const AUTH_WINDOW = 'Authenticat'
+// The first entry of the strain list: always rendered, in every version tested.
+const STRAIN = '1024'
 
 if (process.env.RUNNER_ENVIRONMENT !== 'github-hosted') {
     throw new Error('this test replaces installed packages: GitHub-hosted runners only')
@@ -234,14 +236,14 @@ async function openStrains(run) {
     press(run, 'I understand')
     await sleep(1500)
     need(press(run, 'Strains'), 'no way to the strain list')
-    const listed = await waitFor(() => countNamed(run, 'Add to Favorites') > 0, 40_000)
+    const listed = await waitFor(() => countNamed(run, `Add ${STRAIN} to favorites`) > 0, 40_000)
     need(listed, 'the strain list did not appear')
 }
 async function markFavourite(run) {
     await openStrains(run)
-    need(press(run, 'Add to Favorites'), 'no favourite button')
-    await waitFor(() => countNamed(run, 'Remove from Favorites') > 0, 15_000)
-    const count = countNamed(run, 'Remove from Favorites')
+    need(press(run, `Add ${STRAIN} to favorites`), 'no favourite button')
+    await waitFor(() => countNamed(run, `Remove ${STRAIN} from favorites`) > 0, 15_000)
+    const count = countNamed(run, `Remove ${STRAIN} from favorites`)
     check('a favourite was set', count === 1, count)
 }
 
@@ -334,7 +336,7 @@ async function runPhases(run) {
     const report = readReport(third)
     check('the saved data was loaded', report.includes('"snapshot"'), report)
     await openStrains(run)
-    const favourites = countNamed(run, 'Remove from Favorites')
+    const favourites = countNamed(run, `Remove ${STRAIN} from favorites`)
     screenshot('last-start')
     check('the favourite is still there', favourites === 1, favourites)
     await quit(third)

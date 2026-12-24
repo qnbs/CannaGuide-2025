@@ -278,6 +278,10 @@ export const ai = {
     error: {
         ...enAi.error,
         generic: "Une erreur IA s'est produite. Veuillez reessayer.",
+        photoUnsupported:
+            "{{provider}} ne peut pas faire de diagnostic photo dans cette application. Votre photo n'a pas été envoyée. Vous pouvez lancer le diagnostic sur cet appareil ou choisir Google Gemini dans les paramètres IA.",
+        imageUnsupported:
+            "{{provider}} ne peut pas créer d'images de variétés dans cette application, et rien n'a été envoyé à un autre fournisseur. Pour obtenir des images, choisissez Google Gemini dans les paramètres IA.",
         missingApiKey:
             'Cle API introuvable. Ajoutez-la dans Parametres > Configuration IA > Securite IA.',
         unknown: "Une erreur IA inconnue s'est produite.",

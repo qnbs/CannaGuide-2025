@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import React from 'react'
-import type { PlantDiagnosisResponse } from '@/types'
+import type { Plant, PlantDiagnosisResponse } from '@/types'
 
 const mocks = vi.hoisted(() => ({
     dispatch: vi.fn(),
@@ -35,7 +35,8 @@ vi.mock('@/components/common/Modal', () => ({
     Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
-import { DiagnosisResult } from './AiDiagnosticsModal'
+import { resizeImage } from '@/services/imageService'
+import { AiDiagnosticsModal, DiagnosisResult } from './AiDiagnosticsModal'
 
 const response = {
     title: 'Nitrogen deficiency',
@@ -127,5 +128,54 @@ describe('DiagnosisResult journal save (#724)', () => {
         expect(screen.getByText('common.saveToJournal').closest('button')).not.toBeDisabled()
         await clickSave()
         expect(mocks.dispatch).toHaveBeenCalledTimes(2)
+    })
+})
+
+describe('a provider without photo diagnosis', () => {
+    it('shows why and sends the photo only to the on-device diagnosis', async () => {
+        vi.mocked(resizeImage).mockResolvedValue(IMAGE)
+        localStorage.setItem('cg.image.ai.consent.v1', '1')
+        const diagnosePlant = vi.fn()
+        const props = {
+            plant: { id: 'plant-1', name: 'P1' } as unknown as Plant,
+            onClose: vi.fn(),
+            diagnosePlant,
+            isLoading: false,
+            response: undefined,
+            resetDiagnosis: vi.fn(),
+        }
+        const { container, rerender } = render(<AiDiagnosticsModal {...props} error={undefined} />)
+        const input = container.querySelector('#ai-diag-image-upload')!
+        const photo = new File(['x'], 'leaf.png', { type: 'image/png' })
+        fireEvent.change(input, { target: { files: [photo] } })
+        await screen.findByText('ai.diagnostics')
+
+        rerender(
+            <AiDiagnosticsModal
+                {...props}
+                error={{ message: 'OpenAI cannot do this', offerOnDevice: true }}
+            />,
+        )
+        expect(screen.getByRole('alert')).toHaveTextContent('OpenAI cannot do this')
+        fireEvent.click(screen.getByText('plantsView.aiDiagnostics.diagnoseOnDevice'))
+        expect(diagnosePlant).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ onDevice: true }),
+        )
+        localStorage.clear()
+    })
+
+    it('offers nothing after an ordinary error', () => {
+        render(
+            <AiDiagnosticsModal
+                plant={{ id: 'plant-1', name: 'P1' } as unknown as Plant}
+                onClose={vi.fn()}
+                diagnosePlant={vi.fn()}
+                isLoading={false}
+                response={undefined}
+                error={{ message: 'failed', offerOnDevice: false }}
+                resetDiagnosis={vi.fn()}
+            />,
+        )
+        expect(screen.queryByText('plantsView.aiDiagnostics.diagnoseOnDevice')).toBeNull()
     })
 })

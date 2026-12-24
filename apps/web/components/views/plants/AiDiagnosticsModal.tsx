@@ -167,6 +167,33 @@ ${response.prevention}
     )
 }
 
+const DiagnosisError: React.FC<{
+    error: unknown
+    isLoading: boolean
+    onDiagnoseOnDevice: () => void
+}> = ({ error, isLoading, onDiagnoseOnDevice }) => {
+    const { t } = useTranslation()
+    const details = typeof error === 'object' && error !== null ? error : {}
+    const message =
+        'message' in details && typeof details.message === 'string'
+            ? details.message
+            : t('ai.error.unknown')
+    const offerOnDevice = 'offerOnDevice' in details && details.offerOnDevice === true
+
+    return (
+        <>
+            <div className="text-red-400 p-4 bg-red-900/20 rounded-lg" role="alert">
+                {message}
+            </div>
+            {offerOnDevice && !isLoading && (
+                <Button onClick={onDiagnoseOnDevice} className="w-full min-h-11 mt-4">
+                    {t('plantsView.aiDiagnostics.diagnoseOnDevice')}
+                </Button>
+            )}
+        </>
+    )
+}
+
 interface AiDiagnosticsModalProps {
     plant: Plant
     onClose: () => void
@@ -176,6 +203,7 @@ interface AiDiagnosticsModalProps {
         plant: Plant
         userNotes: string
         lang: Language
+        onDevice?: boolean | undefined
     }) => unknown
     isLoading: boolean
     response: PlantDiagnosisResponse | undefined
@@ -312,11 +340,11 @@ export const AiDiagnosticsModal: React.FC<AiDiagnosticsModalProps> = ({
         }
     }
 
-    const handleGetDiagnosis = () => {
+    const handleGetDiagnosis = (onDevice = false) => {
         if (!image) return
         const base64Data = image.split(',')[1] ?? ''
         const mimeType = base64ToMimeType(base64Data)
-        diagnosePlant({ base64Image: base64Data, mimeType, plant, userNotes, lang })
+        diagnosePlant({ base64Image: base64Data, mimeType, plant, userNotes, lang, onDevice })
     }
 
     const handleAcceptConsent = useCallback(() => {
@@ -329,12 +357,6 @@ export const AiDiagnosticsModal: React.FC<AiDiagnosticsModalProps> = ({
         setConsentGiven(false)
         getUISnapshot().addNotification({ message: t('legal.imageConsent.revoked'), type: 'info' })
     }, [t])
-
-    const errorMessage =
-        error && typeof error === 'object' && 'message' in error
-            ? // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-              (error as { message: string }).message
-            : t('ai.error.unknown')
 
     return (
         <>
@@ -471,7 +493,7 @@ export const AiDiagnosticsModal: React.FC<AiDiagnosticsModalProps> = ({
                                     className="min-h-[120px]"
                                 />
                                 <Button
-                                    onClick={handleGetDiagnosis}
+                                    onClick={() => handleGetDiagnosis()}
                                     disabled={isLoading}
                                     className="w-full min-h-11"
                                 >
@@ -484,12 +506,11 @@ export const AiDiagnosticsModal: React.FC<AiDiagnosticsModalProps> = ({
                         <div>
                             {isLoading && <AiLoadingIndicator loadingMessage={loadingMessage} />}
                             {Boolean(error) && (
-                                <div
-                                    className="text-red-400 p-4 bg-red-900/20 rounded-lg"
-                                    role="alert"
-                                >
-                                    {errorMessage}
-                                </div>
+                                <DiagnosisError
+                                    error={error}
+                                    isLoading={isLoading}
+                                    onDiagnoseOnDevice={() => handleGetDiagnosis(true)}
+                                />
                             )}
                             {response && !isLoading && (
                                 <DiagnosisResult

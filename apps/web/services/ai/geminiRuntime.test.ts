@@ -6,6 +6,7 @@ vi.mock('@google/genai', () => ({
     GoogleGenAI: class {},
     HarmCategory: { HARM_CATEGORY_DANGEROUS_CONTENT: 'dangerous-content' },
     HarmBlockThreshold: { BLOCK_NONE: 'block-none' },
+    ThinkingLevel: { LOW: 'LOW', MEDIUM: 'MEDIUM' },
 }))
 
 vi.mock('dompurify', () => ({
@@ -21,17 +22,15 @@ vi.mock('@/services/aiRateLimiter', () => ({
 }))
 
 vi.mock('@cannaguide/ai-core', () => ({
-    PROVIDER_CONFIGS: {
-        gemini: {
-            pricing: { inputPer1MTokens: 1, outputPer1MTokens: 2 },
-        },
-    },
+    getCloudModelPrice: (model: string) =>
+        model === 'gemini-test' ? { inputPer1MTokens: 1, outputPer1MTokens: 2 } : undefined,
+    THINKING_TOKEN_ALLOWANCE: 1000,
 }))
 
 import {
     createGeminiClient,
     generateGeminiTextStreamed,
-    generateWithGeminiFallback,
+    generateGeminiContent,
     rethrowKnownGeminiError,
     withGeminiSafety,
 } from '@/services/ai/geminiRuntime'
@@ -60,7 +59,8 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
                 text: 'world',
                 usageMetadata: {
                     promptTokenCount: 20,
-                    candidatesTokenCount: 8,
+                    candidatesTokenCount: 5,
+                    // 3 of them thinking, which Google bills as output
                     totalTokenCount: 28,
                 },
             },
@@ -78,7 +78,7 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
         await expect(
             generateGeminiTextStreamed({
                 ai,
-                model: 'gemini-test',
+                use: { model: 'gemini-test' },
                 contents: 'prompt',
                 reservation,
             }),
@@ -87,7 +87,7 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
         expect(reportActualUsage).toHaveBeenCalledTimes(1)
         expect(reportActualUsage).toHaveBeenCalledWith(
             reservation.endpoint,
-            { promptTokens: 20, completionTokens: 8, totalTokens: 28 },
+            { promptTokens: 20, completionTokens: 8, totalTokens: 28, thinkingTokens: 3 },
             { inputPer1MTokens: 1, outputPer1MTokens: 2 },
             reservation,
         )
@@ -110,7 +110,7 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
         await expect(
             generateGeminiTextStreamed({
                 ai,
-                model: 'gemini-test',
+                use: { model: 'gemini-test' },
                 contents: 'prompt',
                 reservation,
             }),
@@ -119,7 +119,7 @@ describe('generateGeminiTextStreamed usage reconciliation', () => {
         expect(reportActualUsage).toHaveBeenCalledTimes(1)
         expect(reportActualUsage).toHaveBeenCalledWith(
             reservation.endpoint,
-            { promptTokens: 12, completionTokens: 6, totalTokens: 18 },
+            { promptTokens: 12, completionTokens: 6, totalTokens: 18, thinkingTokens: 0 },
             { inputPer1MTokens: 1, outputPer1MTokens: 2 },
             reservation,
         )
@@ -164,48 +164,6 @@ describe('Local-Only refusals of Gemini requests', () => {
             'ai.error.generic',
         )
     })
-
-    it('checks the gate again before the fallback model retry', async () => {
-        const generateContent = vi.fn().mockImplementationOnce(async () => {
-            // Local-Only is switched on while the primary request fails.
-            setLocalOnlyMode(true)
-            throw new Error('overloaded')
-        })
-        const ai = { models: { generateContent } } as unknown as Parameters<
-            typeof generateWithGeminiFallback
-        >[0]['ai']
-
-        await expect(
-            generateWithGeminiFallback({
-                ai,
-                model: 'gemini-2.5-pro',
-                contents: 'x',
-                fallbackModel: 'gemini-2.5-flash',
-            }),
-        ).rejects.toBeInstanceOf(EgressBlockedError)
-        expect(generateContent).toHaveBeenCalledTimes(1)
-        setLocalOnlyMode(false)
-    })
-
-    it('still retries with the fallback model when Local-Only stays off', async () => {
-        const generateContent = vi
-            .fn()
-            .mockRejectedValueOnce(new Error('overloaded'))
-            .mockResolvedValueOnce({ text: 'ok' })
-        const ai = { models: { generateContent } } as unknown as Parameters<
-            typeof generateWithGeminiFallback
-        >[0]['ai']
-
-        await expect(
-            generateWithGeminiFallback({
-                ai,
-                model: 'gemini-2.5-pro',
-                contents: 'x',
-                fallbackModel: 'gemini-2.5-flash',
-            }),
-        ).resolves.toEqual({ text: 'ok' })
-        expect(generateContent).toHaveBeenCalledTimes(2)
-    })
 })
 
 describe('the request-time gate of every Gemini request', () => {
@@ -214,11 +172,11 @@ describe('the request-time gate of every Gemini request', () => {
     it('refuses the first request in Local-Only Mode, after the client was created', async () => {
         const generateContent = vi.fn()
         const ai = { models: { generateContent } } as unknown as Parameters<
-            typeof generateWithGeminiFallback
+            typeof generateGeminiContent
         >[0]['ai']
         setLocalOnlyMode(true)
         await expect(
-            generateWithGeminiFallback({ ai, model: 'gemini-2.5-flash', contents: 'x' }),
+            generateGeminiContent({ ai, use: { model: 'gemini-test' }, contents: 'x' }),
         ).rejects.toBeInstanceOf(EgressBlockedError)
         expect(generateContent).not.toHaveBeenCalled()
         setLocalOnlyMode(false)
@@ -233,13 +191,39 @@ describe('the request-time gate of every Gemini request', () => {
         await expect(
             generateGeminiTextStreamed({
                 ai,
-                model: 'gemini-2.5-flash',
+                use: { model: 'gemini-test' },
                 contents: 'x',
                 reservation,
             }),
         ).rejects.toBeInstanceOf(EgressBlockedError)
         expect(generateContentStream).not.toHaveBeenCalled()
         setLocalOnlyMode(false)
+    })
+})
+
+describe('the config of every Gemini request', () => {
+    const send = async (use: Parameters<typeof generateGeminiContent>[0]['use']) => {
+        setLocalOnlyMode(false)
+        const generateContent = vi.fn().mockResolvedValue({ text: 'ok' })
+        const ai = { models: { generateContent } } as unknown as GeminiClient
+        await generateGeminiContent({ ai, use, contents: 'x', config: { maxOutputTokens: 10 } })
+        return generateContent.mock.calls[0]![0] as { model: string; config: unknown }
+    }
+
+    it('asks Google not to store it, and leaves room for thinking', async () => {
+        await expect(send({ model: 'gemini-test', effort: 'low' })).resolves.toMatchObject({
+            model: 'gemini-test',
+            config: {
+                store: false,
+                maxOutputTokens: 1010,
+                thinkingConfig: { thinkingLevel: 'LOW' },
+            },
+        })
+    })
+
+    it('leaves the thinking level to the model when none is set', async () => {
+        const { config } = await send({ model: 'gemini-test' })
+        expect(config).not.toHaveProperty('thinkingConfig')
     })
 })
 
@@ -280,7 +264,7 @@ describe('one request per Gemini SDK call', () => {
                     : Response.json(response)
             })
             const ai = new GoogleGenAI({ apiKey: 'test-key', httpOptions: { fetch } })
-            const input = { ai, model: 'gemini-2.5-flash', contents: 'test prompt' }
+            const input = { ai, use: { model: 'gemini-test' }, contents: 'test prompt' }
 
             try {
                 if (mode === 'streaming') {
@@ -288,7 +272,7 @@ describe('one request per Gemini SDK call', () => {
                         generateGeminiTextStreamed({ ...input, reservation }),
                     ).resolves.toBe('partial answer')
                 } else {
-                    const response = await generateWithGeminiFallback(input)
+                    const response = await generateGeminiContent(input)
                     expect(response.text).toBe('partial answer')
                 }
                 expect(fetch).toHaveBeenCalledTimes(1)

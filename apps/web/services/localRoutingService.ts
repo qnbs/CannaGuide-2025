@@ -8,7 +8,8 @@
  *
  * Extracted from aiService.ts (Phase 2 -- Core Decoupling).
  */
-import type { AiProvider } from '@cannaguide/ai-core'
+import type { CloudImageTask } from '@cannaguide/ai-core'
+import { assertProviderSupports, CloudTaskUnsupportedError } from '@/services/ai/cloudTaskSupport'
 import { logProviderError } from '@/utils/logProviderError'
 import {
     localAiPreloadService,
@@ -115,10 +116,9 @@ export const shouldRouteLocally = (): boolean => {
  * fallback without ever touching the network. Consent is persisted per provider,
  * so the prompt appears once.
  */
-const ensureProviderConsent = async (receiver?: AiProvider): Promise<boolean> => {
+const ensureProviderConsent = async (): Promise<boolean> => {
     const { aiProviderService } = await import('@/services/aiProviderService')
-    // The consent that counts is the one for whoever receives the data.
-    const activeProvider = receiver ?? aiProviderService.getActiveProviderId()
+    const activeProvider = aiProviderService.getActiveProviderId()
     if (aiConsentService.hasProviderConsent(activeProvider)) return true
 
     const { useUIStore } = await import('@/stores/useUIStore')
@@ -131,6 +131,16 @@ const ensureProviderConsent = async (receiver?: AiProvider): Promise<boolean> =>
 
 /** No cloud call is attempted at all in these modes. */
 const isCloudDisabled = (): boolean => _aiMode === 'local' || _aiMode === 'eco' || isLocalOnlyMode()
+
+/**
+ * Rejects with CloudTaskUnsupportedError when the call would go to the cloud and the
+ * selected provider cannot do the task. Calls answered on the device pass.
+ */
+export const assertSelectedProviderSupports = async (task: CloudImageTask): Promise<void> => {
+    if (shouldRouteLocally() || isCloudDisabled()) return
+    const { aiProviderService } = await import('@/services/aiProviderService')
+    assertProviderSupports(aiProviderService.getActiveProviderId(), task)
+}
 
 /**
  * Surfaces a rate-limit rejection to the user, and returns the message either
@@ -153,7 +163,6 @@ const notifyIfRateLimited = async (error: unknown): Promise<string> => {
 export const withLocalFallback = async <T>(
     cloudFn: () => Promise<T>,
     localFallback: () => T | Promise<T>,
-    receiver?: AiProvider,
 ): Promise<T> => {
     if (isCloudDisabled()) return localFallback()
 
@@ -162,7 +171,7 @@ export const withLocalFallback = async <T>(
         // import, a throwing provider lookup or a rejected prompt must land in the
         // local fallback like any other failure -- otherwise the guarantee this
         // function documents ("the user always gets a response") does not hold.
-        if (!(await ensureProviderConsent(receiver))) {
+        if (!(await ensureProviderConsent())) {
             console.debug('[AI] Provider consent denied, falling back to local AI.')
             return localFallback()
         }
@@ -172,6 +181,8 @@ export const withLocalFallback = async <T>(
 
         return await cloudFn()
     } catch (error) {
+        // The provider was switched meanwhile: the user has to hear it, and choose.
+        if (error instanceof CloudTaskUnsupportedError) throw error
         const msg = await notifyIfRateLimited(error)
         logProviderError('[AI] Cloud call failed, falling back to local AI:', msg)
         return localFallback()
@@ -182,7 +193,6 @@ export const withLocalFallback = async <T>(
  * Routes an AI call through local-first, cloud, or heuristic fallback
  * based on the current AI mode and device connectivity.
  *
- * `receiver` names the provider of a cloud call that ignores the provider selection.
  * `fallbackCall` answers for a failed cloud call. `heuristicCall` answers for a
  * failed local model; pass it when `fallbackCall` is itself the local model.
  */
@@ -191,7 +201,6 @@ export const runRouted = async <T>(
     cloudCall: () => Promise<T>,
     fallbackCall: () => Promise<T> | T,
     heuristicCall: () => Promise<T> | T = fallbackCall,
-    receiver?: AiProvider,
 ): Promise<T> => {
     if (shouldRouteLocally()) {
         return withHeuristicOnError(localCall, heuristicCall)
@@ -200,7 +209,7 @@ export const runRouted = async <T>(
         heuristicCall === fallbackCall
             ? fallbackCall
             : () => withHeuristicOnError(async () => fallbackCall(), heuristicCall)
-    return withLocalFallback(cloudCall, onCloudFailure, receiver)
+    return withLocalFallback(cloudCall, onCloudFailure)
 }
 
 /**

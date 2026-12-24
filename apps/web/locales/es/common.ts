@@ -276,6 +276,10 @@ export const ai = {
     error: {
         ...enAi.error,
         generic: 'Ocurrio un error de IA. Por favor, intentalo de nuevo.',
+        photoUnsupported:
+            '{{provider}} no puede hacer el diagnóstico por foto en esta aplicación. Tu foto no se ha enviado. Puedes hacer el diagnóstico en este dispositivo o elegir Google Gemini en los ajustes de IA.',
+        imageUnsupported:
+            '{{provider}} no puede crear imágenes de variedades en esta aplicación, y no se ha enviado nada a otro proveedor. Para obtener imágenes, elige Google Gemini en los ajustes de IA.',
         missingApiKey:
             'No se encontro clave API. Anadela en Configuracion > Configuracion de AI > Seguridad AI.',
         unknown: 'Ocurrio un error de IA desconocido.',

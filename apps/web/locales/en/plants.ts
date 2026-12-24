@@ -52,6 +52,7 @@ export const plantsView = {
         none: 'No active problems detected.',
     },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Diagnose on this device',
         title: 'AI Plant Doctor',
         titleForPlant: 'AI Plant Doctor for {{plantName}}',
         diagnoseProblem: 'Diagnose Problem',
@@ -75,11 +76,6 @@ export const plantsView = {
             imageOnly: 'Please upload an image file.',
             tooLarge: 'Image is too large (max 10 MB). Please choose a smaller file.',
             invalidFormat: 'Unsupported format. Please use JPEG, PNG, WebP, or HEIC.',
-        },
-        consent: {
-            banner: 'The image will be sent to Google Gemini for analysis. GPS/EXIF metadata is stripped automatically.',
-            accept: 'I understand and consent',
-            accepted: 'Consent given',
         },
         retake: 'Retake',
         stepContextTitle: 'Step 2: Add Context (Optional)',

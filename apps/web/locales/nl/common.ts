@@ -276,6 +276,10 @@ export const ai = {
     error: {
         ...enAi.error,
         generic: 'Er is een AI-fout opgetreden. Probeer het opnieuw.',
+        photoUnsupported:
+            '{{provider}} kan in deze app geen fotodiagnose doen. Je foto is niet verzonden. Je kunt de diagnose op dit apparaat uitvoeren of in de AI-instellingen Google Gemini kiezen.',
+        imageUnsupported:
+            '{{provider}} kan in deze app geen soortafbeeldingen maken, en er is niets naar een andere aanbieder verzonden. Kies voor afbeeldingen Google Gemini in de AI-instellingen.',
         missingApiKey:
             'Geen API-sleutel gevonden. Voeg deze toe in Instellingen > AI-configuratie > AI-beveiliging.',
         unknown: 'Er is een onbekende AI-fout opgetreden.',

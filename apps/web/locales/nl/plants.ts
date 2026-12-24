@@ -44,6 +44,7 @@ export const plantsView = {
     },
     warnings: { title: 'Waarschuwingen', none: 'Geen actieve problemen gedetecteerd.' },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Diagnose op dit apparaat',
         title: 'AI Plantendokter',
         titleForPlant: 'AI Dokter voor {{plantName}}',
         diagnoseProblem: 'Probleem Diagnosticeren',
@@ -68,11 +69,6 @@ export const plantsView = {
             imageOnly: 'Upload alstublieft een afbeeldingsbestand.',
             tooLarge: 'Afbeelding is te groot (max 10 MB). Kies alstublieft een kleiner bestand.',
             invalidFormat: 'Niet-ondersteund formaat. Gebruik alstublieft JPEG, PNG, WebP of HEIC.',
-        },
-        consent: {
-            banner: 'De afbeelding wordt naar Google Gemini gestuurd voor analyse. GPS/EXIF-metadata wordt automatisch verwijderd.',
-            accept: 'Ik begrijp het en geef toestemming',
-            accepted: 'Toestemming verleend',
         },
         retake: 'Opnieuw',
         stepContextTitle: 'Stap 2: Context Toevoegen (Optioneel)',

@@ -52,6 +52,7 @@ export const plantsView = {
         none: 'Keine aktiven Probleme erkannt.',
     },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Auf diesem Gerät diagnostizieren',
         title: 'KI-Pflanzendoktor',
         titleForPlant: 'KI-Pflanzendoktor für {{plantName}}',
         diagnoseProblem: 'Problem diagnostizieren',
@@ -76,11 +77,6 @@ export const plantsView = {
             imageOnly: 'Bitte lade eine Bilddatei hoch.',
             tooLarge: 'Bild ist zu groß (max. 10 MB). Bitte wähle eine kleinere Datei.',
             invalidFormat: 'Nicht unterstütztes Format. Bitte JPEG, PNG, WebP oder HEIC verwenden.',
-        },
-        consent: {
-            banner: 'Das Bild wird zur Analyse an Google Gemini übermittelt. GPS-/EXIF-Metadaten werden automatisch entfernt.',
-            accept: 'Ich verstehe und stimme zu',
-            accepted: 'Zustimmung erteilt',
         },
         retake: 'Erneut aufnehmen',
         stepContextTitle: 'Schritt 2: Kontext hinzufügen (Optional)',

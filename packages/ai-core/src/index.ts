@@ -6,9 +6,21 @@
 // Heavy ML dependencies are available via '@cannaguide/ai-core/ml' sub-path.
 // ---------------------------------------------------------------------------
 
-export type { AiProvider, AiProviderConfig, AiProviderKeyMetadata } from './providers'
+export type {
+    AiProvider,
+    AiProviderConfig,
+    AiProviderKeyMetadata,
+    CloudAiEffort,
+    CloudImageTask,
+    CloudModelPrice,
+    CloudModelUse,
+    CloudTextTask,
+} from './providers'
 export {
     PROVIDER_CONFIGS,
+    CLOUD_MODELS_CHECKED_ON,
+    THINKING_TOKEN_ALLOWANCE,
+    getCloudModelPrice,
     KEY_ROTATION_WINDOW_MS,
     isKeyRotationDue,
     isValidProviderKeyFormat,

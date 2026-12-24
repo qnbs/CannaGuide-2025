@@ -13,6 +13,7 @@ import {
 import type { Language } from '@/types'
 import { aiRateLimiter } from '@/services/aiRateLimiter'
 import { aiProviderService, type AiProvider } from '@/services/aiProviderService'
+import { PROVIDER_CONFIGS, type CloudTextTask } from '@cannaguide/ai-core'
 import { localAiPreloadService } from '@/services/local-ai'
 import { EgressBlockedError } from '@/services/net/egress'
 
@@ -53,7 +54,7 @@ export const generateViaAlternateProvider = async (
     endpoint: string,
     systemPrompt: string,
     userPrompt: string,
-    jsonMode: boolean,
+    task: CloudTextTask,
     maxTokens: number,
 ): Promise<string> => {
     const reservation = aiRateLimiter.acquireSlot(endpoint)
@@ -62,7 +63,7 @@ export const generateViaAlternateProvider = async (
         provider,
         systemPrompt,
         userPrompt,
-        jsonMode,
+        task,
         maxTokens,
         reservation,
     )
@@ -84,7 +85,7 @@ export const generateGeminiPlainText = async (
 
         return await generateGeminiTextStreamed({
             ai,
-            model: 'gemini-2.5-flash',
+            use: PROVIDER_CONFIGS.gemini.models.text,
             contents: guardedPrompt,
             config: {
                 maxOutputTokens: MAX_OUTPUT_TOKENS_TEXT,
@@ -107,7 +108,7 @@ export const generateTextWithProviderRouting = async (
             endpoint,
             getEducationalUseOnlyInstruction(lang),
             prompt,
-            false,
+            'text',
             MAX_OUTPUT_TOKENS_TEXT,
         )
     }

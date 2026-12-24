@@ -739,6 +739,6 @@ export const faq = {
     },
     visionClassification: {
         question: 'Comment fonctionne le diagnostic de plantes par photo offline ?',
-        answer: "Le diagnostic photo utilise Google Gemini une fois votre accord donné. Hors ligne, en mode local uniquement, et dans les modes d'IA locale, un modèle CLIP-ViT-L-14 sur l'appareil prend le relais : il reconnaît 33 signes propres au cannabis, des feuilles saines aux carences, ravageurs et moisissures, et aucune photo ne quitte votre appareil. Le même modèle répond si une requête à Gemini échoue ; la photo peut alors avoir déjà atteint Google. Préchargez-le dans Parametres → Configuration IA lorsque vous êtes connecté.",
+        answer: "Le diagnostic photo utilise Google Gemini si c'est le fournisseur choisi et que vous avez donné votre accord. Avec un autre fournisseur, l'application le signale, n'envoie aucune photo et propose le diagnostic sur votre appareil. Hors ligne, en mode local uniquement, et dans les modes d'IA locale, un modèle CLIP-ViT-L-14 sur l'appareil prend le relais : il reconnaît 33 signes propres au cannabis, des feuilles saines aux carences, ravageurs et moisissures, et aucune photo ne quitte votre appareil. Le même modèle répond si une requête à Gemini échoue ; la photo peut alors avoir déjà atteint Google. Préchargez-le dans Parametres → Configuration IA lorsque vous êtes connecté.",
     },
 }

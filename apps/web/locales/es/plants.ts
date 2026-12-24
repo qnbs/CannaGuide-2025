@@ -45,6 +45,7 @@ export const plantsView = {
     },
     warnings: { title: 'Advertencias', none: 'No se detectaron problemas activos.' },
     aiDiagnostics: {
+        diagnoseOnDevice: 'Diagnosticar en este dispositivo',
         title: 'Doctor IA de Plantas',
         titleForPlant: 'Doctor IA para {{plantName}}',
         diagnoseProblem: 'Diagnosticar Problema',
@@ -70,11 +71,6 @@ export const plantsView = {
             tooLarge:
                 'La imagen es demasiado grande (max 10 MB). Por favor elige un archivo mas pequeno.',
             invalidFormat: 'Formato no soportado. Por favor usa JPEG, PNG, WebP o HEIC.',
-        },
-        consent: {
-            banner: 'La imagen sera enviada a Google Gemini para su analisis. Los metadatos GPS/EXIF se eliminan automaticamente.',
-            accept: 'Entiendo y doy mi consentimiento',
-            accepted: 'Consentimiento otorgado',
         },
         retake: 'Repetir',
         stepContextTitle: 'Paso 2: Agregar Contexto (Opcional)',

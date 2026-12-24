@@ -14,7 +14,7 @@ import {
 import { createCompactPlantSnapshot, createLocalizedPrompt } from '@/services/ai/geminiPromptUtils'
 import {
     createGeminiClient,
-    generateWithGeminiFallback,
+    generateGeminiContent,
     getEducationalUseOnlyInstruction,
     rethrowKnownGeminiError,
     reportGeminiUsage,
@@ -24,7 +24,9 @@ import {
     extractGeneratedImageDataOrThrow,
     resolveStrainImageStyle,
 } from '@/services/ai/geminiStrainImagePrompts'
+import { assertProviderSupports } from '@/services/ai/cloudTaskSupport'
 import {
+    getActiveProvider,
     getLocalAiService,
     isAlternateProvider,
     runWithLocalFallback,
@@ -60,6 +62,7 @@ import {
 } from '@/types'
 import { getT } from '@/i18n'
 import { aiRateLimiter } from '@/services/aiRateLimiter'
+import { PROVIDER_CONFIGS } from '@cannaguide/ai-core'
 
 export type { ImageStyle, ImageCriteria } from '@/types/aiProvider'
 import type { BaseAIProvider, ImageStyle, ImageCriteria } from '@/types/aiProvider'
@@ -96,6 +99,8 @@ class GeminiService implements BaseAIProvider {
             return localAiService.diagnosePlant(base64Image, mimeType, plant, userNotes, lang)
         }
 
+        // The provider may have been switched since the call was routed here.
+        assertProviderSupports(getActiveProvider(), 'photo')
         const t = getT()
         const contextString = buildDiagnosePlantContext(plant, userNotes, t, growName)
 
@@ -221,16 +226,18 @@ class GeminiService implements BaseAIProvider {
         style: ImageStyle,
         criteria: ImageCriteria,
     ): Promise<string> {
+        assertProviderSupports(getActiveProvider(), 'image')
         const selectedStyle = resolveStrainImageStyle(style)
         const prompt = buildStrainImagePrompt(strain, selectedStyle, criteria)
 
         try {
+            const imageModel = PROVIDER_CONFIGS.gemini.models.image
+            if (!imageModel) throw new Error('ai.error.generic')
             const budgetReservation = aiRateLimiter.acquireSlot('generateStrainImage')
             const ai = await createGeminiClient()
-            const response = await generateWithGeminiFallback({
+            const response = await generateGeminiContent({
                 ai,
-                model: 'gemini-2.0-flash-preview-image-generation',
-                fallbackModel: 'gemini-2.0-flash-exp-image-generation',
+                use: imageModel,
                 contents: {
                     parts: [{ text: prompt }],
                 },
@@ -238,7 +245,7 @@ class GeminiService implements BaseAIProvider {
                     responseModalities: [Modality.IMAGE],
                 },
             })
-            reportGeminiUsage('generateStrainImage', response, budgetReservation)
+            reportGeminiUsage('generateStrainImage', imageModel.model, response, budgetReservation)
 
             return extractGeneratedImageDataOrThrow(response)
         } catch (error) {

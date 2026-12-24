@@ -1011,7 +1011,7 @@ export const faq = {
     },
     visionClassification: {
         question: 'How does photo-based plant diagnosis work offline?',
-        answer: 'Photo diagnosis uses Google Gemini once you have consented to it. Offline, in Local-Only Mode, and in the local AI modes, an on-device CLIP-ViT-L-14 model is used instead: it recognises 33 cannabis-specific labels, from healthy leaves to nutrient deficiencies, pests and mould, and no photo leaves your device. The same model answers if a Gemini request fails; the photo may then already have reached Google. Preload it in Settings → AI Configuration while online.',
+        answer: 'Photo diagnosis uses Google Gemini if it is your selected provider and you have consented to it. With another provider selected, the app says so, sends no photo and offers the diagnosis on your device. Offline, in Local-Only Mode, and in the local AI modes, an on-device CLIP-ViT-L-14 model is used instead: it recognises 33 cannabis-specific labels, from healthy leaves to nutrient deficiencies, pests and mould, and no photo leaves your device. The same model answers if a Gemini request fails; the photo may then already have reached Google. Preload it in Settings → AI Configuration while online.',
     },
     dynamicLighting: {
         question: 'What is dynamic lighting and how does it help?',

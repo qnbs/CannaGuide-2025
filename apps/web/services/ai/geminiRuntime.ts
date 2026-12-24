@@ -1,13 +1,18 @@
 /**
  * Gemini API client helpers: safety config, generation, JSON parsing, usage telemetry.
  */
-import { GoogleGenAI, HarmCategory, HarmBlockThreshold } from '@google/genai'
+import { GoogleGenAI, HarmCategory, HarmBlockThreshold, ThinkingLevel } from '@google/genai'
 import DOMPurify from 'dompurify'
 import { z } from 'zod'
 import type { Language } from '@/types'
 import { apiKeyService } from '@/services/apiKeyService'
 import { aiRateLimiter, type MonthlyBudgetReservation } from '@/services/aiRateLimiter'
-import { PROVIDER_CONFIGS } from '@cannaguide/ai-core'
+import {
+    getCloudModelPrice,
+    THINKING_TOKEN_ALLOWANCE,
+    type CloudAiEffort,
+    type CloudModelUse,
+} from '@cannaguide/ai-core'
 import { assertEgressAllowed, EgressBlockedError } from '@/services/net/egress'
 
 export const GEMINI_SAFETY_SETTINGS = [
@@ -47,15 +52,37 @@ export const getEducationalUseOnlyInstruction = (lang: Language): string => {
  * egress gate checked before each call and past the output-token caps and budget
  * this app sets. With it off, every SDK call sends exactly one request; a cut-off
  * answer stays cut off, and a structured answer that no longer parses falls back.
+ * `store: false` keeps the request out of the Google project's logs, which newer
+ * projects otherwise fill by default.
  */
 export const withGeminiSafety = <T extends Record<string, unknown>>(
     config?: T,
-): T & { safetySettings: typeof GEMINI_SAFETY_SETTINGS; automaticContinuation: false } => ({
+): T & {
+    safetySettings: typeof GEMINI_SAFETY_SETTINGS
+    automaticContinuation: false
+    store: false
+} => ({
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     ...(config ?? ({} as T)),
     safetySettings: GEMINI_SAFETY_SETTINGS,
     automaticContinuation: false,
+    store: false,
 })
+
+const THINKING_LEVELS: Record<CloudAiEffort, ThinkingLevel> = {
+    low: ThinkingLevel.LOW,
+    medium: ThinkingLevel.MEDIUM,
+}
+
+/** The request config for a model: its thinking level, and room for that thinking. */
+const buildGeminiConfig = (use: CloudModelUse, config: Record<string, unknown> = {}) =>
+    withGeminiSafety({
+        ...config,
+        ...(use.effort ? { thinkingConfig: { thinkingLevel: THINKING_LEVELS[use.effort] } } : {}),
+        ...(typeof config['maxOutputTokens'] === 'number'
+            ? { maxOutputTokens: config['maxOutputTokens'] + THINKING_TOKEN_ALLOWANCE }
+            : {}),
+    })
 
 export const sanitizeGeminiValue = <T>(value: T): T => {
     if (typeof value === 'string') {
@@ -142,7 +169,7 @@ export const GEMINI_API_ORIGIN = 'https://generativelanguage.googleapis.com'
 /**
  * Creates the client for the AI features' Gemini requests. The SDK sends its own
  * requests, outside egressFetch, so the egress gate is checked here (after the key
- * read) and again right before every request in generateWithGeminiFallback and
+ * read) and again right before every request in generateGeminiContent and
  * generateGeminiTextStreamed, the only places that send one. Each of those SDK calls
  * sends exactly one request, because withGeminiSafety turns automatic continuation
  * off. Local-Only Mode switched on before a call refuses it with EgressBlockedError,
@@ -161,6 +188,7 @@ export const createGeminiClient = async (): Promise<GoogleGenAI> => {
 
 export const reportGeminiUsage = (
     endpoint: string,
+    model: string,
     response: {
         usageMetadata?:
             | {
@@ -176,14 +204,16 @@ export const reportGeminiUsage = (
         const meta = response.usageMetadata
         if (!meta) return
         const promptTokens = meta.promptTokenCount ?? 0
-        const completionTokens = meta.candidatesTokenCount ?? 0
-        const totalTokens = meta.totalTokenCount ?? promptTokens + completionTokens
+        const totalTokens = meta.totalTokenCount ?? promptTokens + (meta.candidatesTokenCount ?? 0)
         if (totalTokens <= 0) return
-        const pricing = PROVIDER_CONFIGS.gemini.pricing
+        // The total includes thinking, which is billed as output but not counted as an answer.
+        const completionTokens = Math.max(totalTokens - promptTokens, 0)
+        const answerTokens = meta.candidatesTokenCount ?? completionTokens
+        const thinkingTokens = Math.max(completionTokens - answerTokens, 0)
         aiRateLimiter.reportActualUsage(
             endpoint,
-            { promptTokens, completionTokens, totalTokens },
-            pricing,
+            { promptTokens, completionTokens, totalTokens, thinkingTokens },
+            getCloudModelPrice(model),
             reservation,
         )
     } catch {
@@ -193,7 +223,7 @@ export const reportGeminiUsage = (
 
 type GenerateContentInput = {
     ai: GoogleGenAI
-    model: string
+    use: CloudModelUse
     contents:
         | string
         | {
@@ -203,51 +233,32 @@ type GenerateContentInput = {
               }>
           }
     config?: Record<string, unknown> | undefined
-    fallbackModel?: string | undefined
 }
 
-export const generateWithGeminiFallback = async ({
+export const generateGeminiContent = async ({
     ai,
-    model,
+    use,
     contents,
     config,
-    fallbackModel,
 }: GenerateContentInput) => {
     // The request-time check: callers may await between creating the client and here.
     assertEgressAllowed(GEMINI_API_ORIGIN)
-    try {
-        return await ai.models.generateContent({
-            model,
-            contents,
-            config: withGeminiSafety(config),
-        })
-    } catch (primaryError) {
-        if (!fallbackModel || fallbackModel === model) {
-            throw primaryError
-        }
-        console.debug(
-            `[Gemini] Primary model ${model} failed, retrying with ${fallbackModel}.`,
-            primaryError,
-        )
-        // The retry is a new request, after an await: the gate is checked again.
-        assertEgressAllowed(GEMINI_API_ORIGIN)
-        return ai.models.generateContent({
-            model: fallbackModel,
-            contents,
-            config: withGeminiSafety(config),
-        })
-    }
+    return ai.models.generateContent({
+        model: use.model,
+        contents,
+        config: buildGeminiConfig(use, config),
+    })
 }
 
 export const generateGeminiTextStreamed = async ({
     ai,
-    model,
+    use,
     contents,
     config,
     reservation,
 }: {
     ai: GoogleGenAI
-    model: string
+    use: CloudModelUse
     contents: string
     config?: Record<string, unknown>
     reservation: MonthlyBudgetReservation
@@ -259,8 +270,8 @@ export const generateGeminiTextStreamed = async ({
     const streamFn = (ai.models as ModelsWithStream).generateContentStream
 
     if (typeof streamFn !== 'function') {
-        const response = await generateWithGeminiFallback({ ai, model, contents, config })
-        reportGeminiUsage(reservation.endpoint, response, reservation)
+        const response = await generateGeminiContent({ ai, use, contents, config })
+        reportGeminiUsage(reservation.endpoint, use.model, response, reservation)
         return getGeminiResponseTextOrThrow(response, 'ai.error.generic')
     }
 
@@ -273,13 +284,13 @@ export const generateGeminiTextStreamed = async ({
         }
     }
     type StreamResult = { [Symbol.asyncIterator](): AsyncIterator<StreamChunk> }
-    // The request-time check, as in generateWithGeminiFallback.
+    // The request-time check, as in generateGeminiContent.
     assertEgressAllowed(GEMINI_API_ORIGIN)
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const streamResult = (await streamFn.call(ai.models, {
-        model,
+        model: use.model,
         contents,
-        config: withGeminiSafety(config),
+        config: buildGeminiConfig(use, config),
     })) as StreamResult
 
     let fullText = ''
@@ -294,7 +305,7 @@ export const generateGeminiTextStreamed = async ({
             }
         }
     } finally {
-        reportGeminiUsage(reservation.endpoint, { usageMetadata }, reservation)
+        reportGeminiUsage(reservation.endpoint, use.model, { usageMetadata }, reservation)
     }
 
     if (!fullText.trim()) {

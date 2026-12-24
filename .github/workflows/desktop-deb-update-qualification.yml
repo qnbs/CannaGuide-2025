@@ -1,0 +1,105 @@
+name: Desktop DEB Update Qualification
+
+# A real in-app update of an installed, published DEB to a signed candidate, with the genuine
+# authorization prompt (D01, D02, D04, D05 in docs/release-process.md). The candidate is the
+# `desktop-release` artifact of a Desktop Build or Release Publish run; nothing is published.
+on:
+    push:
+        branches: [ci/deb-update-qualification-1126]
+
+permissions: {}
+
+jobs:
+    qualify:
+        name: DEB update (${{ matrix.os }}, ${{ matrix.installed }}, ${{ matrix.expect }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 25
+        permissions:
+            contents: read
+            actions: read
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    # The last DEB that starts on Ubuntu 22.04.
+                    - os: ubuntu-22.04
+                      installed: 1.12.2
+                      expect: refuse
+                    - os: ubuntu-24.04
+                      installed: 1.12.5
+                      expect: update
+        env:
+            CANDIDATE_RUN: '51507883783'
+            INSTALLED: ${{ matrix.installed }}
+            EXPECT: ${{ matrix.expect }}
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+              with:
+                  egress-policy: audit
+
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .node-version
+
+            - name: Fetch the candidate and the published predecessor
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p /tmp/qualify/candidate /tmp/qualify/old /tmp/qualify/out
+                  gh run download "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" -n desktop-release \
+                      -D /tmp/qualify/candidate
+                  (cd /tmp/qualify/candidate && sha256sum -c SHA256SUMS)
+                  gh release download "v$INSTALLED" -R "$GITHUB_REPOSITORY" \
+                      -p '*_amd64.deb' -D /tmp/qualify/old
+
+            - name: Install the predecessor and a desktop session
+              run: |
+                  set -euo pipefail
+                  sudo apt-get update
+                  sudo apt-get install --no-install-recommends -y xvfb xauth dbus-x11 at-spi2-core \
+                      python3-gi gir1.2-atspi-2.0 openssl xdotool imagemagick openbox zenity \
+                      policykit-1-gnome /tmp/qualify/old/*.deb
+
+            - name: Update through the app
+              run: |
+                  set -euo pipefail
+                  password="$(openssl rand -hex 12)"
+                  echo "::add-mask::$password"
+                  sudo useradd --create-home --shell /bin/bash --groups sudo tester
+                  echo "tester:$password" | sudo chpasswd
+                  sudo cp -r . /home/tester/repo
+                  sudo install -m 755 "$(command -v node)" /usr/local/bin/qualify-node
+                  sudo chown -R tester /home/tester/repo /tmp/qualify
+                  sudo tee /usr/local/bin/qualify-session >/dev/null <<'SESSION'
+                  #!/bin/bash
+                  cd /home/tester/repo
+                  openbox &
+                  /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 &
+                  sleep 3
+                  exec qualify-node scripts/desktop-deb-update-qualify.mjs "$@"
+                  SESSION
+                  sudo chmod 755 /usr/local/bin/qualify-session
+                  # A login session: polkit finds the agent through it, as on a real desktop.
+                  sudo systemd-run --quiet --wait --collect --pipe \
+                      -p PAMName=login -p User=tester \
+                      -E QUALIFY_PASSWORD="$password" -E RUNNER_ENVIRONMENT=github-hosted \
+                      -E LANG=C.UTF-8 \
+                      dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" \
+                      /usr/local/bin/qualify-session --candidate /tmp/qualify/candidate \
+                      --installed "$INSTALLED" --expect "$EXPECT" --out /tmp/qualify/out
+
+            - name: Upload the evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: deb-update-${{ matrix.os }}
+                  path: /tmp/qualify/out
+                  retention-days: 14

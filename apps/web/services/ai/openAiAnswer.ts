@@ -37,15 +37,18 @@ export const readChoice = (body: unknown, part: 'message' | 'delta'): OpenAiAnsw
 const optionalNumber = (value: unknown): number | undefined =>
     typeof value === 'number' ? value : undefined
 
-export const readUsage = (body: unknown): OpenAiUsage | undefined => {
-    const usage = isRecord(body) ? body['usage'] : undefined
-    if (!isRecord(usage)) return undefined
-    const total = optionalNumber(usage['total_tokens'])
-    if (total === undefined) return undefined
+const buildUsage = (usage: Record<string, unknown>, total: number): OpenAiUsage => {
     const cost = optionalNumber(usage['cost'])
     return {
         prompt_tokens: optionalNumber(usage['prompt_tokens']) ?? 0,
         total_tokens: total,
         ...(cost === undefined ? {} : { cost }),
     }
+}
+
+export const readUsage = (body: unknown): OpenAiUsage | undefined => {
+    const usage = isRecord(body) ? body['usage'] : undefined
+    if (!isRecord(usage)) return undefined
+    const total = optionalNumber(usage['total_tokens'])
+    return total === undefined ? undefined : buildUsage(usage, total)
 }

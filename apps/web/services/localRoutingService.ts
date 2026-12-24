@@ -164,6 +164,25 @@ const notifyIfActionable = async (error: unknown): Promise<void> => {
     })
 }
 
+const runConsentedCloud = async <T>(
+    cloudFn: () => Promise<T>,
+    localFallback: () => T | Promise<T>,
+): Promise<T> => {
+    // The consent gate sits inside the try deliberately. A failing dynamic
+    // import, a throwing provider lookup or a rejected prompt must land in the
+    // local fallback like any other failure -- otherwise the guarantee this
+    // function documents ("the user always gets a response") does not hold.
+    if (!(await ensureProviderConsent())) {
+        console.debug('[AI] Provider consent denied, falling back to local AI.')
+        return localFallback()
+    }
+    // The consent step can wait on the user's answer. If Local-Only Mode or a
+    // local AI mode was switched on meanwhile, nothing may go out.
+    if (isCloudDisabled()) return localFallback()
+
+    return cloudFn()
+}
+
 export const withLocalFallback = async <T>(
     cloudFn: () => Promise<T>,
     localFallback: () => T | Promise<T>,
@@ -171,19 +190,7 @@ export const withLocalFallback = async <T>(
     if (isCloudDisabled()) return localFallback()
 
     try {
-        // The consent gate sits inside the try deliberately. A failing dynamic
-        // import, a throwing provider lookup or a rejected prompt must land in the
-        // local fallback like any other failure -- otherwise the guarantee this
-        // function documents ("the user always gets a response") does not hold.
-        if (!(await ensureProviderConsent())) {
-            console.debug('[AI] Provider consent denied, falling back to local AI.')
-            return localFallback()
-        }
-        // The consent step can wait on the user's answer. If Local-Only Mode or a
-        // local AI mode was switched on meanwhile, nothing may go out.
-        if (isCloudDisabled()) return localFallback()
-
-        return await cloudFn()
+        return await runConsentedCloud(cloudFn, localFallback)
     } catch (error) {
         // The provider was switched meanwhile: the user has to hear it, and choose.
         if (error instanceof CloudTaskUnsupportedError) throw error

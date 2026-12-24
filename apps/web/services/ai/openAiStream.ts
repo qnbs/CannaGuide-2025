@@ -23,6 +23,18 @@ const parseEvent = (line: string): Record<string, unknown> | null => {
     }
 }
 
+const splitChunk = (
+    rest: string,
+    decoder: TextDecoder,
+    done: boolean,
+    value: Uint8Array | undefined,
+): { lines: string[]; nextRest: string } => {
+    const text = rest + (done ? decoder.decode() : decoder.decode(value, { stream: true }))
+    const lines = text.split('\n')
+    const nextRest = done ? '' : (lines.pop() ?? '')
+    return { lines, nextRest }
+}
+
 async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
     const reader = body.getReader()
     const decoder = new TextDecoder()
@@ -30,9 +42,8 @@ async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<stri
     try {
         for (;;) {
             const { done, value } = await reader.read()
-            rest += done ? decoder.decode() : decoder.decode(value, { stream: true })
-            const lines = rest.split('\n')
-            rest = done ? '' : (lines.pop() ?? '')
+            const { lines, nextRest } = splitChunk(rest, decoder, done, value)
+            rest = nextRest
             yield* lines
             if (done) return
         }
@@ -42,27 +53,40 @@ async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<stri
     }
 }
 
+const applyDelta = (
+    event: Record<string, unknown>,
+    answer: OpenAiAnswer,
+    onToken: OnToken | undefined,
+): void => {
+    const { text, finishReason } = readChoice(event, 'delta')
+    answer.finishReason = finishReason ?? answer.finishReason
+    if (text) {
+        answer.text += text
+        onToken?.(text, answer.text)
+    }
+}
+
+const applyEvent = (
+    event: Record<string, unknown>,
+    answer: OpenAiAnswer,
+    { onToken, onUsage, onEvent, toError }: StreamHandlers,
+): void => {
+    onEvent()
+    const usage = readUsage(event)
+    if (usage) onUsage(usage)
+    if (event['error']) throw toError(event['error'])
+    applyDelta(event, answer, onToken)
+}
+
 /** Reads a server-sent-events chat answer to its end. */
 export const readOpenAiStream = async (
     body: ReadableStream<Uint8Array>,
-    { onToken, onUsage, onEvent, toError }: StreamHandlers,
+    handlers: StreamHandlers,
 ): Promise<OpenAiAnswer> => {
     const answer: OpenAiAnswer = { text: '' }
     for await (const line of readLines(body)) {
         const event = parseEvent(line)
-        if (!event) continue
-        onEvent()
-
-        const usage = readUsage(event)
-        if (usage) onUsage(usage)
-        if (event['error']) throw toError(event['error'])
-
-        const { text, finishReason } = readChoice(event, 'delta')
-        answer.finishReason = finishReason ?? answer.finishReason
-        if (text) {
-            answer.text += text
-            onToken?.(text, answer.text)
-        }
+        if (event) applyEvent(event, answer, handlers)
     }
     return answer
 }

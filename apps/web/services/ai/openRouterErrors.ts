@@ -21,11 +21,12 @@ const forbiddenReason = (metadata: unknown): CloudFailureReason => {
     return 'reasons' in metadata || 'patterns' in metadata ? 'refused' : 'blocked'
 }
 
+const badRequestReason = (error: Record<string, unknown>): CloudFailureReason | null =>
+    /not a valid model/iu.test(String(error['message'])) ? 'modelUnavailable' : null
+
 const reasonFor = (code: number, error: Record<string, unknown>): CloudFailureReason | null => {
     if (code === 403) return forbiddenReason(error['metadata'])
-    if (code === 400) {
-        return /not a valid model/iu.test(String(error['message'])) ? 'modelUnavailable' : null
-    }
+    if (code === 400) return badRequestReason(error)
     return REASON_BY_CODE[code] ?? (code >= 500 ? 'unavailable' : null)
 }
 
@@ -50,9 +51,15 @@ const waitSeconds = (headers: Headers): number | null => {
 /** A 402 with a wait means requests still running have reserved the credit. */
 const isWaitable = (status: number): boolean => status === 429 || status === 402
 
+const shortWaitSeconds = (response: Response): number | null => {
+    if (!isWaitable(response.status)) return null
+    const wait = waitSeconds(response.headers)
+    return wait !== null && wait <= MAX_COUNTED_WAIT_SEC ? wait : null
+}
+
 export const readOpenRouterFailure = async (response: Response, model: string): Promise<Error> => {
-    const wait = isWaitable(response.status) ? waitSeconds(response.headers) : null
-    if (wait !== null && wait <= MAX_COUNTED_WAIT_SEC) {
+    const wait = shortWaitSeconds(response)
+    if (wait !== null) {
         await response.body?.cancel().catch(() => undefined)
         return new Error(`ai.error.rateLimited:${wait}`)
     }

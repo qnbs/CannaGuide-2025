@@ -93,7 +93,9 @@ describe('OpenRouter request', () => {
     const sent = async (overrides: Partial<OpenAiCompatibleCall> = {}) => {
         const fetchMock = respond(sse(delta('{}', 'stop')))
         await ask(overrides)
-        const [url, init] = fetchMock.mock.calls[0]!
+        const firstCall = fetchMock.mock.calls[0]
+        if (!firstCall) throw new Error('expected fetch to be called')
+        const [url, init] = firstCall
         return { url, init, body: JSON.parse(String(init.body)) as Record<string, unknown> }
     }
 
@@ -187,7 +189,8 @@ describe('OpenRouter cancellation and time limit', () => {
             name: 'AbortError',
         })
         expect(onToken).toHaveBeenCalledOnce()
-        expect(fetchMock.mock.calls[0]![1].signal?.aborted).toBe(true)
+        const firstCall = fetchMock.mock.calls[0]
+        expect(firstCall?.[1].signal?.aborted).toBe(true)
     })
 
     it('gives up on a model that stays silent, keep-alive comments aside', async () => {

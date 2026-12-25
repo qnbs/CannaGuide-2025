@@ -26,6 +26,11 @@ import type {
 import { aiRateLimiter, type MonthlyBudgetReservation } from '@/services/aiRateLimiter'
 import { egressFetch } from '@/services/net/egress'
 import { callOpenAiCompatible } from '@/services/ai/openAiCompatible'
+import type { OpenRouterTaskSlot } from '@/services/ai/openRouterModelParser'
+import {
+    OPENROUTER_DEFAULT_MODEL,
+    getSelectedOpenRouterModel,
+} from '@/services/ai/openRouterModelsService'
 import { readRateLimitOrStatus } from '@/services/ai/providerHttpError'
 
 // Re-export types for existing local consumers
@@ -231,6 +236,30 @@ async function callAnthropic(
 // Unified text generation for non-Gemini providers
 // ---------------------------------------------------------------------------
 
+// Maps text/JSON endpoints routed through generateTextWithProvider to OpenRouter slots.
+const ENDPOINT_TO_OPENROUTER_SLOT: Readonly<Record<string, OpenRouterTaskSlot>> = {
+    getMentorResponse: 'mentor',
+    getPlantAdvice: 'advice',
+    getProactiveDiagnosis: 'advice',
+    getGardenStatusSummary: 'advice',
+    getStrainTips: 'strainTips',
+    getEquipmentRecommendation: 'equipment',
+    getNutrientRecommendation: 'nutrients',
+    getGrowLogRagAnswer: 'journal',
+    generateDeepDive: 'deepDive',
+}
+
+const resolveModelUse = (
+    provider: AiProvider,
+    task: CloudTextTask,
+    endpoint: string,
+): CloudModelUse => {
+    if (provider !== 'openrouter') return PROVIDER_CONFIGS[provider].models[task]
+    const slot = ENDPOINT_TO_OPENROUTER_SLOT[endpoint] ?? 'default'
+    const model = getSelectedOpenRouterModel(slot)
+    return model === OPENROUTER_DEFAULT_MODEL ? { model, effort: 'low' } : { model }
+}
+
 async function generateTextWithProvider(
     provider: AiProvider,
     systemPrompt: string,
@@ -242,7 +271,7 @@ async function generateTextWithProvider(
     const apiKey = await getProviderApiKey(provider)
     if (!apiKey) throw new Error('ai.error.missingApiKey')
 
-    const use = PROVIDER_CONFIGS[provider].models[task]
+    const use = resolveModelUse(provider, task, reservation.endpoint)
 
     if (provider === 'anthropic') {
         return callAnthropic(apiKey, use, systemPrompt, userPrompt, maxTokens, reservation)

@@ -282,6 +282,24 @@ export const ai = {
             '{{provider}} no puede crear imágenes de variedades en esta aplicación, y no se ha enviado nada a otro proveedor. Para obtener imágenes, elige Google Gemini en los ajustes de IA.',
         missingApiKey:
             'No se encontro clave API. Anadela en Configuracion > Configuracion de AI > Seguridad AI.',
+        providerInvalidKey:
+            '{{provider}} ha rechazado tu clave API. Compruébala en los ajustes de seguridad de IA o crea una nueva.',
+        providerNoCredit:
+            'Tu saldo en {{provider}} no alcanza para {{model}}. Recárgalo allí o elige un modelo gratuito.',
+        providerKeyLimit:
+            'El límite de gasto de tu clave de {{provider}} está agotado. Auméntalo allí o espera a que se restablezca.',
+        providerBlocked:
+            '{{provider}} no permite esta solicitud con tu clave. Comprueba allí los permisos de la clave.',
+        providerRefused:
+            '{{model}} se ha negado a responder sobre este tema. No es un error técnico. Prueba otro modelo.',
+        providerModelUnavailable:
+            '{{model}} no está disponible. Se ha retirado o ningún proveedor cumple tu ajuste de privacidad. Elige otro modelo.',
+        providerRateLimited:
+            'Se ha alcanzado el límite de solicitudes de {{model}} en {{provider}}. Los modelos gratuitos tienen un límite diario. Inténtalo más tarde o elige otro modelo.',
+        providerUnavailable:
+            'No se puede acceder ahora a {{model}} en {{provider}}. Inténtalo más tarde o elige otro modelo.',
+        providerTimeout:
+            '{{model}} no ha respondido a tiempo. Inténtalo de nuevo o elige otro modelo.',
         unknown: 'Ocurrio un error de IA desconocido.',
     },
     localFallback: {

@@ -183,4 +183,16 @@ describe('aiProviderService usage reporting', () => {
             reservation,
         )
     })
+
+    it('neither lists nor activates a provider that is not released', () => {
+        localStorage.setItem('cg.ai.activeProvider', 'openrouter')
+        expect(PROVIDER_CONFIGS.openrouter.unreleased).toBe(true)
+        expect(aiProviderService.getActiveProviderId()).toBe('gemini')
+        expect(aiProviderService.getAllProviders().map(({ id }) => id)).toEqual([
+            'gemini',
+            'openai',
+            'xai',
+            'anthropic',
+        ])
+    })
 })

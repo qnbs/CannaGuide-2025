@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 /** Supported cloud AI providers. */
-export type AiProvider = 'gemini' | 'openai' | 'xai' | 'anthropic'
+export type AiProvider = 'gemini' | 'openai' | 'xai' | 'anthropic' | 'openrouter'
 
 /** How much a model thinks before it answers. Thinking is billed as output. */
 export type CloudAiEffort = 'low' | 'medium'
@@ -30,6 +30,8 @@ export interface AiProviderConfig {
     getKeyUrl: string
     /** `photo` and `image` are absent where the app cannot do them with this provider. */
     models: Record<CloudTextTask, CloudModelUse> & Partial<Record<CloudImageTask, CloudModelUse>>
+    /** Not offered to users yet: absent from Settings and never the active provider. */
+    unreleased?: true | undefined
 }
 
 /** USD per 1M tokens, for prompts below the long-context threshold (the app sends far less). */
@@ -54,6 +56,7 @@ export interface AiProviderKeyMetadata {
 //   https://developers.openai.com/api/docs/models, /api/docs/deprecations
 //   https://docs.grok.com/docs/models, /docs/guides/reasoning
 //   https://platform.claude.com/docs/en/models/overview, /about-claude/model-deprecations
+//   https://openrouter.ai/api/v1/models, /api/v1/endpoints/zdr
 // Never add an id that is not on such a page.
 // ---------------------------------------------------------------------------
 
@@ -72,6 +75,7 @@ const CLOUD_MODEL_PRICES: Readonly<Record<string, CloudModelPrice>> = {
     'grok-4.3': { inputPer1MTokens: 1.25, outputPer1MTokens: 2.5 },
     'grok-4.7': { inputPer1MTokens: 2, outputPer1MTokens: 6 },
     'claude-sonnet-5-6': { inputPer1MTokens: 2, outputPer1MTokens: 10 },
+    'z-ai/glm-5.3:free': { inputPer1MTokens: 0, outputPer1MTokens: 0 },
 }
 
 /** The price of a model, or undefined if it is not known. */
@@ -140,6 +144,22 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
             json: { model: 'claude-sonnet-5-6', effort: 'low' },
             deepDive: { model: 'claude-sonnet-5-6', effort: 'medium' },
         },
+    },
+    openrouter: {
+        id: 'openrouter',
+        label: 'OpenRouter',
+        keyPattern: /^sk-or-[A-Za-z0-9_-]{20,}$/,
+        placeholder: 'sk-or-...',
+        keyStorageKey: 'openrouterApiKey',
+        getKeyUrl: 'https://openrouter.ai/settings/keys',
+        // One free model whose host keeps no prompts (OpenRouter's zero-retention list),
+        // so it also answers with data collection denied. It has no "medium" effort.
+        models: {
+            text: { model: 'z-ai/glm-5.3:free', effort: 'low' },
+            json: { model: 'z-ai/glm-5.3:free', effort: 'low' },
+            deepDive: { model: 'z-ai/glm-5.3:free', effort: 'low' },
+        },
+        unreleased: true,
     },
 }
 

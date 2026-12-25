@@ -16,6 +16,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **OpenRouter adapter (part 1, unreleased).** Added the OpenRouter provider adapter with streaming, abort, silence timeout, `data_collection: "deny"`, and structured error classification. It stays marked `unreleased` and is not offered to users yet. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
 - **Download and install guides point to v1.12.6** and name what was tested: the in-app DEB update with the released package, but no update from an earlier version on Windows and macOS. ([verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-8027700632))
 - **Release Publish finds the CI result of a commit with many checks.** It read only the first 30 check runs, so v1.12.6 stopped before the build although CI had passed. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
 

@@ -10,6 +10,7 @@
  */
 import type { CloudImageTask } from '@cannaguide/ai-core'
 import { assertProviderSupports, CloudTaskUnsupportedError } from '@/services/ai/cloudTaskSupport'
+import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import { logProviderError } from '@/utils/logProviderError'
 import {
     localAiPreloadService,
@@ -142,22 +143,44 @@ export const assertSelectedProviderSupports = async (task: CloudImageTask): Prom
     assertProviderSupports(aiProviderService.getActiveProviderId(), task)
 }
 
-/**
- * Surfaces a rate-limit rejection to the user, and returns the message either
- * way so the caller can log it.
- */
-const notifyIfRateLimited = async (error: unknown): Promise<string> => {
-    const msg = error instanceof Error ? error.message : String(error)
-    if (!msg.startsWith('ai.error.rateLimited')) return msg
+/** The locale key and its values, for a failure the user can do something about. */
+const describeForUser = (error: unknown): [key: string, values: Record<string, string>] | null => {
+    if (error instanceof CloudProviderError) return [error.message, error.details]
+    const [key, seconds = '60'] = (error instanceof Error ? error.message : String(error)).split(
+        ':',
+    )
+    return key === 'ai.error.rateLimited' ? [key, { seconds }] : null
+}
 
-    const seconds = msg.split(':')[1] ?? '60'
+/** Tells the user why the provider did not answer, before the local answer replaces it. */
+const notifyIfActionable = async (error: unknown): Promise<void> => {
+    const description = describeForUser(error)
+    if (!description) return
     const { useUIStore } = await import('@/stores/useUIStore')
     const { getT } = await import('@/i18n')
     useUIStore.getState().addNotification({
-        message: getT()('ai.error.rateLimited', { seconds }),
+        message: getT()(...description),
         type: 'error',
     })
-    return msg
+}
+
+const runConsentedCloud = async <T>(
+    cloudFn: () => Promise<T>,
+    localFallback: () => T | Promise<T>,
+): Promise<T> => {
+    // The consent gate sits inside the try deliberately. A failing dynamic
+    // import, a throwing provider lookup or a rejected prompt must land in the
+    // local fallback like any other failure -- otherwise the guarantee this
+    // function documents ("the user always gets a response") does not hold.
+    if (!(await ensureProviderConsent())) {
+        console.debug('[AI] Provider consent denied, falling back to local AI.')
+        return localFallback()
+    }
+    // The consent step can wait on the user's answer. If Local-Only Mode or a
+    // local AI mode was switched on meanwhile, nothing may go out.
+    if (isCloudDisabled()) return localFallback()
+
+    return cloudFn()
 }
 
 export const withLocalFallback = async <T>(
@@ -167,23 +190,12 @@ export const withLocalFallback = async <T>(
     if (isCloudDisabled()) return localFallback()
 
     try {
-        // The consent gate sits inside the try deliberately. A failing dynamic
-        // import, a throwing provider lookup or a rejected prompt must land in the
-        // local fallback like any other failure -- otherwise the guarantee this
-        // function documents ("the user always gets a response") does not hold.
-        if (!(await ensureProviderConsent())) {
-            console.debug('[AI] Provider consent denied, falling back to local AI.')
-            return localFallback()
-        }
-        // The consent step can wait on the user's answer. If Local-Only Mode or a
-        // local AI mode was switched on meanwhile, nothing may go out.
-        if (isCloudDisabled()) return localFallback()
-
-        return await cloudFn()
+        return await runConsentedCloud(cloudFn, localFallback)
     } catch (error) {
         // The provider was switched meanwhile: the user has to hear it, and choose.
         if (error instanceof CloudTaskUnsupportedError) throw error
-        const msg = await notifyIfRateLimited(error)
+        await notifyIfActionable(error)
+        const msg = error instanceof Error ? error.message : String(error)
         logProviderError('[AI] Cloud call failed, falling back to local AI:', msg)
         return localFallback()
     }

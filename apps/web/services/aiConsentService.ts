@@ -6,7 +6,7 @@
 // API call to each provider.
 // ---------------------------------------------------------------------------
 
-import type { AiProvider } from '@cannaguide/ai-core'
+import { PROVIDER_CONFIGS, type AiProvider } from '@cannaguide/ai-core'
 
 const CONSENT_PREFIX = 'cg.ai.consent.'
 
@@ -16,6 +16,7 @@ const PROVIDER_DPA_LINKS: Partial<Record<AiProvider, string>> = {
     openai: 'https://openai.com/policies/data-processing-addendum',
     anthropic: 'https://www.anthropic.com/policies/privacy',
     xai: 'https://x.ai/legal/privacy-policy',
+    openrouter: 'https://openrouter.ai/privacy',
 }
 
 /** Human-readable provider display names. */
@@ -24,6 +25,7 @@ const PROVIDER_DISPLAY_NAMES: Record<AiProvider, string> = {
     openai: 'OpenAI',
     anthropic: 'Anthropic Claude',
     xai: 'xAI Grok',
+    openrouter: 'OpenRouter',
 }
 
 function consentKey(provider: AiProvider): string {
@@ -55,9 +57,8 @@ function revokeProviderConsent(provider: AiProvider): void {
 }
 
 function revokeAllConsents(): void {
-    const providers: AiProvider[] = ['gemini', 'openai', 'anthropic', 'xai']
-    for (const provider of providers) {
-        revokeProviderConsent(provider)
+    for (const { id } of Object.values(PROVIDER_CONFIGS)) {
+        revokeProviderConsent(id)
     }
 }
 

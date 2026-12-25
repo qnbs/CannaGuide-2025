@@ -8,8 +8,13 @@ const parseRetryAfterHeader = (response: Response): number => {
 }
 
 /** The error for a refused request, without the body: it can quote the prompt. */
-export const readRateLimitOrStatus = async (response: Response): Promise<Error> => {
+export const readRateLimitOrStatus = async (
+    response: Response,
+    _model?: string | undefined,
+    signal?: AbortSignal | undefined,
+): Promise<Error> => {
     await response.text().catch(() => '')
+    signal?.throwIfAborted()
     return response.status === 429
         ? new Error(`ai.error.rateLimited:${parseRetryAfterHeader(response)}`)
         : new Error(`API error ${response.status}`)

@@ -57,12 +57,22 @@ const shortWaitSeconds = (response: Response): number | null => {
     return wait !== null && wait <= MAX_COUNTED_WAIT_SEC ? wait : null
 }
 
-export const readOpenRouterFailure = async (response: Response, model: string): Promise<Error> => {
+const checkAborted = (signal?: AbortSignal): void => {
+    signal?.throwIfAborted()
+}
+
+export const readOpenRouterFailure = async (
+    response: Response,
+    model: string,
+    signal?: AbortSignal | undefined,
+): Promise<Error> => {
     const wait = shortWaitSeconds(response)
     if (wait !== null) {
         await response.body?.cancel().catch(() => undefined)
+        checkAborted(signal)
         return new Error(`ai.error.rateLimited:${wait}`)
     }
     const body: unknown = await response.json().catch(() => null)
+    checkAborted(signal)
     return toOpenRouterError(isRecord(body) ? body['error'] : null, model, response.status)
 }

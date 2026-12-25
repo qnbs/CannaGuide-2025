@@ -168,6 +168,20 @@ describe('OpenRouter stream', () => {
     it.each([
         ['an error event', sse({ ...delta('Part'), error: { code: 502 } }), 'providerUnavailable'],
         [
+            'a choice-level error',
+            sse({
+                choices: [
+                    {
+                        delta: { content: 'Part' },
+                        finish_reason: 'error',
+                        error: { code: 429 },
+                    },
+                ],
+            }),
+            'providerRateLimited',
+        ],
+        ['an error finish reason', sse(delta('Part', 'error')), 'providerUnavailable'],
+        [
             'a broken connection',
             `data: ${JSON.stringify(delta('Part'))}\n\n`,
             'providerUnavailable',
@@ -191,6 +205,37 @@ describe('OpenRouter cancellation and time limit', () => {
         expect(onToken).toHaveBeenCalledOnce()
         const firstCall = fetchMock.mock.calls[0]
         expect(firstCall?.[1].signal?.aborted).toBe(true)
+    })
+
+    it('stops buffered events in the same chunk once the caller cancels', async () => {
+        respond(sse(delta('First'), delta('Second', 'stop')))
+        const controller = new AbortController()
+        const onToken = vi.fn(() => controller.abort())
+        await expect(ask({ signal: controller.signal, onToken })).rejects.toMatchObject({
+            name: 'AbortError',
+        })
+        expect(onToken).toHaveBeenCalledOnce()
+    })
+
+    it('preserves caller cancellation while reading an error response body', async () => {
+        const controller = new AbortController()
+        const body = new ReadableStream<Uint8Array>({
+            start(streamController) {
+                controller.signal.addEventListener('abort', () =>
+                    streamController.error(controller.signal.reason),
+                )
+            },
+        })
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => {
+                queueMicrotask(() => controller.abort())
+                return Promise.resolve(new Response(body, { status: 502 }))
+            }),
+        )
+        await expect(ask({ signal: controller.signal })).rejects.toMatchObject({
+            name: 'AbortError',
+        })
     })
 
     it('gives up on a model that stays silent, keep-alive comments aside', async () => {

@@ -39,8 +39,8 @@ interface Endpoint {
     baseUrl: string
     /** The request fields in which the providers differ. */
     fields: (limit: number, jsonMode: boolean) => Record<string, unknown>
-    readFailure: (response: Response, model: string) => Promise<Error>
-    streams?: true
+    readFailure: (response: Response, model: string, signal?: AbortSignal) => Promise<Error>
+    streams?: true | undefined
 }
 
 /** A model may queue and think before its first word; after that, events keep coming. */
@@ -97,7 +97,7 @@ const send = async (call: OpenAiCompatibleCall, signal?: AbortSignal): Promise<R
         body: JSON.stringify(buildBody(call, endpoint)),
         ...(signal ? { signal } : {}),
     })
-    if (!response.ok) throw await endpoint.readFailure(response, call.use.model)
+    if (!response.ok) throw await endpoint.readFailure(response, call.use.model, signal)
     return response
 }
 
@@ -139,8 +139,10 @@ const assertComplete = (
     if (finishReason === 'content_filter') {
         throw new CloudProviderError('refused', provider, use.model)
     }
-    // The connection broke: what arrived is not the whole answer.
-    if (!finishReason) throw new CloudProviderError('unavailable', provider, use.model)
+    // The connection broke or the upstream host ended the choice in error.
+    if (!finishReason || finishReason === 'error') {
+        throw new CloudProviderError('unavailable', provider, use.model)
+    }
     if (!text.trim()) throw new Error('ai.error.generic')
 }
 
@@ -158,6 +160,7 @@ const askStreamed = async (call: OpenAiCompatibleCall): Promise<string> => {
             },
             onEvent: limit.extend,
             toError: (error) => toOpenRouterError(error, call.use.model),
+            signal: limit.signal,
         })
         assertComplete(answer, call)
         return answer.text

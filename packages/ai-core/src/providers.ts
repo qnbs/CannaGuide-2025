@@ -31,7 +31,7 @@ export interface AiProviderConfig {
     /** `photo` and `image` are absent where the app cannot do them with this provider. */
     models: Record<CloudTextTask, CloudModelUse> & Partial<Record<CloudImageTask, CloudModelUse>>
     /** Not offered to users yet: absent from Settings and never the active provider. */
-    unreleased?: true
+    unreleased?: true | undefined
 }
 
 /** USD per 1M tokens, for prompts below the long-context threshold (the app sends far less). */

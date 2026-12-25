@@ -4,16 +4,18 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null
 
 export interface OpenAiUsage {
-    prompt_tokens?: number
-    total_tokens?: number
+    prompt_tokens?: number | undefined
+    total_tokens?: number | undefined
     /** OpenRouter only: what the request cost, in USD. */
-    cost?: number
+    cost?: number | undefined
 }
 
 export interface OpenAiAnswer {
     text: string
     /** Why the answer ended; absent if the provider did not say. */
     finishReason?: string | undefined
+    /** Choice-level error payload when a host fails mid-stream. */
+    error?: unknown
 }
 
 const firstChoice = (body: unknown): Record<string, unknown> => {
@@ -28,10 +30,12 @@ export const readChoice = (body: unknown, part: 'message' | 'delta'): OpenAiAnsw
     const message = choice[part]
     const content = isRecord(message) ? message['content'] : undefined
     const finishReason = choice['finish_reason']
-    return {
+    const answer: OpenAiAnswer = {
         text: typeof content === 'string' ? content : '',
         finishReason: typeof finishReason === 'string' ? finishReason : undefined,
     }
+    if (choice['error'] !== undefined) answer.error = choice['error']
+    return answer
 }
 
 const optionalNumber = (value: unknown): number | undefined =>

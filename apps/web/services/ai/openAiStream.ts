@@ -10,6 +10,8 @@ export interface StreamHandlers {
     onEvent: () => void
     /** Turns the `error` of an event into the error to throw. */
     toError: (error: unknown) => Error
+    /** Checked before buffered events and before returning so cancellation stops immediately. */
+    signal?: AbortSignal | undefined
 }
 
 const parseEvent = (line: string): Record<string, unknown> | null => {
@@ -57,8 +59,10 @@ const applyDelta = (
     event: Record<string, unknown>,
     answer: OpenAiAnswer,
     onToken: OnToken | undefined,
+    toError: (error: unknown) => Error,
 ): void => {
-    const { text, finishReason } = readChoice(event, 'delta')
+    const { text, finishReason, error } = readChoice(event, 'delta')
+    if (error !== undefined) throw toError(error)
     answer.finishReason = finishReason ?? answer.finishReason
     if (text) {
         answer.text += text
@@ -75,7 +79,7 @@ const applyEvent = (
     const usage = readUsage(event)
     if (usage) onUsage(usage)
     if (event['error']) throw toError(event['error'])
-    applyDelta(event, answer, onToken)
+    applyDelta(event, answer, onToken, toError)
 }
 
 /** Reads a server-sent-events chat answer to its end. */
@@ -85,8 +89,10 @@ export const readOpenAiStream = async (
 ): Promise<OpenAiAnswer> => {
     const answer: OpenAiAnswer = { text: '' }
     for await (const line of readLines(body)) {
+        handlers.signal?.throwIfAborted()
         const event = parseEvent(line)
         if (event) applyEvent(event, answer, handlers)
     }
+    handlers.signal?.throwIfAborted()
     return answer
 }

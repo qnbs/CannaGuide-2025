@@ -25,16 +25,14 @@ const buildSlotOptions = (
     const picked: OpenRouterCatalogModel[] = []
     const seen = new Set<string>()
     const pushIfNew = (model: OpenRouterCatalogModel): void => {
-        if (seen.has(model.id)) return
+        if (seen.has(model.id) || picked.length >= MAX_SELECT_OPTIONS) return
         seen.add(model.id)
         picked.push(model)
     }
+    // Filtered results come first (already favorite-sorted) so search matches are never crowded out.
+    for (const model of filteredModels) pushIfNew(model)
     for (const model of allModels) {
         if (favoriteSet.has(model.id)) pushIfNew(model)
-    }
-    for (const model of filteredModels) {
-        if (picked.length >= MAX_SELECT_OPTIONS) break
-        pushIfNew(model)
     }
     return picked
 }

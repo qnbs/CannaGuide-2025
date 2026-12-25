@@ -31,6 +31,8 @@ interface CatalogCacheEntry {
 }
 
 let catalogGeneration = 0
+let memoizedCacheRaw: string | null = null
+let memoizedCacheEntry: CatalogCacheEntry | null = null
 
 const parseStoredJson = (raw: string | null): unknown => {
     if (!raw) return null
@@ -41,13 +43,7 @@ const parseStoredJson = (raw: string | null): unknown => {
     }
 }
 
-const readCatalogCache = (): CatalogCacheEntry | null => {
-    let raw: string | null = null
-    try {
-        raw = localStorage.getItem(OPENROUTER_MODELS_CACHE_KEY)
-    } catch {
-        return null
-    }
+const parseCatalogCacheEntry = (raw: string): CatalogCacheEntry | null => {
     const parsed = parseStoredJson(raw)
     if (!isRecord(parsed)) return null
     if (typeof parsed['fetchedAt'] !== 'number' || !Array.isArray(parsed['models'])) {
@@ -59,9 +55,27 @@ const readCatalogCache = (): CatalogCacheEntry | null => {
     return { fetchedAt: parsed['fetchedAt'], models }
 }
 
+const readCatalogCache = (): CatalogCacheEntry | null => {
+    let raw: string | null = null
+    try {
+        raw = localStorage.getItem(OPENROUTER_MODELS_CACHE_KEY)
+    } catch {
+        return null
+    }
+    if (!raw) return null
+    if (raw === memoizedCacheRaw) return memoizedCacheEntry
+    const entry = parseCatalogCacheEntry(raw)
+    memoizedCacheRaw = raw
+    memoizedCacheEntry = entry
+    return entry
+}
+
 const writeCatalogCache = (entry: CatalogCacheEntry): void => {
     try {
-        localStorage.setItem(OPENROUTER_MODELS_CACHE_KEY, JSON.stringify(entry))
+        const serialized = JSON.stringify(entry)
+        localStorage.setItem(OPENROUTER_MODELS_CACHE_KEY, serialized)
+        memoizedCacheRaw = serialized
+        memoizedCacheEntry = entry
     } catch {
         // Cache persistence is best-effort only.
     }
@@ -80,6 +94,8 @@ export const getCachedOpenRouterModel = (modelId: string): OpenRouterCatalogMode
 
 export const clearOpenRouterModelCache = (): void => {
     catalogGeneration += 1
+    memoizedCacheRaw = null
+    memoizedCacheEntry = null
     try {
         localStorage.removeItem(OPENROUTER_MODELS_CACHE_KEY)
     } catch {

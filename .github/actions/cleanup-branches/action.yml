@@ -37,9 +37,10 @@ runs:
                   const repo = context.repo.repo;
 
                   const PROTECTED = new Set([baseBranch, 'gh-pages']);
+                  const repoFullName = `${owner}/${repo}`;
 
                   if (dryRun) {
-                    core.notice('dry_run=true — reporting candidates only');
+                    core.notice('dry_run=true -- reporting candidates only');
                   }
 
                   const { data: refData } = await github.rest.git.getRef({
@@ -53,8 +54,25 @@ runs:
                     github.rest.repos.listBranches,
                     { owner, repo, per_page: 100 }
                   );
+                  const branchTipByName = new Map();
                   for (const branch of branches) {
+                    if (branch.commit?.sha) {
+                      branchTipByName.set(branch.name, branch.commit.sha);
+                    }
                     if (branch.protected) PROTECTED.add(branch.name);
+                  }
+
+                  const openPrs = await github.paginate(
+                    github.rest.pulls.list,
+                    { owner, repo, state: 'open', per_page: 100 }
+                  );
+                  for (const pr of openPrs) {
+                    if (pr.head?.ref && pr.head?.repo?.full_name === repoFullName) {
+                      PROTECTED.add(pr.head.ref);
+                    }
+                    if (pr.base?.ref && pr.base?.repo?.full_name === repoFullName) {
+                      PROTECTED.add(pr.base.ref);
+                    }
                   }
 
                   const candidates = new Set();
@@ -85,9 +103,10 @@ runs:
                     );
                     for (const pr of prs) {
                       const head = pr.head?.ref;
+                      const headSha = pr.head?.sha;
                       const sourceRepository = pr.head?.repo?.full_name;
-                      if (!head || sourceRepository !== `${owner}/${repo}` || PROTECTED.has(head)) continue;
-                      if (pr.merged_at) {
+                      if (!head || !headSha || sourceRepository !== repoFullName || PROTECTED.has(head)) continue;
+                      if (pr.merged_at && branchTipByName.get(head) === headSha) {
                         candidates.add(head);
                       }
                     }

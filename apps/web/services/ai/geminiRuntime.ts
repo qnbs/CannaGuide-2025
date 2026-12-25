@@ -13,6 +13,7 @@ import {
     type CloudAiEffort,
     type CloudModelUse,
 } from '@cannaguide/ai-core'
+import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import { assertEgressAllowed, EgressBlockedError } from '@/services/net/egress'
 
 export const GEMINI_SAFETY_SETTINGS = [
@@ -105,13 +106,15 @@ export const sanitizeGeminiValue = <T>(value: T): T => {
     return value
 }
 
+/** A Local-Only refusal stays itself: shouldUseLocalFallback recognises it. */
+const KNOWN_ERROR_TYPES = [EgressBlockedError, CloudProviderError]
+
+const hasKnownMessage = ({ message }: Error): boolean =>
+    AI_ERROR_KEYS.has(message) || message.startsWith('ai.error.rateLimited')
+
 export const rethrowKnownGeminiError = (error: unknown, fallbackErrorKey: string): never => {
-    // A Local-Only refusal stays itself: shouldUseLocalFallback recognises it.
-    if (error instanceof EgressBlockedError) throw error
-    if (error instanceof Error) {
-        if (AI_ERROR_KEYS.has(error.message)) throw error
-        if (error.message.startsWith('ai.error.rateLimited')) throw error
-    }
+    if (KNOWN_ERROR_TYPES.some((type) => error instanceof type)) throw error
+    if (error instanceof Error && hasKnownMessage(error)) throw error
     throw new Error(fallbackErrorKey)
 }
 

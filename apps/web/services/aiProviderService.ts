@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // AI Provider Abstraction -- Multi-Model BYOK Switch
 // ---------------------------------------------------------------------------
-// Supports Gemini (native), OpenAI-compatible (xAI/Grok), and Anthropic (Claude).
+// Supports Gemini (native), OpenAI-compatible (OpenAI, xAI/Grok, OpenRouter), and
+// Anthropic (Claude).
 // Provider selection + per-provider API keys are persisted in localStorage.
 // ---------------------------------------------------------------------------
 
@@ -23,6 +24,8 @@ import type {
 } from '@cannaguide/ai-core'
 import { aiRateLimiter, type MonthlyBudgetReservation } from '@/services/aiRateLimiter'
 import { egressFetch } from '@/services/net/egress'
+import { callOpenAiCompatible } from '@/services/ai/openAiCompatible'
+import { readRateLimitOrStatus } from '@/services/ai/providerHttpError'
 
 // Re-export types for existing local consumers
 export type { AiProvider, AiProviderConfig, AiProviderKeyMetadata }
@@ -57,13 +60,13 @@ const saveProviderMetadata = (provider: AiProvider, metadata: AiProviderKeyMetad
     }
 }
 
+function getAllProviders(): AiProviderConfig[] {
+    return Object.values(PROVIDER_CONFIGS).filter((config) => !config.unreleased)
+}
+
 function getActiveProviderId(): AiProvider {
     const stored = localStorage.getItem(ACTIVE_PROVIDER_KEY)
-    if (stored && stored in PROVIDER_CONFIGS) {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-        return stored as AiProvider
-    }
-    return 'gemini'
+    return getAllProviders().find(({ id }) => id === stored)?.id ?? 'gemini'
 }
 
 function setActiveProviderId(provider: AiProvider): void {
@@ -72,10 +75,6 @@ function setActiveProviderId(provider: AiProvider): void {
 
 function getActiveProviderConfig(): AiProviderConfig {
     return PROVIDER_CONFIGS[getActiveProviderId()]
-}
-
-function getAllProviders(): AiProviderConfig[] {
-    return Object.values(PROVIDER_CONFIGS)
 }
 
 // ---------------------------------------------------------------------------
@@ -160,120 +159,6 @@ function isProviderKeyRotationDue(provider: AiProvider): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Retry-After header parsing
-// ---------------------------------------------------------------------------
-
-const DEFAULT_RETRY_AFTER_SEC = 60
-
-function parseRetryAfterHeader(response: Response): number {
-    const header = response.headers.get('Retry-After')
-    if (!header) return DEFAULT_RETRY_AFTER_SEC
-    const seconds = Number(header)
-    if (Number.isFinite(seconds) && seconds > 0) {
-        return Math.min(Math.ceil(seconds), 300)
-    }
-    return DEFAULT_RETRY_AFTER_SEC
-}
-
-// ---------------------------------------------------------------------------
-// OpenAI-compatible API call (for xAI/Grok and OpenAI)
-// ---------------------------------------------------------------------------
-
-interface OpenAiMessage {
-    role: 'system' | 'user'
-    content: string
-}
-
-interface OpenAiChatResponse {
-    choices: Array<{
-        message: { content: string }
-    }>
-    usage?: {
-        prompt_tokens?: number
-        completion_tokens?: number
-        total_tokens?: number
-    }
-}
-
-const OPENAI_COMPAT_BASE_URLS: Partial<Record<AiProvider, string>> = {
-    openai: 'https://api.openai.com/v1',
-    xai: 'https://api.x.ai/v1',
-}
-
-const buildProviderMessages = (systemPrompt: string, userPrompt: string): OpenAiMessage[] => [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: userPrompt },
-]
-
-/** OpenAI refuses max_tokens for its current models and stores chats unless told not to. */
-const providerSpecificFields = (provider: AiProvider, limit: number): Record<string, unknown> =>
-    provider === 'openai' ? { max_completion_tokens: limit, store: false } : { max_tokens: limit }
-
-const effortFields = ({ effort }: CloudModelUse): Record<string, unknown> =>
-    effort ? { reasoning_effort: effort } : {}
-
-async function callOpenAiCompatible(
-    baseUrl: string,
-    apiKey: string,
-    use: CloudModelUse,
-    messages: OpenAiMessage[],
-    jsonMode: boolean,
-    maxTokens: number,
-    provider: AiProvider,
-    reservation: MonthlyBudgetReservation,
-): Promise<string> {
-    const body: Record<string, unknown> = {
-        model: use.model,
-        messages,
-        ...effortFields(use),
-        ...providerSpecificFields(provider, maxTokens + THINKING_TOKEN_ALLOWANCE),
-    }
-    if (jsonMode) {
-        body.response_format = { type: 'json_object' }
-    }
-
-    const response = await egressFetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(body),
-    })
-
-    if (!response.ok) {
-        await response.text().catch(() => '')
-        if (response.status === 429) {
-            const retryAfter = parseRetryAfterHeader(response)
-            throw new Error(`ai.error.rateLimited:${retryAfter}`)
-        }
-        throw new Error(`API error ${response.status}`)
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const data = (await response.json()) as OpenAiChatResponse
-    // Report actual token usage if available; an empty answer is billed too.
-    if (data.usage && typeof data.usage.total_tokens === 'number') {
-        const promptTokens = data.usage.prompt_tokens ?? 0
-        aiRateLimiter.reportActualUsage(
-            reservation.endpoint,
-            {
-                promptTokens,
-                // xAI leaves thinking out of completion_tokens, but bills it.
-                completionTokens: Math.max(data.usage.total_tokens - promptTokens, 0),
-                totalTokens: data.usage.total_tokens,
-            },
-            getCloudModelPrice(use.model),
-            reservation,
-        )
-    }
-
-    const text = data.choices?.[0]?.message?.content
-    if (!text) throw new Error('ai.error.generic')
-    return text
-}
-
-// ---------------------------------------------------------------------------
 // Anthropic Messages API call
 // ---------------------------------------------------------------------------
 
@@ -318,14 +203,7 @@ async function callAnthropic(
         }),
     })
 
-    if (!response.ok) {
-        await response.text().catch(() => '')
-        if (response.status === 429) {
-            const retryAfter = parseRetryAfterHeader(response)
-            throw new Error(`ai.error.rateLimited:${retryAfter}`)
-        }
-        throw new Error(`API error ${response.status}`)
-    }
+    if (!response.ok) throw await readRateLimitOrStatus(response)
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const data = (await response.json()) as AnthropicResponse
@@ -368,22 +246,21 @@ async function generateTextWithProvider(
     if (provider === 'anthropic') {
         return callAnthropic(apiKey, use, systemPrompt, userPrompt, maxTokens, reservation)
     }
+    // Gemini has its own path (services/ai/geminiRuntime.ts).
+    if (provider === 'gemini') throw new Error('ai.error.generic')
 
-    const baseUrl = OPENAI_COMPAT_BASE_URLS[provider]
-    if (!baseUrl) {
-        throw new Error('ai.error.generic')
-    }
-
-    return callOpenAiCompatible(
-        baseUrl,
+    return callOpenAiCompatible({
+        provider,
         apiKey,
         use,
-        buildProviderMessages(systemPrompt, userPrompt),
-        task !== 'text',
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+        ],
+        jsonMode: task !== 'text',
         maxTokens,
-        provider,
         reservation,
-    )
+    })
 }
 
 // ---------------------------------------------------------------------------

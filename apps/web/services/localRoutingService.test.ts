@@ -36,11 +36,15 @@ vi.mock('@/services/aiProviderService', () => ({
     },
 }))
 
+const addNotification = vi.hoisted(() => vi.fn())
+vi.mock('@/i18n', () => ({
+    getT: () => (key: string, values: unknown) => JSON.stringify([key, values]),
+}))
 vi.mock('@/stores/useUIStore', () => ({
     useUIStore: {
         getState: () => ({
             requestProviderConsent: vi.fn(() => Promise.resolve(true)),
-            addNotification: vi.fn(),
+            addNotification,
         }),
     },
 }))
@@ -137,6 +141,30 @@ describe('localRoutingService', () => {
         const result = await withLocalFallback(cloudFn, fallbackFn)
         expect(result).toBe('fallback-value')
         expect(fallbackFn).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+        ['a rate limit', () => new Error('ai.error.rateLimited:12'), { seconds: '12' }],
+        [
+            'a provider failure',
+            async () => {
+                const { CloudProviderError } = await import('@/services/ai/cloudProviderError')
+                return new CloudProviderError('noCredit', 'openrouter', 'a/b')
+            },
+            { provider: 'OpenRouter', model: 'a/b' },
+        ],
+    ])('withLocalFallback explains %s before answering locally', async (_name, make, values) => {
+        const { withLocalFallback, setAiMode } = await import('./localRoutingService')
+        setAiMode('cloud')
+        addNotification.mockClear()
+        const error = await make()
+        const cloudFn = vi.fn().mockRejectedValue(error)
+
+        await expect(withLocalFallback(cloudFn, () => 'local')).resolves.toBe('local')
+        expect(addNotification).toHaveBeenCalledExactlyOnceWith({
+            message: JSON.stringify([error.message.split(':')[0], values]),
+            type: 'error',
+        })
     })
 
     it('getGeminiService dynamically imports geminiService', async () => {

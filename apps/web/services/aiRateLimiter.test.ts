@@ -166,4 +166,22 @@ describe('aiRateLimiter', () => {
         const today = aiRateLimiter.getUsageHistory(1).at(-1)
         expect(today?.estimatedCostUsd).toBeCloseTo(expected)
     })
+
+    it('prefers the amount the provider charged to the price list', () => {
+        const reservation = aiRateLimiter.acquireSlot('getStrainTips')
+        const usage = { promptTokens: 1_000_000, completionTokens: 0, totalTokens: 1_000_000 }
+        const price = { inputPer1MTokens: 2, outputPer1MTokens: 10 }
+        const report = (chargedUsd?: number) =>
+            aiRateLimiter.reportActualUsage(
+                'getStrainTips',
+                { ...usage, chargedUsd },
+                price,
+                reservation,
+            )
+        const cost = () => aiRateLimiter.getUsageHistory(1).at(-1)?.estimatedCostUsd
+        report(0.5)
+        expect(cost()).toBeCloseTo(0.5)
+        report(Number.NaN)
+        expect(cost()).toBeCloseTo(2.5)
+    })
 })

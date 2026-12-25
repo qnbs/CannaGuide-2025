@@ -60,11 +60,13 @@ describe('aiConsentService', () => {
             aiConsentService.grantProviderConsent('openai')
             aiConsentService.grantProviderConsent('anthropic')
             aiConsentService.grantProviderConsent('xai')
+            aiConsentService.grantProviderConsent('openrouter')
             aiConsentService.revokeAllConsents()
             expect(aiConsentService.hasProviderConsent('gemini')).toBe(false)
             expect(aiConsentService.hasProviderConsent('openai')).toBe(false)
             expect(aiConsentService.hasProviderConsent('anthropic')).toBe(false)
             expect(aiConsentService.hasProviderConsent('xai')).toBe(false)
+            expect(aiConsentService.hasProviderConsent('openrouter')).toBe(false)
         })
     })
 

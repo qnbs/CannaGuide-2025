@@ -38,6 +38,14 @@ export const settingsView = {
         notStored: 'No API key is saved yet.',
         maskedPrefix: 'Saved key:',
         invalid: 'Please enter a valid API key.',
+        wrongProviderKey:
+            'This key belongs to {{provider}}. Select {{provider}} above and paste it there.',
+        openRouterNote:
+            'OpenRouter is optional: free models are available, requests deny data collection by default, and Local-Only Mode blocks every request.',
+        openRouterKeySummaryFree: 'OpenRouter account: free tier.',
+        openRouterKeySummaryPaid: 'OpenRouter account: paid credits active.',
+        openRouterKeyFreeRequests: 'Free requests today: {{remaining}} of {{limit}} left.',
+        openRouterKeyCreditLimit: 'Key limit remaining: ${{remaining}} of ${{limit}}.',
         saved: 'API key saved successfully.',
         testSuccessStored: 'Stored API key is valid and ready for all AI features.',
         testSuccessUnsaved: 'Entered API key is valid. Save it to enable all AI features.',

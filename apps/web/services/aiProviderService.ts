@@ -11,6 +11,7 @@ import { encrypt, decrypt, isEncryptedPayload, ensureEncrypted } from '@/service
 import {
     PROVIDER_CONFIGS,
     THINKING_TOKEN_ALLOWANCE,
+    detectProviderForApiKey,
     getCloudModelPrice,
     isKeyRotationDue,
     isValidProviderKeyFormat as coreIsValidKeyFormat,
@@ -282,6 +283,7 @@ export const aiProviderService = {
     clearAllProviderApiKeys,
     getMaskedProviderApiKey,
     isValidProviderKeyFormat,
+    detectProviderForApiKey,
     getProviderKeyMetadata,
     isProviderKeyRotationDue,
 

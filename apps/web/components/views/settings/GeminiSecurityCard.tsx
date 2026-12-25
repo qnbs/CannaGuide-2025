@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { FormSection } from '@/components/ui/form'
@@ -7,9 +7,53 @@ import { Input } from '@/components/ui/input'
 import { Card } from '@/components/common/Card'
 import { apiKeyService } from '@/services/apiKeyService'
 import { aiProviderService, type AiProvider } from '@/services/aiProviderService'
+import { validateOpenRouterKey } from '@/services/ai/openRouterKeyService'
 import { aiRateLimiter } from '@/services/aiRateLimiter'
 import { SettingsRow, SettingsSelect } from './SettingsShared'
 import { CostTrackingSection } from './CostTrackingSection'
+import {
+    formatOpenRouterKeySummary,
+    formatSecurityError,
+    getInvalidKeyMessage,
+} from './securityKeyHelpers'
+
+const isAbortError = (error: unknown): boolean =>
+    error instanceof Error && error.name === 'AbortError'
+
+interface KeyStatusFeedbackProps {
+    hasStoredKey: boolean
+    statusMessage: string | null
+    statusType: 'success' | 'error'
+    openRouterSummary: string | null
+}
+
+const KeyStatusFeedback: React.FC<KeyStatusFeedbackProps> = ({
+    hasStoredKey,
+    statusMessage,
+    statusType,
+    openRouterSummary,
+}) => {
+    const { t } = useTranslation()
+    return (
+        <>
+            <p className="text-xs text-slate-400">
+                {hasStoredKey
+                    ? t('settingsView.security.stored')
+                    : t('settingsView.security.notStored')}
+            </p>
+            {statusMessage && statusType === 'success' && (
+                <p role="status" className="text-sm text-emerald-300">
+                    {statusMessage}
+                </p>
+            )}
+            {openRouterSummary && (
+                <p role="status" className="text-xs text-slate-300">
+                    {openRouterSummary}
+                </p>
+            )}
+        </>
+    )
+}
 
 export const GeminiSecurityCard: React.FC = () => {
     const { t } = useTranslation()
@@ -18,6 +62,15 @@ export const GeminiSecurityCard: React.FC = () => {
     const [maskedStoredKey, setMaskedStoredKey] = useState<string | null>(null)
     const [statusMessage, setStatusMessage] = useState<string | null>(null)
     const [statusType, setStatusType] = useState<'success' | 'error'>('success')
+    const [openRouterSummary, setOpenRouterSummary] = useState<string | null>(null)
+    const keyProbeRef = useRef<AbortController | null>(null)
+
+    const cancelPendingProbe = () => {
+        keyProbeRef.current?.abort()
+        keyProbeRef.current = null
+    }
+
+    useEffect(() => cancelPendingProbe, [])
 
     const setStatus = (message: string | null, type: 'success' | 'error' = 'success') => {
         setStatusMessage(message)
@@ -46,23 +99,8 @@ export const GeminiSecurityCard: React.FC = () => {
             ? apiKeyService.isApiKeyRotationDue()
             : aiProviderService.isProviderKeyRotationDue(activeProvider)
 
-    const getErrorMessage = (error: unknown, fallbackKey: string): string => {
-        if (
-            error instanceof Error &&
-            typeof error.message === 'string' &&
-            error.message.length > 0
-        ) {
-            if (
-                error.message.startsWith('ai.error.') ||
-                error.message.startsWith('settingsView.security.')
-            ) {
-                return t(error.message)
-            }
-            return error.message
-        }
-
-        return t(fallbackKey)
-    }
+    const getErrorMessage = (error: unknown, fallbackKey: string): string =>
+        formatSecurityError(error, fallbackKey, t)
 
     const loadKeyStatus = async (provider: AiProvider) => {
         try {
@@ -114,15 +152,15 @@ export const GeminiSecurityCard: React.FC = () => {
         }
     }, [t, activeProvider])
 
-    const VALID_PROVIDERS: readonly AiProvider[] = ['gemini', 'openai', 'xai', 'anthropic']
-
     const handleProviderChange = (providerId: string) => {
-        const provider = VALID_PROVIDERS.find((p) => p === providerId)
+        const provider = providers.find((p) => p.id === providerId)?.id
         if (!provider) return
+        cancelPendingProbe()
         setActiveProvider(provider)
         aiProviderService.setActiveProviderId(provider)
         setApiKeyInput('')
         setStatus(null)
+        setOpenRouterSummary(null)
         setHasStoredKey(false)
         setMaskedStoredKey(null)
         loadKeyStatus(provider)
@@ -164,19 +202,17 @@ export const GeminiSecurityCard: React.FC = () => {
 
     const handleSaveApiKey = async () => {
         const trimmed = apiKeyInput.trim()
-        if (activeProvider === 'gemini') {
-            if (!apiKeyService.isValidApiKeyFormat(trimmed)) {
-                setStatus(t('settingsView.security.invalid'), 'error')
-                return
-            }
-        } else {
-            if (!aiProviderService.isValidProviderKeyFormat(activeProvider, trimmed)) {
-                setStatus(t('settingsView.security.invalid'), 'error')
-                return
-            }
+        const valid =
+            activeProvider === 'gemini'
+                ? apiKeyService.isValidApiKeyFormat(trimmed)
+                : aiProviderService.isValidProviderKeyFormat(activeProvider, trimmed)
+        if (!valid) {
+            setStatus(getInvalidKeyMessage(activeProvider, trimmed, t), 'error')
+            return
         }
 
         setIsBusy(true)
+        setOpenRouterSummary(null)
         try {
             await storeKey(trimmed)
         } catch (error) {
@@ -198,8 +234,37 @@ export const GeminiSecurityCard: React.FC = () => {
         }
     }
 
+    const validateNonGeminiKey = async (candidate: string): Promise<void> => {
+        const keyToTest =
+            candidate.length > 0
+                ? candidate
+                : await aiProviderService.getProviderApiKey(activeProvider)
+        if (!keyToTest) {
+            setStatus(t('ai.error.missingApiKey'), 'error')
+            return
+        }
+        if (!aiProviderService.isValidProviderKeyFormat(activeProvider, keyToTest)) {
+            setStatus(getInvalidKeyMessage(activeProvider, keyToTest, t), 'error')
+            return
+        }
+        if (activeProvider === 'openrouter') {
+            cancelPendingProbe()
+            const controller = new AbortController()
+            keyProbeRef.current = controller
+            const info = await validateOpenRouterKey(keyToTest, controller.signal)
+            if (controller.signal.aborted) return
+            setOpenRouterSummary(formatOpenRouterKeySummary(info, t))
+        }
+        setStatus(
+            candidate.length > 0
+                ? t('settingsView.security.testSuccessUnsaved')
+                : t('settingsView.security.testSuccessStored'),
+        )
+    }
+
     const handleValidateApiKey = async () => {
         setIsBusy(true)
+        setOpenRouterSummary(null)
         try {
             const candidate = apiKeyInput.trim()
             if (activeProvider === 'gemini') {
@@ -211,24 +276,10 @@ export const GeminiSecurityCard: React.FC = () => {
                     setStatus(t('settingsView.security.testSuccessStored'))
                 }
             } else {
-                // For non-Gemini providers, just validate format
-                const keyToTest =
-                    candidate.length > 0
-                        ? candidate
-                        : await aiProviderService.getProviderApiKey(activeProvider)
-                if (!keyToTest) {
-                    setStatus(t('ai.error.missingApiKey'), 'error')
-                } else if (aiProviderService.isValidProviderKeyFormat(activeProvider, keyToTest)) {
-                    setStatus(
-                        candidate.length > 0
-                            ? t('settingsView.security.testSuccessUnsaved')
-                            : t('settingsView.security.testSuccessStored'),
-                    )
-                } else {
-                    setStatus(t('settingsView.security.invalid'), 'error')
-                }
+                await validateNonGeminiKey(candidate)
             }
         } catch (error) {
+            if (isAbortError(error)) return
             setStatus(getErrorMessage(error, 'settingsView.security.testError'), 'error')
         } finally {
             setIsBusy(false)
@@ -246,6 +297,7 @@ export const GeminiSecurityCard: React.FC = () => {
             setApiKeyInput('')
             setHasStoredKey(false)
             setMaskedStoredKey(null)
+            setOpenRouterSummary(null)
             setStatus(t('settingsView.security.cleared'))
         } catch (error) {
             setStatus(getErrorMessage(error, 'settingsView.security.clearError'), 'error')
@@ -266,7 +318,11 @@ export const GeminiSecurityCard: React.FC = () => {
                         {t('settingsView.security.warning')}
                     </p>
                     <p className="text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-md p-3">
-                        {t('settingsView.security.geminiFreeNote')}
+                        {t(
+                            activeProvider === 'openrouter'
+                                ? 'settingsView.security.openRouterNote'
+                                : 'settingsView.security.geminiFreeNote',
+                        )}
                     </p>
                     <SettingsRow
                         label={t('settingsView.security.provider')}
@@ -351,14 +407,12 @@ export const GeminiSecurityCard: React.FC = () => {
                             {t('settingsView.security.openAiStudio')}
                         </a>
                     </div>
-                    <p className="text-xs text-slate-400">
-                        {hasStoredKey
-                            ? t('settingsView.security.stored')
-                            : t('settingsView.security.notStored')}
-                    </p>
-                    {statusMessage && statusType === 'success' && (
-                        <p className="text-sm text-emerald-300">{statusMessage}</p>
-                    )}
+                    <KeyStatusFeedback
+                        hasStoredKey={hasStoredKey}
+                        statusMessage={statusMessage}
+                        statusType={statusType}
+                        openRouterSummary={openRouterSummary}
+                    />
                     <div className="border-t border-slate-700/50 pt-3 mt-3">
                         <p className="text-xs text-muted">
                             {t('settingsView.security.usageToday', {

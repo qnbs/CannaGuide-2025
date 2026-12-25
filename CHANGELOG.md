@@ -6,6 +6,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ## [Unreleased]
 
+### Added
+
+- **OpenRouter API key setup (opt-in).** You can now choose OpenRouter as your AI provider in Settings, store an `sk-or-` key encrypted on your device, test it directly against OpenRouter's key endpoint, and remove it at any time. Pasting an OpenRouter or Anthropic key into the OpenAI field now points you to the right provider field, and `openrouter.ai` is allowed in the Content Security Policy and disclosed in the privacy policy across all five languages. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
+
 ### Fixed
 
 - **The update card in the desktop app shows what is new.** The release notes there held only the name and number of the version. This works for updates to versions after v1.12.6. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))

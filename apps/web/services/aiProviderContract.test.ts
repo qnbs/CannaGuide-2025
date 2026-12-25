@@ -17,6 +17,7 @@ import {
 } from '@cannaguide/ai-core'
 import {
     PROVIDER_CONFIGS,
+    detectProviderForApiKey,
     getCloudModelPrice,
     isValidProviderKeyFormat,
     isKeyRotationDue,
@@ -321,8 +322,14 @@ describe('Provider Configuration Contracts', () => {
             expect(isValidProviderKeyFormat('gemini', 'sk-invalid')).toBe(false)
         })
 
-        it('validates OpenAI key format', () => {
+        it('validates OpenAI key format and rejects OpenRouter and Anthropic keys', () => {
+            const fakeOpenAiProj = ['sk', 'proj', '0'.repeat(24)].join('-')
+            const fakeOpenRouter = ['sk', 'or', 'v1', '0'.repeat(64)].join('-')
+            const fakeAnthropic = ['sk', 'ant', '0'.repeat(24)].join('-')
             expect(isValidProviderKeyFormat('openai', 'sk-abc123def456ghi789jkl012')).toBe(true)
+            expect(isValidProviderKeyFormat('openai', fakeOpenAiProj)).toBe(true)
+            expect(isValidProviderKeyFormat('openai', fakeOpenRouter)).toBe(false)
+            expect(isValidProviderKeyFormat('openai', fakeAnthropic)).toBe(false)
             expect(isValidProviderKeyFormat('openai', 'AIza-invalid')).toBe(false)
         })
 
@@ -341,6 +348,21 @@ describe('Provider Configuration Contracts', () => {
         it('validates OpenRouter key format', () => {
             expect(isValidProviderKeyFormat('openrouter', `sk-or-v1-${'0'.repeat(64)}`)).toBe(true)
             expect(isValidProviderKeyFormat('openrouter', `sk-${'0'.repeat(64)}`)).toBe(false)
+        })
+
+        it('detects the provider owning a key prefix', () => {
+            expect(detectProviderForApiKey(['sk', 'or', 'v1', '0'.repeat(32)].join('-'))).toBe(
+                'openrouter',
+            )
+            expect(detectProviderForApiKey(['sk', 'ant', '0'.repeat(24)].join('-'))).toBe(
+                'anthropic',
+            )
+            expect(detectProviderForApiKey(['sk', 'proj', '0'.repeat(24)].join('-'))).toBe('openai')
+            expect(detectProviderForApiKey(['xai', '0'.repeat(24)].join('-'))).toBe('xai')
+            expect(detectProviderForApiKey(['AIza', '0'.repeat(24)].join(''))).toBe('gemini')
+            expect(detectProviderForApiKey(['AQ', '0'.repeat(24)].join('.'))).toBe('gemini')
+            expect(detectProviderForApiKey('unknown-key')).toBeNull()
+            expect(detectProviderForApiKey('   ')).toBeNull()
         })
 
         it('rejects empty keys for all providers', () => {

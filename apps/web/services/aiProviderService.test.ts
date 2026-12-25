@@ -184,15 +184,17 @@ describe('aiProviderService usage reporting', () => {
         )
     })
 
-    it('neither lists nor activates a provider that is not released', () => {
-        localStorage.setItem('cg.ai.activeProvider', 'openrouter')
-        expect(PROVIDER_CONFIGS.openrouter.unreleased).toBe(true)
+    it('lists OpenRouter as an opt-in provider while keeping Gemini as default', () => {
         expect(aiProviderService.getActiveProviderId()).toBe('gemini')
+        expect(PROVIDER_CONFIGS.openrouter.unreleased).toBeUndefined()
         expect(aiProviderService.getAllProviders().map(({ id }) => id)).toEqual([
             'gemini',
             'openai',
             'xai',
             'anthropic',
+            'openrouter',
         ])
+        aiProviderService.setActiveProviderId('openrouter')
+        expect(aiProviderService.getActiveProviderId()).toBe('openrouter')
     })
 })

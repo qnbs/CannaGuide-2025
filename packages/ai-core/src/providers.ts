@@ -109,7 +109,7 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
     openai: {
         id: 'openai',
         label: 'OpenAI',
-        keyPattern: /^sk-[A-Za-z0-9_-]{20,}$/,
+        keyPattern: /^sk-(?!or-|ant-)[A-Za-z0-9_-]{20,}$/,
         placeholder: 'sk-...',
         keyStorageKey: 'openaiApiKey',
         getKeyUrl: 'https://platform.openai.com/api-keys',
@@ -159,7 +159,6 @@ export const PROVIDER_CONFIGS: Record<AiProvider, AiProviderConfig> = {
             json: { model: 'z-ai/glm-5.3:free', effort: 'low' },
             deepDive: { model: 'z-ai/glm-5.3:free', effort: 'low' },
         },
-        unreleased: true,
     },
 }
 
@@ -186,4 +185,20 @@ export const redactApiKeys = (text: string): string => text.replace(API_KEY_IN_T
 export const isValidProviderKeyFormat = (provider: AiProvider, apiKey: string): boolean => {
     const config = PROVIDER_CONFIGS[provider]
     return config.keyPattern.test(apiKey.trim())
+}
+
+const KEY_PREFIX_PATTERNS: ReadonlyArray<readonly [AiProvider, RegExp]> = [
+    ['openrouter', /^sk-or-/],
+    ['anthropic', /^sk-ant-/],
+    ['xai', /^xai-/],
+    ['gemini', /^(?:AIza|AQ\.)/],
+    ['openai', /^sk-/],
+]
+
+/** Identify which supported provider a key prefix belongs to, or null when unrecognized. */
+export const detectProviderForApiKey = (apiKey: string): AiProvider | null => {
+    const trimmed = apiKey.trim()
+    if (!trimmed) return null
+    const match = KEY_PREFIX_PATTERNS.find(([, pattern]) => pattern.test(trimmed))
+    return match ? match[0] : null
 }

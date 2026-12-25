@@ -39,6 +39,14 @@ export const settingsView = {
         notStored: 'Aun no se ha guardado ninguna clave API.',
         maskedPrefix: 'Clave guardada:',
         invalid: 'Por favor, introduce una clave API valida.',
+        wrongProviderKey:
+            'Esta clave pertenece a {{provider}}. Selecciona {{provider}} arriba y pegala alli.',
+        openRouterNote:
+            'OpenRouter es opcional: hay modelos gratuitos disponibles, las solicitudes rechazan la recopilacion de datos por defecto y el Modo Solo Local bloquea cualquier acceso a la red.',
+        openRouterKeySummaryFree: 'Cuenta de OpenRouter: plan gratuito.',
+        openRouterKeySummaryPaid: 'Cuenta de OpenRouter: creditos de pago activos.',
+        openRouterKeyFreeRequests: 'Solicitudes gratuitas hoy: quedan {{remaining}} de {{limit}}.',
+        openRouterKeyCreditLimit: 'Limite restante de la clave: ${{remaining}} de ${{limit}}.',
         saved: 'Clave API guardada exitosamente.',
         testSuccessStored:
             'La clave API almacenada es valida y esta lista para todas las funciones AI.',

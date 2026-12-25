@@ -44,7 +44,7 @@ export const settingsView = {
         openRouterNote:
             'OpenRouter est facultatif : des modeles gratuits sont disponibles, les requetes refusent la collecte de donnees par defaut et le mode local uniquement bloque tout acces reseau.',
         openRouterKeySummaryFree: 'Compte OpenRouter : offre gratuite.',
-        openRouterKeySummaryPaid: 'Compte OpenRouter : credits payants actifs.',
+        openRouterKeySummaryPaid: 'Compte OpenRouter : formule payante.',
         openRouterKeyFreeRequests:
             "Requetes gratuites aujourd'hui : {{remaining}} sur {{limit}} restantes.",
         openRouterKeyCreditLimit: 'Plafond restant de la cle : ${{remaining}} sur ${{limit}}.',

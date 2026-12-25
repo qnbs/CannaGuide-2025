@@ -43,7 +43,7 @@ export const settingsView = {
         openRouterNote:
             'OpenRouter ist freiwillig: Kostenlose Modelle sind verfügbar, Anfragen verweigern standardmäßig die Datensammlung, und der Nur-Lokal-Modus sperrt jeden Netzwerkzugriff.',
         openRouterKeySummaryFree: 'OpenRouter-Konto: kostenloser Tarif.',
-        openRouterKeySummaryPaid: 'OpenRouter-Konto: Guthaben aktiv.',
+        openRouterKeySummaryPaid: 'OpenRouter-Konto: Bezahl-Tarif.',
         openRouterKeyFreeRequests: 'Kostenlose Anfragen heute: {{remaining}} von {{limit}} übrig.',
         openRouterKeyCreditLimit: 'Verbleibendes Schlüssel-Limit: ${{remaining}} von ${{limit}}.',
         saved: 'API-Key erfolgreich gespeichert.',

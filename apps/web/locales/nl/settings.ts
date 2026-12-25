@@ -43,7 +43,7 @@ export const settingsView = {
         openRouterNote:
             'OpenRouter is optioneel: er zijn gratis modellen beschikbaar, verzoeken weigeren standaard gegevensverzameling en de alleen-lokaal-modus blokkeert elke netwerkverbinding.',
         openRouterKeySummaryFree: 'OpenRouter-account: gratis pakket.',
-        openRouterKeySummaryPaid: 'OpenRouter-account: betaald tegoed actief.',
+        openRouterKeySummaryPaid: 'OpenRouter-account: betaald abonnement.',
         openRouterKeyFreeRequests:
             'Gratis verzoeken vandaag: nog {{remaining}} van {{limit}} over.',
         openRouterKeyCreditLimit: 'Resterende sleutellimiet: ${{remaining}} van ${{limit}}.',

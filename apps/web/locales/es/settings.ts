@@ -44,7 +44,7 @@ export const settingsView = {
         openRouterNote:
             'OpenRouter es opcional: hay modelos gratuitos disponibles, las solicitudes rechazan la recopilacion de datos por defecto y el Modo Solo Local bloquea cualquier acceso a la red.',
         openRouterKeySummaryFree: 'Cuenta de OpenRouter: plan gratuito.',
-        openRouterKeySummaryPaid: 'Cuenta de OpenRouter: creditos de pago activos.',
+        openRouterKeySummaryPaid: 'Cuenta de OpenRouter: plan de pago.',
         openRouterKeyFreeRequests: 'Solicitudes gratuitas hoy: quedan {{remaining}} de {{limit}}.',
         openRouterKeyCreditLimit: 'Limite restante de la clave: ${{remaining}} de ${{limit}}.',
         saved: 'Clave API guardada exitosamente.',

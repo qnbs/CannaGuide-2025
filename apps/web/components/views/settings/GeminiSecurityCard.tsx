@@ -234,55 +234,80 @@ export const GeminiSecurityCard: React.FC = () => {
         }
     }
 
-    const validateNonGeminiKey = async (candidate: string): Promise<void> => {
-        const keyToTest =
-            candidate.length > 0
-                ? candidate
-                : await aiProviderService.getProviderApiKey(activeProvider)
+    const validateGeminiKey = async (candidate: string, signal: AbortSignal): Promise<void> => {
+        const hasCandidate = candidate.length > 0
+        await (hasCandidate
+            ? apiKeyService.validateApiKey(candidate)
+            : apiKeyService.validateStoredApiKey())
+        if (signal.aborted) return
+        setStatus(
+            t(
+                hasCandidate
+                    ? 'settingsView.security.testSuccessUnsaved'
+                    : 'settingsView.security.testSuccessStored',
+            ),
+        )
+    }
+
+    const probeOpenRouterKeyIfSelected = async (
+        keyToTest: string,
+        signal: AbortSignal,
+    ): Promise<boolean> => {
+        if (activeProvider !== 'openrouter') return true
+        const info = await validateOpenRouterKey(keyToTest, signal)
+        if (signal.aborted) return false
+        setOpenRouterSummary(formatOpenRouterKeySummary(info, t))
+        return true
+    }
+
+    const resolveValidNonGeminiKey = async (
+        candidate: string,
+        signal: AbortSignal,
+    ): Promise<string | null> => {
+        const keyToTest = candidate || (await aiProviderService.getProviderApiKey(activeProvider))
+        if (signal.aborted) return null
         if (!keyToTest) {
             setStatus(t('ai.error.missingApiKey'), 'error')
-            return
+            return null
         }
         if (!aiProviderService.isValidProviderKeyFormat(activeProvider, keyToTest)) {
             setStatus(getInvalidKeyMessage(activeProvider, keyToTest, t), 'error')
-            return
+            return null
         }
-        if (activeProvider === 'openrouter') {
-            cancelPendingProbe()
-            const controller = new AbortController()
-            keyProbeRef.current = controller
-            const info = await validateOpenRouterKey(keyToTest, controller.signal)
-            if (controller.signal.aborted) return
-            setOpenRouterSummary(formatOpenRouterKeySummary(info, t))
-        }
+        return keyToTest
+    }
+
+    const validateNonGeminiKey = async (candidate: string, signal: AbortSignal): Promise<void> => {
+        const keyToTest = await resolveValidNonGeminiKey(candidate, signal)
+        if (!keyToTest || !(await probeOpenRouterKeyIfSelected(keyToTest, signal))) return
         setStatus(
-            candidate.length > 0
-                ? t('settingsView.security.testSuccessUnsaved')
-                : t('settingsView.security.testSuccessStored'),
+            t(
+                candidate.length > 0
+                    ? 'settingsView.security.testSuccessUnsaved'
+                    : 'settingsView.security.testSuccessStored',
+            ),
         )
     }
 
     const handleValidateApiKey = async () => {
+        cancelPendingProbe()
+        const controller = new AbortController()
+        keyProbeRef.current = controller
         setIsBusy(true)
         setOpenRouterSummary(null)
         try {
             const candidate = apiKeyInput.trim()
-            if (activeProvider === 'gemini') {
-                if (candidate.length > 0) {
-                    await apiKeyService.validateApiKey(candidate)
-                    setStatus(t('settingsView.security.testSuccessUnsaved'))
-                } else {
-                    await apiKeyService.validateStoredApiKey()
-                    setStatus(t('settingsView.security.testSuccessStored'))
-                }
-            } else {
-                await validateNonGeminiKey(candidate)
-            }
+            const run = activeProvider === 'gemini' ? validateGeminiKey : validateNonGeminiKey
+            await run(candidate, controller.signal)
         } catch (error) {
-            if (isAbortError(error)) return
-            setStatus(getErrorMessage(error, 'settingsView.security.testError'), 'error')
+            if (!controller.signal.aborted && !isAbortError(error)) {
+                setStatus(getErrorMessage(error, 'settingsView.security.testError'), 'error')
+            }
         } finally {
-            setIsBusy(false)
+            if (keyProbeRef.current === controller) {
+                keyProbeRef.current = null
+                setIsBusy(false)
+            }
         }
     }
 
@@ -343,7 +368,13 @@ export const GeminiSecurityCard: React.FC = () => {
                         <Input
                             type="password"
                             value={apiKeyInput}
-                            onChange={(e) => setApiKeyInput(e.target.value)}
+                            onChange={(e) => {
+                                cancelPendingProbe()
+                                setApiKeyInput(e.target.value)
+                                setStatus(null)
+                                setOpenRouterSummary(null)
+                            }}
+                            disabled={isBusy}
                             placeholder={activeConfig.placeholder}
                             autoComplete="off"
                             spellCheck={false}

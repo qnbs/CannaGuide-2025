@@ -43,7 +43,7 @@ export const settingsView = {
         openRouterNote:
             'OpenRouter is optional: free models are available, requests deny data collection by default, and Local-Only Mode blocks every request.',
         openRouterKeySummaryFree: 'OpenRouter account: free tier.',
-        openRouterKeySummaryPaid: 'OpenRouter account: paid credits active.',
+        openRouterKeySummaryPaid: 'OpenRouter account: paid tier.',
         openRouterKeyFreeRequests: 'Free requests today: {{remaining}} of {{limit}} left.',
         openRouterKeyCreditLimit: 'Key limit remaining: ${{remaining}} of ${{limit}}.',
         saved: 'API key saved successfully.',

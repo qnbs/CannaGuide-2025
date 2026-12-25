@@ -11,7 +11,22 @@ const ACTION_PATH = resolve(
     '../../.github/actions/cleanup-branches/action.yml',
 )
 
+const REPO = 'qnbs/CannaGuide-2025'
+const MAIN_BRANCH = { name: 'main', protected: true, commit: { sha: 'base-sha-main' } }
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
+
+const branch = (name, sha) => ({ name, protected: false, commit: { sha } })
+const prBase = (opts) =>
+    opts.baseRef
+        ? { base: { ref: opts.baseRef, sha: opts.baseSha, repo: { full_name: REPO } } }
+        : {}
+
+const pr = (number, ref, sha, opts = {}) => ({
+    number,
+    ...(opts.mergedAt ? { merged_at: opts.mergedAt } : {}),
+    head: { ref, sha, repo: { full_name: opts.repo ?? REPO } },
+    ...prBase(opts),
+})
 
 function loadCleanupScript() {
     const action = parse(readFileSync(ACTION_PATH, 'utf8'))
@@ -82,146 +97,93 @@ async function runCleanup(options) {
     return { deletedRefs, infos, warnings, failures }
 }
 
-test('keeps a reused branch name carrying unmerged work for an open PR (#1080)', async () => {
-    const { deletedRefs, failures } = await runCleanup({
-        branches: [
-            { name: 'main', protected: true, commit: { sha: 'base-sha-main' } },
-            {
-                name: 'fix/local-only-model-downloads',
-                protected: false,
-                commit: { sha: 'new-unmerged-sha-1077' },
-            },
-        ],
-        comparisons: {
-            'new-unmerged-sha-1077': { status: 'diverged', ahead_by: 3 },
+const PRESERVED_SCENARIOS = [
+    {
+        name: 'reused branch name with unmerged work for an open PR (#1080)',
+        input: {
+            branches: [MAIN_BRANCH, branch('fix/local-only-model-downloads', 'new-sha-1077')],
+            comparisons: { 'new-sha-1077': { status: 'diverged', ahead_by: 3 } },
+            openPrs: [pr(1077, 'fix/local-only-model-downloads', 'new-sha-1077')],
+            closedPrs: [
+                pr(820, 'fix/local-only-model-downloads', 'old-sha-820', {
+                    mergedAt: '2026-11-10T12:00:00Z',
+                }),
+            ],
         },
-        openPrs: [
-            {
-                number: 1077,
-                head: {
-                    ref: 'fix/local-only-model-downloads',
-                    sha: 'new-unmerged-sha-1077',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
-        ],
-        closedPrs: [
-            {
-                number: 820,
-                merged_at: '2026-11-10T12:00:00Z',
-                head: {
-                    ref: 'fix/local-only-model-downloads',
-                    sha: 'old-merged-sha-820',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
-        ],
-    })
-
-    assert.deepEqual(failures, [])
-    assert.deepEqual(deletedRefs, [])
-})
-
-test('keeps a reused branch name with unmerged work even before an open PR exists (#1080)', async () => {
-    const { deletedRefs, failures } = await runCleanup({
-        branches: [
-            { name: 'main', protected: true, commit: { sha: 'base-sha-main' } },
-            {
-                name: 'feat/reused-name',
-                protected: false,
-                commit: { sha: 'new-unmerged-tip' },
-            },
-        ],
-        comparisons: {
-            'new-unmerged-tip': { status: 'ahead', ahead_by: 2 },
+    },
+    {
+        name: 'reused branch name with unmerged work before an open PR exists (#1080)',
+        input: {
+            branches: [MAIN_BRANCH, branch('feat/reused-name', 'new-unmerged-tip')],
+            comparisons: { 'new-unmerged-tip': { status: 'ahead', ahead_by: 2 } },
+            closedPrs: [
+                pr(901, 'feat/reused-name', 'old-merged-tip', {
+                    mergedAt: '2026-12-01T10:00:00Z',
+                }),
+            ],
         },
-        openPrs: [],
-        closedPrs: [
-            {
-                number: 901,
-                merged_at: '2026-12-01T10:00:00Z',
-                head: {
-                    ref: 'feat/reused-name',
-                    sha: 'old-merged-tip',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
-        ],
-    })
-
-    assert.deepEqual(failures, [])
-    assert.deepEqual(deletedRefs, [])
-})
-
-test('keeps an open PR head branch even when it has no commits ahead of main', async () => {
-    const { deletedRefs, failures } = await runCleanup({
-        branches: [
-            { name: 'main', protected: true, commit: { sha: 'base-sha-main' } },
-            {
-                name: 'feat/fresh-pr-branch',
-                protected: false,
-                commit: { sha: 'base-sha-main' },
-            },
-        ],
-        comparisons: {
-            'base-sha-main': { status: 'identical', ahead_by: 0 },
+    },
+    {
+        name: 'open PR head branch with zero commits ahead of main',
+        input: {
+            branches: [MAIN_BRANCH, branch('feat/fresh-pr-branch', 'base-sha-main')],
+            comparisons: { 'base-sha-main': { status: 'identical', ahead_by: 0 } },
+            openPrs: [pr(1090, 'feat/fresh-pr-branch', 'base-sha-main')],
         },
-        openPrs: [
-            {
-                number: 1090,
-                head: {
-                    ref: 'feat/fresh-pr-branch',
-                    sha: 'base-sha-main',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
+    },
+    {
+        name: 'base branch of an open stacked PR',
+        input: {
+            branches: [
+                MAIN_BRANCH,
+                branch('feat/part-1', 'part-1-sha'),
+                branch('feat/part-2', 'part-2-sha'),
+            ],
+            comparisons: {
+                'part-1-sha': { status: 'behind', ahead_by: 0 },
+                'part-2-sha': { status: 'ahead', ahead_by: 2 },
             },
-        ],
-        closedPrs: [],
-    })
+            openPrs: [
+                pr(1092, 'feat/part-2', 'part-2-sha', {
+                    baseRef: 'feat/part-1',
+                    baseSha: 'part-1-sha',
+                }),
+            ],
+            closedPrs: [
+                pr(1087, 'feat/part-1', 'part-1-sha', { mergedAt: '2026-12-25T00:00:00Z' }),
+            ],
+        },
+    },
+]
 
-    assert.deepEqual(failures, [])
-    assert.deepEqual(deletedRefs, [])
-})
+for (const scenario of PRESERVED_SCENARIOS) {
+    test(`keeps ${scenario.name}`, async () => {
+        const { deletedRefs, failures } = await runCleanup(scenario.input)
+        assert.deepEqual(failures, [])
+        assert.deepEqual(deletedRefs, [])
+    })
+}
 
 test('deletes a merged PR branch when its tip matches the merged PR head and no PR is open', async () => {
     const { deletedRefs, failures } = await runCleanup({
         branches: [
-            { name: 'main', protected: true, commit: { sha: 'base-sha-main' } },
-            {
-                name: 'feat/squash-merged-branch',
-                protected: false,
-                commit: { sha: 'merged-head-sha' },
-            },
-            {
-                name: 'feat/fully-merged-ancestor',
-                protected: false,
-                commit: { sha: 'ancestor-sha' },
-            },
+            MAIN_BRANCH,
+            branch('feat/squash-merged-branch', 'merged-head-sha'),
+            branch('feat/fully-merged-ancestor', 'ancestor-sha'),
         ],
         comparisons: {
             'merged-head-sha': { status: 'diverged', ahead_by: 1 },
             'ancestor-sha': { status: 'behind', ahead_by: 0 },
         },
         openPrs: [
-            {
-                number: 1091,
-                head: {
-                    ref: 'feat/squash-merged-branch',
-                    sha: 'fork-sha',
-                    repo: { full_name: 'other-user/CannaGuide-2025' },
-                },
-            },
+            pr(1091, 'feat/squash-merged-branch', 'fork-sha', {
+                repo: 'other-user/CannaGuide-2025',
+            }),
         ],
         closedPrs: [
-            {
-                number: 850,
-                merged_at: '2026-12-05T10:00:00Z',
-                head: {
-                    ref: 'feat/squash-merged-branch',
-                    sha: 'merged-head-sha',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
+            pr(850, 'feat/squash-merged-branch', 'merged-head-sha', {
+                mergedAt: '2026-12-05T10:00:00Z',
+            }),
         ],
     })
 
@@ -236,41 +198,21 @@ test('dry_run reports only genuine candidates and deletes nothing', async () => 
     const { deletedRefs, infos, failures } = await runCleanup({
         dryRun: true,
         branches: [
-            { name: 'main', protected: true, commit: { sha: 'base-sha-main' } },
-            {
-                name: 'feat/reused-with-new-work',
-                protected: false,
-                commit: { sha: 'new-work-sha' },
-            },
-            {
-                name: 'feat/stale-merged',
-                protected: false,
-                commit: { sha: 'stale-sha' },
-            },
+            MAIN_BRANCH,
+            branch('feat/reused-with-new-work', 'new-work-sha'),
+            branch('feat/stale-merged', 'stale-sha'),
         ],
         comparisons: {
             'new-work-sha': { status: 'ahead', ahead_by: 1 },
             'stale-sha': { status: 'diverged', ahead_by: 2 },
         },
         closedPrs: [
-            {
-                number: 700,
-                merged_at: '2026-11-01T00:00:00Z',
-                head: {
-                    ref: 'feat/reused-with-new-work',
-                    sha: 'old-merged-sha',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
-            {
-                number: 701,
-                merged_at: '2026-11-02T00:00:00Z',
-                head: {
-                    ref: 'feat/stale-merged',
-                    sha: 'stale-sha',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
+            pr(700, 'feat/reused-with-new-work', 'old-merged-sha', {
+                mergedAt: '2026-11-01T00:00:00Z',
+            }),
+            pr(701, 'feat/stale-merged', 'stale-sha', {
+                mergedAt: '2026-11-02T00:00:00Z',
+            }),
         ],
     })
 
@@ -278,55 +220,4 @@ test('dry_run reports only genuine candidates and deletes nothing', async () => 
     assert.deepEqual(deletedRefs, [])
     assert.ok(infos.includes('candidate: feat/stale-merged'))
     assert.ok(!infos.includes('candidate: feat/reused-with-new-work'))
-})
-
-test('keeps a branch that is the base of an open stacked PR', async () => {
-    const { deletedRefs, failures } = await runCleanup({
-        branches: [
-            { name: 'main', protected: true, commit: { sha: 'base-sha-main' } },
-            {
-                name: 'feat/part-1',
-                protected: false,
-                commit: { sha: 'part-1-sha' },
-            },
-            {
-                name: 'feat/part-2',
-                protected: false,
-                commit: { sha: 'part-2-sha' },
-            },
-        ],
-        comparisons: {
-            'part-1-sha': { status: 'behind', ahead_by: 0 },
-            'part-2-sha': { status: 'ahead', ahead_by: 2 },
-        },
-        openPrs: [
-            {
-                number: 1092,
-                head: {
-                    ref: 'feat/part-2',
-                    sha: 'part-2-sha',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-                base: {
-                    ref: 'feat/part-1',
-                    sha: 'part-1-sha',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
-        ],
-        closedPrs: [
-            {
-                number: 1087,
-                merged_at: '2026-12-25T00:00:00Z',
-                head: {
-                    ref: 'feat/part-1',
-                    sha: 'part-1-sha',
-                    repo: { full_name: 'qnbs/CannaGuide-2025' },
-                },
-            },
-        ],
-    })
-
-    assert.deepEqual(failures, [])
-    assert.deepEqual(deletedRefs, [])
 })

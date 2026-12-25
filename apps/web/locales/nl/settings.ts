@@ -38,6 +38,15 @@ export const settingsView = {
         notStored: 'Er is nog geen API-sleutel opgeslagen.',
         maskedPrefix: 'Opgeslagen sleutel:',
         invalid: 'Voer een geldige API-sleutel in.',
+        wrongProviderKey:
+            'Deze sleutel hoort bij {{provider}}. Kies hierboven {{provider}} en plak hem daar.',
+        openRouterNote:
+            'OpenRouter is optioneel: er zijn gratis modellen beschikbaar, verzoeken weigeren standaard gegevensverzameling en de alleen-lokaal-modus blokkeert elke netwerkverbinding.',
+        openRouterKeySummaryFree: 'OpenRouter-account: gratis pakket.',
+        openRouterKeySummaryPaid: 'OpenRouter-account: betaald abonnement.',
+        openRouterKeyFreeRequests:
+            'Gratis verzoeken vandaag: nog {{remaining}} van {{limit}} over.',
+        openRouterKeyCreditLimit: 'Resterende sleutellimiet: ${{remaining}} van ${{limit}}.',
         saved: 'API-sleutel succesvol opgeslagen.',
         testSuccessStored: 'Opgeslagen API-sleutel is geldig en gereed voor alle AI-functies.',
         testSuccessUnsaved:

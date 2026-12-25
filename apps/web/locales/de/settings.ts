@@ -38,6 +38,14 @@ export const settingsView = {
         notStored: 'Noch kein API-Key gespeichert.',
         maskedPrefix: 'Gespeicherter Key:',
         invalid: 'Bitte gib einen gültigen API-Key ein.',
+        wrongProviderKey:
+            'Dieser Schlüssel gehört zu {{provider}}. Wähle oben {{provider}} aus und füge ihn dort ein.',
+        openRouterNote:
+            'OpenRouter ist freiwillig: Kostenlose Modelle sind verfügbar, Anfragen verweigern standardmäßig die Datensammlung, und der Nur-Lokal-Modus sperrt jeden Netzwerkzugriff.',
+        openRouterKeySummaryFree: 'OpenRouter-Konto: kostenloser Tarif.',
+        openRouterKeySummaryPaid: 'OpenRouter-Konto: Bezahl-Tarif.',
+        openRouterKeyFreeRequests: 'Kostenlose Anfragen heute: {{remaining}} von {{limit}} übrig.',
+        openRouterKeyCreditLimit: 'Verbleibendes Schlüssel-Limit: ${{remaining}} von ${{limit}}.',
         saved: 'API-Key erfolgreich gespeichert.',
         testSuccessStored:
             'Gespeicherter API-Key ist gültig und für alle KI-Funktionen einsatzbereit.',

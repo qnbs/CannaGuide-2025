@@ -22,6 +22,7 @@ export {
     THINKING_TOKEN_ALLOWANCE,
     getCloudModelPrice,
     KEY_ROTATION_WINDOW_MS,
+    detectProviderForApiKey,
     isKeyRotationDue,
     isValidProviderKeyFormat,
     redactApiKeys,

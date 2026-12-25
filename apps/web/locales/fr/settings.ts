@@ -39,6 +39,15 @@ export const settingsView = {
         notStored: 'Aucune cle API enregistree.',
         maskedPrefix: 'Cle enregistree :',
         invalid: 'Veuillez entrer une cle API valide.',
+        wrongProviderKey:
+            'Cette cle appartient a {{provider}}. Selectionnez {{provider}} ci-dessus et collez-la a cet endroit.',
+        openRouterNote:
+            'OpenRouter est facultatif : des modeles gratuits sont disponibles, les requetes refusent la collecte de donnees par defaut et le mode local uniquement bloque tout acces reseau.',
+        openRouterKeySummaryFree: 'Compte OpenRouter : offre gratuite.',
+        openRouterKeySummaryPaid: 'Compte OpenRouter : formule payante.',
+        openRouterKeyFreeRequests:
+            "Requetes gratuites aujourd'hui : {{remaining}} sur {{limit}} restantes.",
+        openRouterKeyCreditLimit: 'Plafond restant de la cle : ${{remaining}} sur ${{limit}}.',
         saved: 'Cle API enregistree avec succes.',
         testSuccessStored:
             'La cle API enregistree est valide et prete pour toutes les fonctionnalites IA.',

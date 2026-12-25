@@ -6,13 +6,11 @@ export const OPENROUTER_TASK_SLOTS = [
     'default',
     'mentor',
     'advice',
-    'diagnosis',
     'strainTips',
     'equipment',
     'nutrients',
     'journal',
     'deepDive',
-    'images',
 ] as const
 
 export type OpenRouterTaskSlot = (typeof OPENROUTER_TASK_SLOTS)[number]
@@ -96,6 +94,12 @@ const optionalExtraPrice = (
     }
 }
 
+const isPresentFee = (value: unknown): boolean =>
+    value !== undefined && value !== null && (typeof value !== 'string' || value.trim().length > 0)
+
+const hasInvalidExtraFee = (raw: Record<string, unknown>, key: string): boolean =>
+    isPresentFee(raw[key]) && parseNonNegativeNumber(raw[key]) === undefined
+
 const readPricingWithSpec = (
     raw: Record<string, unknown>,
     spec: PricingKeySpec,
@@ -103,6 +107,9 @@ const readPricingWithSpec = (
     const prompt = parseNonNegativeNumber(raw[spec.prompt])
     const completion = parseNonNegativeNumber(raw[spec.completion])
     if (prompt === undefined || completion === undefined) return undefined
+    if (hasInvalidExtraFee(raw, spec.image) || hasInvalidExtraFee(raw, spec.request)) {
+        return undefined
+    }
     return {
         promptPer1M: prompt * spec.scale,
         completionPer1M: completion * spec.scale,

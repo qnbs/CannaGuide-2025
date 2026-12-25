@@ -32,25 +32,23 @@ interface CatalogCacheEntry {
 
 let catalogGeneration = 0
 
-const readStorageJson = (key: string): unknown => {
+const parseStoredJson = (raw: string | null): unknown => {
+    if (!raw) return null
     try {
-        const raw = localStorage.getItem(key)
-        return raw ? (JSON.parse(raw) as unknown) : null
+        return JSON.parse(raw) as unknown
     } catch {
         return null
     }
 }
 
-const writeStorageJson = (key: string, value: unknown): void => {
-    try {
-        localStorage.setItem(key, JSON.stringify(value))
-    } catch {
-        // Best-effort cache/preference persistence only.
-    }
-}
-
 const readCatalogCache = (): CatalogCacheEntry | null => {
-    const parsed = readStorageJson(OPENROUTER_MODELS_CACHE_KEY)
+    let raw: string | null = null
+    try {
+        raw = localStorage.getItem(OPENROUTER_MODELS_CACHE_KEY)
+    } catch {
+        return null
+    }
+    const parsed = parseStoredJson(raw)
     if (!isRecord(parsed)) return null
     if (typeof parsed['fetchedAt'] !== 'number' || !Array.isArray(parsed['models'])) {
         return null
@@ -61,8 +59,18 @@ const readCatalogCache = (): CatalogCacheEntry | null => {
     return { fetchedAt: parsed['fetchedAt'], models }
 }
 
+const writeCatalogCache = (entry: CatalogCacheEntry): void => {
+    try {
+        localStorage.setItem(OPENROUTER_MODELS_CACHE_KEY, JSON.stringify(entry))
+    } catch {
+        // Cache persistence is best-effort only.
+    }
+}
+
 const isCacheFresh = (entry: CatalogCacheEntry | null): entry is CatalogCacheEntry =>
     entry !== null && Date.now() - entry.fetchedAt <= OPENROUTER_CATALOG_TTL_MS
+
+export const isOpenRouterCatalogCacheFresh = (): boolean => isCacheFresh(readCatalogCache())
 
 export const getCachedOpenRouterModels = (): OpenRouterCatalogModel[] =>
     readCatalogCache()?.models ?? []
@@ -119,8 +127,10 @@ export interface FetchOpenRouterModelsOptions {
     signal?: AbortSignal | undefined
 }
 
-const getFreshCachedModels = (forceRefresh?: boolean): OpenRouterCatalogModel[] | null => {
-    if (forceRefresh) return null
+const getFreshCachedModels = (
+    options: FetchOpenRouterModelsOptions,
+): OpenRouterCatalogModel[] | null => {
+    if (options.forceRefresh) return null
     const cached = readCatalogCache()
     return isCacheFresh(cached) ? cached.models : null
 }
@@ -132,13 +142,13 @@ export const fetchOpenRouterModels = async (
     if (isLocalOnlyMode()) {
         throw new Error('settingsView.security.testBlockedLocalOnly')
     }
-    const cached = getFreshCachedModels(options.forceRefresh)
+    const cached = getFreshCachedModels(options)
     if (cached) return cached
 
     const generation = catalogGeneration
     const models = await fetchRemoteCatalog(options.signal)
     if (generation === catalogGeneration) {
-        writeStorageJson(OPENROUTER_MODELS_CACHE_KEY, { fetchedAt: Date.now(), models })
+        writeCatalogCache({ fetchedAt: Date.now(), models })
     }
     return models
 }
@@ -147,8 +157,16 @@ export const fetchOpenRouterModels = async (
 // Per-task model selection & favorites (non-sensitive preferences)
 // ---------------------------------------------------------------------------
 
+const readStoredTaskModelsJson = (): unknown => {
+    try {
+        return parseStoredJson(localStorage.getItem(OPENROUTER_TASK_MODELS_KEY))
+    } catch {
+        return null
+    }
+}
+
 export const getAllOpenRouterTaskModels = (): Partial<Record<OpenRouterTaskSlot, string>> => {
-    const parsed = readStorageJson(OPENROUTER_TASK_MODELS_KEY)
+    const parsed = readStoredTaskModelsJson()
     if (!isRecord(parsed)) return {}
     const result: Partial<Record<OpenRouterTaskSlot, string>> = {}
     for (const slot of OPENROUTER_TASK_SLOTS) {
@@ -165,10 +183,11 @@ export const getSelectedOpenRouterModel = (task: OpenRouterTaskSlot = 'default')
     return map[task] ?? map.default ?? OPENROUTER_DEFAULT_MODEL
 }
 
+/** Persist a model selection. Returns false when localStorage write fails. */
 export const setSelectedOpenRouterModel = (
     modelId: string,
     task: OpenRouterTaskSlot = 'default',
-): void => {
+): boolean => {
     const map = getAllOpenRouterTaskModels()
     const trimmed = modelId.trim()
     if (trimmed.length === 0) {
@@ -176,11 +195,22 @@ export const setSelectedOpenRouterModel = (
     } else {
         map[task] = trimmed
     }
-    writeStorageJson(OPENROUTER_TASK_MODELS_KEY, map)
+    try {
+        localStorage.setItem(OPENROUTER_TASK_MODELS_KEY, JSON.stringify(map))
+        return true
+    } catch {
+        return false
+    }
 }
 
 export const getOpenRouterFavorites = (): string[] => {
-    const parsed = readStorageJson(OPENROUTER_FAVORITES_KEY)
+    let raw: string | null = null
+    try {
+        raw = localStorage.getItem(OPENROUTER_FAVORITES_KEY)
+    } catch {
+        return []
+    }
+    const parsed = parseStoredJson(raw)
     if (!Array.isArray(parsed)) return []
     return parsed.filter(
         (item): item is string => typeof item === 'string' && item.trim().length > 0,
@@ -189,13 +219,17 @@ export const getOpenRouterFavorites = (): string[] => {
 
 export const toggleOpenRouterFavorite = (modelId: string): string[] => {
     const trimmed = modelId.trim()
-    if (!trimmed) return getOpenRouterFavorites()
     const current = getOpenRouterFavorites()
+    if (!trimmed) return current
     const next = current.includes(trimmed)
         ? current.filter((id) => id !== trimmed)
         : [...current, trimmed]
-    writeStorageJson(OPENROUTER_FAVORITES_KEY, next)
-    return next
+    try {
+        localStorage.setItem(OPENROUTER_FAVORITES_KEY, JSON.stringify(next))
+        return next
+    } catch {
+        return current
+    }
 }
 
 /** Resolve live catalog price first, falling back to static known prices; undefined when unknown. */

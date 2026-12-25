@@ -105,4 +105,25 @@ describe('OpenRouterModelCatalogSection', () => {
         ).toBeDisabled()
         expect(fetchMock).not.toHaveBeenCalled()
     })
+
+    it('revalidates an expired cached catalog automatically on mount', async () => {
+        localStorage.setItem(
+            'cg.ai.provider.openrouter.models.v1',
+            JSON.stringify({
+                fetchedAt: Date.now() - 2 * 60 * 60 * 1000,
+                models: [{ id: 'stale/model', name: 'Stale Model', isFree: true }],
+            }),
+        )
+        const fetchMock = vi.fn(() =>
+            Promise.resolve(new Response(JSON.stringify(CATALOG_RESPONSE), { status: 200 })),
+        )
+        vi.stubGlobal('fetch', fetchMock)
+
+        render(<OpenRouterModelCatalogSection />)
+
+        await waitFor(() => {
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+            expect(screen.getByText('GPT 6.2 Sol')).toBeTruthy()
+        })
+    })
 })

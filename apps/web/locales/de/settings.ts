@@ -93,12 +93,16 @@ export const settingsView = {
         refreshCatalog: 'Modelle aktualisieren',
         loadingCatalog: 'Modelle werden geladen...',
         catalogError: 'Die OpenRouter-Modellliste konnte nicht geladen werden.',
+        saveSelectionError:
+            'Deine Modellauswahl konnte nicht gespeichert werden. Prüfe die Browser-Speichereinstellungen.',
         catalogBlockedLocalOnly:
             'Der Nur-Lokal-Modus ist aktiv: Die OpenRouter-Modellliste wird vor jedem Netzwerkzugriff gesperrt.',
         activeModelLabel: 'Aktives Modell:',
         activeModelMeta: 'Preis: {{price}} | Bild-Fähigkeit: {{vision}}',
         autoFreeNotice:
             'Du hast openrouter/free (automatischer kostenloser Router von OpenRouter) gewählt. Das konkrete Modell kann pro Anfrage wechseln.',
+        jsonUnsupportedNotice:
+            '{{model}} meldet keinen JSON-Modus. Strukturierte Aufgaben (Mentor, Sorten-Tipps, Equipment, Deep Dive) können fehlschlagen, wenn du kein JSON-fähiges Modell wählst.',
         searchLabel: 'OpenRouter-Modelle durchsuchen',
         searchPlaceholder: 'Nach Modellname oder ID suchen...',
         minContextLabel: 'Minimale Kontextgröße',
@@ -128,20 +132,16 @@ export const settingsView = {
         showMore: 'Mehr anzeigen (noch {{remaining}})',
         perTaskTitle: 'Eigenes Modell pro KI-Aufgabe (optional)',
         perTaskDesc:
-            'Standardmäßig nutzen alle Aufgaben dein aktives OpenRouter-Modell. Hier kannst du einzelne Aufgaben anpassen; die Fotodiagnose bietet nur bildfähige Modelle an.',
+            'Standardmäßig nutzen alle Text-Aufgaben dein aktives OpenRouter-Modell. Hier kannst du einzelne Text- und JSON-Aufgaben anpassen.',
         useDefaultModel: 'Standard verwenden ({{model}})',
-        diagnosisVisionLocked:
-            'Die Fotodiagnose ist für {{model}} gesperrt, weil dieses Modell keine Bilder annimmt. Wähle unten ein bildfähiges Modell für die Fotodiagnose.',
         tasks: {
             mentor: 'KI-Mentor',
             advice: 'Pflanzenrat & Garten-Überblick',
-            diagnosis: 'Fotodiagnose (bildfähig nötig)',
             strainTips: 'Sorten-Tipps',
             equipment: 'Equipment-Planer',
             nutrients: 'Nährstoff-Planer',
             journal: 'Grow-Tagebuch-Fragen',
             deepDive: 'Deep-Dive-Guides',
-            images: 'Bilder / Bild-Prompts',
         },
     },
     costTracking: {

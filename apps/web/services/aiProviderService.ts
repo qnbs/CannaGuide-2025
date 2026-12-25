@@ -236,18 +236,17 @@ async function callAnthropic(
 // Unified text generation for non-Gemini providers
 // ---------------------------------------------------------------------------
 
+// Maps text/JSON endpoints routed through generateTextWithProvider to OpenRouter slots.
 const ENDPOINT_TO_OPENROUTER_SLOT: Readonly<Record<string, OpenRouterTaskSlot>> = {
     getMentorResponse: 'mentor',
     getPlantAdvice: 'advice',
     getProactiveDiagnosis: 'advice',
     getGardenStatusSummary: 'advice',
-    diagnosePlant: 'diagnosis',
     getStrainTips: 'strainTips',
     getEquipmentRecommendation: 'equipment',
     getNutrientRecommendation: 'nutrients',
     getGrowLogRagAnswer: 'journal',
     generateDeepDive: 'deepDive',
-    generateStrainImage: 'images',
 }
 
 const resolveModelUse = (

@@ -1,31 +1,17 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-    OPENROUTER_TASK_SLOTS,
     filterOpenRouterModels,
     type OpenRouterCatalogModel,
-    type OpenRouterTaskSlot,
 } from '@/services/ai/openRouterModelParser'
-import {
-    OPENROUTER_AUTO_FREE_MODEL,
-    fetchOpenRouterModels,
-    getAllOpenRouterTaskModels,
-    getCachedOpenRouterModels,
-    getOpenRouterFavorites,
-    getSelectedOpenRouterModel,
-    setSelectedOpenRouterModel,
-    toggleOpenRouterFavorite,
-} from '@/services/ai/openRouterModelsService'
-import { isLocalOnlyMode } from '@/services/localOnlyModeService'
+import { OPENROUTER_AUTO_FREE_MODEL } from '@/services/ai/openRouterModelsService'
 import { formatModelPriceLabel, OpenRouterModelRow } from './OpenRouterModelRow'
-import { formatSecurityError } from './securityKeyHelpers'
+import { OpenRouterTaskOverrides } from './OpenRouterTaskOverrides'
+import { useOpenRouterCatalog } from './useOpenRouterCatalog'
 
 const PAGE_SIZE = 25
-const PER_TASK_SLOTS: readonly OpenRouterTaskSlot[] = OPENROUTER_TASK_SLOTS.filter(
-    (slot) => slot !== 'default',
-)
 
 const CONTEXT_OPTIONS: ReadonlyArray<{ value: number; labelKey: string }> = [
     { value: 0, labelKey: 'settingsView.openRouter.contextAny' },
@@ -55,24 +41,24 @@ const FilterToggle: React.FC<FilterToggleProps> = ({ active, label, onToggle }) 
     </button>
 )
 
-interface ActiveModelSummaryProps {
-    selectedModelId: string
-    catalogModel: OpenRouterCatalogModel | undefined
+const resolveVisionLabel = (
+    model: OpenRouterCatalogModel | undefined,
+    t: ReturnType<typeof useTranslation>['t'],
+): string => {
+    if (!model) return t('settingsView.openRouter.unknown')
+    return model.supportsVision
+        ? t('settingsView.openRouter.badgeVision')
+        : t('settingsView.openRouter.badgeTextOnly')
 }
 
-const ActiveModelSummary: React.FC<ActiveModelSummaryProps> = ({
-    selectedModelId,
-    catalogModel,
-}) => {
+const ActiveModelSummary: React.FC<{
+    selectedModelId: string
+    catalogModel: OpenRouterCatalogModel | undefined
+}> = ({ selectedModelId, catalogModel }) => {
     const { t } = useTranslation()
     const priceText = catalogModel
         ? formatModelPriceLabel(catalogModel, t)
         : t('settingsView.openRouter.priceUnknown')
-    const visionText = catalogModel
-        ? catalogModel.supportsVision
-            ? t('settingsView.openRouter.badgeVision')
-            : t('settingsView.openRouter.badgeTextOnly')
-        : t('settingsView.openRouter.unknown')
 
     return (
         <div className="rounded-md border border-slate-700/70 bg-slate-900/60 p-3 text-xs space-y-1">
@@ -83,45 +69,36 @@ const ActiveModelSummary: React.FC<ActiveModelSummaryProps> = ({
             <p className="text-slate-300">
                 {t('settingsView.openRouter.activeModelMeta', {
                     price: priceText,
-                    vision: visionText,
+                    vision: resolveVisionLabel(catalogModel, t),
                 })}
             </p>
             {selectedModelId === OPENROUTER_AUTO_FREE_MODEL && (
                 <p className="text-amber-300">{t('settingsView.openRouter.autoFreeNotice')}</p>
             )}
+            {catalogModel?.supportsJson === false && (
+                <p className="text-amber-300">
+                    {t('settingsView.openRouter.jsonUnsupportedNotice', {
+                        model: selectedModelId,
+                    })}
+                </p>
+            )}
         </div>
     )
 }
 
-interface CatalogFilterControlsProps {
+interface CatalogFilterState {
     query: string
     minContextLength: number
     freeOnly: boolean
     visionOnly: boolean
     jsonOnly: boolean
     favoritesOnly: boolean
-    onQueryChange: (value: string) => void
-    onMinContextChange: (value: number) => void
-    onToggleFree: () => void
-    onToggleVision: () => void
-    onToggleJson: () => void
-    onToggleFavorites: () => void
 }
 
-const CatalogFilterControls: React.FC<CatalogFilterControlsProps> = ({
-    query,
-    minContextLength,
-    freeOnly,
-    visionOnly,
-    jsonOnly,
-    favoritesOnly,
-    onQueryChange,
-    onMinContextChange,
-    onToggleFree,
-    onToggleVision,
-    onToggleJson,
-    onToggleFavorites,
-}) => {
+const CatalogFilterControls: React.FC<{
+    filters: CatalogFilterState
+    onPatch: (patch: Partial<CatalogFilterState>) => void
+}> = ({ filters, onPatch }) => {
     const { t } = useTranslation()
     const searchId = useId()
     const contextId = useId()
@@ -136,8 +113,8 @@ const CatalogFilterControls: React.FC<CatalogFilterControlsProps> = ({
                     <Input
                         id={searchId}
                         type="search"
-                        value={query}
-                        onChange={(e) => onQueryChange(e.target.value)}
+                        value={filters.query}
+                        onChange={(e) => onPatch({ query: e.target.value })}
                         placeholder={t('settingsView.openRouter.searchPlaceholder')}
                     />
                 </div>
@@ -147,8 +124,8 @@ const CatalogFilterControls: React.FC<CatalogFilterControlsProps> = ({
                     </label>
                     <select
                         id={contextId}
-                        value={minContextLength}
-                        onChange={(e) => onMinContextChange(Number(e.target.value))}
+                        value={filters.minContextLength}
+                        onChange={(e) => onPatch({ minContextLength: Number(e.target.value) })}
                         className="h-10 w-full rounded-md border border-white/20 bg-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                         {CONTEXT_OPTIONS.map((opt) => (
@@ -161,24 +138,24 @@ const CatalogFilterControls: React.FC<CatalogFilterControlsProps> = ({
             </div>
             <div className="flex flex-wrap gap-2">
                 <FilterToggle
-                    active={freeOnly}
+                    active={filters.freeOnly}
                     label={t('settingsView.openRouter.filterFree')}
-                    onToggle={onToggleFree}
+                    onToggle={() => onPatch({ freeOnly: !filters.freeOnly })}
                 />
                 <FilterToggle
-                    active={visionOnly}
+                    active={filters.visionOnly}
                     label={t('settingsView.openRouter.filterVision')}
-                    onToggle={onToggleVision}
+                    onToggle={() => onPatch({ visionOnly: !filters.visionOnly })}
                 />
                 <FilterToggle
-                    active={jsonOnly}
+                    active={filters.jsonOnly}
                     label={t('settingsView.openRouter.filterJson')}
-                    onToggle={onToggleJson}
+                    onToggle={() => onPatch({ jsonOnly: !filters.jsonOnly })}
                 />
                 <FilterToggle
-                    active={favoritesOnly}
+                    active={filters.favoritesOnly}
                     label={t('settingsView.openRouter.filterFavorites')}
-                    onToggle={onToggleFavorites}
+                    onToggle={() => onPatch({ favoritesOnly: !filters.favoritesOnly })}
                 />
             </div>
         </div>
@@ -195,6 +172,36 @@ interface CatalogModelListProps {
     onSelect: (modelId: string) => void
     onToggleFavorite: (modelId: string) => void
     onShowMore: () => void
+}
+
+const CatalogModelRows: React.FC<{
+    visibleModels: readonly OpenRouterCatalogModel[]
+    selectedModelId: string
+    favoriteSet: ReadonlySet<string>
+    isLoading: boolean
+    onSelect: (modelId: string) => void
+    onToggleFavorite: (modelId: string) => void
+}> = ({ visibleModels, selectedModelId, favoriteSet, isLoading, onSelect, onToggleFavorite }) => {
+    const { t } = useTranslation()
+    if (visibleModels.length === 0) {
+        return isLoading ? null : (
+            <p className="text-xs text-slate-400">{t('settingsView.openRouter.emptyCatalog')}</p>
+        )
+    }
+    return (
+        <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {visibleModels.map((model) => (
+                <OpenRouterModelRow
+                    key={model.id}
+                    model={model}
+                    isSelected={model.id === selectedModelId}
+                    isFavorite={favoriteSet.has(model.id)}
+                    onSelect={onSelect}
+                    onToggleFavorite={onToggleFavorite}
+                />
+            ))}
+        </ul>
+    )
 }
 
 const CatalogModelList: React.FC<CatalogModelListProps> = ({
@@ -224,26 +231,14 @@ const CatalogModelList: React.FC<CatalogModelListProps> = ({
                     total: totalMatches,
                 })}
             </p>
-            {visibleModels.length > 0 ? (
-                <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                    {visibleModels.map((model) => (
-                        <OpenRouterModelRow
-                            key={model.id}
-                            model={model}
-                            isSelected={model.id === selectedModelId}
-                            isFavorite={favoriteSet.has(model.id)}
-                            onSelect={onSelect}
-                            onToggleFavorite={onToggleFavorite}
-                        />
-                    ))}
-                </ul>
-            ) : (
-                !isLoading && (
-                    <p className="text-xs text-slate-400">
-                        {t('settingsView.openRouter.emptyCatalog')}
-                    </p>
-                )
-            )}
+            <CatalogModelRows
+                visibleModels={visibleModels}
+                selectedModelId={selectedModelId}
+                favoriteSet={favoriteSet}
+                isLoading={isLoading}
+                onSelect={onSelect}
+                onToggleFavorite={onToggleFavorite}
+            />
             {remaining > 0 && (
                 <Button variant="secondary" size="sm" onClick={onShowMore}>
                     {t('settingsView.openRouter.showMore', { remaining })}
@@ -253,210 +248,29 @@ const CatalogModelList: React.FC<CatalogModelListProps> = ({
     )
 }
 
-interface TaskModelOverridesProps {
-    taskModels: Partial<Record<OpenRouterTaskSlot, string>>
-    defaultModelId: string
-    models: readonly OpenRouterCatalogModel[]
-    onChangeTaskModel: (slot: OpenRouterTaskSlot, modelId: string) => void
-}
-
-const TaskModelOverrides: React.FC<TaskModelOverridesProps> = ({
-    taskModels,
-    defaultModelId,
-    models,
-    onChangeTaskModel,
-}) => {
-    const { t } = useTranslation()
-    const baseId = useId()
-    const diagnosisModelId = taskModels.diagnosis ?? defaultModelId
-    const diagnosisModel = models.find((m) => m.id === diagnosisModelId)
-    const diagnosisLacksVision = Boolean(diagnosisModel && !diagnosisModel.supportsVision)
-
-    return (
-        <details className="rounded-md border border-slate-700/60 bg-slate-900/30 p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-slate-200">
-                {t('settingsView.openRouter.perTaskTitle')}
-            </summary>
-            <div className="mt-3 space-y-2.5">
-                <p className="text-xs text-slate-400">{t('settingsView.openRouter.perTaskDesc')}</p>
-                {diagnosisLacksVision && (
-                    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-300">
-                        {t('settingsView.openRouter.diagnosisVisionLocked', {
-                            model: diagnosisModelId,
-                        })}
-                    </p>
-                )}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {PER_TASK_SLOTS.map((slot) => {
-                        const selectId = `${baseId}-${slot}`
-                        const value = taskModels[slot] ?? ''
-                        const slotModels =
-                            slot === 'diagnosis' ? models.filter((m) => m.supportsVision) : models
-                        const hasSavedOption =
-                            value.length > 0 && !slotModels.some((m) => m.id === value)
-                        return (
-                            <div key={slot} className="space-y-1">
-                                <label
-                                    htmlFor={selectId}
-                                    className="block text-xs font-medium text-slate-300"
-                                >
-                                    {t(`settingsView.openRouter.tasks.${slot}`)}
-                                </label>
-                                <select
-                                    id={selectId}
-                                    value={value}
-                                    onChange={(e) => onChangeTaskModel(slot, e.target.value)}
-                                    className="w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                                >
-                                    <option value="">
-                                        {t('settingsView.openRouter.useDefaultModel', {
-                                            model: defaultModelId,
-                                        })}
-                                    </option>
-                                    {hasSavedOption && <option value={value}>{value}</option>}
-                                    {slotModels.map((model) => (
-                                        <option key={model.id} value={model.id}>
-                                            {model.name} ({model.id})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )
-                    })}
-                </div>
-            </div>
-        </details>
-    )
-}
-
-const useOpenRouterCatalog = (t: ReturnType<typeof useTranslation>['t']) => {
-    const localOnly = isLocalOnlyMode()
-    const [models, setModels] = useState<OpenRouterCatalogModel[]>(() =>
-        getCachedOpenRouterModels(),
-    )
-    const [selectedModelId, setSelectedModelId] = useState<string>(() =>
-        getSelectedOpenRouterModel('default'),
-    )
-    const [taskModels, setTaskModels] = useState<Partial<Record<OpenRouterTaskSlot, string>>>(() =>
-        getAllOpenRouterTaskModels(),
-    )
-    const [favorites, setFavorites] = useState<string[]>(() => getOpenRouterFavorites())
-    const [isLoading, setIsLoading] = useState(false)
-    const [errorMessage, setErrorMessage] = useState<string | null>(null)
-    const abortRef = useRef<AbortController | null>(null)
-    const autoFetchedRef = useRef(false)
-
-    const cancelPendingFetch = useCallback(() => {
-        abortRef.current?.abort()
-        abortRef.current = null
-    }, [])
-
-    useEffect(() => cancelPendingFetch, [cancelPendingFetch])
-
-    const runCatalogFetch = useCallback(
-        async (forceRefresh: boolean, controller: AbortController) => {
-            try {
-                const loaded = await fetchOpenRouterModels({
-                    forceRefresh,
-                    signal: controller.signal,
-                })
-                if (!controller.signal.aborted) setModels(loaded)
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setErrorMessage(
-                        formatSecurityError(error, 'settingsView.openRouter.catalogError', t),
-                    )
-                }
-            } finally {
-                if (abortRef.current === controller) {
-                    abortRef.current = null
-                    setIsLoading(false)
-                }
-            }
-        },
-        [t],
-    )
-
-    const loadCatalog = useCallback(
-        async (forceRefresh: boolean) => {
-            if (isLocalOnlyMode()) {
-                setErrorMessage(t('settingsView.openRouter.catalogBlockedLocalOnly'))
-                return
-            }
-            cancelPendingFetch()
-            const controller = new AbortController()
-            abortRef.current = controller
-            setIsLoading(true)
-            setErrorMessage(null)
-            await runCatalogFetch(forceRefresh, controller)
-        },
-        [cancelPendingFetch, runCatalogFetch, t],
-    )
-
-    useEffect(() => {
-        if (localOnly || autoFetchedRef.current || models.length > 0) return
-        autoFetchedRef.current = true
-        void loadCatalog(false)
-    }, [localOnly, models.length, loadCatalog])
-
-    const selectDefault = (modelId: string) => {
-        setSelectedOpenRouterModel(modelId, 'default')
-        setSelectedModelId(modelId)
-        setTaskModels(getAllOpenRouterTaskModels())
-    }
-
-    const changeTaskModel = (slot: OpenRouterTaskSlot, modelId: string) => {
-        setSelectedOpenRouterModel(modelId, slot)
-        setTaskModels(getAllOpenRouterTaskModels())
-    }
-
-    const toggleFavorite = (modelId: string) => {
-        setFavorites(toggleOpenRouterFavorite(modelId))
-    }
-
-    return {
-        localOnly,
-        models,
-        selectedModelId,
-        taskModels,
-        favorites,
-        isLoading,
-        errorMessage,
-        loadCatalog,
-        selectDefault,
-        changeTaskModel,
-        toggleFavorite,
-    }
+const INITIAL_FILTERS: CatalogFilterState = {
+    query: '',
+    minContextLength: 0,
+    freeOnly: false,
+    visionOnly: false,
+    jsonOnly: false,
+    favoritesOnly: false,
 }
 
 export const OpenRouterModelCatalogSection: React.FC = () => {
     const { t } = useTranslation()
     const catalog = useOpenRouterCatalog(t)
-    const [query, setQuery] = useState('')
-    const [freeOnly, setFreeOnly] = useState(false)
-    const [visionOnly, setVisionOnly] = useState(false)
-    const [jsonOnly, setJsonOnly] = useState(false)
-    const [favoritesOnly, setFavoritesOnly] = useState(false)
-    const [minContextLength, setMinContextLength] = useState(0)
+    const [filters, setFilters] = useState<CatalogFilterState>(INITIAL_FILTERS)
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
+    const patchFilters = (patch: Partial<CatalogFilterState>) => {
+        setFilters((prev) => ({ ...prev, ...patch }))
+        setVisibleCount(PAGE_SIZE)
+    }
+
     const filteredModels = useMemo(
-        () =>
-            filterOpenRouterModels(
-                catalog.models,
-                { query, freeOnly, visionOnly, jsonOnly, favoritesOnly, minContextLength },
-                catalog.favorites,
-            ),
-        [
-            catalog.models,
-            catalog.favorites,
-            query,
-            freeOnly,
-            visionOnly,
-            jsonOnly,
-            favoritesOnly,
-            minContextLength,
-        ],
+        () => filterOpenRouterModels(catalog.models, filters, catalog.favorites),
+        [catalog.models, filters, catalog.favorites],
     )
     const visibleModels = useMemo(
         () => filteredModels.slice(0, visibleCount),
@@ -477,7 +291,7 @@ export const OpenRouterModelCatalogSection: React.FC = () => {
                 <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void catalog.loadCatalog(true)}
+                    onClick={catalog.refreshCatalog}
                     disabled={catalog.isLoading || catalog.localOnly}
                 >
                     {catalog.isLoading
@@ -494,38 +308,7 @@ export const OpenRouterModelCatalogSection: React.FC = () => {
                 selectedModelId={catalog.selectedModelId}
                 catalogModel={activeCatalogModel}
             />
-            <CatalogFilterControls
-                query={query}
-                minContextLength={minContextLength}
-                freeOnly={freeOnly}
-                visionOnly={visionOnly}
-                jsonOnly={jsonOnly}
-                favoritesOnly={favoritesOnly}
-                onQueryChange={(value) => {
-                    setQuery(value)
-                    setVisibleCount(PAGE_SIZE)
-                }}
-                onMinContextChange={(value) => {
-                    setMinContextLength(value)
-                    setVisibleCount(PAGE_SIZE)
-                }}
-                onToggleFree={() => {
-                    setFreeOnly((prev) => !prev)
-                    setVisibleCount(PAGE_SIZE)
-                }}
-                onToggleVision={() => {
-                    setVisionOnly((prev) => !prev)
-                    setVisibleCount(PAGE_SIZE)
-                }}
-                onToggleJson={() => {
-                    setJsonOnly((prev) => !prev)
-                    setVisibleCount(PAGE_SIZE)
-                }}
-                onToggleFavorites={() => {
-                    setFavoritesOnly((prev) => !prev)
-                    setVisibleCount(PAGE_SIZE)
-                }}
-            />
+            <CatalogFilterControls filters={filters} onPatch={patchFilters} />
             <CatalogModelList
                 visibleModels={visibleModels}
                 totalMatches={filteredModels.length}
@@ -537,10 +320,12 @@ export const OpenRouterModelCatalogSection: React.FC = () => {
                 onToggleFavorite={catalog.toggleFavorite}
                 onShowMore={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
             />
-            <TaskModelOverrides
+            <OpenRouterTaskOverrides
                 taskModels={catalog.taskModels}
                 defaultModelId={catalog.selectedModelId}
-                models={catalog.models}
+                filteredModels={filteredModels}
+                allModels={catalog.models}
+                favoriteSet={favoriteSet}
                 onChangeTaskModel={catalog.changeTaskModel}
             />
         </div>

@@ -118,6 +118,14 @@ describe('openRouterModelParser', () => {
         const freeRouter = parsed.find((m) => m.id === 'openrouter/free')
         expect(freeRouter?.pricing).toBeUndefined()
         expect(freeRouter?.isFree).toBe(true)
+
+        const unknownExtraFee = parseOpenRouterModel({
+            id: 'vendor/unknown-extra-fee',
+            name: 'Unknown Request Fee',
+            pricing: { prompt: '0', completion: '0', request: '-1' },
+        })
+        expect(unknownExtraFee?.pricing).toBeUndefined()
+        expect(unknownExtraFee?.isFree).toBe(false)
     })
 
     it('filters by search query, free, vision, JSON, context length, and favorites', () => {
@@ -198,14 +206,14 @@ describe('openRouterModelsService', () => {
         await fetchOpenRouterModels()
 
         expect(getSelectedOpenRouterModel()).toBe(OPENROUTER_DEFAULT_MODEL)
-        expect(getSelectedOpenRouterModel('diagnosis')).toBe(OPENROUTER_DEFAULT_MODEL)
-
-        setSelectedOpenRouterModel('qwen/qwen2.5-vl-72b-instruct:free', 'diagnosis')
-        expect(getSelectedOpenRouterModel('diagnosis')).toBe('qwen/qwen2.5-vl-72b-instruct:free')
         expect(getSelectedOpenRouterModel('mentor')).toBe(OPENROUTER_DEFAULT_MODEL)
 
-        setSelectedOpenRouterModel('', 'diagnosis')
-        expect(getSelectedOpenRouterModel('diagnosis')).toBe(OPENROUTER_DEFAULT_MODEL)
+        expect(setSelectedOpenRouterModel('qwen/qwen2.5-vl-72b-instruct:free', 'mentor')).toBe(true)
+        expect(getSelectedOpenRouterModel('mentor')).toBe('qwen/qwen2.5-vl-72b-instruct:free')
+        expect(getSelectedOpenRouterModel('advice')).toBe(OPENROUTER_DEFAULT_MODEL)
+
+        expect(setSelectedOpenRouterModel('', 'mentor')).toBe(true)
+        expect(getSelectedOpenRouterModel('mentor')).toBe(OPENROUTER_DEFAULT_MODEL)
 
         expect(toggleOpenRouterFavorite('z-ai/glm-5.3:free')).toEqual(['z-ai/glm-5.3:free'])
         expect(getOpenRouterFavorites()).toEqual(['z-ai/glm-5.3:free'])

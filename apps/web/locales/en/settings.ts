@@ -90,12 +90,15 @@ export const settingsView = {
         refreshCatalog: 'Refresh models',
         loadingCatalog: 'Loading models...',
         catalogError: 'Could not load the OpenRouter model list.',
+        saveSelectionError: 'Could not save your model selection. Check browser storage settings.',
         catalogBlockedLocalOnly:
             'Local-Only Mode is active: the OpenRouter model catalog is blocked before any network request.',
         activeModelLabel: 'Active model:',
         activeModelMeta: 'Price: {{price}} | Vision: {{vision}}',
         autoFreeNotice:
             'You selected openrouter/free (OpenRouter automatic free router). Models can vary between requests.',
+        jsonUnsupportedNotice:
+            '{{model}} does not advertise JSON mode. Structured tasks (Mentor, Strain Tips, Equipment, Deep Dive) may fail unless you choose a JSON-capable model.',
         searchLabel: 'Search OpenRouter models',
         searchPlaceholder: 'Search by model name or ID...',
         minContextLabel: 'Minimum context size',
@@ -125,20 +128,16 @@ export const settingsView = {
         showMore: 'Show more ({{remaining}} remaining)',
         perTaskTitle: 'Model per AI task (optional)',
         perTaskDesc:
-            'By default all tasks use your active OpenRouter model. Override individual tasks here; photo diagnosis only lists vision-capable models.',
+            'By default all text tasks use your active OpenRouter model. Override individual text and JSON tasks here.',
         useDefaultModel: 'Use default ({{model}})',
-        diagnosisVisionLocked:
-            'Photo diagnosis is locked for {{model}} because it does not accept images. Pick a vision-capable model for Photo Diagnosis below.',
         tasks: {
             mentor: 'AI Mentor',
             advice: 'Plant Advice & Garden Summary',
-            diagnosis: 'Photo Diagnosis (vision required)',
             strainTips: 'Strain Grow Tips',
             equipment: 'Equipment Planner',
             nutrients: 'Nutrient Planner',
             journal: 'Grow Journal Q&A',
             deepDive: 'Deep Dive Guides',
-            images: 'Image Prompts / Generation',
         },
     },
     costTracking: {

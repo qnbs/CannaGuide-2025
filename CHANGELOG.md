@@ -8,6 +8,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Added
 
+- **You can now browse OpenRouter's live model catalog in Settings with search, Free/Vision/JSON/Favorites/context filters, real per-1M-token pricing, and optional per-task model selection.** Unknown prices are shown as unknown, photo diagnosis filters to vision-capable models, `z-ai/glm-5.3:free` stays the default, `openrouter/free` is only used when explicitly chosen, and Local-Only Mode blocks the catalog before any network call. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
 - **You can now choose OpenRouter as an opt-in AI provider in Settings, store an `sk-or-` key encrypted on your device, test it directly against OpenRouter, and remove it at any time.** Pasting an OpenRouter or Anthropic key into the OpenAI field now points you to the right provider field, and `openrouter.ai` is allowed in the Content Security Policy and disclosed in the privacy policy across all five languages. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
 
 ### Fixed

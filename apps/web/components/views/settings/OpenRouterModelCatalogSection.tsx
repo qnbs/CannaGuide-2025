@@ -52,11 +52,31 @@ const resolveVisionLabel = (
         : t('settingsView.openRouter.badgeTextOnly')
 }
 
-const ActiveModelSummary: React.FC<{
+interface ActiveModelProps {
     selectedModelId: string
     catalogModel: OpenRouterCatalogModel | undefined
     usedForJson: boolean
-}> = ({ selectedModelId, catalogModel, usedForJson }) => {
+}
+
+const JsonSupportNotice: React.FC<ActiveModelProps> = ({
+    selectedModelId,
+    catalogModel,
+    usedForJson,
+}) => {
+    const { t } = useTranslation()
+    if (!usedForJson || catalogModel?.supportsJson !== false) return null
+    return (
+        <p className="text-amber-300">
+            {t('settingsView.openRouter.jsonUnsupportedNotice', { model: selectedModelId })}
+        </p>
+    )
+}
+
+const ActiveModelSummary: React.FC<ActiveModelProps> = ({
+    selectedModelId,
+    catalogModel,
+    usedForJson,
+}) => {
     const { t } = useTranslation()
     const priceText = catalogModel
         ? formatModelPriceLabel(catalogModel, t)
@@ -77,13 +97,11 @@ const ActiveModelSummary: React.FC<{
             {selectedModelId === OPENROUTER_AUTO_FREE_MODEL && (
                 <p className="text-amber-300">{t('settingsView.openRouter.autoFreeNotice')}</p>
             )}
-            {usedForJson && catalogModel?.supportsJson === false && (
-                <p className="text-amber-300">
-                    {t('settingsView.openRouter.jsonUnsupportedNotice', {
-                        model: selectedModelId,
-                    })}
-                </p>
-            )}
+            <JsonSupportNotice
+                selectedModelId={selectedModelId}
+                catalogModel={catalogModel}
+                usedForJson={usedForJson}
+            />
         </div>
     )
 }

@@ -96,6 +96,11 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
+const present = <T>(value: T | null | undefined): T => {
+    if (value === null || value === undefined) throw new Error('Expected a parsed model')
+    return value
+}
+
 describe('openRouterModelParser', () => {
     it('parses paid model pricing, vision, and JSON capabilities', () => {
         const parsed = SAMPLE_API_MODELS.map(parseOpenRouterModel).filter((m) => m !== null)
@@ -110,22 +115,24 @@ describe('openRouterModelParser', () => {
 
     it('keeps unknown pricing as unknown and marks openrouter/free as free', () => {
         const parsed = SAMPLE_API_MODELS.map(parseOpenRouterModel).filter((m) => m !== null)
-        const unknown = parsed.find((m) => m.id === 'vendor/unknown-price-model')
-        expect(unknown?.pricing).toBeUndefined()
-        expect(unknown?.isFree).toBe(false)
-        expect(unknown?.supportsJson).toBeUndefined()
+        const unknown = present(parsed.find((m) => m.id === 'vendor/unknown-price-model'))
+        expect(unknown.pricing).toBeUndefined()
+        expect(unknown.isFree).toBe(false)
+        expect(unknown.supportsJson).toBeUndefined()
 
-        const freeRouter = parsed.find((m) => m.id === 'openrouter/free')
-        expect(freeRouter?.pricing).toBeUndefined()
-        expect(freeRouter?.isFree).toBe(true)
+        const freeRouter = present(parsed.find((m) => m.id === 'openrouter/free'))
+        expect(freeRouter.pricing).toBeUndefined()
+        expect(freeRouter.isFree).toBe(true)
 
-        const unknownExtraFee = parseOpenRouterModel({
-            id: 'vendor/unknown-extra-fee',
-            name: 'Unknown Request Fee',
-            pricing: { prompt: '0', completion: '0', request: '-1' },
-        })
-        expect(unknownExtraFee?.pricing).toBeUndefined()
-        expect(unknownExtraFee?.isFree).toBe(false)
+        const unknownExtraFee = present(
+            parseOpenRouterModel({
+                id: 'vendor/unknown-extra-fee',
+                name: 'Unknown Request Fee',
+                pricing: { prompt: '0', completion: '0', request: '-1' },
+            }),
+        )
+        expect(unknownExtraFee.pricing).toBeUndefined()
+        expect(unknownExtraFee.isFree).toBe(false)
     })
 
     it('filters by search query, free, vision, JSON, context length, and favorites', () => {

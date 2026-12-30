@@ -1,26 +1,27 @@
-import React, { useTransition, useEffect, Suspense, lazy, useMemo } from 'react'
+import React, { useTransition, useEffect, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { KnowledgeViewTab } from '@/types'
 import { useUIStore } from '@/stores/useUIStore'
 import { Card } from '@/components/common/Card'
 import { usePlantById } from '@/hooks/useSimulationBridge'
+import { lazyPart } from '@/utils/lazyPart'
 import { SkeletonLoader } from '../common/SkeletonLoader'
 import { KnowledgeSubNav } from './knowledge/KnowledgeSubNav'
 
 // Lazy load the sub-views for better initial load performance
-const MentorChatView = lazy(() =>
+const MentorChatView = lazyPart(() =>
     import('./knowledge/MentorChatView').then((m) => ({ default: m.MentorChatView })),
 )
-const MentorView = lazy(() => import('./knowledge/MentorView'))
-const GuideView = lazy(() => import('./knowledge/GuideView'))
-const ArchiveView = lazy(() => import('./knowledge/ArchiveView'))
-const SandboxView = lazy(() => import('./knowledge/SandboxView'))
-const LexikonView = lazy(() => import('./knowledge/LexikonView'))
-const DiseaseAtlasView = lazy(() => import('./knowledge/DiseaseAtlasView'))
-const CalculatorHubView = lazy(() => import('./knowledge/CalculatorHubView'))
-const LearningPathView = lazy(() => import('./knowledge/LearningPathView'))
-const AnalyticsDashboardView = lazy(() =>
+const MentorView = lazyPart(() => import('./knowledge/MentorView'))
+const GuideView = lazyPart(() => import('./knowledge/GuideView'))
+const ArchiveView = lazyPart(() => import('./knowledge/ArchiveView'))
+const SandboxView = lazyPart(() => import('./knowledge/SandboxView'))
+const LexikonView = lazyPart(() => import('./knowledge/LexikonView'))
+const DiseaseAtlasView = lazyPart(() => import('./knowledge/DiseaseAtlasView'))
+const CalculatorHubView = lazyPart(() => import('./knowledge/CalculatorHubView'))
+const LearningPathView = lazyPart(() => import('./knowledge/LearningPathView'))
+const AnalyticsDashboardView = lazyPart(() =>
     import('./knowledge/AnalyticsDashboardView').then((m) => ({
         default: m.AnalyticsDashboardView,
     })),

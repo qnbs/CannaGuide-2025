@@ -1,4 +1,4 @@
-import React, { useTransition, useEffect, lazy, Suspense, useMemo } from 'react'
+import React, { useTransition, useEffect, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { EquipmentViewTab, SavedSetup } from '@/types'
@@ -8,27 +8,30 @@ import { selectSavedSetups } from '@/stores/selectors'
 import { updateSetup, deleteSetup } from '@/stores/slices/savedItemsSlice'
 import { Card } from '@/components/common/Card'
 import { SkeletonLoader } from '@/components/common/SkeletonLoader'
+import { lazyPart } from '@/utils/lazyPart'
 import { EquipmentSubNav } from './EquipmentSubNav'
 
-const SetupConfigurator = lazy(() =>
+const SetupConfigurator = lazyPart(() =>
     import('./SetupConfigurator').then((m) => ({ default: m.SetupConfigurator })),
 )
-const PresetSetupsView = lazy(() =>
+const PresetSetupsView = lazyPart(() =>
     import('./PresetSetupsView').then((m) => ({ default: m.PresetSetupsView })),
 )
-const SavedSetupsView = lazy(() =>
+const SavedSetupsView = lazyPart(() =>
     import('./SavedSetupsView').then((m) => ({ default: m.SavedSetupsView })),
 )
-const Calculators = lazy(() => import('./Calculators').then((m) => ({ default: m.Calculators })))
-const GrowShopsView = lazy(() =>
+const Calculators = lazyPart(() =>
+    import('./Calculators').then((m) => ({ default: m.Calculators })),
+)
+const GrowShopsView = lazyPart(() =>
     import('./GrowShopsView').then((m) => ({ default: m.GrowShopsView })),
 )
-const SeedbanksView = lazy(() => import('./SeedbanksView'))
-const GrowTechView = lazy(() => import('./GrowTechView'))
-const IotDashboardView = lazy(() =>
+const SeedbanksView = lazyPart(() => import('./SeedbanksView'))
+const GrowTechView = lazyPart(() => import('./GrowTechView'))
+const IotDashboardView = lazyPart(() =>
     import('./IotDashboardView').then((m) => ({ default: m.IotDashboardView })),
 )
-const HydroMonitorView = lazy(() =>
+const HydroMonitorView = lazyPart(() =>
     import('./HydroMonitorView').then((m) => ({ default: m.HydroMonitorView })),
 )
 

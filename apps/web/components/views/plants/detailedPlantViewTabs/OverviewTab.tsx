@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useMemo, memo, useCallback } from 'react'
+import React, { Suspense, useState, useMemo, memo, useCallback } from 'react'
 import { Plant, ModalType, JournalEntryType, PlantStage } from '@/types'
 import { Card } from '@/components/common/Card'
 import { useTranslation } from 'react-i18next'
@@ -10,12 +10,13 @@ import { Button } from '@/components/common/Button'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { PlantVisualizer } from '../PlantVisualizer'
 import { dbService } from '@/services/dbService'
+import { lazyPart } from '@/utils/lazyPart'
 import { RealtimeStatus } from '../RealtimeStatus'
 
-const HistoryChart = lazy(() =>
+const HistoryChart = lazyPart(() =>
     import('../HistoryChart').then((m) => ({ default: m.HistoryChart })),
 )
-const VPDChart = lazy(() => import('../VPDChart').then((m) => ({ default: m.VPDChart })))
+const VPDChart = lazyPart(() => import('../VPDChart').then((m) => ({ default: m.VPDChart })))
 
 interface OverviewTabProps {
     plant: Plant

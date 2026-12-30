@@ -282,6 +282,11 @@ export const common = {
             'Local-Only Mode blocks downloading AI models, so this feature used a simpler built-in method. Turn the mode off once to download the model; after that it also works offline.',
     },
     errorBoundary: {
+        partTitle: 'A part of the app could not be loaded.',
+        partDescription:
+            'The connection may have been interrupted, or the app was updated in the meantime. Try again, or reload the app.',
+        partOffline:
+            'You are offline and this part is not stored on your device yet. Connect to the internet and try again.',
         title: 'Something went wrong.',
         description:
             'An unexpected error occurred. Please try reloading the application. If the problem persists, you may need to clear your site data.',

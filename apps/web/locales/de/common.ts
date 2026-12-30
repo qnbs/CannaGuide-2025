@@ -285,6 +285,11 @@ export const common = {
             'Der Nur-Lokal-Modus blockiert das Herunterladen von KI-Modellen, deshalb hat diese Funktion eine einfachere eingebaute Methode verwendet. Schalte den Modus einmal aus, um das Modell herunterzuladen; danach funktioniert es auch offline.',
     },
     errorBoundary: {
+        partTitle: 'Ein Teil der App konnte nicht geladen werden.',
+        partDescription:
+            'Vielleicht war die Verbindung unterbrochen, oder die App wurde inzwischen aktualisiert. Versuche es erneut oder lade die App neu.',
+        partOffline:
+            'Du bist offline, und dieser Teil ist noch nicht auf deinem Gerät gespeichert. Stelle eine Internetverbindung her und versuche es erneut.',
         title: 'Etwas ist schiefgelaufen.',
         description:
             'Ein unerwarteter Fehler ist aufgetreten. Bitte lade die App neu. Falls das Problem weiterhin besteht, musst du möglicherweise deine Website-Daten löschen.',

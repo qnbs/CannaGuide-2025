@@ -129,6 +129,11 @@ export const common = {
         },
     },
     errorBoundary: {
+        partTitle: 'Een deel van de app kon niet worden geladen.',
+        partDescription:
+            'Misschien was de verbinding onderbroken, of is de app intussen bijgewerkt. Probeer het opnieuw of herlaad de app.',
+        partOffline:
+            'Je bent offline en dit deel is nog niet op je apparaat opgeslagen. Maak verbinding met internet en probeer het opnieuw.',
         title: 'Er is iets misgegaan.',
         description:
             'Er is een onverwachte fout opgetreden. Probeer de applicatie opnieuw te laden.',

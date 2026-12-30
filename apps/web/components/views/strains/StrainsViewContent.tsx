@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react'
+import React, { Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StrainViewTab } from '@/types'
 import { SkeletonLoader } from '@/components/common/SkeletonLoader'
@@ -6,28 +6,36 @@ import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/common/Button'
-import { deleteStrainTip, updateStrainTip, deleteExport, updateExport } from '@/stores/slices/savedItemsSlice'
+import {
+    deleteStrainTip,
+    updateStrainTip,
+    deleteExport,
+    updateExport,
+} from '@/stores/slices/savedItemsSlice'
 import type { StrainsViewController } from '@/hooks/useStrainsViewController'
+import { lazyPart } from '@/utils/lazyPart'
 
-const StrainLibraryView = lazy(() =>
+const StrainLibraryView = lazyPart(() =>
     import('./StrainLibraryView').then((m) => ({ default: m.StrainLibraryView })),
 )
-const StrainTipsView = lazy(() => import('./StrainTipsView'))
-const GenealogyView = lazy(() =>
+const StrainTipsView = lazyPart(() => import('./StrainTipsView'))
+const GenealogyView = lazyPart(() =>
     import('./GenealogyView').then((m) => ({ default: m.GenealogyView })),
 )
-const ExportsManagerView = lazy(() => import('./ExportsManagerView'))
-const BreedingLabView = lazy(() =>
+const ExportsManagerView = lazyPart(() => import('./ExportsManagerView'))
+const BreedingLabView = lazyPart(() =>
     import('./BreedingLab').then((m) => ({ default: m.BreedingLab })),
 )
-const SeedVaultView = lazy(() =>
+const SeedVaultView = lazyPart(() =>
     import('./SeedVaultTab').then((m) => ({ default: m.SeedVaultTab })),
 )
-const GeneticTrendsView = lazy(() =>
+const GeneticTrendsView = lazyPart(() =>
     import('./GeneticTrendsView').then((m) => ({ default: m.GeneticTrendsView })),
 )
-const DailyStrains = lazy(() => import('./DailyStrains').then((m) => ({ default: m.DailyStrains })))
-const StrainComparisonView = lazy(() =>
+const DailyStrains = lazyPart(() =>
+    import('./DailyStrains').then((m) => ({ default: m.DailyStrains })),
+)
+const StrainComparisonView = lazyPart(() =>
     import('./StrainComparisonView').then((m) => ({ default: m.StrainComparisonView })),
 )
 

@@ -1,24 +1,27 @@
-import React, { memo, useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useState, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { Card } from '@/components/common/Card'
 import { SettingsSubNav } from './SettingsSubNav'
 import { SkeletonLoader } from '@/components/common/SkeletonLoader'
 import { SearchBar } from '@/components/common/SearchBar'
+import { lazyPart } from '@/utils/lazyPart'
 
-const AboutTab = lazy(() => import('./AboutTab'))
-const AiSettingsTab = lazy(() => import('./AiSettingsTab'))
-const GeneralSettingsTab = lazy(() => import('./GeneralSettingsTab'))
-const PlantsSettingsTab = lazy(() => import('./PlantsSettingsTab'))
-const NotificationsSettingsTab = lazy(() => import('./NotificationsSettingsTab'))
-const DefaultsSettingsTab = lazy(() => import('./DefaultsSettingsTab'))
-const PrivacySettingsTab = lazy(() => import('./PrivacySettingsTab'))
-const StrainsSettingsTab = lazy(() => import('./StrainsSettingsTab'))
-const VoiceSettingsTab = lazy(() => import('./VoiceSettingsTab'))
-const DataManagementTab = lazy(() => import('./DataManagementTab'))
-const IotSettingsTab = lazy(() => import('./IotSettingsTab'))
-const GrowManagerTab = lazy(() => import('./GrowManagerTab'))
-const WorkerTelemetryTab = import.meta.env.DEV ? lazy(() => import('./WorkerTelemetryTab')) : null
+const AboutTab = lazyPart(() => import('./AboutTab'))
+const AiSettingsTab = lazyPart(() => import('./AiSettingsTab'))
+const GeneralSettingsTab = lazyPart(() => import('./GeneralSettingsTab'))
+const PlantsSettingsTab = lazyPart(() => import('./PlantsSettingsTab'))
+const NotificationsSettingsTab = lazyPart(() => import('./NotificationsSettingsTab'))
+const DefaultsSettingsTab = lazyPart(() => import('./DefaultsSettingsTab'))
+const PrivacySettingsTab = lazyPart(() => import('./PrivacySettingsTab'))
+const StrainsSettingsTab = lazyPart(() => import('./StrainsSettingsTab'))
+const VoiceSettingsTab = lazyPart(() => import('./VoiceSettingsTab'))
+const DataManagementTab = lazyPart(() => import('./DataManagementTab'))
+const IotSettingsTab = lazyPart(() => import('./IotSettingsTab'))
+const GrowManagerTab = lazyPart(() => import('./GrowManagerTab'))
+const WorkerTelemetryTab = import.meta.env.DEV
+    ? lazyPart(() => import('./WorkerTelemetryTab'))
+    : null
 
 const TabFallback = () => (
     <Card>

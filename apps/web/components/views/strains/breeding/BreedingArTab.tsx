@@ -1,12 +1,13 @@
-import React, { lazy, Suspense } from 'react'
+import React, { Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import type { Strain } from '@/types'
+import { lazyPart } from '@/utils/lazyPart'
 import { previewAxesFromStability, resinFromReportedThc } from './breedingArMetrics'
 import type { BreedingLabState } from './useBreedingLab'
 
-const BreedingArPreview = lazy(() =>
+const BreedingArPreview = lazyPart(() =>
     import('../BreedingArPreview').then((module) => ({ default: module.BreedingArPreview })),
 )
 

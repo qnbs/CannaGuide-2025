@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **A view that could not be loaded once no longer stays broken until the app is reloaded.** A lost connection was enough for that. The app now tries the file up to three times, "Try Again" really loads it anew, and the message says that a part could not be loaded or that you are offline. ([#1104](https://github.com/qnbs/CannaGuide-2025/issues/1104))
 - **Calculations and AI tasks no longer hang after a pause.** Background workers are shut down when they are idle, but the app went on using the one that had been shut down, so the next task ran into its time limit. A long task could also be cut off because the idle timer kept running. ([#1106](https://github.com/qnbs/CannaGuide-2025/pull/1106))
 - **Local AI in the inference worker recovers after a failed start.** If its AI library could not be loaded once, for example without a connection, every later task failed until the app was restarted. The next task now tries again ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).
 - **Saved API keys and the MQTT password no longer become unreadable.** Two tabs that were opened for the first time could each create an encryption key, and the second replaced the first. The key of an older version was deleted even when moving it failed. A stored key that cannot be decrypted now counts as missing and is never sent to a provider. ([#660](https://github.com/qnbs/CannaGuide-2025/issues/660))

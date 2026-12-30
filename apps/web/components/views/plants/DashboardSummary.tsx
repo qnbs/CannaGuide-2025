@@ -1,4 +1,4 @@
-import React, { memo, useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import React, { memo, useState, useEffect, useCallback, Suspense } from 'react'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/common/Button'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
@@ -19,13 +19,14 @@ import { AiLoadingIndicator } from '@/components/common/AiLoadingIndicator'
 import { SafeHtml } from '@/components/common/SafeHtml'
 import { Speakable } from '@/components/common/Speakable'
 import { useUIStore } from '@/stores/useUIStore'
+import { lazyPart } from '@/utils/lazyPart'
 
-const QRScannerModal = lazy(() =>
+const QRScannerModal = lazyPart(() =>
     import('@/components/common/QRScannerModal').then((m) => ({
         default: m.QRScannerModal,
     })),
 )
-const PlantTagGenerator = lazy(() =>
+const PlantTagGenerator = lazyPart(() =>
     import('./PlantTagGenerator').then((m) => ({
         default: m.PlantTagGenerator,
     })),

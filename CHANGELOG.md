@@ -34,6 +34,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **The building blocks of the CI are up to date.** harden-runner 2.24.1, tauri-action 1.0.1, upload-pages-artifact 5.0.1 and claude-code-action 1.0.298. The new tauri-action no longer loses entries of the desktop update file when several builds finish at once. ([#1054](https://github.com/qnbs/CannaGuide-2025/pull/1054), [#1053](https://github.com/qnbs/CannaGuide-2025/pull/1053), [#1052](https://github.com/qnbs/CannaGuide-2025/pull/1052), [#1039](https://github.com/qnbs/CannaGuide-2025/pull/1039))
 - **Shorter agent instructions with current numbers.** `CLAUDE.md` keeps its rules and points to the runbooks for background. It and `AGENTS.md` now name the measured cost of the native typecheck instead of the older TypeScript 6 figures. ([#1092](https://github.com/qnbs/CannaGuide-2025/pull/1092))
 - **Branch cleanup preserves reused branch names with unmerged work.** The `cleanup-branches` action now skips every open pull request head and base branch, and only treats a merged pull request branch as a delete candidate when its current tip matches the merged PR head SHA. ([#1080](https://github.com/qnbs/CannaGuide-2025/issues/1080))
 - **OpenRouter adapter (part 1, unreleased).** Added the OpenRouter provider adapter with streaming, abort, silence timeout, `data_collection: "deny"`, and structured error classification. It stays marked `unreleased` and is not offered to users yet. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))

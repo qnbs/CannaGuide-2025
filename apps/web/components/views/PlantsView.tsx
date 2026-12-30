@@ -4,6 +4,7 @@ import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/common/Button'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { lazyPart } from '@/utils/lazyPart'
 import { Plant } from '@/types'
 import { PlantSlot } from './plants/PlantSlot'
 import { TipOfTheDay } from './plants/TipOfTheDay'
@@ -36,7 +37,6 @@ import { useAppDispatch, useAppSelector } from '@/stores/store'
 import { useUIStore } from '@/stores/useUIStore'
 import { setSelectedPlantId } from '@/stores/slices/simulationSlice'
 import { selectActiveGrow, selectGrowCount } from '@/stores/selectors'
-import { lazyPart } from '@/utils/lazyPart'
 
 interface EmptyPlantSlotProps {
     index: number

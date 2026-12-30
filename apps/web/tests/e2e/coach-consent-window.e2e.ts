@@ -20,15 +20,13 @@ test('starting a grow does not open the cloud consent window', async ({ page }) 
         .click()
     await page.getByRole('button', { name: 'Start Growing' }).click()
     await page.getByRole('button', { name: 'Confirm & Start' }).click()
-    await expect(page.getByRole('button', { name: /Northern Lights #1/ }).first()).toBeVisible()
+    await page
+        .getByRole('button', { name: /Northern Lights #1/ })
+        .first()
+        .click()
 
-    // The coach notes each value out of range that it asked the AI about. A new plant has two.
-    await expect
-        .poll(() => page.evaluate(() => sessionStorage.getItem('cannaguide_coach_cooldown')), {
-            timeout: 15_000,
-        })
-        .toContain('plant-')
-    // Time in which the window used to open.
-    await page.waitForTimeout(3_000)
+    // The coach has answered on its own, and without consent the answer came from the device.
+    const advice = page.getByRole('alert').filter({ hasText: /VPD critical/ })
+    await expect(advice).toContainText('Status: Northern Lights #1', { timeout: 20_000 })
     await expect(page.getByTestId('provider-consent-use-local-ai')).toHaveCount(0)
 })

@@ -139,11 +139,11 @@ export const common = {
             "Vous êtes hors ligne et cette partie n'est pas encore enregistrée sur votre appareil. Connectez-vous à Internet et réessayez.",
         title: 'Une erreur est survenue.',
         description: "Une erreur inattendue s'est produite. Veuillez recharger l'application.",
-        retry: 'Reessayer',
+        retry: 'Réessayer',
         reload: "Recharger l'application",
-        safeRecovery: 'Essayer la recuperation securisee',
+        safeRecovery: 'Essayer la récupération sécurisée',
         safeRecoveryDescription:
-            'Si le demarrage echoue toujours, vous pouvez restaurer explicitement la derniere sauvegarde validee.',
+            'Si le démarrage échoue toujours, vous pouvez restaurer explicitement la dernière sauvegarde validée.',
     },
     imageResizeFailed: "Echec du redimensionnement de l'image, utilisation de l'original.",
     imageResizeBlocked:

@@ -136,13 +136,13 @@ export const common = {
             'Puede que se haya interrumpido la conexión o que la aplicación se haya actualizado entretanto. Inténtalo de nuevo o recarga la aplicación.',
         partOffline:
             'No tienes conexión y esta parte aún no está guardada en tu dispositivo. Conéctate a internet e inténtalo de nuevo.',
-        title: 'Algo salio mal.',
-        description: 'Ocurrio un error inesperado. Por favor, intenta recargar la aplicacion.',
+        title: 'Algo salió mal.',
+        description: 'Ocurrió un error inesperado. Por favor, intenta recargar la aplicación.',
         retry: 'Intentar de nuevo',
-        reload: 'Recargar aplicacion',
-        safeRecovery: 'Intentar recuperacion segura',
+        reload: 'Recargar aplicación',
+        safeRecovery: 'Intentar recuperación segura',
         safeRecoveryDescription:
-            'Si el inicio sigue fallando, puedes restaurar expresamente la ultima copia de seguridad validada.',
+            'Si el inicio sigue fallando, puedes restaurar expresamente la última copia de seguridad validada.',
     },
     imageResizeFailed: 'Fallo al redimensionar imagen, usando original.',
     imageResizeBlocked: 'Fallo al redimensionar imagen. La foto no se conservo y no se enviara.',

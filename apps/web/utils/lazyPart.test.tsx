@@ -50,7 +50,7 @@ describe('lazyPart', () => {
         await wait()
 
         expect(load).toHaveBeenCalledTimes(3)
-        expect(screen.getByRole('heading')).toHaveTextContent(
+        expect(screen.getByRole('alert')).toHaveTextContent(
             'A part of the app could not be loaded.',
         )
         expect(screen.getByText(/connection may have been interrupted/)).toBeInTheDocument()

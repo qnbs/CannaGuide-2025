@@ -22,7 +22,10 @@ const ErrorPage: React.FC<{
 }> = ({ title, description, onRetry, children }) => {
     const { t } = useTranslation()
     return (
-        <div className="flex flex-col h-full bg-slate-900 text-slate-300 font-sans items-center justify-center p-4 text-center">
+        <div
+            role="alert"
+            className="flex flex-col h-full bg-slate-900 text-slate-300 font-sans items-center justify-center p-4 text-center"
+        >
             <PhosphorIcons.WarningCircle weight="fill" className="w-24 h-24 text-red-400 mb-4" />
             <h1 className="text-2xl font-bold font-display text-red-400 mb-2">{title}</h1>
             <p className="text-slate-400 mb-6 max-w-sm">{description}</p>

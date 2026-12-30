@@ -89,6 +89,8 @@ export const APP_METADATA = {
 // --- STORAGE KEYS ---
 export const STORAGE_PREFIX = 'cannaguide-2025-'
 export const PWA_INSTALLED_KEY = 'cannaGuidePwaInstalled'
+/** OpenRouter's public model catalog, kept for an hour (services/ai/openRouterModelsService.ts). */
+export const OPENROUTER_MODEL_CATALOG_KEY = 'cannaguide-openrouter-model-catalog'
 export const REDUX_STATE_KEY = 'cannaguide-redux-storage'
 /** Copy of the stored snapshot taken at every start, before migration (stores/store.ts). */
 export const REDUX_STATE_BACKUP_KEY = `${REDUX_STATE_KEY}-backup`

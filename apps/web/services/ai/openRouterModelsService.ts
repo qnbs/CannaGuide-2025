@@ -1,6 +1,7 @@
 // OpenRouter live model catalog (/api/v1/models), 1 h local cache, favorites,
 // and per-task model selection. Blocked before any network call in Local-Only Mode.
 
+import { OPENROUTER_MODEL_CATALOG_KEY } from '@/constants'
 import { PROVIDER_CONFIGS, getCloudModelPrice, type CloudModelPrice } from '@cannaguide/ai-core'
 import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import { isRecord } from '@/services/ai/openAiAnswer'
@@ -14,6 +15,7 @@ import {
 import { startRequestTimeLimit } from '@/services/ai/requestTimeLimit'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { egressFetch } from '@/services/net/egress'
+import { indexedDBStorage } from '@/stores/indexedDBStorage'
 
 export const OPENROUTER_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/models'
 export const OPENROUTER_CATALOG_TTL_MS = 60 * 60 * 1000
@@ -21,7 +23,6 @@ export const OPENROUTER_CATALOG_TIMEOUT_MS = 15_000
 export const OPENROUTER_DEFAULT_MODEL = PROVIDER_CONFIGS.openrouter.models.text.model
 export const OPENROUTER_AUTO_FREE_MODEL = 'openrouter/free'
 
-const OPENROUTER_MODELS_CACHE_KEY = 'cg.ai.provider.openrouter.models.v1'
 const OPENROUTER_TASK_MODELS_KEY = 'cg.ai.provider.openrouter.taskModels.v1'
 const OPENROUTER_FAVORITES_KEY = 'cg.ai.provider.openrouter.favorites.v1'
 
@@ -31,8 +32,9 @@ interface CatalogCacheEntry {
 }
 
 let catalogGeneration = 0
-let memoizedCacheRaw: string | null = null
-let memoizedCacheEntry: CatalogCacheEntry | null = null
+/** The catalog in memory, so that model and price lookups stay synchronous. */
+let catalog: CatalogCacheEntry | null = null
+let storedCatalogRead: Promise<void> | null = null
 
 const parseStoredJson = (raw: string | null): unknown => {
     if (!raw) return null
@@ -55,27 +57,27 @@ const parseCatalogCacheEntry = (raw: string): CatalogCacheEntry | null => {
     return { fetchedAt: parsed['fetchedAt'], models }
 }
 
-const readCatalogCache = (): CatalogCacheEntry | null => {
-    let raw: string | null = null
+const readStoredCatalog = async (): Promise<void> => {
+    const generation = catalogGeneration
     try {
-        raw = localStorage.getItem(OPENROUTER_MODELS_CACHE_KEY)
+        const raw = await indexedDBStorage.getItem(OPENROUTER_MODEL_CATALOG_KEY)
+        if (raw && catalog === null && generation === catalogGeneration) {
+            catalog = parseCatalogCacheEntry(raw)
+        }
     } catch {
-        return null
+        // Without the stored copy the catalog is loaded again.
     }
-    if (!raw) return null
-    if (raw === memoizedCacheRaw) return memoizedCacheEntry
-    const entry = parseCatalogCacheEntry(raw)
-    memoizedCacheRaw = raw
-    memoizedCacheEntry = entry
-    return entry
 }
 
-const writeCatalogCache = (entry: CatalogCacheEntry): void => {
+/** Reads the stored catalog into memory, once per page. */
+export const loadOpenRouterCatalog = (): Promise<void> => {
+    storedCatalogRead ??= readStoredCatalog()
+    return storedCatalogRead
+}
+
+const storeCatalog = async (entry: CatalogCacheEntry): Promise<void> => {
     try {
-        const serialized = JSON.stringify(entry)
-        localStorage.setItem(OPENROUTER_MODELS_CACHE_KEY, serialized)
-        memoizedCacheRaw = serialized
-        memoizedCacheEntry = entry
+        await indexedDBStorage.setItem(OPENROUTER_MODEL_CATALOG_KEY, JSON.stringify(entry))
     } catch {
         // Cache persistence is best-effort only.
     }
@@ -88,23 +90,18 @@ const isCacheFresh = (entry: CatalogCacheEntry | null): entry is CatalogCacheEnt
     return age >= 0 && age <= OPENROUTER_CATALOG_TTL_MS
 }
 
-export const isOpenRouterCatalogCacheFresh = (): boolean => isCacheFresh(readCatalogCache())
+export const isOpenRouterCatalogCacheFresh = (): boolean => isCacheFresh(catalog)
 
-export const getCachedOpenRouterModels = (): OpenRouterCatalogModel[] =>
-    readCatalogCache()?.models ?? []
+export const getCachedOpenRouterModels = (): OpenRouterCatalogModel[] => catalog?.models ?? []
 
 export const getCachedOpenRouterModel = (modelId: string): OpenRouterCatalogModel | undefined =>
     getCachedOpenRouterModels().find((model) => model.id === modelId)
 
-export const clearOpenRouterModelCache = (): void => {
+export const clearOpenRouterModelCache = async (): Promise<void> => {
     catalogGeneration += 1
-    memoizedCacheRaw = null
-    memoizedCacheEntry = null
-    try {
-        localStorage.removeItem(OPENROUTER_MODELS_CACHE_KEY)
-    } catch {
-        // Best-effort cleanup.
-    }
+    catalog = null
+    storedCatalogRead = null
+    await indexedDBStorage.removeItem(OPENROUTER_MODEL_CATALOG_KEY)
 }
 
 const parseModelsPayload = (body: unknown): OpenRouterCatalogModel[] => {
@@ -147,12 +144,14 @@ export interface FetchOpenRouterModelsOptions {
     signal?: AbortSignal | undefined
 }
 
-const getFreshCachedModels = (
-    options: FetchOpenRouterModelsOptions,
-): OpenRouterCatalogModel[] | null => {
-    if (options.forceRefresh) return null
-    const cached = readCatalogCache()
-    return isCacheFresh(cached) ? cached.models : null
+const getFreshCachedModels = async ({
+    forceRefresh,
+    signal,
+}: FetchOpenRouterModelsOptions): Promise<OpenRouterCatalogModel[] | null> => {
+    if (forceRefresh) return null
+    await loadOpenRouterCatalog()
+    signal?.throwIfAborted()
+    return isCacheFresh(catalog) ? catalog.models : null
 }
 
 /** Load OpenRouter's live model catalog (1 h local cache). Blocked in Local-Only Mode. */
@@ -162,13 +161,14 @@ export const fetchOpenRouterModels = async (
     if (isLocalOnlyMode()) {
         throw new Error('settingsView.security.testBlockedLocalOnly')
     }
-    const cached = getFreshCachedModels(options)
+    const cached = await getFreshCachedModels(options)
     if (cached) return cached
 
     const generation = catalogGeneration
     const models = await fetchRemoteCatalog(options.signal)
     if (generation === catalogGeneration) {
-        writeCatalogCache({ fetchedAt: Date.now(), models })
+        catalog = { fetchedAt: Date.now(), models }
+        void storeCatalog(catalog)
     }
     return models
 }
@@ -254,6 +254,8 @@ export const toggleOpenRouterFavorite = (modelId: string): string[] => {
 
 /** Resolve live catalog price first, falling back to static known prices; undefined when unknown. */
 export const resolveOpenRouterModelPrice = (modelId: string): CloudModelPrice | undefined => {
+    // An answer normally carries its cost; without it, the next lookup finds the live price.
+    void loadOpenRouterCatalog()
     const cached = getCachedOpenRouterModel(modelId)
     if (cached?.pricing) {
         return {

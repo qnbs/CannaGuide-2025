@@ -4,6 +4,7 @@ import { indexedDBStorage } from '../indexedDBStorage'
 import { RootState } from '../store'
 import {
     GEMINI_API_KEY_STORAGE_KEY,
+    OPENROUTER_MODEL_CATALOG_KEY,
     REDUX_STATE_BACKUP_KEY,
     REDUX_STATE_QUARANTINE_KEY,
     REDUX_STATE_ROLLBACK_KEY,
@@ -271,6 +272,7 @@ export const resetAllData = createAsyncThunk<void>('settings/resetAllData', asyn
     await indexedDBStorage.removeItem(REDUX_STATE_ROLLBACK_KEY)
     await indexedDBStorage.removeItem(REDUX_STATE_QUARANTINE_KEY)
     await indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY)
+    await indexedDBStorage.removeItem(OPENROUTER_MODEL_CATALOG_KEY)
     await aiProviderService.clearAllProviderApiKeys()
     await cloudTtsKeyService.clearApiKey()
     await porcupineKeyService.clearApiKey()

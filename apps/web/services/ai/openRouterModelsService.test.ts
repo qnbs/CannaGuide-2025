@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +9,8 @@ vi.mock('@/services/localOnlyModeService', () => ({
     isLocalOnlyMode: () => mocks.localOnly,
 }))
 
+import { OPENROUTER_MODEL_CATALOG_KEY } from '@/constants'
+import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import {
     filterOpenRouterModels,
     formatContextLength,
@@ -85,9 +88,9 @@ const mockCatalogFetch = (data: unknown[] = SAMPLE_API_MODELS, status = 200) => 
     return fetchMock
 }
 
-beforeEach(() => {
+beforeEach(async () => {
     localStorage.clear()
-    clearOpenRouterModelCache()
+    await clearOpenRouterModelCache()
     mocks.localOnly = false
 })
 
@@ -186,7 +189,8 @@ describe('openRouterModelsService', () => {
     })
 
     it('expires cached models after TTL', async () => {
-        vi.useFakeTimers()
+        // Only the clock: IndexedDB needs real timers.
+        vi.useFakeTimers({ toFake: ['Date'] })
         const fetchMock = mockCatalogFetch()
         await fetchOpenRouterModels()
         expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -236,15 +240,33 @@ describe('openRouterModelsService', () => {
 })
 
 describe('catalog cache age', () => {
-    const cacheStampedAt = (fetchedAt: number): void => {
-        localStorage.setItem(
-            'cg.ai.provider.openrouter.models.v1',
+    const cacheStampedAt = (fetchedAt: number): Promise<void> =>
+        indexedDBStorage.setItem(
+            OPENROUTER_MODEL_CATALOG_KEY,
             JSON.stringify({ fetchedAt, models: [] }),
         )
-    }
+
+    it('is stored in IndexedDB, and works without that copy', async () => {
+        const setItem = vi.spyOn(indexedDBStorage, 'setItem')
+        mockCatalogFetch()
+        await fetchOpenRouterModels()
+        await vi.waitFor(async () =>
+            expect(await indexedDBStorage.getItem(OPENROUTER_MODEL_CATALOG_KEY)).toContain(
+                'anthropic/claude-sonnet-5-6',
+            ),
+        )
+        expect(localStorage).toHaveLength(0)
+
+        setItem.mockRejectedValueOnce(new Error('QuotaExceededError'))
+        await expect(fetchOpenRouterModels({ forceRefresh: true })).resolves.toHaveLength(
+            SAMPLE_API_MODELS.length,
+        )
+        expect(getCachedOpenRouterModel('openrouter/free')).toBeDefined()
+        setItem.mockRestore()
+    })
 
     it('reloads a catalog stamped in the future, for example after a clock change', async () => {
-        cacheStampedAt(Date.now() + OPENROUTER_CATALOG_TTL_MS * 24)
+        await cacheStampedAt(Date.now() + OPENROUTER_CATALOG_TTL_MS * 24)
         const fetchMock = mockCatalogFetch()
 
         await expect(fetchOpenRouterModels()).resolves.toHaveLength(SAMPLE_API_MODELS.length)
@@ -252,7 +274,7 @@ describe('catalog cache age', () => {
     })
 
     it('keeps using a catalog younger than the limit', async () => {
-        cacheStampedAt(Date.now() - OPENROUTER_CATALOG_TTL_MS / 2)
+        await cacheStampedAt(Date.now() - OPENROUTER_CATALOG_TTL_MS / 2)
         const fetchMock = mockCatalogFetch()
 
         await expect(fetchOpenRouterModels()).resolves.toEqual([])

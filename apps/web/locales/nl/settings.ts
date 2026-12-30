@@ -117,6 +117,8 @@ export const settingsView = {
         priceFree: 'Gratis',
         priceUnknown: 'Prijs onbekend',
         pricePerMillion: '{{input}} in / {{output}} uit per 1M',
+        pricePerRequest: '{{fee}} per aanvraag',
+        pricePerImage: '{{fee}} per afbeelding',
         badgeVision: 'Ondersteunt foto\u2019s',
         badgeTextOnly: 'Alleen tekst',
         badgeJson: 'JSON',

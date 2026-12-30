@@ -5,7 +5,22 @@ import {
     formatContextLength,
     formatUsdPer1M,
     type OpenRouterCatalogModel,
+    type OpenRouterModelPricing,
 } from '@/services/ai/openRouterModelParser'
+
+type Translate = ReturnType<typeof useTranslation>['t']
+
+/** Fees next to the token prices, so that a model that charges per call never reads as $0. */
+const formatExtraFees = (
+    { requestUsd, imageUsd }: OpenRouterModelPricing,
+    t: Translate,
+): string[] => {
+    const fees = [
+        { fee: requestUsd, key: 'settingsView.openRouter.pricePerRequest' },
+        { fee: imageUsd, key: 'settingsView.openRouter.pricePerImage' },
+    ]
+    return fees.flatMap(({ fee, key }) => (fee ? [t(key, { fee: formatUsdPer1M(fee) })] : []))
+}
 
 export const formatModelPriceLabel = (
     model: OpenRouterCatalogModel,
@@ -13,10 +28,11 @@ export const formatModelPriceLabel = (
 ): string => {
     if (model.isFree) return t('settingsView.openRouter.priceFree')
     if (!model.pricing) return t('settingsView.openRouter.priceUnknown')
-    return t('settingsView.openRouter.pricePerMillion', {
+    const tokenPrice = t('settingsView.openRouter.pricePerMillion', {
         input: formatUsdPer1M(model.pricing.promptPer1M),
         output: formatUsdPer1M(model.pricing.completionPer1M),
     })
+    return [tokenPrice, ...formatExtraFees(model.pricing, t)].join(' + ')
 }
 
 const getJsonLabel = (

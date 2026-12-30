@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
@@ -15,6 +16,8 @@ vi.mock('@/services/localOnlyModeService', () => ({
     isLocalOnlyMode: () => mocks.localOnly,
 }))
 
+import { OPENROUTER_MODEL_CATALOG_KEY } from '@/constants'
+import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { clearOpenRouterModelCache } from '@/services/ai/openRouterModelsService'
 import { OpenRouterModelCatalogSection } from './OpenRouterModelCatalogSection'
 
@@ -51,9 +54,9 @@ const CATALOG_RESPONSE = {
     ],
 }
 
-beforeEach(() => {
+beforeEach(async () => {
     localStorage.clear()
-    clearOpenRouterModelCache()
+    await clearOpenRouterModelCache()
     mocks.localOnly = false
 })
 
@@ -63,7 +66,7 @@ afterEach(() => {
 })
 
 describe('OpenRouterModelCatalogSection', () => {
-    it('loads models, filters by free/vision/search, toggles favorites, and selects a model', async () => {
+    it('loads models, filters by free and vision, and selects a model', async () => {
         const fetchMock = vi.fn(() =>
             Promise.resolve(new Response(JSON.stringify(CATALOG_RESPONSE), { status: 200 })),
         )
@@ -93,13 +96,66 @@ describe('OpenRouterModelCatalogSection', () => {
         ).toBeTruthy()
     })
 
-    it('blocks catalog fetch in Local-Only Mode with a visible reason', () => {
+    it('searches the catalog and shows only favorites on request', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(JSON.stringify(CATALOG_RESPONSE)))),
+        )
+        render(<OpenRouterModelCatalogSection />)
+        await screen.findByText('GPT 6.2 Sol')
+
+        const search = screen.getByRole('searchbox')
+        fireEvent.change(search, { target: { value: 'sol' } })
+        expect(screen.getByText('GPT 6.2 Sol')).toBeTruthy()
+        expect(screen.queryByText('GLM 5.3 Free')).toBeNull()
+
+        const favorite = screen.getByRole('button', { name: /toggleFavoriteAria.*GPT 6\.2 Sol/ })
+        expect(favorite).toHaveAttribute('aria-pressed', 'false')
+        fireEvent.click(favorite)
+        fireEvent.change(search, { target: { value: '' } })
+        expect(screen.getByText('GLM 5.3 Free')).toBeTruthy()
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'settingsView.openRouter.filterFavorites' }),
+        )
+        expect(screen.getByText('GPT 6.2 Sol')).toBeTruthy()
+        expect(screen.queryByText('GLM 5.3 Free')).toBeNull()
+    })
+
+    it('names a fee per request or image instead of showing only free tokens', async () => {
+        const charged = {
+            id: 'fee/per-call',
+            name: 'Charged Per Call',
+            architecture: { modality: 'text+image->text' },
+            pricing: { prompt: '0', completion: '0', request: '0.005', image: '0.00001' },
+        }
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(JSON.stringify({ data: [charged] })))),
+        )
+        render(<OpenRouterModelCatalogSection />)
+        await screen.findByText('Charged Per Call')
+
+        const price = screen.getByText(/pricePerMillion/).textContent
+        expect(price).toContain('pricePerRequest:{"fee":"$0.0050"}')
+        expect(price).toContain('pricePerImage:{"fee":"<$0.0001"}')
+    })
+
+    it('shows only the stored catalog in Local-Only Mode, with a visible reason', async () => {
+        await indexedDBStorage.setItem(
+            OPENROUTER_MODEL_CATALOG_KEY,
+            JSON.stringify({
+                fetchedAt: Date.now() - 2 * 60 * 60 * 1000,
+                models: [{ id: 'stored/model', name: 'Stored Model', isFree: true }],
+            }),
+        )
         const fetchMock = vi.fn()
         vi.stubGlobal('fetch', fetchMock)
         mocks.localOnly = true
 
         render(<OpenRouterModelCatalogSection />)
         expect(screen.getByText('settingsView.openRouter.catalogBlockedLocalOnly')).toBeTruthy()
+        expect(await screen.findByText('Stored Model')).toBeTruthy()
         expect(
             screen.getByRole('button', { name: 'settingsView.openRouter.refreshCatalog' }),
         ).toBeDisabled()
@@ -107,8 +163,8 @@ describe('OpenRouterModelCatalogSection', () => {
     })
 
     it('revalidates an expired cached catalog automatically on mount', async () => {
-        localStorage.setItem(
-            'cg.ai.provider.openrouter.models.v1',
+        await indexedDBStorage.setItem(
+            OPENROUTER_MODEL_CATALOG_KEY,
             JSON.stringify({
                 fetchedAt: Date.now() - 2 * 60 * 60 * 1000,
                 models: [{ id: 'stale/model', name: 'Stale Model', isFree: true }],

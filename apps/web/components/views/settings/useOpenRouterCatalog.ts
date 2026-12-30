@@ -11,6 +11,7 @@ import {
     getOpenRouterFavorites,
     getSelectedOpenRouterModel,
     isOpenRouterCatalogCacheFresh,
+    loadOpenRouterCatalog,
     setSelectedOpenRouterModel,
     toggleOpenRouterFavorite,
 } from '@/services/ai/openRouterModelsService'
@@ -52,7 +53,8 @@ const useCatalogFetcher = (
     setModels: (models: OpenRouterCatalogModel[]) => void,
     setErrorMessage: (message: string | null) => void,
 ) => {
-    const [isLoading, setIsLoading] = useState(false)
+    // True from the start: the stored catalog is read first.
+    const [isLoading, setIsLoading] = useState(true)
     const abortRef = useRef<AbortController | null>(null)
 
     const cancelPendingFetch = useCallback(() => {
@@ -91,14 +93,21 @@ const useCatalogFetcher = (
     )
 
     useEffect(() => {
-        if (!localOnly && !isOpenRouterCatalogCacheFresh()) {
-            void startCatalogFetch(false)
+        let active = true
+        const showStoredThenRefresh = async (): Promise<void> => {
+            await loadOpenRouterCatalog()
+            if (!active) return
+            setModels(getCachedOpenRouterModels())
+            setIsLoading(false)
+            if (!localOnly && !isOpenRouterCatalogCacheFresh()) await startCatalogFetch(false)
         }
+        void showStoredThenRefresh()
         return () => {
+            active = false
             cancelPendingFetch()
             setIsLoading(false)
         }
-    }, [localOnly, startCatalogFetch, cancelPendingFetch])
+    }, [localOnly, setModels, startCatalogFetch, cancelPendingFetch])
 
     return { isLoading, refreshCatalog: () => void startCatalogFetch(true) }
 }

@@ -117,6 +117,8 @@ export const settingsView = {
         priceFree: 'Kostenlos',
         priceUnknown: 'Preis unbekannt',
         pricePerMillion: '{{input}} Ein / {{output}} Aus pro 1M',
+        pricePerRequest: '{{fee}} pro Anfrage',
+        pricePerImage: '{{fee}} pro Bild',
         badgeVision: 'Bildfähig',
         badgeTextOnly: 'Nur Text',
         badgeJson: 'JSON',

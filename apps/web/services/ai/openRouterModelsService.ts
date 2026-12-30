@@ -256,6 +256,27 @@ export const toggleOpenRouterFavorite = (modelId: string): string[] => {
     }
 }
 
+const PREFERENCE_KEYS: readonly string[] = [OPENROUTER_TASK_MODELS_KEY, OPENROUTER_FAVORITES_KEY]
+
+/** For "Reset all data": forgets the chosen models and the favorites. */
+export const clearOpenRouterPreferences = (): void => {
+    try {
+        for (const key of PREFERENCE_KEYS) localStorage.removeItem(key)
+    } catch {
+        // Without access to localStorage nothing was stored either.
+    }
+}
+
+/** Calls `listener` when another tab changes a model choice or a favorite. */
+export const onOpenRouterPreferencesChange = (listener: () => void): (() => void) => {
+    const handle = ({ key }: StorageEvent): void => {
+        // Null: all of localStorage was cleared.
+        if (key === null || PREFERENCE_KEYS.includes(key)) listener()
+    }
+    window.addEventListener('storage', handle)
+    return () => window.removeEventListener('storage', handle)
+}
+
 /** Resolve live catalog price first, falling back to static known prices; undefined when unknown. */
 export const resolveOpenRouterModelPrice = (modelId: string): CloudModelPrice | undefined => {
     const cached = getCachedOpenRouterModel(modelId)

@@ -75,6 +75,18 @@ describe('resetAllData (#711 review)', () => {
         expect(reload).toHaveBeenCalled()
     })
 
+    it('forgets the OpenRouter models and favorites, and nothing else in localStorage', async () => {
+        for (const key of ['taskModels', 'favorites']) {
+            localStorage.setItem(`cg.ai.provider.openrouter.${key}.v1`, '["any/model"]')
+        }
+        localStorage.setItem('unrelated', 'kept')
+
+        await runReset()
+
+        expect(Object.keys(localStorage)).toEqual(['unrelated'])
+        localStorage.clear()
+    })
+
     it('stops this page saving before a slice reset reloads it (#669)', async () => {
         vi.mocked(updatePrimaryPersistedSnapshot).mockResolvedValueOnce(true)
 

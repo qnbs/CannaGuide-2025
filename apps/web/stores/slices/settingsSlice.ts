@@ -10,6 +10,7 @@ import {
     REDUX_STATE_ROLLBACK_KEY,
     VersionedSliceName,
 } from '@/constants'
+import { clearOpenRouterPreferences } from '@/services/ai/openRouterModelsService'
 import { aiProviderService } from '@/services/aiProviderService'
 import { cloudTtsKeyService } from '@/services/cloudTtsKeyService'
 import { porcupineKeyService } from '@/services/porcupineKeyService'
@@ -273,6 +274,7 @@ export const resetAllData = createAsyncThunk<void>('settings/resetAllData', asyn
     await indexedDBStorage.removeItem(REDUX_STATE_QUARANTINE_KEY)
     await indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY)
     await indexedDBStorage.removeItem(OPENROUTER_MODEL_CATALOG_KEY)
+    clearOpenRouterPreferences()
     await aiProviderService.clearAllProviderApiKeys()
     await cloudTtsKeyService.clearApiKey()
     await porcupineKeyService.clearApiKey()

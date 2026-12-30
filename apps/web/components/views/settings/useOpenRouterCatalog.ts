@@ -12,6 +12,7 @@ import {
     getSelectedOpenRouterModel,
     isOpenRouterCatalogCacheFresh,
     loadOpenRouterCatalog,
+    onOpenRouterPreferencesChange,
     setSelectedOpenRouterModel,
     toggleOpenRouterFavorite,
 } from '@/services/ai/openRouterModelsService'
@@ -130,6 +131,16 @@ export const useOpenRouterCatalog = (t: TFunction) => {
         t,
         setModels,
         setErrorMessage,
+    )
+
+    useEffect(
+        () =>
+            onOpenRouterPreferencesChange(() => {
+                setSelectedModelId(getSelectedOpenRouterModel('default'))
+                setTaskModels(getAllOpenRouterTaskModels())
+                setFavorites(getOpenRouterFavorites())
+            }),
+        [],
     )
 
     const persistSelection = useCallback(

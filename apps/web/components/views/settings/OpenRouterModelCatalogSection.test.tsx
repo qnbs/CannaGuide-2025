@@ -96,6 +96,30 @@ describe('OpenRouterModelCatalogSection', () => {
         ).toBeTruthy()
     })
 
+    it('follows a model choice and a favorite made in another tab', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(JSON.stringify(CATALOG_RESPONSE)))),
+        )
+        render(<OpenRouterModelCatalogSection />)
+        await screen.findByText('GPT 6.2 Sol')
+        const chosen = 'openai/gpt-6.2-sol'
+        const saveInOtherTab = (key: string, value: unknown): void => {
+            localStorage.setItem(key, JSON.stringify(value))
+            fireEvent(window, new StorageEvent('storage', { key }))
+        }
+
+        saveInOtherTab('cg.ai.provider.openrouter.taskModels.v1', { default: chosen })
+        saveInOtherTab('cg.ai.provider.openrouter.favorites.v1', [chosen])
+
+        expect(
+            screen.getByRole('button', { name: 'settingsView.openRouter.selected' }),
+        ).toBeTruthy()
+        expect(
+            screen.getAllByRole('button', { name: /toggleFavoriteAria/, pressed: true }),
+        ).toHaveLength(1)
+    })
+
     it('searches the catalog and shows only favorites on request', async () => {
         vi.stubGlobal(
             'fetch',

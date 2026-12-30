@@ -11,6 +11,7 @@ import { validateOpenRouterKey } from '@/services/ai/openRouterKeyService'
 import { aiRateLimiter } from '@/services/aiRateLimiter'
 import { SettingsRow, SettingsSelect } from './SettingsShared'
 import { CostTrackingSection } from './CostTrackingSection'
+import { OpenRouterModelCatalogSection } from './OpenRouterModelCatalogSection'
 import {
     formatOpenRouterKeySummary,
     formatSecurityError,
@@ -54,6 +55,9 @@ const KeyStatusFeedback: React.FC<KeyStatusFeedbackProps> = ({
         </>
     )
 }
+
+const ProviderExtraSection: React.FC<{ provider: AiProvider }> = ({ provider }) =>
+    provider === 'openrouter' ? <OpenRouterModelCatalogSection /> : null
 
 export const GeminiSecurityCard: React.FC = () => {
     const { t } = useTranslation()
@@ -482,6 +486,7 @@ export const GeminiSecurityCard: React.FC = () => {
                             </Button>
                         </div>
                     </div>
+                    <ProviderExtraSection provider={activeProvider} />
                     <CostTrackingSection />
                 </div>
             </FormSection>

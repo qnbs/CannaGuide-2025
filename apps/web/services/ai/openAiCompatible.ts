@@ -9,6 +9,10 @@ import { readChoice, readUsage } from '@/services/ai/openAiAnswer'
 import type { OpenAiAnswer, OpenAiUsage } from '@/services/ai/openAiAnswer'
 import { readOpenAiStream, type OnToken } from '@/services/ai/openAiStream'
 import { readOpenRouterFailure, toOpenRouterError } from '@/services/ai/openRouterErrors'
+import {
+    loadOpenRouterCatalog,
+    resolveOpenRouterModelPrice,
+} from '@/services/ai/openRouterModelsService'
 import { readRateLimitOrStatus } from '@/services/ai/providerHttpError'
 import { startRequestTimeLimit } from '@/services/ai/requestTimeLimit'
 
@@ -103,9 +107,13 @@ const send = async (call: OpenAiCompatibleCall, signal?: AbortSignal): Promise<R
 
 /** Also for an empty or refused answer: it is billed too. */
 const reportUsage = (
-    { use, reservation }: OpenAiCompatibleCall,
+    { provider, use, reservation }: OpenAiCompatibleCall,
     { prompt_tokens: promptTokens = 0, total_tokens: totalTokens = 0, cost }: OpenAiUsage,
 ): void => {
+    const price =
+        provider === 'openrouter'
+            ? resolveOpenRouterModelPrice(use.model)
+            : getCloudModelPrice(use.model)
     aiRateLimiter.reportActualUsage(
         reservation.endpoint,
         {
@@ -115,7 +123,7 @@ const reportUsage = (
             totalTokens,
             ...(cost === undefined ? {} : { chargedUsd: cost }),
         },
-        getCloudModelPrice(use.model),
+        price,
         reservation,
     )
 }
@@ -173,5 +181,8 @@ const askStreamed = async (call: OpenAiCompatibleCall): Promise<string> => {
     }
 }
 
-export const callOpenAiCompatible = (call: OpenAiCompatibleCall): Promise<string> =>
-    ENDPOINTS[call.provider].streams ? askStreamed(call) : askAtOnce(call)
+export const callOpenAiCompatible = (call: OpenAiCompatibleCall): Promise<string> => {
+    // Read now, so that the live prices are known when the answer reports its usage.
+    if (call.provider === 'openrouter') void loadOpenRouterCatalog()
+    return ENDPOINTS[call.provider].streams ? askStreamed(call) : askAtOnce(call)
+}

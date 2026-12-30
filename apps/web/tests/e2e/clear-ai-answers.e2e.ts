@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { bootFreshAppPastOnboarding, expectShellVisible } from './helpers'
+import { bootFreshAppPastOnboarding, expectShellVisible, waitForAppReady } from './helpers'
 
 // GH #678: with "Clear AI History on Exit" on, no answer of the local AI is left after a restart.
 
@@ -50,7 +50,7 @@ test.describe('Clear AI History on Exit', () => {
         expect(await savedAnswers(page, true)).toBe(1)
 
         await page.reload()
-        await expectShellVisible(page)
+        await waitForAppReady(page)
         expect(await savedAnswers(page), 'the setting is off').toBe(1)
 
         await page.locator('[data-view-id="settings"]').first().click()
@@ -62,7 +62,7 @@ test.describe('Clear AI History on Exit', () => {
         await page.waitForTimeout(3_000)
 
         await page.reload()
-        await expectShellVisible(page)
+        await waitForAppReady(page)
         await expect.poll(() => savedAnswers(page), { message: 'the setting is on' }).toBe(0)
     })
 })

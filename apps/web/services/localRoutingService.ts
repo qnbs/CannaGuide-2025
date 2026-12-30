@@ -8,7 +8,7 @@
  *
  * Extracted from aiService.ts (Phase 2 -- Core Decoupling).
  */
-import type { CloudImageTask } from '@cannaguide/ai-core'
+import type { AiProvider, CloudImageTask } from '@cannaguide/ai-core'
 import { assertProviderSupports, CloudTaskUnsupportedError } from '@/services/ai/cloudTaskSupport'
 import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import { logProviderError } from '@/utils/logProviderError'
@@ -110,6 +110,11 @@ export const shouldRouteLocally = (): boolean => {
  * per-provider data-transmission consent (GDPR Art. 6/7). Denial routes
  * to the local fallback without making any network request.
  */
+const getActiveProvider = async (): Promise<AiProvider> => {
+    const { aiProviderService } = await import('@/services/aiProviderService')
+    return aiProviderService.getActiveProviderId()
+}
+
 /**
  * Per-provider data-transmission consent (GDPR Art. 6/7).
  *
@@ -118,8 +123,7 @@ export const shouldRouteLocally = (): boolean => {
  * so the prompt appears once.
  */
 const ensureProviderConsent = async (): Promise<boolean> => {
-    const { aiProviderService } = await import('@/services/aiProviderService')
-    const activeProvider = aiProviderService.getActiveProviderId()
+    const activeProvider = await getActiveProvider()
     if (aiConsentService.hasProviderConsent(activeProvider)) return true
 
     const { useUIStore } = await import('@/stores/useUIStore')
@@ -132,6 +136,15 @@ const ensureProviderConsent = async (): Promise<boolean> => {
 
 /** No cloud call is attempted at all in these modes. */
 const isCloudDisabled = (): boolean => _aiMode === 'local' || _aiMode === 'eco' || isLocalOnlyMode()
+
+/**
+ * Whether an AI call made now would first ask the user to agree. Only something the user
+ * started may ask; a service that works by itself answers on the device then (GH #1105).
+ */
+export const wouldAskForConsent = async (): Promise<boolean> => {
+    if (shouldRouteLocally() || isCloudDisabled()) return false
+    return !aiConsentService.hasProviderConsent(await getActiveProvider())
+}
 
 /**
  * Rejects with CloudTaskUnsupportedError when the call would go to the cloud and the

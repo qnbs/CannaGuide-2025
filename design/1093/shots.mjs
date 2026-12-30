@@ -44,7 +44,8 @@ let loaded = () => {}
 ws.onmessage = (e) => {
     const m = JSON.parse(e.data)
     if (m.id) {
-        waiting.get(m.id)(m)
+        const answer = waiting.get(m.id)
+        if (typeof answer === 'function') answer(m)
         waiting.delete(m.id)
     } else if (m.method === 'Page.loadEventFired') loaded()
 }

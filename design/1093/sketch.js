@@ -414,7 +414,12 @@ const alt = () => {
         },
     ).join('')}</ul>`
 }
-const VIEWS = { today, plant, packet, list, calc, phases, alt }
+const VIEWS = new Map(Object.entries({ today, plant, packet, list, calc, phases, alt }))
+const draw = VIEWS.get(V)
+const content =
+    typeof draw === 'function'
+        ? draw()
+        : t('Diese Ansicht gibt es nicht.', 'There is no such view.')
 const icon = {
     today: `<g transform="translate(13 25)">${leaf(0, 0, 21, 0, ['currentColor', 'currentColor'], { n: 5 })}</g>`,
     list: '<path d="M5 3h16v20H5zM5 8h16" fill="none" stroke="currentColor" stroke-width="2.4"/>',
@@ -430,4 +435,4 @@ const NAV = [
     ['know', t('Wissen', 'Knowledge')],
     ['more', t('Mehr', 'More')],
 ]
-document.body.innerHTML = `<main class="app">${V === 'today' ? `<div class="top">${LOGO}<h1>${t('Pflanzen', 'Plants')}</h1><p>${t('Mi., 30. Dezember', 'Wed, 30 December')}</p></div>` : ''}${VIEWS[V]()}</main><nav aria-label="${t('Hauptnavigation', 'Main navigation')}">${NAV.map(([i, n], k) => `<button ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 26 26" aria-hidden="true">${icon[i]}</svg>${n}</button>`).join('')}</nav>`
+document.body.innerHTML = `<main class="app">${V === 'today' ? `<div class="top">${LOGO}<h1>${t('Pflanzen', 'Plants')}</h1><p>${t('Mi., 30. Dezember', 'Wed, 30 December')}</p></div>` : ''}${content}</main><nav aria-label="${t('Hauptnavigation', 'Main navigation')}">${NAV.map(([i, n], k) => `<button ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 26 26" aria-hidden="true">${icon[i]}</svg>${n}</button>`).join('')}</nav>`

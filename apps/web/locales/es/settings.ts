@@ -997,7 +997,7 @@ export const settingsView = {
         clearPin: 'Eliminar PIN',
         clearAiHistory: 'Borrar Historial AI al Salir',
         clearAiHistoryDesc:
-            'Borra las respuestas guardadas del Mentor IA y del Asesor la próxima vez que se abra la app.',
+            'Borra las respuestas guardadas del Mentor IA, del Asesor y de la IA local la próxima vez que se abra la app.',
         unlockTitle: 'Desbloquear CannaGuide',
         unlockDesc: 'Ingresa tu PIN de 4 digitos para continuar.',
         unlockFailed: 'PIN incorrecto. Intentalo de nuevo.',

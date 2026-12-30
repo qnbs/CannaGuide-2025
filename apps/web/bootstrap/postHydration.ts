@@ -222,6 +222,27 @@ const syncGrowReminderWorkerState = (hydratedStore: AppStore): void => {
     })
 }
 
+/** The local AI keeps its answers for up to 30 days in a database of its own (#678). */
+const clearLocalAiAnswers = async (): Promise<void> => {
+    try {
+        const { clearPersistentCache } = await import('@/services/local-ai/cache/cacheService')
+        await clearPersistentCache()
+    } catch (error) {
+        console.debug('[PostHydration] The local AI answers could not be cleared:', error)
+    }
+}
+
+/**
+ * "Clear AI History on Exit" (#678): every start follows an exit, and only the loaded
+ * store holds the saved answers, so the setting is honoured here.
+ */
+const clearAiHistoryIfAsked = async (hydratedStore: AppStore): Promise<void> => {
+    const { privacy } = hydratedStore.getState().settings.settings
+    if (!privacy?.clearAiHistoryOnExit) return
+    hydratedStore.dispatch(clearArchives())
+    await clearLocalAiAnswers()
+}
+
 export const runPostHydrationServices = async (
     hydratedStore: AppStore,
     flushPersistedState?: FlushPersistedState,
@@ -244,11 +265,7 @@ export const runPostHydrationServices = async (
         (hydratedStore.getState() as RootState).settings.settings.privacy?.localOnlyMode === true
     setLocalOnlyMode(localOnly)
 
-    // "Clear AI History on Exit" (#678): every start follows an exit, and only the loaded
-    // store holds the saved answers, so the setting is honoured here.
-    if ((hydratedStore.getState() as RootState).settings.settings.privacy?.clearAiHistoryOnExit) {
-        hydratedStore.dispatch(clearArchives())
-    }
+    await clearAiHistoryIfAsked(hydratedStore)
 
     // Before any slower startup work: every desktop quit waits for this listener's
     // confirmation, so it has to exist as soon as there is state to save.

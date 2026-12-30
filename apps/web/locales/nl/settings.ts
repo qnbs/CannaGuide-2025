@@ -980,7 +980,7 @@ export const settingsView = {
         clearPin: 'PIN verwijderen',
         clearAiHistory: 'AI-geschiedenis wissen bij afsluiten',
         clearAiHistoryDesc:
-            'Wist de opgeslagen antwoorden van de AI-mentor en adviseur bij de volgende start van de app.',
+            'Wist de opgeslagen antwoorden van de AI-mentor, de adviseur en de lokale AI bij de volgende start van de app.',
         unlockTitle: 'CannaGuide ontgrendelen',
         unlockDesc: 'Voer je 4-cijferige PIN in om door te gaan.',
         unlockFailed: 'PIN onjuist. Probeer het opnieuw.',

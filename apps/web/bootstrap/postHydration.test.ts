@@ -72,6 +72,9 @@ vi.mock('@/services/nativeBridgeService', () => ({
     getNotificationPermissionState: () => mockGetNotificationPermissionState(),
 }))
 
+const { clearPersistentCache } = vi.hoisted(() => ({ clearPersistentCache: vi.fn() }))
+vi.mock('@/services/local-ai/cache/cacheService', () => ({ clearPersistentCache }))
+
 vi.mock('@/services/local-ai', () => ({
     localAiPreloadService: { scheduleIdlePreload: () => mockScheduleIdlePreload() },
     startBackgroundPrecomputation: (...args: unknown[]) =>
@@ -132,6 +135,20 @@ const storeWithSavedAnswer = (clearOnExit: boolean): AppStore => {
 }
 
 describe('runPostHydrationServices', () => {
+    it.each([true, false])(
+        'empties the answer cache of the local AI only with "clear on exit" on: %s (GH #678)',
+        async (clearOnExit) => {
+            clearPersistentCache.mockReset().mockImplementation(() => Promise.resolve())
+            await runPostHydrationServices(storeWithSavedAnswer(clearOnExit))
+            expect(clearPersistentCache).toHaveBeenCalledTimes(clearOnExit ? 1 : 0)
+        },
+    )
+
+    it('still starts when the answer cache cannot be emptied', async () => {
+        clearPersistentCache.mockReset().mockRejectedValue(new Error('blocked'))
+        await expect(runPostHydrationServices(storeWithSavedAnswer(true))).resolves.not.toThrow()
+    })
+
     beforeEach(() => {
         vi.clearAllMocks()
         mockLoadPersistedPassword.mockReset()

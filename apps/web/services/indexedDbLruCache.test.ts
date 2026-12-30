@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb'
 
 vi.mock('./errorReporting', () => ({
     captureLocalAiError: vi.fn(),
 }))
 
+import { captureLocalAiError } from './errorReporting'
 import { createIndexedDbLruCache } from './indexedDbLruCache'
 
 interface TestEntry {
@@ -122,6 +123,37 @@ describe('CRUD operations', () => {
         const cache = makeCache()
         expect(await cache.count()).toBe(0)
     })
+})
+
+describe('a transaction that ends without an error event', () => {
+    // A browser may abort while it commits, for example when the disk is full.
+    const abortAfter = (method: 'clear' | 'put'): void => {
+        const original = IDBObjectStore.prototype[method]
+        vi.spyOn(IDBObjectStore.prototype, method).mockImplementation(function (
+            this: IDBObjectStore,
+            ...args: unknown[]
+        ) {
+            const request: IDBRequest = Reflect.apply(original, this, args)
+            request.addEventListener('success', () => this.transaction.abort())
+            return request
+        })
+    }
+
+    it.each(['clear', 'put'] as const)(
+        'does not wait forever after %s',
+        async (method) => {
+            vi.mocked(captureLocalAiError).mockClear()
+            const cache = makeCache()
+            await cache.count()
+            abortAfter(method)
+
+            const work = method === 'clear' ? cache.clear() : cache.set(makeEntry('a'))
+
+            await expect(work).resolves.toBeUndefined()
+            expect(captureLocalAiError).toHaveBeenCalled()
+        },
+        3_000,
+    )
 })
 
 describe('TTL expiry', () => {

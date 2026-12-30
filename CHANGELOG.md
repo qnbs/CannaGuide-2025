@@ -25,6 +25,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
+- **With "Clear AI History on Exit" on, the next start of the app now also deletes the answers of the local AI.** They stayed on the device for up to 30 days. ([#678](https://github.com/qnbs/CannaGuide-2025/issues/678))
 - **Local-Only mode now stops AI model downloads at once.** A file that was already downloading when you switched the mode on used to finish, and one part of the large local language model could still be requested afterwards. Once your saved setting is loaded at the start, every request to the internet that an AI library makes from the app or its inference worker is refused while the mode is on, and running ones are cancelled ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).
 - **The desktop app on Linux no longer loses its connection to the desktop, or uses up memory, because of a single malformed D-Bus message.** The affected Rust libraries are updated to fixed versions (`zbus` 5.19.2 and `zvariant` 5.15.2 for RUSTSEC-2026-0724, -0740 and -0741; `rustix` 1.1.6 and `tao` 0.37.2 for the memory-safety notices RUSTSEC-2026-0486 and -0717), and a test keeps them from falling back. ([#1091](https://github.com/qnbs/CannaGuide-2025/pull/1091))
 

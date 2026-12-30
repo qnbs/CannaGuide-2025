@@ -982,7 +982,7 @@ export const settingsView = {
         clearPin: 'PIN entfernen',
         clearAiHistory: 'KI-Verlauf beim Beenden löschen',
         clearAiHistoryDesc:
-            'Löscht die gespeicherten Antworten von KI-Mentor und Berater beim nächsten Start der App.',
+            'Löscht die gespeicherten Antworten von KI-Mentor, Berater und lokaler KI beim nächsten Start der App.',
         unlockTitle: 'CannaGuide entsperren',
         unlockDesc: 'Gib deine 4-stellige PIN ein, um fortzufahren.',
         unlockFailed: 'PIN falsch. Bitte erneut versuchen.',

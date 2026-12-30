@@ -16,6 +16,7 @@ import { PROVIDER_CONFIGS, THINKING_TOKEN_ALLOWANCE } from '@cannaguide/ai-core'
 import { callOpenAiCompatible, STREAM_SILENCE_LIMIT_MS } from '@/services/ai/openAiCompatible'
 import type { OpenAiCompatibleCall } from '@/services/ai/openAiCompatible'
 import { EgressBlockedError } from '@/services/net/egress'
+import { indexedDBStorage } from '@/stores/indexedDBStorage'
 
 const MODEL = PROVIDER_CONFIGS.openrouter.models.text.model
 const reservation = {
@@ -145,6 +146,27 @@ describe('OpenRouter stream', () => {
             ['Gie\u00dfe ', 'Gie\u00dfe '],
             ['selten.', 'Gie\u00dfe selten.'],
         ])
+    })
+
+    it('knows the live price at the first answer, before the settings were opened', async () => {
+        const model = 'vendor/known-only-from-the-catalog'
+        const pricing = { promptPer1M: 1, completionPer1M: 2 }
+        const getItem = vi
+            .spyOn(indexedDBStorage, 'getItem')
+            .mockResolvedValue(
+                JSON.stringify({ fetchedAt: 1, models: [{ id: model, name: 'Known', pricing }] }),
+            )
+        const usage = { prompt_tokens: 3, total_tokens: 17 }
+        respond(sse({ ...delta('answer', 'stop'), usage }))
+
+        await ask({ use: { ...PROVIDER_CONFIGS.openrouter.models.text, model } })
+
+        expect(mocks.reportActualUsage).toHaveBeenCalledOnce()
+        expect(mocks.reportActualUsage.mock.calls[0]?.[2]).toEqual({
+            inputPer1MTokens: 1,
+            outputPer1MTokens: 2,
+        })
+        getItem.mockRestore()
     })
 
     it('reports the usage once, with the cost OpenRouter charged', async () => {

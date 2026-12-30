@@ -4,12 +4,18 @@ import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import type { OpenRouterKeyInfo } from '@/services/ai/openRouterKeyService'
 import { EgressBlockedError } from '@/services/net/egress'
 
+const TRANSLATABLE_KEY_PREFIXES = [
+    'ai.error.',
+    'settingsView.security.',
+    'settingsView.openRouter.',
+] as const
+
 const formatKnownKeyError = (message: string, t: TFunction): string => {
     if (message.startsWith('ai.error.rateLimited:')) {
         const seconds = message.split(':')[1] || '60'
         return t('ai.error.rateLimited', { seconds })
     }
-    if (message.startsWith('ai.error.') || message.startsWith('settingsView.security.')) {
+    if (TRANSLATABLE_KEY_PREFIXES.some((prefix) => message.startsWith(prefix))) {
         return t(message)
     }
     return message

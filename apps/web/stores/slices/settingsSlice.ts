@@ -11,6 +11,10 @@ import {
     REDUX_STATE_ROLLBACK_KEY,
     VersionedSliceName,
 } from '@/constants'
+import {
+    clearOpenRouterModelCache,
+    clearOpenRouterPreferences,
+} from '@/services/ai/openRouterModelsService'
 import { aiProviderService } from '@/services/aiProviderService'
 import { cloudTtsKeyService } from '@/services/cloudTtsKeyService'
 import { porcupineKeyService } from '@/services/porcupineKeyService'
@@ -275,6 +279,9 @@ export const resetAllData = createAsyncThunk<void>('settings/resetAllData', asyn
     await indexedDBStorage.removeItem(REDUX_STATE_QUARANTINE_KEY)
     await indexedDBStorage.removeItem(REDUX_STATE_PRE_UPGRADE_KEY)
     await indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY)
+    // Also drops a catalog that is still loading: it would be stored after the reset.
+    await clearOpenRouterModelCache()
+    clearOpenRouterPreferences()
     await aiProviderService.clearAllProviderApiKeys()
     await cloudTtsKeyService.clearApiKey()
     await porcupineKeyService.clearApiKey()

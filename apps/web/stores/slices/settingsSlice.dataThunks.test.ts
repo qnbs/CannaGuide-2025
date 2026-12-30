@@ -7,12 +7,15 @@ import {
     removePrimaryPersistedSnapshot,
     updatePrimaryPersistedSnapshot,
 } from '@/services/persistedStateService'
+import { fetchOpenRouterModels } from '@/services/ai/openRouterModelsService'
 import { porcupineKeyService } from '@/services/porcupineKeyService'
 
 const clearFailureMarkers = vi.hoisted(() => vi.fn())
 
 vi.mock('@/stores/indexedDBStorage', () => ({
     indexedDBStorage: {
+        getItem: vi.fn(() => Promise.resolve(null)),
+        setItem: vi.fn(() => Promise.resolve()),
         updateItem: vi.fn(() => Promise.resolve()),
         removeItem: vi.fn(() => Promise.resolve()),
     },
@@ -78,6 +81,33 @@ describe('resetAllData (#711 review)', () => {
             reload.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
         )
         expect(reload).toHaveBeenCalled()
+    })
+
+    it('forgets the OpenRouter models and favorites, and nothing else in localStorage', async () => {
+        for (const key of ['taskModels', 'favorites']) {
+            localStorage.setItem(`cg.ai.provider.openrouter.${key}.v1`, '["any/model"]')
+        }
+        localStorage.setItem('unrelated', 'kept')
+
+        await runReset()
+
+        expect(Object.keys(localStorage)).toEqual(['unrelated'])
+        localStorage.clear()
+    })
+
+    it('keeps a model catalog that was still loading from being stored after the reset', async () => {
+        const answer = Promise.withResolvers<Response>()
+        const request = vi.fn(() => answer.promise)
+        vi.stubGlobal('fetch', request)
+        const loading = fetchOpenRouterModels()
+        await vi.waitFor(() => expect(request).toHaveBeenCalledOnce())
+
+        await runReset()
+        answer.resolve(Response.json({ data: [{ id: 'any/model', name: 'Any' }] }))
+
+        await expect(loading).resolves.toHaveLength(1)
+        expect(indexedDBStorage.setItem).not.toHaveBeenCalled()
+        vi.unstubAllGlobals()
     })
 
     it('stops this page saving before a slice reset reloads it (#669)', async () => {

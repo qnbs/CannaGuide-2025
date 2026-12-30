@@ -4,18 +4,9 @@ import { useAlertsStore } from '@/stores/useAlertsStore'
 // Mock AI facade
 vi.mock('@/services/aiFacade', () => ({
     aiService: {
-        getPlantAdvice: vi.fn().mockResolvedValue({ content: 'Lower temperature to 25C' }),
+        getUnaskedPlantAdvice: vi.fn().mockResolvedValue({ content: 'Lower temperature to 25C' }),
     },
 }))
-
-// Without a mock answer the cloud needs no further consent, as before.
-const routing = vi.hoisted(() => ({ wouldAskForConsent: vi.fn(() => Promise.resolve(false)) }))
-vi.mock('@/services/localRoutingService', () => routing)
-
-const onDevice = vi.hoisted(() => ({
-    getPlantAdvice: vi.fn(() => ({ title: 'Local Advice', content: 'Cool the tent' })),
-}))
-vi.mock('@/services/local-ai', () => ({ localAiFallbackService: onDevice }))
 
 // Mock native bridge
 vi.mock('@/services/nativeBridgeService', () => ({
@@ -83,38 +74,6 @@ describe('proactiveCoachService', () => {
         expect(alerts[0]!.plantId).toBe('p1')
 
         proactiveCoachService.dispose()
-    })
-
-    it.each([
-        ['answers on the device instead of asking for consent', true, 'Cool the tent'],
-        ['uses the selected AI when nothing has to be asked', false, 'Lower temperature to 25C'],
-    ])('%s (GH #1105)', async (_name, wouldAsk, expectedAdvice) => {
-        const { aiService } = await import('@/services/aiFacade')
-        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
-        // The modules are loaded anew for each test, so take the store the service uses.
-        const alertsStore = (await import('@/stores/useAlertsStore')).useAlertsStore
-        vi.mocked(aiService.getPlantAdvice).mockClear()
-        routing.wouldAskForConsent.mockResolvedValue(wouldAsk)
-        const hotPlant = {
-            id: 'p1',
-            name: 'Hot Plant',
-            environment: { internalTemperature: 35, internalHumidity: 55, vpd: 1 },
-            medium: { ph: 6.2, ec: 1.5 },
-        }
-        const store = {
-            getState: () => ({ simulation: { plants: { entities: { p1: hotPlant } } } }),
-            subscribe: (listener: () => void) => {
-                listener()
-                return () => undefined
-            },
-        }
-
-        proactiveCoachService.init(store as never)
-        await vi.advanceTimersByTimeAsync(2500)
-        proactiveCoachService.dispose()
-
-        expect(alertsStore.getState().alerts[0]?.aiAdvice).toBe(expectedAdvice)
-        expect(aiService.getPlantAdvice).toHaveBeenCalledTimes(wouldAsk ? 0 : 1)
     })
 
     it('does not alert when values are within range', async () => {
@@ -523,7 +482,9 @@ describe('proactiveCoachService', () => {
     it('handles AI advice failure gracefully', async () => {
         // Override the aiFacade mock for this test
         const { aiService } = await import('@/services/aiFacade')
-        vi.mocked(aiService.getPlantAdvice).mockRejectedValueOnce(new Error('AI unavailable'))
+        vi.mocked(aiService.getUnaskedPlantAdvice).mockRejectedValueOnce(
+            new Error('AI unavailable'),
+        )
 
         const { proactiveCoachService } = await import('@/services/proactiveCoachService')
 

@@ -267,6 +267,24 @@ export const aiService = {
         )
     },
 
+    /**
+     * Advice nobody asked for, for the coach that watches the plants. It never opens the
+     * consent window: without consent the answer comes from the device (GH #1105).
+     */
+    async getUnaskedPlantAdvice(plant: Plant, lang: Language): Promise<AIResponse> {
+        if (shouldRouteLocally()) return this.getPlantAdvice(plant, lang)
+        return withLocalFallback(
+            async () =>
+                validateAiResponse(
+                    AIResponseSchema,
+                    await (await getGeminiService()).getPlantAdvice(plant, lang),
+                    'plantAdvice',
+                ),
+            () => localAiFallbackService.getPlantAdvice(plant, lang),
+            { mayAskForConsent: false },
+        )
+    },
+
     async getProactiveDiagnosis(plant: Plant, lang: Language): Promise<AIResponse> {
         return runRoutedValidated(
             AIResponseSchema,

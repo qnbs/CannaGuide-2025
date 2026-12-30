@@ -46,13 +46,30 @@ const CONNECTING_CLASS = new RegExp(
 const CANDIDATE =
     /\bfetch\b|\bmqtt\b|sendBeacon|WebSocket|EventSource|XMLHttpRequest|WebTransport|RTCPeerConnection/u
 
-/** The callee as `a.b`, whether it was written `a.b`, `(a.b)`, `a?.b` or `a['b']`. */
-const nameOf = (callee) =>
-    callee
-        .getText()
-        .replace(/\?\./gu, '.')
-        .replace(/\.?\[\s*['"`](\w+)['"`]\s*\]/gu, '.$1')
-        .replace(/[()\s!]/gu, '')
+const WRAPPERS = [
+    ts.isParenthesizedExpression,
+    ts.isAsExpression,
+    ts.isTypeAssertionExpression,
+    ts.isSatisfiesExpression,
+    ts.isNonNullExpression,
+]
+const unwrap = (node) => (WRAPPERS.some((is) => is(node)) ? unwrap(node.expression) : node)
+
+/** The part after the dot or inside the brackets, if it is written out. */
+const memberOf = (node) => {
+    if (ts.isPropertyAccessExpression(node)) return node.name.text
+    if (!ts.isElementAccessExpression(node)) return undefined
+    const key = unwrap(node.argumentExpression)
+    return ts.isStringLiteralLike(key) ? key.text : undefined
+}
+
+/** The callee as `a.b`, whether it was written `a.b`, `(a.b)`, `a?.b`, `a['b']` or `(a.b as T)`. */
+const nameOf = (callee) => {
+    const node = unwrap(callee)
+    if (ts.isIdentifier(node)) return node.text
+    const member = memberOf(node)
+    return member === undefined ? '' : `${nameOf(node.expression)}.${member}`
+}
 
 const callName = (node) => {
     if (!ts.isCallExpression(node)) return undefined
@@ -86,6 +103,9 @@ const FORMS = [
     ['await globalThis.fetch(url)', ['fetch']],
     ["window['fetch'](url)", ['fetch']],
     ['window?.fetch?.(url)', ['fetch']],
+    ['(window.fetch as typeof fetch)(url)', ['fetch']],
+    ['(/* why */ window.fetch)(url)', ['fetch']],
+    ['window!.fetch!(url)', ['fetch']],
     ['new WebSocket(url)', ['WebSocket']],
     ['new (window.WebSocket)(url)', ['WebSocket']],
     ["new globalThis['WebSocket'](url)", ['WebSocket']],

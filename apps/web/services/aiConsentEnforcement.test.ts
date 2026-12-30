@@ -152,6 +152,21 @@ describe('withLocalFallback — per-provider consent gate', () => {
         expect(cloudFn).toHaveBeenCalledOnce()
     })
 
+    it.each([
+        ['answers on the device without consent', false, localResult],
+        ['uses the cloud with consent', true, cloudResult],
+    ])('a service that works by itself never asks: %s', async (_name, hasConsent, expected) => {
+        mockHasProviderConsent.mockReturnValue(hasConsent)
+        mockRequestProviderConsent.mockResolvedValue(true)
+
+        const withLocalFallback = await importWithLocalFallback()
+        const result = await withLocalFallback(cloudFn, localFn, { mayAskForConsent: false })
+
+        expect(result).toBe(expected)
+        expect(mockRequestProviderConsent).not.toHaveBeenCalled()
+        expect(mockGrantProviderConsent).not.toHaveBeenCalled()
+    })
+
     it('requests consent for the active provider, not a hardcoded one', async () => {
         const openai: import('@cannaguide/ai-core').AiProvider = 'openai'
         mockGetActiveProviderId.mockReturnValue(openai)

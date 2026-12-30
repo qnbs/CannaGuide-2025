@@ -106,28 +106,6 @@ describe('localRoutingService', () => {
         expect(localCall).not.toHaveBeenCalled()
     })
 
-    it.each([
-        ['cloud', false, false, true],
-        ['cloud', true, false, false],
-        ['cloud', false, true, false],
-        ['local', false, false, false],
-    ] as const)(
-        'wouldAskForConsent: mode %s, consent %s, Local-Only %s -> %s',
-        async (mode, hasConsent, localOnly, expected) => {
-            const { wouldAskForConsent, setAiMode } = await import('./localRoutingService')
-            const { aiConsentService } = await import('@/services/aiConsentService')
-            const { isLocalOnlyMode } = await import('@/services/localOnlyModeService')
-            vi.mocked(aiConsentService.hasProviderConsent).mockReturnValueOnce(hasConsent)
-            vi.mocked(isLocalOnlyMode).mockReturnValue(localOnly)
-            setAiMode(mode)
-
-            await expect(wouldAskForConsent()).resolves.toBe(expected)
-
-            vi.mocked(isLocalOnlyMode).mockReturnValue(false)
-            vi.mocked(aiConsentService.hasProviderConsent).mockReset().mockReturnValue(true)
-        },
-    )
-
     it('withLocalFallback skips cloud in local mode', async () => {
         const { withLocalFallback, setAiMode } = await import('./localRoutingService')
         setAiMode('local')

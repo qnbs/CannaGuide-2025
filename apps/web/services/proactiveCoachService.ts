@@ -13,7 +13,7 @@
 import type { AppStore, RootState } from '@/stores/store'
 import { useAlertsStore, type AlertMetric } from '@/stores/useAlertsStore'
 import { secureRandom } from '@/utils/random'
-import { PlantStage, type AIResponse, type Plant } from '@/types'
+import { PlantStage, type Plant } from '@/types'
 import { DEFAULT_GROW_ID, DEFAULT_GROW_NAME } from '@/constants'
 
 // ---------------------------------------------------------------------------
@@ -221,18 +221,6 @@ async function dispatchProactiveNotification(
     }
 }
 
-/** The coach works by itself, so it never opens the consent window (GH #1105). */
-const getAdvice = async (plant: Plant): Promise<AIResponse> => {
-    const lang = document.documentElement.lang === 'de' ? 'de' : 'en'
-    const { wouldAskForConsent } = await import('@/services/localRoutingService')
-    if (await wouldAskForConsent()) {
-        const { localAiFallbackService } = await import('@/services/local-ai')
-        return localAiFallbackService.getPlantAdvice(plant, lang)
-    }
-    const { aiService } = await import('@/services/aiFacade')
-    return aiService.getPlantAdvice(plant, lang)
-}
-
 async function requestAiAdvice(
     plant: Plant,
     breach: Breach,
@@ -242,7 +230,9 @@ async function requestAiAdvice(
 
     pendingCalls++
     try {
-        const response = await getAdvice(plant)
+        const { aiService } = await import('@/services/aiFacade')
+        const lang = document.documentElement.lang === 'de' ? 'de' : 'en'
+        const response = await aiService.getUnaskedPlantAdvice(plant, lang)
         const advice = response.content.trim()
         if (!advice) return
 

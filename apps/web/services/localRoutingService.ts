@@ -8,7 +8,7 @@
  *
  * Extracted from aiService.ts (Phase 2 -- Core Decoupling).
  */
-import type { AiProvider, CloudImageTask } from '@cannaguide/ai-core'
+import type { CloudImageTask } from '@cannaguide/ai-core'
 import { assertProviderSupports, CloudTaskUnsupportedError } from '@/services/ai/cloudTaskSupport'
 import { CloudProviderError } from '@/services/ai/cloudProviderError'
 import { logProviderError } from '@/utils/logProviderError'
@@ -110,9 +110,9 @@ export const shouldRouteLocally = (): boolean => {
  * per-provider data-transmission consent (GDPR Art. 6/7). Denial routes
  * to the local fallback without making any network request.
  */
-const getActiveProvider = async (): Promise<AiProvider> => {
-    const { aiProviderService } = await import('@/services/aiProviderService')
-    return aiProviderService.getActiveProviderId()
+interface CloudCallOptions {
+    /** False for a service that works by itself: only something the user started may ask. */
+    mayAskForConsent?: boolean
 }
 
 /**
@@ -122,9 +122,11 @@ const getActiveProvider = async (): Promise<AiProvider> => {
  * fallback without ever touching the network. Consent is persisted per provider,
  * so the prompt appears once.
  */
-const ensureProviderConsent = async (): Promise<boolean> => {
-    const activeProvider = await getActiveProvider()
+const ensureProviderConsent = async (mayAsk: boolean): Promise<boolean> => {
+    const { aiProviderService } = await import('@/services/aiProviderService')
+    const activeProvider = aiProviderService.getActiveProviderId()
     if (aiConsentService.hasProviderConsent(activeProvider)) return true
+    if (!mayAsk) return false
 
     const { useUIStore } = await import('@/stores/useUIStore')
     const granted = await useUIStore.getState().requestProviderConsent(activeProvider)
@@ -136,15 +138,6 @@ const ensureProviderConsent = async (): Promise<boolean> => {
 
 /** No cloud call is attempted at all in these modes. */
 const isCloudDisabled = (): boolean => _aiMode === 'local' || _aiMode === 'eco' || isLocalOnlyMode()
-
-/**
- * Whether an AI call made now would first ask the user to agree. Only something the user
- * started may ask; a service that works by itself answers on the device then (GH #1105).
- */
-export const wouldAskForConsent = async (): Promise<boolean> => {
-    if (shouldRouteLocally() || isCloudDisabled()) return false
-    return !aiConsentService.hasProviderConsent(await getActiveProvider())
-}
 
 /**
  * Rejects with CloudTaskUnsupportedError when the call would go to the cloud and the
@@ -180,12 +173,13 @@ const notifyIfActionable = async (error: unknown): Promise<void> => {
 const runConsentedCloud = async <T>(
     cloudFn: () => Promise<T>,
     localFallback: () => T | Promise<T>,
+    mayAskForConsent: boolean,
 ): Promise<T> => {
     // The consent gate sits inside the try deliberately. A failing dynamic
     // import, a throwing provider lookup or a rejected prompt must land in the
     // local fallback like any other failure -- otherwise the guarantee this
     // function documents ("the user always gets a response") does not hold.
-    if (!(await ensureProviderConsent())) {
+    if (!(await ensureProviderConsent(mayAskForConsent))) {
         console.debug('[AI] Provider consent denied, falling back to local AI.')
         return localFallback()
     }
@@ -199,11 +193,12 @@ const runConsentedCloud = async <T>(
 export const withLocalFallback = async <T>(
     cloudFn: () => Promise<T>,
     localFallback: () => T | Promise<T>,
+    { mayAskForConsent = true }: CloudCallOptions = {},
 ): Promise<T> => {
     if (isCloudDisabled()) return localFallback()
 
     try {
-        return await runConsentedCloud(cloudFn, localFallback)
+        return await runConsentedCloud(cloudFn, localFallback, mayAskForConsent)
     } catch (error) {
         // The provider was switched meanwhile: the user has to hear it, and choose.
         if (error instanceof CloudTaskUnsupportedError) throw error

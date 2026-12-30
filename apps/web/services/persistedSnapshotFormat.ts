@@ -1,6 +1,6 @@
 import type { RootState } from '@/stores/store'
 import type { PersistedState } from '@/services/migration/migrationTypes'
-import { SLICE_SCHEMA_VERSIONS } from '@/constants'
+import { APP_VERSION, SLICE_SCHEMA_VERSIONS } from '@/constants'
 import { getUISnapshot } from '@/stores/useUIStore'
 import {
     redactSettingsSecrets,
@@ -22,7 +22,8 @@ export const buildPersistedSnapshot = (
     simulation: RootState['simulation'],
     keepSecretPaths: readonly SecretSettingPath[] = [],
 ): PersistedState => ({
-    version: state.settings.version,
+    // The format this build writes, whatever version the state in memory started from.
+    version: APP_VERSION,
     _sliceVersions: SLICE_SCHEMA_VERSIONS,
     // Credentials live encrypted outside Redux; only a legacy key whose
     // migration failed is kept until the next start retries it (#654, #709).

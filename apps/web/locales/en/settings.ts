@@ -814,6 +814,8 @@ export const settingsView = {
         clearArchivesDesc: 'Deletes all saved responses from the AI Mentor and Advisor.',
         clearArchivesConfirm: 'Are you sure you want to delete all your saved AI responses?',
         clearArchivesSuccess: 'All AI archives have been cleared.',
+        clearArchivesError:
+            'An older copy of your data still holds the AI answers. Please clear the archives again.',
         runCleanup: 'Run Storage Cleanup Now',
         runCleanupDesc:
             'Automatically archives old grow logs and removes older photos that no journal entry uses to free up space. Photos in your journal are kept.',

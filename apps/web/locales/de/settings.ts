@@ -840,6 +840,8 @@ export const settingsView = {
         clearArchivesDesc: 'Löscht alle gespeicherten Antworten vom KI-Mentor und -Berater.',
         clearArchivesConfirm: 'Möchtest du wirklich alle deine gespeicherten KI-Antworten löschen?',
         clearArchivesSuccess: 'Alle KI-Archive wurden geleert.',
+        clearArchivesError:
+            'Eine ältere Kopie deiner Daten enthält die KI-Antworten noch. Bitte leere die Archive erneut.',
         runCleanup: 'Speicherbereinigung jetzt starten',
         runCleanupDesc:
             'Archiviert automatisch alte Grow-Logs und entfernt ältere Fotos, die kein Journaleintrag mehr verwendet, um Speicherplatz freizugeben. Fotos in deinem Journal bleiben erhalten.',

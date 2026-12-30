@@ -859,6 +859,8 @@ export const settingsView = {
         clearArchivesConfirm:
             'Estas seguro de que quieres eliminar todas tus respuestas AI guardadas?',
         clearArchivesSuccess: 'Todos los archivos AI han sido borrados.',
+        clearArchivesError:
+            'Una copia anterior de tus datos aún contiene las respuestas de la IA. Vuelve a borrar los archivos.',
         runCleanup: 'Ejecutar Limpieza de Almacenamiento Ahora',
         runCleanupDesc:
             'Archiva automaticamente registros de cultivo antiguos y elimina fotos antiguas que ninguna entrada del diario usa para liberar espacio. Las fotos de tu diario se conservan.',

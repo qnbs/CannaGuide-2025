@@ -28,6 +28,7 @@ import {
     updateSetup,
     deleteSetup,
 } from './slices/savedItemsSlice'
+import { removeAiHistoryFromPreUpgradeCopy } from '@/services/migration/preUpgradeCopy'
 import { addArchivedMentorResponse, clearArchives } from './slices/archivesSlice'
 import { addMultipleToFavorites, removeMultipleFromFavorites } from './slices/favoritesSlice'
 
@@ -526,12 +527,21 @@ startAppListening({
 
 startAppListening({
     actionCreator: clearArchives,
-    effect: () => {
+    effect: async () => {
         const t = getT()
-        getUISnapshot().addNotification({
-            message: t('settingsView.data.clearArchivesSuccess'),
-            type: 'success',
-        })
+        try {
+            await removeAiHistoryFromPreUpgradeCopy()
+            getUISnapshot().addNotification({
+                message: t('settingsView.data.clearArchivesSuccess'),
+                type: 'success',
+            })
+        } catch (error) {
+            console.debug('[Store] A copy still holds the AI history:', error)
+            getUISnapshot().addNotification({
+                message: t('settingsView.data.clearArchivesError'),
+                type: 'error',
+            })
+        }
     },
 })
 

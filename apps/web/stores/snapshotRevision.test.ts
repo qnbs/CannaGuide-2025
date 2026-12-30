@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { REDUX_STATE_KEY, REDUX_STATE_REVISION_KEY } from '@/constants'
+import { REDUX_STATE_KEY, REDUX_STATE_PRE_UPGRADE_KEY, REDUX_STATE_REVISION_KEY } from '@/constants'
 
 /**
  * Each call returns a fresh copy of the storage and revision modules over the
@@ -508,5 +508,76 @@ describe('snapshot revision (GH #669)', () => {
         await expect(tab.revision.removeSnapshotIfCurrent()).resolves.toBe(false)
 
         await expect(tab.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('from another tab')
+    })
+
+    it('stores the pre-upgrade copy with the first save only', async () => {
+        const tab = await openTab()
+        await tab.revision.rememberStoredRevision()
+        tab.revision.keepWithNextSave('before the upgrade')
+
+        await tab.revision.writeSnapshot('first')
+        await tab.storage.removeItem(REDUX_STATE_PRE_UPGRADE_KEY)
+        await tab.revision.writeSnapshot('second')
+
+        await expect(tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).resolves.toBeNull()
+    })
+
+    it('stores the pre-upgrade copy with an update that comes before the first save', async () => {
+        const tab = await openTab()
+        await tab.storage.setItem(REDUX_STATE_KEY, 'older')
+        tab.revision.keepWithNextSave('before the upgrade')
+
+        await tab.revision.updateSnapshot((current) => `${current}+updated`)
+
+        expect(await tab.storage.getItem(REDUX_STATE_KEY)).toBe('older+updated')
+        expect(await tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).toBe('before the upgrade')
+    })
+
+    it('keeps the new copy when the AI history is cleared during the first save', async () => {
+        const tab = await openTab()
+        const { removeAiHistoryFromPreUpgradeCopy } =
+            await import('@/services/migration/preUpgradeCopy')
+        await tab.storage.setItem(REDUX_STATE_PRE_UPGRADE_KEY, '{"version":4,"archives":"old"}')
+        await tab.revision.rememberStoredRevision()
+        tab.revision.keepWithNextSave('{"version":5,"archives":"new"}')
+
+        await Promise.all([
+            removeAiHistoryFromPreUpgradeCopy(),
+            tab.revision.writeSnapshot('first save'),
+        ])
+
+        expect(await tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).toBe('{"version":5}')
+    })
+
+    it('stores neither the copy nor the snapshot for a stale tab', async () => {
+        const first = await openTab()
+        const second = await openTab()
+        await first.revision.rememberStoredRevision()
+        await second.revision.rememberStoredRevision()
+        second.revision.keepWithNextSave('stale copy')
+        await first.revision.writeSnapshot('from the first tab')
+
+        await expect(second.revision.writeSnapshot('from the second tab')).rejects.toThrow()
+
+        await expect(first.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).resolves.toBeNull()
+        await expect(first.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('from the first tab')
+    })
+
+    it('keeps the original when the copy fails and the revision check is off', async () => {
+        const tab = await openTab()
+        await tab.storage.setItem(REDUX_STATE_KEY, 'original')
+        tab.revision.setUncheckedWritePermit(() => true)
+        tab.revision.keepWithNextSave('original')
+        const setItem = vi
+            .spyOn(tab.storage, 'setItem')
+            .mockRejectedValueOnce(new Error('QuotaExceededError'))
+
+        await expect(tab.revision.writeSnapshot('migrated')).rejects.toThrow('QuotaExceededError')
+        await expect(tab.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('original')
+
+        setItem.mockRestore()
+        await tab.revision.writeSnapshot('migrated')
+        await expect(tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).resolves.toBe('original')
+        await expect(tab.storage.getItem(REDUX_STATE_KEY)).resolves.toBe('migrated')
     })
 })

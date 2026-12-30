@@ -1,3 +1,4 @@
+import { APP_VERSION } from '@/constants'
 import { describe, it, expect } from 'vitest'
 import settingsReducer, {
     defaultSettings,
@@ -15,7 +16,7 @@ describe('settingsSlice', () => {
     it('returns initial state', () => {
         const state = settingsReducer(undefined, { type: 'unknown' })
         expect(state.settings).toEqual(defaultSettings)
-        expect(state.version).toBe(5)
+        expect(state.version).toBe(APP_VERSION)
     })
 
     it('setSetting updates nested setting by path', () => {

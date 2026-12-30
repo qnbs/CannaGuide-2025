@@ -71,14 +71,11 @@ const DEPENDABOT_PATH = resolve('.github/dependabot.yml')
  *   basic-ftp   retired 2026-10-06: bounded to '>=6.2.1 <7' (GHSA-c475-qrg2-pj4r)
  *   linkify-it  retired 2026-10-25: bounded to '>=5.0.2 <6'; 6.0.0 broke the
  *                                  Markdown-it 14 default import used by TypeDoc
- *   @babel/core '>=7.29.6'  -> resolves to NOTHING; neither @babel/core nor
- *                              @stryker-mutator is in the lockfile, so the
- *                              "devDep path via Stryker" this pin cites no
- *                              longer exists and it should simply be dropped.
+ *   @babel/*    retired 2026-12-30: bounded to 7.x. The open floor sent the React
+ *                                  Compiler and workbox-build to Babel 8 with any
+ *                                  lockfile update.
  */
 const LEGACY_UNBOUNDED = new Map([
-    ['@babel/core', '>=7.29.6'],
-    ['@babel/plugin-transform-modules-systemjs', '>=7.29.4'],
     ['tmp', '>=0.2.6'],
     ['lodash', '>=4.18.0'],
     ['protobufjs', '>=8.2.0'],
@@ -151,7 +148,7 @@ const parseOverrides = (yaml) => {
 /**
  * Collect every resolved `name@version` from the lockfile's `packages:` and
  * `snapshots:` sections. Entries look like `  js-yaml@4.3.0:` (peer suffixes in
- * parentheses are stripped).
+ * parentheses are stripped). pnpm quotes every scoped name: `  '@babel/core@7.29.7':`.
  *
  * Section tracking is not optional: the lockfile mirrors the workspace's own
  * `overrides:` block at the same two-space indentation, so an unscoped scan
@@ -205,7 +202,7 @@ const parseResolved = (lockfile) => {
         }
         if (!RESOLVED_SECTIONS.has(section)) continue
 
-        const match = line.match(/^ {2}(@?[^@\s'"]+(?:\/[^@\s'"]+)?)@([0-9][^(:\s]*)/)
+        const match = line.match(/^ {2}'?(@?[^@\s'"]+(?:\/[^@\s'"]+)?)@([0-9][^(:\s']*)/)
         if (!match) continue
 
         const [, name, version] = match

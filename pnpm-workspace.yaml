@@ -76,8 +76,10 @@ allowBuilds:
 # scripts/security/check-override-floors.mjs now fails CI on that drift.
 overrides:
     '@rollup/plugin-terser': 1.0.0
-    '@babel/core': '>=7.29.6'
-    '@babel/plugin-transform-modules-systemjs': '>=7.29.4'
+    # Only the Babel 7 consumers: the React Compiler build and workbox-build. The open floor
+    # let every lockfile update move them to Babel 8 unasked. Stryker keeps its own Babel 8.
+    '@babel/core@7': '>=7.29.6 <8'
+    '@babel/plugin-transform-modules-systemjs@7': '>=7.29.4 <8'
     tmp: '>=0.2.6'
     lodash-es: 4.18.1
     lodash: '>=4.18.0'

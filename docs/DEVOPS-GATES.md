@@ -100,8 +100,8 @@ GHSA-pm4m-ph32-ghv5 rather than preventing it.
 The unbounded rule is a **ratchet**. Remaining pre-existing unbounded pins are listed in
 `LEGACY_UNBOUNDED` inside the script and warn rather than fail; that list may only shrink, and
 bounding a pin without delisting it fails too. Retiring them is a per-package call, because
-two have already crossed a major (`uuid` -> 14.0.0, `linkify-it` -> 6.0.0). `basic-ftp` was
-retired onto `>=6.2.1 <7`. `@babel/core` resolves to nothing at all. Offline -- lockfile and config only, no registry call.
+`uuid` has already crossed a major (14.0.0). `linkify-it` had crossed one too and is now held at
+`>=5.0.2 <6`; `basic-ftp` was retired onto `>=6.2.1 <7`. `@babel/core` resolves to nothing at all. Offline -- lockfile and config only, no registry call.
 
 ### Bundle and precache budget
 

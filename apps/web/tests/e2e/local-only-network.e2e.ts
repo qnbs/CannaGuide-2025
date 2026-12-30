@@ -51,9 +51,10 @@ test.describe('Local-Only Mode', () => {
 
         await openSettingsTab(page, 'privacy')
         const mode = page.getByRole('switch', { name: 'Local-Only Mode' })
-        await mode.click()
-        await expect(mode).toHaveAttribute('aria-checked', 'true')
+        // Emptied right before the click, so that nothing sent after it is lost.
         outside.hosts.length = 0
+        await mode.dispatchEvent('click')
+        await expect(mode).toHaveAttribute('aria-checked', 'true')
         // Longer than the first retries of the broker connection (1, 2 and 4 seconds).
         await page.waitForTimeout(8_000)
         expect(outside.hosts, 'after switching the mode on').toEqual([])

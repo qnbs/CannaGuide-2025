@@ -22,6 +22,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Changed
 
+- **Dialogs, menus and charts use the current versions of their libraries.** Radix dialog, menu and select, recharts 3.11.3 and tailwind-merge 3.7.3. A chart keeps its tooltip after a tap on the phone and leaves key combinations with Alt or Ctrl to the browser. The library that holds the app's data, Redux Toolkit, moves to 2.17 with them. ([#1028](https://github.com/qnbs/CannaGuide-2025/pull/1028))
 - **The app icon has a dark ground** in the colour of the app: browser tab, home screen, desktop and shared links. ([#1083](https://github.com/qnbs/CannaGuide-2025/pull/1083))
 
 ### Security

@@ -113,7 +113,22 @@ const useCatalogFetcher = (
     return { isLoading, refreshCatalog: () => void startCatalogFetch(true) }
 }
 
-export const useOpenRouterCatalog = (t: TFunction) => {
+/** The catalog, the saved choices, and what the settings page can do with them. */
+export interface OpenRouterCatalogState {
+    localOnly: boolean
+    models: OpenRouterCatalogModel[]
+    selectedModelId: string
+    taskModels: Partial<Record<OpenRouterTaskSlot, string>>
+    favorites: string[]
+    isLoading: boolean
+    errorMessage: string | null
+    refreshCatalog: () => void
+    selectDefault: (modelId: string) => void
+    changeTaskModel: (slot: OpenRouterTaskSlot, modelId: string) => void
+    toggleFavorite: (modelId: string) => void
+}
+
+export const useOpenRouterCatalog = (t: TFunction): OpenRouterCatalogState => {
     const localOnly = isLocalOnlyMode()
     const [models, setModels] = useState<OpenRouterCatalogModel[]>(() =>
         getCachedOpenRouterModels(),

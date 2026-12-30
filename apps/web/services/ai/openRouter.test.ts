@@ -150,7 +150,7 @@ describe('OpenRouter stream', () => {
 
     it('knows the live price at the first answer, before the settings were opened', async () => {
         const model = 'vendor/known-only-from-the-catalog'
-        const pricing = { prompt: '0.000001', completion: '0.000002' }
+        const pricing = { promptPer1M: 1, completionPer1M: 2 }
         const getItem = vi
             .spyOn(indexedDBStorage, 'getItem')
             .mockResolvedValue(
@@ -162,7 +162,10 @@ describe('OpenRouter stream', () => {
         await ask({ use: { ...PROVIDER_CONFIGS.openrouter.models.text, model } })
 
         expect(mocks.reportActualUsage).toHaveBeenCalledOnce()
-        expect(mocks.reportActualUsage.mock.calls[0]?.[2]).toBeDefined()
+        expect(mocks.reportActualUsage.mock.calls[0]?.[2]).toEqual({
+            inputPer1MTokens: 1,
+            outputPer1MTokens: 2,
+        })
         getItem.mockRestore()
     })
 

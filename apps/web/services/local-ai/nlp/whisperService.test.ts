@@ -7,9 +7,10 @@ const transformers = vi.hoisted(() => ({
     pipeline: vi.fn(),
     env: { allowLocalModels: false, allowRemoteModels: true } as Record<string, unknown>,
 }))
-vi.mock('../models/modelLoader', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../models/modelLoader')>()),
-    getTransformersModule: () => Promise.resolve(transformers),
+// The library itself is replaced, so the real modelLoader applies the policy to this env.
+vi.mock('@cannaguide/ai-core/ml', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@cannaguide/ai-core/ml')>()),
+    loadTransformers: () => Promise.resolve(transformers),
 }))
 vi.mock('../models/modelDownloadBlocked', () => ({ reportModelDownloadBlocked: vi.fn() }))
 vi.mock('../device/gpuResourceManager', () => ({
@@ -55,5 +56,24 @@ describe('whisperService in Local-Only Mode (GH #700)', () => {
         await expect(transcribe(new Float32Array([0.1]))).rejects.toThrow(/failed to load/)
 
         expect(captureLocalAiError).toHaveBeenCalledTimes(1)
+    })
+
+    // Last: a loaded model stays loaded.
+    it('loads the model when the mode is switched off during the cache lookup (GH #1079)', async () => {
+        setLocalOnlyMode(true)
+        vi.stubGlobal('AudioContext', class {})
+        vi.stubGlobal('caches', {
+            open: () => {
+                setLocalOnlyMode(false)
+                return Promise.resolve({ match: () => Promise.resolve() })
+            },
+        })
+        transformers.pipeline.mockResolvedValue(() => Promise.resolve({ text: 'water plant one' }))
+        const { transcribe } = await import('./whisperService')
+
+        await expect(transcribe(new Float32Array([0.1]))).resolves.toMatchObject({
+            text: 'water plant one',
+        })
+        expect(transformers.env.allowRemoteModels).toBe(true)
     })
 })

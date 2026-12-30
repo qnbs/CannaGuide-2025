@@ -1,9 +1,10 @@
 import { captureLocalAiError } from '@/services/errorReporting'
-import { ModelDownloadBlockedError, prepareTransformersLoad } from '@cannaguide/ai-core/ml'
+import { ModelDownloadBlockedError } from '@cannaguide/ai-core/ml'
 // The main thread's one memoized transformers.js module: each loadTransformers()
 // call resets allowLocalModels, which would undo the Local-Only policy under a
 // load that is running (GH #700).
 import {
+    applyLiveModeToLoad,
     applyLocalOnlyPolicy,
     asDownloadBlocked,
     getTransformersModule,
@@ -149,9 +150,9 @@ async function ensurePipeline(): Promise<WhisperPipeline> {
     loadingPromise = (async (): Promise<WhisperPipeline | null> => {
         await acquireGpu(GPU_RESOURCE_KEY)
         try {
-            const { pipeline: createPipeline, env } = await getTransformersModule()
+            const { pipeline: createPipeline } = await getTransformersModule()
             // Local-Only Mode: only a model already in the browser cache loads (GH #700).
-            await prepareTransformersLoad(env, WHISPER_MODEL_ID, isLocalOnlyMode())
+            await applyLiveModeToLoad(WHISPER_MODEL_ID)
             const p = await createPipeline('automatic-speech-recognition', WHISPER_MODEL_ID, {
                 quantized: true,
             })

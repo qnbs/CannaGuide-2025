@@ -62,7 +62,10 @@ jobs:
             - name: Update graph
               # Same pins as scripts/graphify-pins.mjs (enforced by
               # scripts/security/graphify-pins.test.mjs).
-              run: uv run --no-project --exclude-newer 2026-08-08T00:00:00Z --with graphifyy==0.9.36 python -m graphify update .
+              run: uv run --no-project --exclude-newer 2026-12-30T00:00:00Z --with graphifyy==0.9.138 python -m graphify update .
+
+            - name: Write the short report
+              run: node ./scripts/graphs.mjs report
 
             # The workflow never writes to main. Validate the generated graph before
             # publishing it for human review so a broken artifact cannot be promoted.
@@ -70,8 +73,8 @@ jobs:
             # used, so this step cannot silently install a newer graphifyy/mcp.
             - name: Validate refreshed graph
               env:
-                  GRAPHIFYY_VERSION: '0.9.36'
-                  MCP_VERSION: '2.0.0'
+                  GRAPHIFYY_VERSION: '0.9.138'
+                  MCP_VERSION: '2.4.1'
               run: pnpm run graphify:mcp:doctor
 
             - name: Upload graph for review
@@ -81,3 +84,10 @@ jobs:
                   path: graphify-out/
                   include-hidden-files: true
                   retention-days: 7
+
+            # The committed report was five months old before anybody noticed, because the check
+            # in CI read the date of the checkout. This turns the weekly run red instead.
+            - name: Age of the committed report
+              run: |
+                  git show HEAD:graphify-out/GRAPH_REPORT.md > graphify-out/GRAPH_REPORT.md
+                  node ./scripts/graphs.mjs status --max-age-days 45

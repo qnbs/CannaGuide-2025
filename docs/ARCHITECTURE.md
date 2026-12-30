@@ -26,9 +26,12 @@
 
 Repository intelligence is backed by Graphify artifacts in `graphify-out/`:
 
-- `GRAPH_REPORT.md` for architecture hubs and inferred-edge checks
-- `graph.json` as MCP query source
-- `graph.html` for visual graph exploration
+- `GRAPH_REPORT.md`, committed: the most used files and symbols, folders and groups
+- `graph.json`, local: the source for queries and MCP (`node ./scripts/graphs.mjs update`)
+- `graph.html`, local: the graph as a picture
+
+The program CodeGraph adds callers, impact and source for one symbol. Setup, use and rules of both:
+[`docs/context-engine.md`](context-engine.md).
 
 For architecture investigations, use a query-first flow:
 

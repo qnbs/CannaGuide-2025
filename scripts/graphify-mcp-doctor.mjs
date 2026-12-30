@@ -8,6 +8,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { readReportHeader, reportAgeDays } from "./graph-report.mjs";
 import { selectsGraphifyNodeLauncher } from "./graphify-node-launcher.mjs";
 import {
     GRAPHIFYY_VERSION,
@@ -21,7 +22,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const graphJson = join(root, "graphify-out", "graph.json");
 const launcher = join(root, "scripts", "graphify-mcp-stdio.sh");
 const windowsLauncher = join(root, "scripts", "graphify-mcp-stdio-windows.cmd");
-const MAX_GRAPH_AGE_HOURS = 168;
+const report = join(root, "graphify-out", "GRAPH_REPORT.md");
+/** The weekly workflow fails above its own limit; this only tells. */
+const REPORT_WARN_DAYS = 30;
 // Graphify scores INFERRED edges on a two-value scale: 0.5 for indirect_call
 // (every React callback produces one) and 0.8 for everything else. A 0.7 floor
 // therefore rejects the tool's own normal output. 0.5 is its true floor, so the
@@ -55,8 +58,19 @@ if (!existsSync(launcher)) {
     }
 }
 
+const header = existsSync(report) ? readReportHeader(readFileSync(report, "utf8")) : null;
+if (!header) {
+    bad("graphify-out/GRAPH_REPORT.md missing or without its header; run: node ./scripts/graphs.mjs update");
+} else {
+    // The day in the report, not the date of the file: a checkout gives every file a new date.
+    const age = reportAgeDays(header);
+    const line = `GRAPH_REPORT.md was built ${age} day(s) ago`;
+    if (age > REPORT_WARN_DAYS) warn(`${line}; run: node ./scripts/graphs.mjs update`);
+    else ok(line);
+}
+
 if (!existsSync(graphJson)) {
-    bad("graphify-out/graph.json missing — run: graphify update .");
+    warn("graphify-out/graph.json is not built here (it stays local); run: node ./scripts/graphs.mjs update");
 } else {
     try {
         const parsed = JSON.parse(readFileSync(graphJson, "utf8"));
@@ -108,37 +122,18 @@ if (!existsSync(graphJson)) {
             ok("no inferred edges detected (confidence threshold check skipped)");
         }
 
-        const graphStat = statSync(graphJson);
-        const nowMs = Date.now();
-        const ageHours = (nowMs - graphStat.mtimeMs) / (1000 * 60 * 60);
-        if (ageHours > MAX_GRAPH_AGE_HOURS) {
-            bad(
-                `graph.json is stale (${ageHours.toFixed(1)}h old > ${MAX_GRAPH_AGE_HOURS}h); run: graphify update .`,
-            );
+        const behind = spawnSync(
+            "git",
+            ["rev-list", "--count", `${parsed.built_at_commit}..HEAD`],
+            { encoding: "utf8", cwd: root },
+        );
+        const commits = Number(behind.stdout.trim());
+        if (behind.status !== 0) {
+            warn("graph.json was built from a commit that is not in this clone");
+        } else if (commits > 0) {
+            warn(`graph.json older than last commit (${commits} behind); run: node ./scripts/graphs.mjs update`);
         } else {
-            ok(`graph.json freshness check passed (${ageHours.toFixed(1)}h old)`);
-        }
-
-        const lastCommit = spawnSync("git", ["log", "-1", "--format=%ct"], {
-            encoding: "utf8",
-            cwd: root,
-        });
-        if (lastCommit.status === 0) {
-            const commitEpochMs = Number(lastCommit.stdout.trim()) * 1000;
-            // A refresh belongs to a later Claude Code CLI session. Warning
-            // here keeps `pnpm run gate:push` green. The 168-hour check above
-            // still fails a graph that has gone stale.
-            if (!Number.isFinite(commitEpochMs)) {
-                bad("could not read latest git commit timestamp for graph age check");
-            } else if (graphStat.mtimeMs < commitEpochMs) {
-                warn(
-                    "graph.json older than last commit; a later Claude Code CLI session refreshes it",
-                );
-            } else {
-                ok("graph.json is newer/equal than latest git commit timestamp");
-            }
-        } else {
-            bad("could not read latest git commit timestamp for graph age check");
+            ok("graph.json was built from the current commit");
         }
     } catch (e) {
         bad(`graphify-out/graph.json: ${e.message}`);

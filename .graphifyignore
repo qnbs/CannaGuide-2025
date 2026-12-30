@@ -1,0 +1,19 @@
+# What the knowledge graph leaves out: generated files, texts and data that have no structure of
+# their own. .gitignore applies as well.
+graphify-out/
+.codegraph/
+.ai-context/
+.worktrees/
+**/dist/
+**/coverage/
+**/node_modules/
+pnpm-lock.yaml
+CHANGELOG.md
+docs/changelog/
+docs/release-notes/
+docs/audits/
+apps/web/public/
+apps/web/locales/
+**/*.svg
+**/*.webp
+**/*.png

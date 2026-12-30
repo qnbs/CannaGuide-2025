@@ -131,6 +131,11 @@ export const common = {
         },
     },
     errorBoundary: {
+        partTitle: 'No se pudo cargar una parte de la aplicación.',
+        partDescription:
+            'Puede que se haya interrumpido la conexión o que la aplicación se haya actualizado entretanto. Inténtalo de nuevo o recarga la aplicación.',
+        partOffline:
+            'No tienes conexión y esta parte aún no está guardada en tu dispositivo. Conéctate a internet e inténtalo de nuevo.',
         title: 'Algo salio mal.',
         description: 'Ocurrio un error inesperado. Por favor, intenta recargar la aplicacion.',
         retry: 'Intentar de nuevo',

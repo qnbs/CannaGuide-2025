@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useState, useCallback } from 'react'
+import React, { Suspense, useMemo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppDispatch, useAppSelector } from '@/stores/store'
 import { selectSandboxState, selectActivePlants } from '@/stores/selectors'
@@ -15,8 +15,9 @@ import {
 import { scenarioService } from '@/services/scenarioService'
 import { Card } from '@/components/common/Card'
 import { SavedExperiment, ScenarioAction, Scenario } from '@/types'
+import { lazyPart } from '@/utils/lazyPart'
 
-const ComparisonView = lazy(() =>
+const ComparisonView = lazyPart(() =>
     import('../plants/ComparisonView').then((m) => ({ default: m.ComparisonView })),
 )
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, memo, lazy, Suspense } from 'react'
+import React, { useState, useEffect, useRef, useCallback, memo, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/common/Button'
@@ -6,8 +6,9 @@ import { AiDisclaimer } from '@/components/common/AiDisclaimer'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { cn } from '@/lib/utils'
 import type { Plant, LeafDiagnosisResult, ModelStatus } from '@/types'
+import { lazyPart } from '@/utils/lazyPart'
 
-const LazyNutrientDeficiencyWizard = lazy(() =>
+const LazyNutrientDeficiencyWizard = lazyPart(() =>
     import('@/components/views/plants/NutrientDeficiencyWizard').then((m) => ({
         default: m.NutrientDeficiencyWizard,
     })),

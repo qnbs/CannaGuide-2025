@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, lazy, Suspense, useState, useCallback } from 'react'
+import React, { useEffect, useRef, Suspense, useState, useCallback } from 'react'
 import { View } from '@/types'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -39,6 +39,7 @@ import { PwaInstallBanner } from '@/components/common/PwaInstallBanner'
 import { OfflineIndicator } from '@/components/common/OfflineIndicator'
 import { DevTelemetryPanel } from '@/components/common/DevTelemetryPanel'
 import { WebLlmPreloadBanner } from '@/components/common/WebLlmPreloadBanner'
+import { lazyPart } from '@/utils/lazyPart'
 
 const PinLockScreen: React.FC<{
     onUnlock: (pin: string) => boolean
@@ -98,51 +99,51 @@ const PinLockScreen: React.FC<{
 }
 
 // --- Lazy Loaded Views ---
-const StrainsView = lazy(() =>
+const StrainsView = lazyPart(() =>
     import('@/components/views/strains/StrainsView').then((module) => ({
         default: module.StrainsView,
     })),
 )
-const PlantsView = lazy(() =>
+const PlantsView = lazyPart(() =>
     import('@/components/views/PlantsView').then((module) => ({
         default: module.PlantsView,
     })),
 )
-const EquipmentView = lazy(() =>
+const EquipmentView = lazyPart(() =>
     import('@/components/views/equipment/EquipmentView').then((module) => ({
         default: module.EquipmentView,
     })),
 )
-const KnowledgeView = lazy(() =>
+const KnowledgeView = lazyPart(() =>
     import('@/components/views/KnowledgeView').then((m) => ({ default: m.KnowledgeView })),
 )
-const SettingsView = lazy(() => import('@/components/views/settings/SettingsView'))
-const HelpView = lazy(() => import('@/components/views/HelpView'))
+const SettingsView = lazyPart(() => import('@/components/views/settings/SettingsView'))
+const HelpView = lazyPart(() => import('@/components/views/HelpView'))
 const browserWindow = typeof window === 'undefined' ? null : window
 
 // --- Lazy Loaded Modals (not needed on initial render) ---
-const GrowSetupModal = lazy(() =>
+const GrowSetupModal = lazyPart(() =>
     import('@/components/common/GrowSetupModal').then((m) => ({ default: m.GrowSetupModal })),
 )
-const GrowConfirmationModal = lazy(() =>
+const GrowConfirmationModal = lazyPart(() =>
     import('@/components/views/plants/GrowConfirmationModal').then((m) => ({
         default: m.GrowConfirmationModal,
     })),
 )
-const LogActionModalContainer = lazy(() =>
+const LogActionModalContainer = lazyPart(() =>
     import('@/components/views/plants/LogActionModalContainer').then((m) => ({
         default: m.LogActionModalContainer,
     })),
 )
-const DeepDiveModalContainer = lazy(() =>
+const DeepDiveModalContainer = lazyPart(() =>
     import('@/hooks/DeepDiveModalContainer').then((m) => ({ default: m.DeepDiveModalContainer })),
 )
-const AiDiagnosticsModalContainer = lazy(() =>
+const AiDiagnosticsModalContainer = lazyPart(() =>
     import('@/components/views/plants/AiDiagnosticsModalContainer').then((m) => ({
         default: m.AiDiagnosticsModalContainer,
     })),
 )
-const SaveSetupModalContainer = lazy(() =>
+const SaveSetupModalContainer = lazyPart(() =>
     import('@/components/views/equipment/SaveSetupModalContainer').then((m) => ({
         default: m.SaveSetupModalContainer,
     })),

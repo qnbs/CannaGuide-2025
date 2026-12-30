@@ -1,4 +1,4 @@
-import React, { memo, useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import React, { memo, useState, useEffect, useCallback, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { Card } from '@/components/common/Card'
@@ -14,21 +14,21 @@ import { InlineStrainSelector } from '@/components/common/InlineStrainSelector'
 import { usePlantSlotsData, useGardenSummary, useSelectedPlant } from '@/hooks/useSimulationBridge'
 
 // Lazy-loaded heavy sub-views (only rendered when needed)
-const DetailedPlantView = lazy(() =>
+const DetailedPlantView = lazyPart(() =>
     import('./plants/DetailedPlantView').then((m) => ({ default: m.DetailedPlantView })),
 )
-const GlobalAdvisorArchiveView = lazy(() =>
+const GlobalAdvisorArchiveView = lazyPart(() =>
     import('./plants/GlobalAdvisorArchiveView').then((m) => ({
         default: m.GlobalAdvisorArchiveView,
     })),
 )
-const GrowReminderPanel = lazy(() =>
+const GrowReminderPanel = lazyPart(() =>
     import('./plants/GrowReminderPanel').then((m) => ({ default: m.GrowReminderPanel })),
 )
-const SensorIntegrationPanel = lazy(() =>
+const SensorIntegrationPanel = lazyPart(() =>
     import('./plants/SensorIntegrationPanel').then((m) => ({ default: m.SensorIntegrationPanel })),
 )
-const GrowRoom3D = lazy(() =>
+const GrowRoom3D = lazyPart(() =>
     import('./plants/GrowRoom3D').then((m) => ({ default: m.GrowRoom3D })),
 )
 
@@ -36,6 +36,7 @@ import { useAppDispatch, useAppSelector } from '@/stores/store'
 import { useUIStore } from '@/stores/useUIStore'
 import { setSelectedPlantId } from '@/stores/slices/simulationSlice'
 import { selectActiveGrow, selectGrowCount } from '@/stores/selectors'
+import { lazyPart } from '@/utils/lazyPart'
 
 interface EmptyPlantSlotProps {
     index: number

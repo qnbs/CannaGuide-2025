@@ -1,4 +1,5 @@
-import React, { lazy, memo, Suspense } from 'react'
+import React, { memo, Suspense } from 'react'
+import { lazyPart } from '@/utils/lazyPart'
 import { CommunitySharePanel } from './CommunitySharePanel'
 import { useDataManagementActions } from './dataManagement/useDataManagementActions'
 import { DataManagementDialogs } from './dataManagement/DataManagementDialogs'
@@ -13,8 +14,8 @@ import { SliceResetPanel } from './dataManagement/SliceResetPanel'
 import { DangerZonePanel } from './dataManagement/DangerZonePanel'
 import { GdprPrivacyPanel } from './dataManagement/GdprPrivacyPanel'
 
-const CloudSyncPanel = lazy(() => import('./CloudSyncPanel'))
-const OfflineActionQueuePanel = lazy(() => import('./OfflineActionQueuePanel'))
+const CloudSyncPanel = lazyPart(() => import('./CloudSyncPanel'))
+const OfflineActionQueuePanel = lazyPart(() => import('./OfflineActionQueuePanel'))
 
 const DataManagementTab: React.FC = () => {
     const actions = useDataManagementActions()

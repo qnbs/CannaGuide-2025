@@ -54,6 +54,7 @@ describe('resetAllData (#711 review)', () => {
                 'cannaguide-redux-storage-backup',
                 'cannaguide-redux-storage-recovery-rollback',
                 'cannaguide-redux-storage-quarantine',
+                'cannaguide-redux-storage-pre-upgrade',
                 'geminiApiKey',
             ]),
         )

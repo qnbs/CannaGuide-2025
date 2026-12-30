@@ -29,8 +29,13 @@ import {
 } from './listenerMiddleware'
 import { voiceOrchestratorService } from '@/services/voiceOrchestratorService'
 import { indexedDBStorage } from './indexedDBStorage'
-import { rememberStoredRevision, setItemIfSnapshotUnchanged } from './snapshotRevision'
+import {
+    keepWithNextSave,
+    rememberStoredRevision,
+    setItemIfSnapshotUnchanged,
+} from './snapshotRevision'
 import { parseAndMigratePersistedSnapshot } from '@/services/migration/persistedSnapshot'
+import { buildPreUpgradeCopy } from '@/services/migration/preUpgradeCopy'
 import {
     isNewerSnapshotError,
     isNewerThanThisBuild,
@@ -166,6 +171,7 @@ export interface CreateAppStoreOptions {
 
 export const createAppStore = async (options: CreateAppStoreOptions = {}): Promise<AppStore> => {
     startupHydration = 'fresh'
+    keepWithNextSave(null)
     let preloadedState: Partial<RootState> | undefined
     let persistedUiState: Partial<UIState> | undefined
 
@@ -180,6 +186,8 @@ export const createAppStore = async (options: CreateAppStoreOptions = {}): Promi
             delete (migrated as Record<string, unknown>).ui
         }
 
+        // Migrated from an older schema: the first save keeps the original (#1073).
+        keepWithNextSave(buildPreUpgradeCopy(persistedString))
         return migrated
     }
 

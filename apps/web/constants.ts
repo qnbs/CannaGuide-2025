@@ -98,6 +98,12 @@ export const REDUX_STATE_BACKUP_KEY = `${REDUX_STATE_KEY}-backup`
  */
 export const REDUX_STATE_QUARANTINE_KEY = `${REDUX_STATE_KEY}-quarantine`
 /**
+ * The snapshot as it was before the last schema upgrade, without credentials. Stored
+ * together with the first save after the upgrade and replaced only by the next one
+ * (services/migration/preUpgradeCopy.ts, #1073).
+ */
+export const REDUX_STATE_PRE_UPGRADE_KEY = `${REDUX_STATE_KEY}-pre-upgrade`
+/**
  * Token that changes with every saved snapshot. A tab saves only while the stored
  * token is still the one it loaded or wrote last (stores/snapshotRevision.ts, #669).
  */

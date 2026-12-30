@@ -3,8 +3,10 @@ import { AppSettings, View } from '@/types'
 import { indexedDBStorage } from '../indexedDBStorage'
 import { RootState } from '../store'
 import {
+    APP_VERSION,
     GEMINI_API_KEY_STORAGE_KEY,
     REDUX_STATE_BACKUP_KEY,
+    REDUX_STATE_PRE_UPGRADE_KEY,
     REDUX_STATE_QUARANTINE_KEY,
     REDUX_STATE_ROLLBACK_KEY,
     VersionedSliceName,
@@ -225,7 +227,7 @@ export interface SettingsState {
 
 const initialState: SettingsState = {
     settings: defaultSettings,
-    version: 5,
+    version: APP_VERSION,
 }
 
 // Async thunks for data management
@@ -270,6 +272,7 @@ export const resetAllData = createAsyncThunk<void>('settings/resetAllData', asyn
     await indexedDBStorage.removeItem(REDUX_STATE_BACKUP_KEY)
     await indexedDBStorage.removeItem(REDUX_STATE_ROLLBACK_KEY)
     await indexedDBStorage.removeItem(REDUX_STATE_QUARANTINE_KEY)
+    await indexedDBStorage.removeItem(REDUX_STATE_PRE_UPGRADE_KEY)
     await indexedDBStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY)
     await aiProviderService.clearAllProviderApiKeys()
     await cloudTtsKeyService.clearApiKey()

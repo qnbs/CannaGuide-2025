@@ -126,7 +126,8 @@ const putOrDelete = (store: IDBObjectStore, name: string, value: string | null):
  * never expects that, see stores/snapshotRevision.ts). Reading the
  * revision and both writes are one readwrite transaction, which IndexedDB
  * serializes across tabs, so of two overlapping saves exactly one is applied.
- * Resolves to whether it was applied.
+ * `alongside` is a further value stored in the same transaction: if it cannot be
+ * stored, `name` keeps its old value too. Resolves to whether it was applied.
  */
 const putIfRevision = async (
     name: string,
@@ -134,6 +135,7 @@ const putIfRevision = async (
     revisionName: string,
     expected: string | null,
     next: string,
+    alongside: { readonly name: string; readonly value: string } | null = null,
 ): Promise<boolean> => {
     const conn = await openDB()
     return new Promise<boolean>((resolve, reject) => {
@@ -144,6 +146,7 @@ const putIfRevision = async (
         const read = store.get(revisionName)
         read.onsuccess = () => {
             if (revisionOf(read.result) !== expected) return
+            if (alongside) store.put(alongside.value, alongside.name)
             store.put(value, name)
             store.put(next, revisionName)
             applied = true

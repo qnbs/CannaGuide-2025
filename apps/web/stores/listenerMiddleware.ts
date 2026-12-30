@@ -527,13 +527,21 @@ startAppListening({
 
 startAppListening({
     actionCreator: clearArchives,
-    effect: () => {
-        void removeAiHistoryFromPreUpgradeCopy()
+    effect: async () => {
         const t = getT()
-        getUISnapshot().addNotification({
-            message: t('settingsView.data.clearArchivesSuccess'),
-            type: 'success',
-        })
+        try {
+            await removeAiHistoryFromPreUpgradeCopy()
+            getUISnapshot().addNotification({
+                message: t('settingsView.data.clearArchivesSuccess'),
+                type: 'success',
+            })
+        } catch (error) {
+            console.debug('[Store] A copy still holds the AI history:', error)
+            getUISnapshot().addNotification({
+                message: t('settingsView.data.clearArchivesError'),
+                type: 'error',
+            })
+        }
     },
 })
 

@@ -293,13 +293,14 @@ export const resetAllData = createAsyncThunk<void>('settings/resetAllData', asyn
 export const resetSliceData = createAsyncThunk<void, VersionedSliceName>(
     'settings/resetSliceData',
     async (sliceName) => {
+        // First, so that a failure leaves the saved data as it was.
+        if (sliceName === 'archives') await removeAiHistoryFromPreUpgradeCopy()
         const stateUpdated = await updatePrimaryPersistedSnapshot((state) => {
             delete state[sliceName]
         })
         if (!stateUpdated) throw new Error('Slice reset was blocked by safe recovery.')
         // Without this the pagehide save of the reload could write the slice back.
         await stopPersistenceForOwnershipLoss()
-        if (sliceName === 'archives') await removeAiHistoryFromPreUpgradeCopy()
         window.location.reload()
     },
 )

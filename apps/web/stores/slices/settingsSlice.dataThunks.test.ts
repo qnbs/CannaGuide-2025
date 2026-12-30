@@ -105,6 +105,18 @@ describe('resetAllData (#711 review)', () => {
         expect(reload).toHaveBeenCalledOnce()
     })
 
+    it('changes nothing and fails when the AI history stays in the pre-upgrade copy', async () => {
+        vi.mocked(indexedDBStorage.updateItem).mockRejectedValueOnce(
+            new Error('QuotaExceededError'),
+        )
+
+        const result = await resetSliceData('archives')(vi.fn(), () => ({}), null)
+
+        expect(result.meta.requestStatus).toBe('rejected')
+        expect(updatePrimaryPersistedSnapshot).not.toHaveBeenCalled()
+        expect(reload).not.toHaveBeenCalled()
+    })
+
     it('keeps every copy when safe recovery blocks the reset', async () => {
         vi.mocked(removePrimaryPersistedSnapshot).mockResolvedValueOnce(false)
         const result = await runReset()

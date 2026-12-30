@@ -29,6 +29,11 @@ import type { Plant } from '@/types'
 
 const addNotificationMock = vi.fn()
 const setVoiceStatusMessageMock = vi.fn()
+const cleanCopy = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+
+vi.mock('@/services/migration/preUpgradeCopy', () => ({
+    removeAiHistoryFromPreUpgradeCopy: cleanCopy,
+}))
 
 vi.mock('@/stores/useUIStore', () => ({
     getUISnapshot: () => ({
@@ -319,6 +324,19 @@ describe('listenerMiddleware', () => {
         })
     })
 
+    it('says so when a copy of the data still holds the cleared AI answers', async () => {
+        cleanCopy.mockRejectedValueOnce(new Error('QuotaExceededError'))
+
+        store.dispatch(clearArchives())
+
+        await vi.waitFor(() =>
+            expect(addNotificationMock).toHaveBeenCalledExactlyOnceWith({
+                message: 'settingsView.data.clearArchivesError',
+                type: 'error',
+            }),
+        )
+    })
+
     // -- setSetting listeners -------------------------------------------------
 
     describe('setSetting listeners', () => {
@@ -501,11 +519,13 @@ describe('listenerMiddleware', () => {
             )
         })
 
-        it('notifies on clearArchives', () => {
+        it('notifies on clearArchives', async () => {
             store.dispatch(clearArchives())
 
-            expect(addNotificationMock).toHaveBeenCalledWith(
-                expect.objectContaining({ type: 'success' }),
+            await vi.waitFor(() =>
+                expect(addNotificationMock).toHaveBeenCalledWith(
+                    expect.objectContaining({ type: 'success' }),
+                ),
             )
         })
 

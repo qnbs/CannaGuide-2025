@@ -64,13 +64,10 @@ export const buildPreUpgradeCopy = (snapshot: string): string | null => {
 
 /**
  * Clearing the AI history covers this copy as well: the one still waiting for the first
- * save, and the stored one.
+ * save, and the stored one. Rejects when the stored one could not be changed, so that
+ * nobody is told the answers are gone.
  */
 export const removeAiHistoryFromPreUpgradeCopy = async (): Promise<void> => {
     editPendingCopy(withoutAiHistory)
-    try {
-        await indexedDBStorage.updateItem(REDUX_STATE_PRE_UPGRADE_KEY, withoutAiHistory)
-    } catch (error) {
-        console.debug('[Migration] The pre-upgrade copy still holds AI history:', error)
-    }
+    await indexedDBStorage.updateItem(REDUX_STATE_PRE_UPGRADE_KEY, withoutAiHistory)
 }

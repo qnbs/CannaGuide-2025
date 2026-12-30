@@ -272,7 +272,7 @@ export class WorkerPool {
         for (const [name] of this.idleTimers) {
             this.cancelIdleTimer(name)
         }
-        for (const name of [...this.instances.keys()]) {
+        for (const name of this.instances.keys()) {
             this.terminateWorker(name)
         }
         this.sabChannels.clear()

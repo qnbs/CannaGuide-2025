@@ -146,7 +146,12 @@ describe('runPostHydrationServices', () => {
 
     it('still starts when the answer cache cannot be emptied', async () => {
         clearPersistentCache.mockReset().mockRejectedValue(new Error('blocked'))
-        await expect(runPostHydrationServices(storeWithSavedAnswer(true))).resolves.not.toThrow()
+        const store = storeWithSavedAnswer(true)
+
+        await runPostHydrationServices(store)
+
+        expect(mockSetAppReady).toHaveBeenCalledWith(true)
+        expect(mockMqttInit).toHaveBeenCalledWith(store)
     })
 
     beforeEach(() => {

@@ -230,31 +230,9 @@ async function requestAiAdvice(
 
     pendingCalls++
     try {
-        const { aiService } = await import('@/services/aiFacade')
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
         const lang = document.documentElement.lang === 'de' ? 'de' : 'en'
-
-        const response = await aiService.getPlantAdvice(
-            {
-                ...plant,
-                // Inject the critical reading into the plant context so the AI
-                // can reference it directly in its advice.
-                environment: {
-                    ...plant.environment,
-                    ...(breach.metric === 'temperature'
-                        ? { internalTemperature: breach.value }
-                        : {}),
-                    ...(breach.metric === 'humidity' ? { internalHumidity: breach.value } : {}),
-                    ...(breach.metric === 'vpd' ? { vpd: breach.value } : {}),
-                },
-                medium: {
-                    ...plant.medium,
-                    ...(breach.metric === 'ph' ? { ph: breach.value } : {}),
-                    ...(breach.metric === 'ec' ? { ec: breach.value } : {}),
-                },
-            },
-            lang,
-        )
-
+        const response = await getUnaskedPlantAdvice(plant, lang)
         const advice = response.content.trim()
         if (!advice) return
 

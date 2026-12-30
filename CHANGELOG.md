@@ -25,6 +25,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
+- **The question whether plant data may be sent to a cloud AI no longer appears by itself.** The coach that watches your plants opened it for every value outside its range, also right after it was closed. Without your consent it now answers on your device. Only an AI function you start yourself asks. ([#1105](https://github.com/qnbs/CannaGuide-2025/issues/1105))
 - **Every service now asks one place whether a request may leave the device in Local-Only Mode.** Eleven services sent their requests themselves and checked the mode only at the start, or not at all. A test now rejects any new request that goes around this check, and a browser test records everything the app sends with the mode on. ([#1081](https://github.com/qnbs/CannaGuide-2025/issues/1081))
 - **With "Clear AI History on Exit" on, the next start of the app now also deletes the answers of the local AI.** They stayed on the device for up to 30 days. ([#678](https://github.com/qnbs/CannaGuide-2025/issues/678))
 - **Local-Only mode now stops AI model downloads at once.** A file that was already downloading when you switched the mode on used to finish, and one part of the large local language model could still be requested afterwards. Once your saved setting is loaded at the start, every request to the internet that an AI library makes from the app or its inference worker is refused while the mode is on, and running ones are cancelled ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).

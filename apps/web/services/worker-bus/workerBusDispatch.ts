@@ -185,6 +185,18 @@ export function sendToWorker<TResponse>(
     })
 }
 
+/**
+ * The worker for a task: a live one, or a new one from the pool. Asking the pool
+ * also stops its idle timer, which could otherwise end the worker during the task.
+ */
+function wakeWorker(runtime: WorkerBusRuntime, workerName: string): Worker | undefined {
+    const { pool, workers } = runtime
+    // Equal for a pooled worker and when there is none yet, but not for one registered by hand.
+    const isPoolTask = pool?.get(workerName) === workers.get(workerName)
+    if (isPoolTask && pool?.hasFactory(workerName)) pool.getOrCreate(workerName)
+    return workers.get(workerName)
+}
+
 export function dispatchOnce<TResponse>(
     runtime: WorkerBusRuntime,
     workerName: string,
@@ -205,24 +217,8 @@ export function dispatchOnce<TResponse>(
         )
     }
 
-    const worker = runtime.workers.get(workerName)
+    const worker = wakeWorker(runtime, workerName)
     if (!worker) {
-        if (runtime.pool?.hasFactory(workerName)) {
-            runtime.pool.getOrCreate(workerName)
-            const spawned = runtime.workers.get(workerName)
-            if (spawned) {
-                return dispatchOnce<TResponse>(
-                    runtime,
-                    workerName,
-                    type,
-                    payload,
-                    timeoutMs,
-                    signal,
-                    transferable,
-                    priority,
-                )
-            }
-        }
         return Promise.reject(
             new WorkerBusError(
                 `No worker registered with name "${workerName}"`,
@@ -233,6 +229,7 @@ export function dispatchOnce<TResponse>(
     }
 
     if (!isRateLimitAllowed(workerName)) {
+        notifyPoolIdle(runtime, workerName)
         return Promise.reject(
             new WorkerBusError(
                 `Rate limit exceeded for "${workerName}"`,

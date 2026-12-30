@@ -56,6 +56,9 @@ export interface PoolMetrics {
 /** Callback invoked when a worker is freshly spawned by the pool. */
 export type OnSpawnHook = (name: string, worker: Worker) => void
 
+/** Callback invoked after the pool ended a worker (idle, memory pressure, eviction). */
+export type OnTerminateHook = (name: string, worker: Worker) => void
+
 /** Callback invoked when memory pressure is detected. */
 export type OnMemoryPressureHook = (level: 'warn' | 'critical', heapPercent: number) => void
 
@@ -133,6 +136,8 @@ export class WorkerPool {
 
     /** Optional hook called after every lazy spawn. */
     private onSpawnHook: OnSpawnHook | undefined
+    /** Optional hook called after a worker was ended. */
+    private onTerminateHook: OnTerminateHook | undefined
     /** Optional hook called when memory pressure is detected. */
     private onMemoryPressureHook: OnMemoryPressureHook | undefined
     /** Handle for the periodic memory pressure check interval. */
@@ -247,6 +252,7 @@ export class WorkerPool {
             worker.terminate()
             this.instances.delete(name)
             this.terminatedTotal++
+            this.onTerminateHook?.(name, worker)
         }
     }
 
@@ -266,11 +272,8 @@ export class WorkerPool {
         for (const [name] of this.idleTimers) {
             this.cancelIdleTimer(name)
         }
-        for (const [name, worker] of this.instances) {
-            worker.terminate()
-            this.terminatedTotal++
-            this.idleSet.delete(name)
-            this.instances.delete(name)
+        for (const name of [...this.instances.keys()]) {
+            this.terminateWorker(name)
         }
         this.sabChannels.clear()
         this.sabRingBuffers.clear()
@@ -279,6 +282,11 @@ export class WorkerPool {
     /** Set a hook called after every lazy spawn event. */
     setOnSpawnHook(hook: OnSpawnHook): void {
         this.onSpawnHook = hook
+    }
+
+    /** Set a hook called after a worker was ended, so that nobody keeps using it. */
+    setOnTerminateHook(hook: OnTerminateHook): void {
+        this.onTerminateHook = hook
     }
 
     /** Set a hook called when memory pressure triggers worker termination. */

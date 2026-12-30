@@ -62,6 +62,7 @@ import {
     dispatchOnce,
     dispatchWithRetry,
     drainQueue,
+    notifyPoolIdle,
 } from '@/services/worker-bus/workerBusDispatch'
 import { handleWorkerResponse } from '@/services/worker-bus/workerBusResponseHandler'
 
@@ -72,6 +73,10 @@ class WorkerBusImpl {
         this.rt.pool = pool
         pool.setOnSpawnHook((name: string, worker: Worker) => {
             this.register(name, worker)
+        })
+        // A task sent to an ended worker would never be answered.
+        pool.setOnTerminateHook((name: string, worker: Worker) => {
+            if (this.rt.workers.get(name) === worker) this.unregister(name)
         })
     }
 
@@ -186,6 +191,7 @@ class WorkerBusImpl {
             }
             this.rt.activeCount.set(name, 0)
             drainQueue(this.rt, name)
+            notifyPoolIdle(this.rt, name)
         })
     }
 

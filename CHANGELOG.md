@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **Calculations and AI tasks no longer hang after a pause.** Background workers are shut down when they are idle, but the app went on using the one that had been shut down, so the next task ran into its time limit. A long task could also be cut off because the idle timer kept running.
 - **Local AI in the inference worker recovers after a failed start.** If its AI library could not be loaded once, for example without a connection, every later task failed until the app was restarted. The next task now tries again ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).
 - **Saved API keys and the MQTT password no longer become unreadable.** Two tabs that were opened for the first time could each create an encryption key, and the second replaced the first. The key of an older version was deleted even when moving it failed. A stored key that cannot be decrypted now counts as missing and is never sent to a provider. ([#660](https://github.com/qnbs/CannaGuide-2025/issues/660))
 - **Your data from before an app upgrade is kept.** When a new version changes the storage format, the original now stays on your device until the next such change, without stored keys. Before, the second start replaced it. If there is no room for that copy, the app reports that it could not save and leaves the original untouched. ([#1073](https://github.com/qnbs/CannaGuide-2025/issues/1073))

@@ -29,7 +29,7 @@ const REVIEWED = {
 
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'coverage', 'tests', 'public', 'e2e'])
 const isSource = (file) =>
-    /\.tsx?$/u.test(file) && !/\.(test|spec|stories|config)\.|\.d\.ts$/u.test(file)
+    /\.tsx?$/u.test(file) && !/\.(test|spec|stories|config|d)\.tsx?$/u.test(file)
 
 const GLOBAL_OBJECT = '((window|globalThis|self)\\.)?'
 const CONNECTING_CALLS = [

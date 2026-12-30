@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { bootFreshAppPastOnboarding, expectShellVisible } from './helpers'
+import { bootFreshAppPastOnboarding, expectShellVisible, waitForAppReady } from './helpers'
 
 // GH #1079, #1081: Local-Only Mode promises that nothing leaves the device. This test records
 // every request and every WebSocket the browser starts, with an internet broker set up for IoT.
@@ -60,7 +60,7 @@ test.describe('Local-Only Mode', () => {
         expect(outside.hosts, 'after switching the mode on').toEqual([])
 
         await page.reload()
-        await expectShellVisible(page)
+        await waitForAppReady(page)
         await openSettingsTab(page, 'privacy')
         await expect(mode).toHaveAttribute('aria-checked', 'true')
         await openSettingsTab(page, 'iot')

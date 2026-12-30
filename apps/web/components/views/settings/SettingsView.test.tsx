@@ -69,8 +69,9 @@ vi.mock('./AboutTab', () => ({
 
 describe('SettingsView navigation smoke', () => {
     beforeAll(async () => {
-        // The privacy tab is the only one that is not mocked. A cold transform of it can take
-        // longer than the time limit of one test, and that failure took the next tests with it.
+        // Two tabs are not mocked: general and privacy. A cold transform can take longer than
+        // the time limit of one test, and that failure took the next tests with it.
+        await import('./GeneralSettingsTab')
         await import('./PrivacySettingsTab')
     }, 120_000)
 

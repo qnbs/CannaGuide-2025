@@ -1,3 +1,4 @@
+import { egressFetch } from '@/services/net/egress'
 import { enqueueInference, isWorkerAvailable } from '../inference/inferenceQueue'
 import { captureLocalAiError } from '@/services/errorReporting'
 import { isMobileDevice } from '@/utils/browserApis'
@@ -145,7 +146,7 @@ export const extractImageFeatures = async (
         )
     }
     try {
-        const imageBlob = await fetch(toDataUrl(base64Image, mimeType)).then((r) => r.blob())
+        const imageBlob = await egressFetch(toDataUrl(base64Image, mimeType)).then((r) => r.blob())
         const result = await dispatchFeatureExtraction(imageBlob, {
             pooling: 'mean',
             normalize: true,

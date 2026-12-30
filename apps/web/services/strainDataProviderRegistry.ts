@@ -22,6 +22,7 @@
  *  - Kushy/Community (static JSON datasets)
  */
 
+import { egressFetch } from '@/services/net/egress'
 import type { StrainApiProvider, DataProvenance } from '@/types'
 import { externalStrainDataSchema, type ValidatedExternalStrainData } from '@/types/strainSchemas'
 import { CANSATIVA_LOOKUP_DISABLED, EXTERNAL_STRAIN_LOOKUPS_DISABLED } from '@/constants'
@@ -92,8 +93,7 @@ export interface ProviderSearchResult {
 // ---------------------------------------------------------------------------
 
 const fetchProvider = async (url: string, options?: globalThis.RequestInit): Promise<Response> => {
-    if (isLocalOnlyMode()) throw new Error('Network requests blocked in local-only mode')
-    return fetch(url, { ...options, signal: AbortSignal.timeout(8000) })
+    return egressFetch(url, { ...options, signal: AbortSignal.timeout(8000) })
 }
 
 const networkLookupDisabled = (providerId: StrainApiProvider): boolean => {
@@ -452,7 +452,7 @@ const providerFetchers: Partial<
         }
         try {
             // Fetch inventory (primary product catalog)
-            const inventoryRes = await fetch(`${config.baseUrl}/inventory`, {
+            const inventoryRes = await egressFetch(`${config.baseUrl}/inventory`, {
                 method: 'POST',
                 headers,
                 signal: AbortSignal.timeout(10_000),

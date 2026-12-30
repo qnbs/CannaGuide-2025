@@ -1,3 +1,4 @@
+import { egressFetch } from '@/services/net/egress'
 import { z } from 'zod'
 import { Strain, StrainType } from '@/types'
 import { COMMUNITY_SHARE_DISABLED } from '@/constants'
@@ -76,7 +77,7 @@ class CommunityShareService {
             },
         }
 
-        const response = await fetch('https://api.github.com/gists', {
+        const response = await egressFetch('https://api.github.com/gists', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -102,7 +103,7 @@ class CommunityShareService {
         }
 
         const gistId = extractGistId(gistUrlOrId)
-        const response = await fetch(`https://api.github.com/gists/${gistId}`)
+        const response = await egressFetch(`https://api.github.com/gists/${gistId}`)
 
         if (!response.ok) {
             throw new Error(

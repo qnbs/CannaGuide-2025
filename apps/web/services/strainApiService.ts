@@ -12,6 +12,7 @@
  * BYOK: API keys are stored encrypted via cryptoService (same as AI providers).
  */
 
+import { egressFetch } from '@/services/net/egress'
 import { EXTERNAL_STRAIN_LOOKUPS_DISABLED } from '@/constants'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import type { TerpeneProfile, CannabinoidProfile, StrainApiProvider } from '@/types'
@@ -66,7 +67,7 @@ async function fetchDirect(directUrl: string, apiKey?: string): Promise<unknown>
     }
 
     try {
-        const res = await fetch(directUrl, { signal: controller.signal, headers })
+        const res = await egressFetch(directUrl, { signal: controller.signal, headers })
         if (!res.ok) return null
         return await res.json()
     } catch {

@@ -20,6 +20,7 @@
  *  - 10s request timeout via AbortSignal
  */
 
+import { egressFetch } from '@/services/net/egress'
 import { CANSATIVA_LOOKUP_DISABLED } from '@/constants'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 
@@ -109,7 +110,7 @@ const fetchEndpoint = async <T>(endpoint: string): Promise<T | null> => {
     }
 
     try {
-        const response = await fetch(`${BASE_URL}${endpoint}`, {
+        const response = await egressFetch(`${BASE_URL}${endpoint}`, {
             method: 'POST',
             headers: buildHeaders(apiKey),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -174,7 +175,7 @@ export const fetchByPostalCode = async (plz: string): Promise<CansativaPartner[]
     if (!/^\d{5}$/.test(plz)) return []
 
     try {
-        const response = await fetch(`${BASE_URL}/plz`, {
+        const response = await egressFetch(`${BASE_URL}/plz`, {
             method: 'POST',
             headers: {
                 ...buildHeaders(apiKey),

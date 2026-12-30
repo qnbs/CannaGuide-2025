@@ -35,6 +35,23 @@ describe('externalStrainLookups API adapters', () => {
         expect(vi.mocked(fetch)).not.toHaveBeenCalled()
     })
 
+    it('does not call Cannlytics in Local-Only Mode, even with a key', async () => {
+        vi.resetModules()
+        vi.doMock('@/constants', async (importOriginal) => ({
+            ...(await importOriginal<typeof import('@/constants')>()),
+            EXTERNAL_STRAIN_LOOKUPS_DISABLED: false,
+        }))
+        Object.assign(import.meta.env, { VITE_CANNLYTICS_API_KEY: 'test-key' })
+        const { setLocalOnlyMode } = await import('@/services/localOnlyModeService')
+        setLocalOnlyMode(true)
+        const { lookupCannlytics } = await import('./externalStrainLookups')
+
+        await expect(lookupCannlytics('Blue Dream')).resolves.toBeNull()
+
+        setLocalOnlyMode(false)
+        expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+    })
+
     it('takes the first reported cannabinoid value that parses, past a placeholder', async () => {
         vi.resetModules()
         vi.doMock('@/constants', async (importOriginal) => ({

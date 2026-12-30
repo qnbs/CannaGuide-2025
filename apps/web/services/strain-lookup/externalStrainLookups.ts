@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-type-assertion --
  * External API responses return untyped JSON; runtime guards and ?? fallbacks apply. */
 
+import { egressFetch } from '@/services/net/egress'
 import type {
     CannabinoidDataPoint,
     FlavonoidDataPoint,
@@ -50,7 +51,7 @@ export async function lookupCannlytics(name: string): Promise<LookupStrainResult
     try {
         await throttleExternal()
         const encoded = encodeURIComponent(name)
-        const response = await fetch(`https://cannlytics.com/api/data/strains/${encoded}`, {
+        const response = await egressFetch(`https://cannlytics.com/api/data/strains/${encoded}`, {
             headers: {
                 Authorization: `Bearer ${apiKey}`,
                 Accept: 'application/json',
@@ -135,7 +136,7 @@ export async function lookupOtreeba(name: string): Promise<LookupStrainResult | 
         let item: Record<string, unknown> | null = null
         for (const url of endpoints) {
             try {
-                const response = await fetch(url, {
+                const response = await egressFetch(url, {
                     headers: { Accept: 'application/json' },
                     signal: AbortSignal.timeout(8000),
                 })
@@ -255,7 +256,7 @@ export async function lookupCannabisApi(name: string): Promise<LookupStrainResul
         let hit: CannabisApiStrain | null = null
         for (const url of endpoints) {
             try {
-                const response = await fetch(url, {
+                const response = await egressFetch(url, {
                     headers: { Accept: 'application/json' },
                     signal: AbortSignal.timeout(7000),
                 })

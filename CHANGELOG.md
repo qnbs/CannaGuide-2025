@@ -20,10 +20,11 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
-- **The desktop app on Linux no longer loses its connection to the desktop, or uses up memory, because of a single malformed D-Bus message.** The affected Rust libraries are updated to fixed versions (`zbus` 5.19.2 and `zvariant` 5.15.2 for RUSTSEC-2026-0724, -0740 and -0741; `rustix` 1.1.6 and `tao` 0.37.2 for the memory-safety notices RUSTSEC-2026-0486 and -0717), and a test keeps them from falling back.
+- **The desktop app on Linux no longer loses its connection to the desktop, or uses up memory, because of a single malformed D-Bus message.** The affected Rust libraries are updated to fixed versions (`zbus` 5.19.2 and `zvariant` 5.15.2 for RUSTSEC-2026-0724, -0740 and -0741; `rustix` 1.1.6 and `tao` 0.37.2 for the memory-safety notices RUSTSEC-2026-0486 and -0717), and a test keeps them from falling back. ([#1091](https://github.com/qnbs/CannaGuide-2025/pull/1091))
 
 ### Internal
 
+- **Shorter agent instructions with current numbers.** `CLAUDE.md` keeps its rules and points to the runbooks for background. It and `AGENTS.md` now name the measured cost of the native typecheck instead of the older TypeScript 6 figures. ([#1092](https://github.com/qnbs/CannaGuide-2025/pull/1092))
 - **Branch cleanup preserves reused branch names with unmerged work.** The `cleanup-branches` action now skips every open pull request head and base branch, and only treats a merged pull request branch as a delete candidate when its current tip matches the merged PR head SHA. ([#1080](https://github.com/qnbs/CannaGuide-2025/issues/1080))
 - **OpenRouter adapter (part 1, unreleased).** Added the OpenRouter provider adapter with streaming, abort, silence timeout, `data_collection: "deny"`, and structured error classification. It stays marked `unreleased` and is not offered to users yet. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
 - **Download and install guides point to v1.12.6** and name what was tested: the in-app DEB update with the released package, but no update from an earlier version on Windows and macOS. ([verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-8027700632))

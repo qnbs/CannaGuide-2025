@@ -1820,7 +1820,13 @@
             "target": "`KEEP-ROOT`; prohibit replacing the tested `tsc` gate without new evidence.",
             "mechanical_verification": "scripts/security/check-agent-instruction-architecture.mjs: sourceClaimProblems validates this exact fragment, baseline line, parent rule, inherited priority/scope/target, and unique claim coverage.",
             "empirical_verification": "Claude Code CLI v2.1.323 local-mock probes confirmed root plus applicable nested CLAUDE.md markers in ancestor-first order across all ten recorded work directories; Codex CLI v0.169.0 prompt-input checks confirmed the expected AGENTS.md path sets in ten directories. Per-context markers and file hashes: docs/agent-instructions/claude-loader-evidence.json and codex-loader-evidence.json. This proves marker inclusion and order, not semantic execution of every rule; that rule's invariant remains subject to its listed source tests and operational gate.",
-            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING"
+            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING",
+            "destination_evidence": [
+                {
+                    "path": "docs/toolchain-update.md",
+                    "anchor": "reports a `TS2430` in `services/webBluetoothSensorService.ts` that `tsc` does not: a gate"
+                }
+            ]
         },
         {
             "claim_id": "A-010-L120-2",
@@ -3081,7 +3087,13 @@
             "target": "`REFERENCE` to `docs/toolchain-update.md`; preserve memory warning at root.",
             "mechanical_verification": "scripts/security/check-agent-instruction-architecture.mjs: sourceClaimProblems validates this exact fragment, baseline line, parent rule, inherited priority/scope/target, and unique claim coverage.",
             "empirical_verification": "Claude Code CLI v2.1.323 local-mock probes confirmed root plus applicable nested CLAUDE.md markers in ancestor-first order across all ten recorded work directories; Codex CLI v0.169.0 prompt-input checks confirmed the expected AGENTS.md path sets in ten directories. Per-context markers and file hashes: docs/agent-instructions/claude-loader-evidence.json and codex-loader-evidence.json. This proves marker inclusion and order, not semantic execution of every rule; that rule's invariant remains subject to its listed source tests and operational gate.",
-            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING"
+            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING",
+            "destination_evidence": [
+                {
+                    "path": "docs/toolchain-update.md",
+                    "anchor": "`apps/web/tsconfig.json` had **no `incremental`**, so every typecheck recomputed the whole"
+                }
+            ]
         },
         {
             "claim_id": "C-002-L45-2",
@@ -3096,7 +3108,13 @@
             "target": "`REFERENCE` to `docs/toolchain-update.md`; preserve memory warning at root.",
             "mechanical_verification": "scripts/security/check-agent-instruction-architecture.mjs: sourceClaimProblems validates this exact fragment, baseline line, parent rule, inherited priority/scope/target, and unique claim coverage.",
             "empirical_verification": "Claude Code CLI v2.1.323 local-mock probes confirmed root plus applicable nested CLAUDE.md markers in ancestor-first order across all ten recorded work directories; Codex CLI v0.169.0 prompt-input checks confirmed the expected AGENTS.md path sets in ten directories. Per-context markers and file hashes: docs/agent-instructions/claude-loader-evidence.json and codex-loader-evidence.json. This proves marker inclusion and order, not semantic execution of every rule; that rule's invariant remains subject to its listed source tests and operational gate.",
-            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING"
+            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING",
+            "destination_evidence": [
+                {
+                    "path": "docs/toolchain-update.md",
+                    "anchor": "program from scratch -- while `packages/ui` and `packages/ai-core` have had a build cache all"
+                }
+            ]
         },
         {
             "claim_id": "C-002-L47-1",
@@ -3111,7 +3129,13 @@
             "target": "`REFERENCE` to `docs/toolchain-update.md`; preserve memory warning at root.",
             "mechanical_verification": "scripts/security/check-agent-instruction-architecture.mjs: sourceClaimProblems validates this exact fragment, baseline line, parent rule, inherited priority/scope/target, and unique claim coverage.",
             "empirical_verification": "Claude Code CLI v2.1.323 local-mock probes confirmed root plus applicable nested CLAUDE.md markers in ancestor-first order across all ten recorded work directories; Codex CLI v0.169.0 prompt-input checks confirmed the expected AGENTS.md path sets in ten directories. Per-context markers and file hashes: docs/agent-instructions/claude-loader-evidence.json and codex-loader-evidence.json. This proves marker inclusion and order, not semantic execution of every rule; that rule's invariant remains subject to its listed source tests and operational gate.",
-            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING"
+            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING",
+            "destination_evidence": [
+                {
+                    "path": "CLAUDE.md",
+                    "anchor": "run is an OOM candidate with ~1.5 GB free"
+                }
+            ]
         },
         {
             "claim_id": "C-002-L47-2",
@@ -3126,7 +3150,13 @@
             "target": "`REFERENCE` to `docs/toolchain-update.md`; preserve memory warning at root.",
             "mechanical_verification": "scripts/security/check-agent-instruction-architecture.mjs: sourceClaimProblems validates this exact fragment, baseline line, parent rule, inherited priority/scope/target, and unique claim coverage.",
             "empirical_verification": "Claude Code CLI v2.1.323 local-mock probes confirmed root plus applicable nested CLAUDE.md markers in ancestor-first order across all ten recorded work directories; Codex CLI v0.169.0 prompt-input checks confirmed the expected AGENTS.md path sets in ten directories. Per-context markers and file hashes: docs/agent-instructions/claude-loader-evidence.json and codex-loader-evidence.json. This proves marker inclusion and order, not semantic execution of every rule; that rule's invariant remains subject to its listed source tests and operational gate.",
-            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING"
+            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING",
+            "destination_evidence": [
+                {
+                    "path": "CLAUDE.md",
+                    "anchor": "Do **not** claim any other figure without a new measurement."
+                }
+            ]
         },
         {
             "claim_id": "C-003-L50-1",
@@ -3366,7 +3396,13 @@
             "target": "`.github/CLAUDE.md` and root security summary; preserve Security job gate.",
             "mechanical_verification": "scripts/security/check-agent-instruction-architecture.mjs: sourceClaimProblems validates this exact fragment, baseline line, parent rule, inherited priority/scope/target, and unique claim coverage.",
             "empirical_verification": "Claude Code CLI v2.1.323 local-mock probes confirmed root plus applicable nested CLAUDE.md markers in ancestor-first order across all ten recorded work directories; Codex CLI v0.169.0 prompt-input checks confirmed the expected AGENTS.md path sets in ten directories. Per-context markers and file hashes: docs/agent-instructions/claude-loader-evidence.json and codex-loader-evidence.json. This proves marker inclusion and order, not semantic execution of every rule; that rule's invariant remains subject to its listed source tests and operational gate.",
-            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING"
+            "status": "SOURCE_CAPTURED / LOADER_MARKERS_VERIFIED / SEMANTIC_PARITY_PENDING",
+            "destination_evidence": [
+                {
+                    "path": "CLAUDE.md",
+                    "anchor": "inside that script -- a ratchet that **may only shrink**, since one of them (`uuid`) has already"
+                }
+            ]
         },
         {
             "claim_id": "C-010-L113-1",

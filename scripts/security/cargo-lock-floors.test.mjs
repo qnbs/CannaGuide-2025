@@ -4,9 +4,10 @@ import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-// CI has no Cargo audit gate; Rust advisories surface only through Scorecard/OSV.
-// These floors keep a lockfile refresh from silently moving the desktop crate back
-// into an advisory range that was already patched (#618, #594).
+// `cargo audit` runs in CI on desktop changes and daily in Dependency Health, but it only
+// warns about "unsound" advisories and depends on the live advisory database. These floors
+// keep a lockfile refresh from silently moving the desktop crate back into an advisory
+// range that was already patched (#618, #594).
 
 const LOCK = resolve(
     dirname(fileURLToPath(import.meta.url)),
@@ -24,6 +25,15 @@ const FLOORS = [
     // RUSTSEC-2026-0383 (emSign ECC G3, fixed in 1.0.10); 1.0.11 also drops the
     // emSign Root CA C1 and ECC C3 roots removed from CCADB.
     { name: 'webpki-root-certs', min: '1.0.11', below: '2.0.0' },
+    // RUSTSEC-2026-0724 and RUSTSEC-2026-0740: a D-Bus message can cut the app off from
+    // the bus or use up its memory. Both are fixed on this line in 5.19.2.
+    { name: 'zbus', min: '5.19.2', below: '6.0.0' },
+    // RUSTSEC-2026-0741: memory use and panics on untrusted D-Bus data.
+    { name: 'zvariant', min: '5.15.2', below: '6.0.0' },
+    // RUSTSEC-2026-0486 (unsound): xattr calls with a zero-length buffer.
+    { name: 'rustix', min: '1.1.6', below: '2.0.0' },
+    // RUSTSEC-2026-0717 (unsound): null pointer when no X11 display can be opened.
+    { name: 'tao', min: '0.37.2', below: '0.38.0' },
 ]
 
 function lockedVersions(name) {

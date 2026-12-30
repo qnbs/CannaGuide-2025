@@ -19,6 +19,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 - **The app icon has a dark ground** in the colour of the app: browser tab, home screen, desktop and shared links. ([#1083](https://github.com/qnbs/CannaGuide-2025/pull/1083))
 
+### Security
+
+- **The desktop app on Linux no longer loses its connection to the desktop, or uses up memory, because of a single malformed D-Bus message.** The affected Rust libraries are updated to fixed versions (`zbus` 5.19.2 and `zvariant` 5.15.2 for RUSTSEC-2026-0724, -0740 and -0741; `rustix` 1.1.6 and `tao` 0.37.2 for the memory-safety notices RUSTSEC-2026-0486 and -0717), and a test keeps them from falling back.
+
 ### Internal
 
 - **Branch cleanup preserves reused branch names with unmerged work.** The `cleanup-branches` action now skips every open pull request head and base branch, and only treats a merged pull request branch as a delete candidate when its current tip matches the merged PR head SHA. ([#1080](https://github.com/qnbs/CannaGuide-2025/issues/1080))

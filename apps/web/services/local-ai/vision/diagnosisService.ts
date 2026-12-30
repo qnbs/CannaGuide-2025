@@ -6,6 +6,7 @@
  * Also provides classifyLeafImage() for ONNX MobileNetV2 plant disease detection.
  */
 
+import { egressFetch } from '@/services/net/egress'
 import DOMPurify from 'dompurify'
 import type {
     Language,
@@ -167,7 +168,7 @@ export const classifyPlantImage = async (
             return []
         }
         const classifier = await loadVisionPipeline()
-        const image = await fetch(toDataUrl(base64Image, mimeType)).then((r) => r.blob())
+        const image = await egressFetch(toDataUrl(base64Image, mimeType)).then((r) => r.blob())
         const result = await withTimeout(
             classifier(image, { candidate_labels: [...ZERO_SHOT_LABELS] }),
             timeoutMs,

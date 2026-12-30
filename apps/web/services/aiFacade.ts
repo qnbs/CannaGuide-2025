@@ -16,14 +16,11 @@
 
 // -- Core AI routing (cloud + local) ------------------------------------
 export { aiService, setAiMode, getAiMode, isEcoMode } from './aiService'
+export { getUnaskedPlantAdvice } from './ai/unaskedPlantAdvice'
 
 // -- Orchestration (routing surface — Phase 2 Master Audit) ---------------
 export * as aiOrchestrator from './ai/aiOrchestrator'
-export {
-    shouldRouteLocally,
-    runRouted,
-    withLocalFallback,
-} from './ai/aiOrchestrator'
+export { shouldRouteLocally, runRouted, withLocalFallback } from './ai/aiOrchestrator'
 
 // -- Multi-provider management ------------------------------------------
 export { aiProviderService } from './aiProviderService'

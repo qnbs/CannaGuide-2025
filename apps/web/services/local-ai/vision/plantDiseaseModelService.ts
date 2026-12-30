@@ -12,6 +12,7 @@
  * Offline:  isLocalOnlyMode() guard prevents all outbound requests.
  */
 
+import { egressFetch } from '@/services/net/egress'
 import type { ModelStatus } from '@/types'
 import { captureLocalAiError } from '@/services/errorReporting'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
@@ -172,14 +173,14 @@ export const downloadModel = async (onProgress?: (pct: number) => void): Promise
 
     try {
         // HEAD check to detect network / availability issues
-        const headRes = await fetch(MODEL_URL, { method: 'HEAD' })
+        const headRes = await egressFetch(MODEL_URL, { method: 'HEAD' })
         if (!headRes.ok) {
             console.debug('[PlantDiseaseModel] HEAD check failed:', headRes.status)
             _status = 'error'
             return false
         }
 
-        const res = await fetch(MODEL_URL)
+        const res = await egressFetch(MODEL_URL)
         if (!res.ok || !res.body) {
             _status = 'error'
             return false

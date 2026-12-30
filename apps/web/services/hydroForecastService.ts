@@ -13,6 +13,7 @@
  * Security: Model URL is hardcoded. isLocalOnlyMode() guard on fetch.
  */
 
+import { egressFetch } from '@/services/net/egress'
 import type { HydroReading, HydroForecast, HydroForecastTrend } from '@/types'
 import { workerBus } from '@/services/workerBus'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
@@ -76,7 +77,7 @@ export async function initForecastModel(): Promise<void> {
 
             const baseUrl = import.meta.env.BASE_URL || '/'
             const url = `${baseUrl}${MODEL_PATH.startsWith('/') ? MODEL_PATH.slice(1) : MODEL_PATH}`
-            const res = await fetch(url)
+            const res = await egressFetch(url)
             if (!res.ok) {
                 throw new Error(`Model fetch failed: ${String(res.status)}`)
             }

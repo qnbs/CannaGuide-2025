@@ -116,10 +116,13 @@ overrides:
     cross-spawn@7: '>=7.1.1 <8'
     # Build-time only (workbox-build minification). GHSA-6jpm-p5cq-9q44: sourcesContent leak.
     terser@5: '>=5.51.3 <6'
-    # GHSA-3924-r96c-gp9w (low) is fixed in 11.0.10. The other minimatch advisory
-    # (GHSA-c859-jr93-m5j4) is fixed only in 11.0.8+, which is a major for the 7.x and 10.x
-    # consumers, so it is tracked rather than forced.
-    minimatch@11: '>=11.0.10 <12'
+    # GHSA-p9q2-3w37-w9wr (CPU use of crafted patterns) is fixed in 11.0.25. The other minimatch
+    # advisory (GHSA-c859-jr93-m5j4) is fixed only in 11.0.8+, which is a major for the 7.x and
+    # 10.x consumers (depcheck, Stryker, typedoc), so it is tracked rather than forced.
+    minimatch@11: '>=11.0.25 <12'
+    # Build-time only: workbox-build 7.4.1 asks for glob ^11. GHSA-3g3m-2fjr-6pw4 is fixed from
+    # 13.0.7 on, but glob 13 still brings minimatch 10; 15 brings the patched 11.
+    'workbox-build>glob': '>=15.0.20 <16'
     # Zod 3 consumers need their own compatibility review, not a forced major.
     zod@4: '>=4.6.7 <5'
     # socket-patch@2.0.0's manifest schema is migrated and tested with Zod 4.6.7.
@@ -140,9 +143,9 @@ overrides:
     # postcss@8 currently accepts nanoid@3, including the advisory range. Remove
     # this override once every resolved postcss consumer requires >=3.3.17 itself.
     nanoid@3: '>=3.3.18 <4'
-    # @tailwindcss/typography 0.5.x pins 6.0.10; 6.1.5 is the 6.x backport for
-    # GHSA-rj75-hqrm-r3gf (quadratic flat-selector parsing). Stay off the 7.x API.
-    postcss-selector-parser@6: '>=6.1.5 <7'
+    # @tailwindcss/typography 0.5.x pins 6.0.10; 6.1.6 is the 6.x backport for
+    # GHSA-67xj-gfww-g738 (quadratic selector parsing). Stay off the 7.x API.
+    postcss-selector-parser@6: '>=6.1.6 <7'
     # jsdom (unit tests only) resolves parse5 8.0.x; 8.1.1 fixes GHSA-wp8c-jm64-5g84.
     parse5@8: '>=8.1.1 <9'
     # GHSA-rfgr-cjwv-66j6: ReDoS in range parsing, fixed in 6.3.2 and 7.8.6.
@@ -174,9 +177,9 @@ overrides:
     # JS injection). conventional-changelog-writer still depends on <=4.7.9.
     # Dev-only changelog tooling; stay on 4.x.
     handlebars: '>=4.7.10 <5'
-    # Unify playwright-core for @playwright/test 1.65 while CT-react stays on 1.62.x
+    # Unify playwright-core for @playwright/test 1.66 while CT-react stays on 1.62.x
     # (no playwright package override -- CT-core must keep its matched runner API).
-    playwright-core: '>=1.65.1 <1.66'
+    playwright-core: '>=1.66.1 <1.67'
 
 # Advisories whose patched release is not on npm yet. Each entry must also
 # exist in scripts/security/audit-exceptions.json with reachability notes and

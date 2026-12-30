@@ -96,7 +96,7 @@ These look like the safe command. They are not. Each one has cost a session.
 
     `node scripts/security/check-override-floors.mjs` (Security job) enforces this. Remaining
     pre-existing unbounded pins are an explicit `LEGACY_UNBOUNDED` allowlist
-    inside that script -- a ratchet that **may only shrink**, since two of them have already
+    inside that script -- a ratchet that **may only shrink**, since one of them (`uuid`) has already
     crossed a major (background: `docs/DEVOPS-GATES.md`).
 
 ## Do not reach for tsgo

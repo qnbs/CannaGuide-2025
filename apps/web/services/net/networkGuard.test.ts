@@ -10,13 +10,18 @@ const untilAborted = (signal?: AbortSignal | null): Promise<never> =>
     })
 
 const nativeFetch = vi.fn<typeof fetch>()
-const nativeAdd = vi.fn<(request: RequestInfo | URL) => Promise<void>>()
+/** URLs whose body arrived completely, as `Cache.put` would store them. */
+const stored: string[] = []
 
 /** A fresh `Cache` whose methods live on the prototype, as in a browser. */
 const fakeCacheClass = () => {
     class FakeCache {}
     Object.assign(FakeCache.prototype, {
-        add: (request: RequestInfo | URL) => nativeAdd(request),
+        put: async (request: Request, response: Response) => {
+            await response.arrayBuffer()
+            stored.push(request.url)
+        },
+        add: () => Promise.reject(new Error('the native add must not be used')),
         addAll: () => Promise.reject(new Error('the native addAll must not be used')),
     })
     return FakeCache
@@ -35,7 +40,7 @@ describe('network guard (GH #1079)', () => {
     beforeEach(() => {
         vi.resetModules()
         nativeFetch.mockReset().mockResolvedValue(new Response('ok'))
-        nativeAdd.mockReset().mockResolvedValue()
+        stored.length = 0
         vi.stubGlobal('fetch', nativeFetch)
         vi.stubGlobal('Cache', fakeCacheClass())
         vi.stubGlobal('location', { origin: 'https://app.example' })
@@ -49,8 +54,8 @@ describe('network guard (GH #1079)', () => {
         await install()
         await expect(fetch(MODEL)).resolves.toBeInstanceOf(Response)
         await openCache().add(MODEL)
-        expect(nativeFetch).toHaveBeenCalledOnce()
-        expect(nativeAdd).toHaveBeenCalledOnce()
+        expect(nativeFetch).toHaveBeenCalledTimes(2)
+        expect(stored).toEqual([MODEL])
     })
 
     it('refuses a library request to a public host while the mode is on', async () => {
@@ -60,7 +65,7 @@ describe('network guard (GH #1079)', () => {
         await expect(openCache().add(MODEL)).rejects.toThrow('Blocked by Local-Only Mode')
         await expect(openCache().addAll([MODEL])).rejects.toThrow('Blocked by Local-Only Mode')
         expect(nativeFetch).not.toHaveBeenCalled()
-        expect(nativeAdd).not.toHaveBeenCalled()
+        expect(stored).toEqual([])
     })
 
     it.each([
@@ -69,19 +74,18 @@ describe('network guard (GH #1079)', () => {
         'data:text/plain,x',
         'http://ipc.localhost/plugin',
         'ipc://localhost/plugin',
-    ])('lets %s pass unchanged while the mode is on', async (url) => {
+    ])('lets %s pass while the mode is on, but not redirect', async (url) => {
         const { setLocalOnlyMode } = await install()
         setLocalOnlyMode(true)
-        const init = { method: 'POST' }
-        await fetch(url, init)
-        expect(nativeFetch).toHaveBeenCalledExactlyOnceWith(url, init)
+        await fetch(url, { method: 'POST' })
+        expect(nativeFetch).toHaveBeenCalledExactlyOnceWith(url, {
+            method: 'POST',
+            redirect: 'error',
+        })
     })
 
     it('aborts requests under way when the mode is switched on', async () => {
         nativeFetch.mockImplementation((_input, init) => untilAborted(init?.signal))
-        nativeAdd.mockImplementation((request) =>
-            untilAborted(request instanceof Request ? request.signal : undefined),
-        )
         const { setLocalOnlyMode } = await install()
         const requests = Promise.allSettled([fetch(MODEL), openCache().add(MODEL)])
         setLocalOnlyMode(true)
@@ -91,6 +95,44 @@ describe('network guard (GH #1079)', () => {
                 reason: { name: 'EgressBlockedError' },
             })
         }
+    })
+
+    it('stores nothing when the mode is switched on while a file for the cache arrives', async () => {
+        nativeFetch.mockImplementation((_input, init) =>
+            Promise.resolve(
+                new Response(
+                    new ReadableStream({
+                        start: (controller) => {
+                            controller.enqueue(new Uint8Array([1]))
+                            init?.signal?.addEventListener('abort', () =>
+                                controller.error(init.signal?.reason),
+                            )
+                        },
+                    }),
+                ),
+            ),
+        )
+        const { setLocalOnlyMode } = await install()
+        const download = openCache().add(MODEL)
+        const outcome = expect(download).rejects.toThrow('Blocked by Local-Only Mode')
+        await vi.waitFor(() => expect(nativeFetch).toHaveBeenCalledOnce())
+        setLocalOnlyMode(true)
+        await outcome
+        expect(stored).toEqual([])
+    })
+
+    it('does not cache an error page, like the native add', async () => {
+        nativeFetch.mockResolvedValue(new Response('not found', { status: 404 }))
+        await install()
+        await expect(openCache().add(MODEL)).rejects.toThrow(TypeError)
+        expect(stored).toEqual([])
+    })
+
+    it("caches the app's own files while the mode is on", async () => {
+        const { setLocalOnlyMode } = await install()
+        setLocalOnlyMode(true)
+        await openCache().add('https://app.example/icon.png')
+        expect(stored).toEqual(['https://app.example/icon.png'])
     })
 
     it('aborts a response whose body is still arriving', async () => {

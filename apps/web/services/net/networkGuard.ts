@@ -10,8 +10,8 @@ import { classifyDestination, EgressBlockedError } from './egress'
  * request to a public host is refused; one already under way when the mode is
  * switched on is aborted, also while its body is still arriving.
  *
- * Requests to the app's own host, inline URLs and private hosts pass untouched:
- * the desktop app talks to its native side through `ipc://localhost` and
+ * Requests to the app's own host, inline URLs and private hosts pass, but may
+ * not be redirected while the mode is on: the desktop app talks to its native side through `ipc://localhost` and
  * `http://ipc.localhost`. Not covered: WebSocket (the MQTT clients check the
  * gate themselves), images and the service worker, which has its own scope.
  */
@@ -63,24 +63,40 @@ const signalOf = (input: FetchInput, init?: RequestInit): AbortSignal | null | u
     return input instanceof Request ? input.signal : undefined
 }
 
-const guardFetch = (): void => {
-    const nativeFetch = globalThis.fetch.bind(globalThis)
-    globalThis.fetch = (input, init) =>
-        isPublic(input)
-            ? sendWhileAllowed(input, signalOf(input, init), (signal) =>
-                  nativeFetch(input, { ...init, signal }),
-              )
-            : nativeFetch(input, init)
+type NativeFetch = typeof fetch
+
+const guardFetch = (nativeFetch: NativeFetch): void => {
+    globalThis.fetch = (input, init) => {
+        if (isPublic(input)) {
+            return sendWhileAllowed(input, signalOf(input, init), (signal) =>
+                nativeFetch(input, { ...init, signal }),
+            )
+        }
+        // Only the first URL was checked, so a redirect to another host is refused.
+        return nativeFetch(input, isLocalOnlyMode() ? { ...init, redirect: 'error' } : init)
+    }
 }
 
-const guardCacheDownloads = (): void => {
+/**
+ * `Cache.add` as fetch and put: the native one need not follow the signal of
+ * its request, so it could not be stopped. An aborted body makes `put` fail,
+ * and nothing is stored. `put` itself refuses partial responses.
+ */
+const guardCacheDownloads = (nativeFetch: NativeFetch): void => {
     if (typeof Cache === 'undefined') return
-    const nativeAdd = Cache.prototype.add
-    const add = function (this: Cache, input: RequestInfo | URL): Promise<void> {
-        if (!isPublic(input)) return nativeAdd.call(this, input)
-        return sendWhileAllowed(input, signalOf(input), (signal) =>
-            nativeAdd.call(this, new Request(input, { signal })),
-        )
+    const add = async function (this: Cache, input: RequestInfo | URL): Promise<void> {
+        const request = new Request(input)
+        const store = async (response: Response): Promise<void> => {
+            if (!response.ok) throw new TypeError(`Request failed with status ${response.status}`)
+            await this.put(request, response)
+        }
+        if (isPublic(request)) {
+            await sendWhileAllowed(request, request.signal, async (signal) =>
+                store(await nativeFetch(request, { signal })),
+            )
+        } else {
+            await store(await globalThis.fetch(request))
+        }
     }
     Cache.prototype.add = add
     // Like the native addAll it fails as a whole, but may leave finished files behind.
@@ -100,6 +116,7 @@ export const installNetworkGuard = (): void => {
             openSession = new AbortController()
         }
     })
-    guardFetch()
-    guardCacheDownloads()
+    const nativeFetch = globalThis.fetch.bind(globalThis)
+    guardFetch(nativeFetch)
+    guardCacheDownloads(nativeFetch)
 }

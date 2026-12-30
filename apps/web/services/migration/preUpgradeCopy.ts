@@ -1,4 +1,6 @@
-import { APP_VERSION, SLICE_SCHEMA_VERSIONS } from '@/constants'
+import { APP_VERSION, REDUX_STATE_PRE_UPGRADE_KEY, SLICE_SCHEMA_VERSIONS } from '@/constants'
+import { indexedDBStorage } from '@/stores/indexedDBStorage'
+import { editPendingCopy } from '@/stores/snapshotRevision'
 import { redactSnapshotSecrets, scrubSecretsInText } from '@/utils/redactSecrets'
 import { isNewerThanThisBuild } from './newerSnapshot'
 
@@ -41,6 +43,13 @@ const clearsAiHistory = (state: Record<string, unknown>): boolean => {
     return isRecord(privacy) && privacy.clearAiHistoryOnExit === true
 }
 
+const withoutAiHistory = (snapshot: string): string => {
+    const state = parseRecord(snapshot)
+    if (!state || !('archives' in state)) return snapshot
+    const { archives: _archives, ...rest } = state
+    return JSON.stringify(rest)
+}
+
 /**
  * What to keep of `snapshot` before its first save under this build, or null when its
  * schema is current (or not this build's to upgrade). It stays for a long time, so it
@@ -49,7 +58,22 @@ const clearsAiHistory = (state: Record<string, unknown>): boolean => {
 export const buildPreUpgradeCopy = (snapshot: string): string | null => {
     const state = parseRecord(snapshot)
     if (!state || isNewerThanThisBuild(state) || !isOlderThanThisBuild(state)) return null
-    const { archives: _archives, ...withoutAiHistory } = state
-    const kept = clearsAiHistory(state) ? JSON.stringify(withoutAiHistory) : snapshot
+    const kept = clearsAiHistory(state) ? withoutAiHistory(snapshot) : snapshot
     return scrubSecretsInText(redactSnapshotSecrets(kept))
+}
+
+/**
+ * Clearing the AI history covers this copy as well: the one still waiting for the first
+ * save, and the stored one.
+ */
+export const removeAiHistoryFromPreUpgradeCopy = async (): Promise<void> => {
+    editPendingCopy(withoutAiHistory)
+    try {
+        const copy = await indexedDBStorage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)
+        if (!copy) return
+        const kept = withoutAiHistory(copy)
+        if (kept !== copy) await indexedDBStorage.setItem(REDUX_STATE_PRE_UPGRADE_KEY, kept)
+    } catch (error) {
+        console.debug('[Migration] The pre-upgrade copy still holds AI history:', error)
+    }
 }

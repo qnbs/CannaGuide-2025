@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { exportAllData, resetAllData, resetSliceData } from '@/stores/slices/settingsSlice'
+import { REDUX_STATE_PRE_UPGRADE_KEY } from '@/constants'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { stopPersistenceForOwnershipLoss } from '@/bootstrap/persistenceCoordinator'
 import {
@@ -11,7 +12,11 @@ import { porcupineKeyService } from '@/services/porcupineKeyService'
 const clearFailureMarkers = vi.hoisted(() => vi.fn())
 
 vi.mock('@/stores/indexedDBStorage', () => ({
-    indexedDBStorage: { removeItem: vi.fn(async () => undefined) },
+    indexedDBStorage: {
+        getItem: vi.fn(async () => null),
+        setItem: vi.fn(async () => undefined),
+        removeItem: vi.fn(async () => undefined),
+    },
 }))
 vi.mock('@/bootstrap/persistenceCoordinator', () => ({
     stopPersistenceForOwnershipLoss: vi.fn(() => Promise.resolve()),
@@ -87,6 +92,21 @@ describe('resetAllData (#711 review)', () => {
         expect(vi.mocked(stopPersistenceForOwnershipLoss).mock.invocationCallOrder[0]).toBeLessThan(
             reload.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
         )
+    })
+
+    it('removes the AI history from the pre-upgrade copy when that slice is reset', async () => {
+        vi.mocked(updatePrimaryPersistedSnapshot).mockResolvedValueOnce(true)
+        vi.mocked(indexedDBStorage.getItem).mockResolvedValueOnce(
+            JSON.stringify({ archives: 'saved answer', notes: 'mine' }),
+        )
+
+        await resetSliceData('archives')(vi.fn(), () => ({}), null)
+
+        expect(indexedDBStorage.setItem).toHaveBeenCalledExactlyOnceWith(
+            REDUX_STATE_PRE_UPGRADE_KEY,
+            JSON.stringify({ notes: 'mine' }),
+        )
+        expect(reload).toHaveBeenCalledOnce()
     })
 
     it('keeps every copy when safe recovery blocks the reset', async () => {

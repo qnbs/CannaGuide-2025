@@ -128,6 +128,11 @@ export const keepWithNextSave = (copy: string | null): void => {
     preUpgradeCopy = copy === null ? null : { name: REDUX_STATE_PRE_UPGRADE_KEY, value: copy }
 }
 
+/** Changes the copy that waits for the next save, if there is one. */
+export const editPendingCopy = (edit: (copy: string) => string): void => {
+    if (preUpgradeCopy) preUpgradeCopy = { ...preUpgradeCopy, value: edit(preUpgradeCopy.value) }
+}
+
 /** The save without the revision check. The copy goes first, so a failure keeps the original. */
 const writeUnchecked = async (serializedState: string): Promise<void> => {
     if (!mayWriteUnchecked()) throw new UnverifiedSnapshotError()

@@ -28,6 +28,7 @@ import {
     updateSetup,
     deleteSetup,
 } from './slices/savedItemsSlice'
+import { removeAiHistoryFromPreUpgradeCopy } from '@/services/migration/preUpgradeCopy'
 import { addArchivedMentorResponse, clearArchives } from './slices/archivesSlice'
 import { addMultipleToFavorites, removeMultipleFromFavorites } from './slices/favoritesSlice'
 
@@ -527,6 +528,7 @@ startAppListening({
 startAppListening({
     actionCreator: clearArchives,
     effect: () => {
+        void removeAiHistoryFromPreUpgradeCopy()
         const t = getT()
         getUISnapshot().addNotification({
             message: t('settingsView.data.clearArchivesSuccess'),

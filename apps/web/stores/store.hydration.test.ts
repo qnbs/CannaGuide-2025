@@ -65,11 +65,12 @@ vi.mock('@/stores/indexedDBStorage', () => ({
             next: string,
             alongside?: { name: string; value: string } | null,
         ) => {
-            // One transaction: when any of the writes fails, none is applied.
+            // One transaction: a stale save writes nothing, and when any of the writes
+            // fails, none is applied.
+            if (!db.isCurrent(revisionName, expected)) return Promise.resolve(false)
             if (db.writeFails(name, revisionName, ...(alongside ? [alongside.name] : []))) {
                 return Promise.reject(new Error('QuotaExceededError'))
             }
-            if (!db.isCurrent(revisionName, expected)) return Promise.resolve(false)
             db.put(name, value)
             if (alongside) db.put(alongside.name, alongside.value)
             db.data.set(revisionName, next)
@@ -112,6 +113,7 @@ import {
 } from '@/constants'
 import { PlantStage } from '@/types'
 import { createAppStore, getStartupHydration } from './store'
+import { clearArchives } from './slices/archivesSlice'
 import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
 import { UnreadableStorageError } from '@/services/unreadableStorage'
 
@@ -549,6 +551,28 @@ describe('the copy from before a schema upgrade (#1073)', () => {
 
         expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant())
         expect(db.data.get(REDUX_STATE_BACKUP_KEY)).not.toBe(olderSnapshotWithPlant())
+    })
+
+    it.each([
+        ['before the first save stored it', true],
+        ['long after it was stored', false],
+    ])('loses the AI history, and nothing else, when that is cleared %s', async (_, early) => {
+        const older: unknown = JSON.parse(olderSnapshotWithPlant())
+        const withAnswer = { ...Object(older), archives: { mentor: 'saved answer' } }
+        db.data.set(REDUX_STATE_KEY, JSON.stringify(withAnswer))
+        const store = await createAppStore()
+        const save = setupPersistedStateSync(store)
+
+        if (!early) {
+            await save()
+            expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toContain('saved answer')
+        }
+        store.dispatch(clearArchives())
+        await save()
+
+        await vi.waitFor(() =>
+            expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant()),
+        )
     })
 
     it('is replaced by the next upgrade, so there is never more than one', async () => {

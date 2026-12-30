@@ -20,6 +20,7 @@ import {
     updatePrimaryPersistedSnapshot,
 } from '@/services/persistedStateService'
 import { clearAllSnapshotSaveFailures } from '@/services/persistenceFailureMarker'
+import { removeAiHistoryFromPreUpgradeCopy } from '@/services/migration/preUpgradeCopy'
 
 export const simulationProfilePresets: Record<
     AppSettings['simulation']['simulationProfile'],
@@ -298,6 +299,7 @@ export const resetSliceData = createAsyncThunk<void, VersionedSliceName>(
         if (!stateUpdated) throw new Error('Slice reset was blocked by safe recovery.')
         // Without this the pagehide save of the reload could write the slice back.
         await stopPersistenceForOwnershipLoss()
+        if (sliceName === 'archives') await removeAiHistoryFromPreUpgradeCopy()
         window.location.reload()
     },
 )

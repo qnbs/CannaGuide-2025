@@ -18,7 +18,7 @@ from our own `scripts/codegraph.mjs`.
 ```bash
 node ./scripts/graphs.mjs update   # graphify, the short report, then the CodeGraph index
 node ./scripts/graphs.mjs report   # only the short report, from the local graph.json
-node ./scripts/graphs.mjs status   # age of the committed report
+node ./scripts/graphs.mjs status   # age of the source of the report
 node ./scripts/codegraph.mjs       # the micro import map
 ```
 
@@ -27,7 +27,9 @@ Measured on the two-core machine on 2026-12-30: a first graphify run takes about
 run them beside a typecheck or a test run.
 
 A refresh is not a step of every change. Commit `graphify-out/GRAPH_REPORT.md` after larger moves
-and at the latest every 45 days: above that the weekly workflow `graphify-update.yml` turns red.
+and at the latest every 45 days: above that the weekly workflow `graphify-update.yml` turns red. The
+age counts from the commit the graph was built from, so writing the report again does not make an
+old graph look new. Build from the tip of `main`: a commit of a branch is gone after the squash.
 
 ## Use
 

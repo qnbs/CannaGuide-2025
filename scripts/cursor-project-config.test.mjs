@@ -204,7 +204,7 @@ test('agent docs name the lease and the current stack', () => {
 test('the doctor warns on an old graph and requires the launcher entry', () => {
     const doctor = read('scripts/graphify-mcp-doctor.mjs')
     assert.match(doctor, /selectsGraphifyNodeLauncher/)
-    assert.match(doctor, /graph\.json older than last commit/)
+    assert.match(doctor, /compareToHead\(root, parsed\.built_at_commit\)/)
     assert.equal(doctor.includes('bad("graph.json older than last git commit'), false)
     // A checkout gives every file a new date, so the date of the file says nothing in CI.
     assert.equal(doctor.includes('mtimeMs'), false)

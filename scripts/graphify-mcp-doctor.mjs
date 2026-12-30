@@ -8,7 +8,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readReportHeader, reportAgeDays } from "./graph-report.mjs";
+import { ageInDays, ageProblem, compareToHead } from "./graph-freshness.mjs";
+import { readReportHeader } from "./graph-report.mjs";
 import { selectsGraphifyNodeLauncher } from "./graphify-node-launcher.mjs";
 import {
     GRAPHIFYY_VERSION,
@@ -62,11 +63,11 @@ const header = existsSync(report) ? readReportHeader(readFileSync(report, "utf8"
 if (!header) {
     bad("graphify-out/GRAPH_REPORT.md missing or without its header; run: node ./scripts/graphs.mjs update");
 } else {
-    // The day in the report, not the date of the file: a checkout gives every file a new date.
-    const age = reportAgeDays(header);
-    const line = `GRAPH_REPORT.md was built ${age} day(s) ago`;
-    if (age > REPORT_WARN_DAYS) warn(`${line}; run: node ./scripts/graphs.mjs update`);
-    else ok(line);
+    const age = ageInDays(header.day);
+    const problem = ageProblem(header.day, REPORT_WARN_DAYS);
+    if (age < 0) bad(`GRAPH_REPORT.md: ${problem}`);
+    else if (problem) warn(`GRAPH_REPORT.md: ${problem}; run: node ./scripts/graphs.mjs update`);
+    else ok(`the source of GRAPH_REPORT.md is ${age} day(s) old`);
 }
 
 if (!existsSync(graphJson)) {
@@ -122,18 +123,14 @@ if (!existsSync(graphJson)) {
             ok("no inferred edges detected (confidence threshold check skipped)");
         }
 
-        const behind = spawnSync(
-            "git",
-            ["rev-list", "--count", `${parsed.built_at_commit}..HEAD`],
-            { encoding: "utf8", cwd: root },
-        );
-        const commits = Number(behind.stdout.trim());
-        if (behind.status !== 0) {
-            warn("graph.json was built from a commit that is not in this clone");
-        } else if (commits > 0) {
-            warn(`graph.json older than last commit (${commits} behind); run: node ./scripts/graphs.mjs update`);
-        } else {
-            ok("graph.json was built from the current commit");
+        const { state, ahead, behind } = compareToHead(root, parsed.built_at_commit);
+        if (state === "equal") ok("graph.json was built from the current commit");
+        else if (state === "same-source") ok("graph.json: no source changed since it was built");
+        else if (state === "unknown") warn("graph.json was built from a commit that is not in this clone");
+        else {
+            warn(
+                `graph.json is ${state} (${behind} commit(s) missing, ${ahead} not in HEAD); run: node ./scripts/graphs.mjs update`,
+            );
         }
     } catch (e) {
         bad(`graphify-out/graph.json: ${e.message}`);

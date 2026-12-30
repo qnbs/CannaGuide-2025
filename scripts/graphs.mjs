@@ -4,7 +4,7 @@
  *
  *   node ./scripts/graphs.mjs update    graphify graph, short report, and the CodeGraph index
  *   node ./scripts/graphs.mjs report    only the short report, from the local graph.json
- *   node ./scripts/graphs.mjs status    age of the committed report; --max-age-days N fails above
+ *   node ./scripts/graphs.mjs status    age of the source of the report; --max-age-days N fails above
  *
  * CodeGraph runs with telemetry and its update check off, and only `init`, `sync` and `status`
  * are used here. `codegraph upgrade` and `codegraph install` rewrite the agent files of the whole
@@ -14,7 +14,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 
-import { readReportHeader, renderReport, reportAgeDays } from './graph-report.mjs'
+import { ageInDays, ageProblem, dayOfCommit, parseDayLimit } from './graph-freshness.mjs'
+import { readReportHeader, renderReport } from './graph-report.mjs'
 import { uvRunWithPins } from './graphify-pins.mjs'
 import { endLike, isInstalled, runChild } from './run-child.mjs'
 
@@ -33,7 +34,7 @@ const CHILD = {
 
 function report() {
     const graph = JSON.parse(readFileSync(GRAPH, 'utf8'))
-    writeFileSync(REPORT, renderReport(graph, new Date().toISOString().slice(0, 10)))
+    writeFileSync(REPORT, renderReport(graph, dayOfCommit(ROOT, graph.built_at_commit)))
     console.log(`[OK] ${path.relative(ROOT, REPORT)} from ${graph.nodes.length} nodes`)
 }
 
@@ -54,13 +55,13 @@ function status(args) {
         throw new Error(
             'GRAPH_REPORT.md has no commit and day; run: node ./scripts/graphs.mjs report',
         )
-    const age = reportAgeDays(header)
     const flag = args.indexOf('--max-age-days')
-    const limit = flag === -1 ? Number.POSITIVE_INFINITY : Number(args[flag + 1])
-    if (Number.isNaN(limit)) throw new Error('--max-age-days needs a number')
-    console.log(`Report built from ${header.commit} on ${header.day}, ${age} days ago`)
-    if (age > limit)
-        throw new Error(`older than ${limit} days; run: node ./scripts/graphs.mjs update`)
+    const limit = flag === -1 ? Number.POSITIVE_INFINITY : parseDayLimit(args[flag + 1])
+    console.log(
+        `Report built from ${header.commit} of ${header.day}, ${ageInDays(header.day)} days ago`,
+    )
+    const problem = ageProblem(header.day, limit)
+    if (problem) throw new Error(`${problem}; run: node ./scripts/graphs.mjs update`)
 }
 
 const COMMANDS = new Map([

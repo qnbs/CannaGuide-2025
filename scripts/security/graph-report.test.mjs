@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 
 import { isInstalled } from '../run-child.mjs'
-import { areaOf, readReportHeader, renderReport, reportAgeDays } from '../graph-report.mjs'
+import {
+    ageInDays,
+    ageProblem,
+    compareToHead,
+    dayOfCommit,
+    parseDayLimit,
+} from '../graph-freshness.mjs'
+import { areaOf, readReportHeader, renderReport } from '../graph-report.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8')
@@ -91,10 +99,78 @@ test('only a missing program counts as not installed', () => {
     assert.throws(() => isInstalled('false'), /ended with code 1/)
 })
 
-test('the age comes from the day in the report', () => {
-    const header = { commit: 'x', day: '2026-07-13' }
-    assert.equal(reportAgeDays(header, Date.parse('2026-12-30T12:00:00Z')), 170)
-    assert.equal(reportAgeDays(header, Date.parse('2026-07-13T23:00:00Z')), 0)
+const at = (day) => Date.parse(`${day}T12:00:00Z`)
+
+test('a day is too old one day after the limit, and never when it is to come', () => {
+    assert.equal(ageInDays('2026-07-13', at('2026-12-30')), 170)
+    assert.equal(ageInDays('2026-07-13', Date.parse('2026-07-13T23:00:00Z')), 0)
+    assert.equal(ageProblem('2026-11-15', 45, at('2026-12-30')), null)
+    assert.match(ageProblem('2026-11-14', 45, at('2026-12-30')), /46 days old, more than 45/)
+    assert.match(ageProblem('2027-12-30', 45, at('2026-12-30')), /in the future/)
+    assert.match(ageProblem('2026-13-30', 45, at('2026-12-30')), /not a day/)
+})
+
+test('only whole days are a limit', () => {
+    assert.equal(parseDayLimit('45'), 45)
+    for (const text of [undefined, '', '-1', '4.5', 'x', 'Infinity', 'NaN'])
+        assert.throws(() => parseDayLimit(text), /whole number/, String(text))
+    const args = ['scripts/graphs.mjs', 'status', '--max-age-days']
+    const run = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /whole number/)
+})
+
+/** A small repository; `commit` writes one file and gives back the new commit. */
+function repository(t) {
+    const root = mkdtempSync(path.join(tmpdir(), 'graph-freshness-'))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    const git = (...args) => {
+        const env = {
+            ...process.env,
+            GIT_CONFIG_GLOBAL: '/dev/null',
+            GIT_CONFIG_NOSYSTEM: '1',
+            GIT_COMMITTER_DATE: '2026-07-13T23:30:00-0500',
+        }
+        const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
+        const run = spawnSync('git', [...who, ...args], { cwd: root, encoding: 'utf8', env })
+        assert.equal(run.status, 0, run.stderr)
+        return run.stdout.trim()
+    }
+    git('init', '-q', '-b', 'main')
+    mkdirSync(path.join(root, 'graphify-out'))
+    const commit = (file, text) => {
+        writeFileSync(path.join(root, file), text)
+        git('add', file)
+        git('commit', '-q', '-m', text)
+        return git('rev-parse', 'HEAD')
+    }
+    return { root, git, commit }
+}
+
+test('tells equal, report-only, behind, ahead, diverged and unknown apart', (t) => {
+    const { root, git, commit } = repository(t)
+    const stateOf = (graphCommit) => compareToHead(root, graphCommit).state
+    const first = commit('a.ts', 'one')
+    assert.equal(stateOf(first), 'equal')
+    commit('graphify-out/GRAPH_REPORT.md', 'report')
+    assert.equal(stateOf(first), 'same-source')
+    const second = commit('a.ts', 'two')
+    assert.deepEqual(compareToHead(root, first), { state: 'behind', ahead: 0, behind: 2 })
+    git('checkout', '-q', '-b', 'side', first)
+    assert.equal(stateOf(second), 'ahead')
+    commit('b.ts', 'other')
+    assert.equal(stateOf(second), 'diverged')
+    assert.equal(stateOf('0'.repeat(40)), 'unknown')
+})
+
+test('an old graph stays old when its report is written again', (t) => {
+    const { root, commit } = repository(t)
+    // 23:30 in New York is already the next day in UTC.
+    const day = dayOfCommit(root, commit('a.ts', 'one'))
+    assert.equal(day, '2026-07-14')
+    const header = readReportHeader(renderReport(GRAPH, day))
+    assert.match(ageProblem(header.day, 45, at('2026-12-30')), /169 days old/)
+    assert.throws(() => dayOfCommit(root, '0'.repeat(40)), /not in this clone/)
 })
 
 test('folders are cut below the app or package', () => {

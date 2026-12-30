@@ -240,11 +240,12 @@ describe('openRouterModelsService', () => {
 })
 
 describe('catalog cache age', () => {
-    const cacheStampedAt = (fetchedAt: number): Promise<void> =>
-        indexedDBStorage.setItem(
+    const cacheStampedAt = async (fetchedAt: number): Promise<void> => {
+        await indexedDBStorage.setItem(
             OPENROUTER_MODEL_CATALOG_KEY,
             JSON.stringify({ fetchedAt, models: [] }),
         )
+    }
 
     it('is stored in IndexedDB, and works without that copy', async () => {
         const setItem = vi.spyOn(indexedDBStorage, 'setItem')

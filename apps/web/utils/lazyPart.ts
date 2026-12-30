@@ -1,9 +1,11 @@
-import { createElement, lazy, type ComponentType, type FC } from 'react'
+import { createElement, lazy, type ComponentProps, type FC } from 'react'
 
 /** Waiting times before the second and the third attempt. */
 const RETRY_DELAYS_MS = [500, 2000]
 
-type LoadPart<P> = () => Promise<{ default: ComponentType<P> }>
+/** Whatever `React.lazy` accepts. */
+type Component = Awaited<ReturnType<Parameters<typeof lazy>[0]>>['default']
+type LoadPart<T> = () => Promise<{ default: T }>
 
 /** A part of the app could not be loaded, for example because the connection was lost. */
 export class PartLoadError extends Error {
@@ -24,7 +26,7 @@ export const renewFailedParts = (): void => {
     failedParts.clear()
 }
 
-const loadWithRetries = async <P>(load: LoadPart<P>): ReturnType<LoadPart<P>> => {
+const loadWithRetries = async <T>(load: LoadPart<T>): ReturnType<LoadPart<T>> => {
     for (const delay of RETRY_DELAYS_MS) {
         try {
             return await load()
@@ -40,7 +42,7 @@ const loadWithRetries = async <P>(load: LoadPart<P>): ReturnType<LoadPart<P>> =>
  * `React.lazy` for the parts of the app. React keeps a rejected import for good, so one lost
  * request would break the part until the app is reloaded (GH #1104).
  */
-export const lazyPart = <P extends object>(load: LoadPart<P>): FC<P> => {
+export const lazyPart = <T extends Component>(load: LoadPart<T>): FC<ComponentProps<T>> => {
     const create = () =>
         lazy(async () => {
             try {
@@ -55,6 +57,6 @@ export const lazyPart = <P extends object>(load: LoadPart<P>): FC<P> => {
         current = create()
     }
     return function LazyPart(props) {
-        return createElement<P>(current, props)
+        return createElement(current, props)
     }
 }

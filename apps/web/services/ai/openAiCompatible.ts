@@ -9,7 +9,10 @@ import { readChoice, readUsage } from '@/services/ai/openAiAnswer'
 import type { OpenAiAnswer, OpenAiUsage } from '@/services/ai/openAiAnswer'
 import { readOpenAiStream, type OnToken } from '@/services/ai/openAiStream'
 import { readOpenRouterFailure, toOpenRouterError } from '@/services/ai/openRouterErrors'
-import { resolveOpenRouterModelPrice } from '@/services/ai/openRouterModelsService'
+import {
+    loadOpenRouterCatalog,
+    resolveOpenRouterModelPrice,
+} from '@/services/ai/openRouterModelsService'
 import { readRateLimitOrStatus } from '@/services/ai/providerHttpError'
 import { startRequestTimeLimit } from '@/services/ai/requestTimeLimit'
 
@@ -178,5 +181,8 @@ const askStreamed = async (call: OpenAiCompatibleCall): Promise<string> => {
     }
 }
 
-export const callOpenAiCompatible = (call: OpenAiCompatibleCall): Promise<string> =>
-    ENDPOINTS[call.provider].streams ? askStreamed(call) : askAtOnce(call)
+export const callOpenAiCompatible = (call: OpenAiCompatibleCall): Promise<string> => {
+    // Read now, so that the live prices are known when the answer reports its usage.
+    if (call.provider === 'openrouter') void loadOpenRouterCatalog()
+    return ENDPOINTS[call.provider].streams ? askStreamed(call) : askAtOnce(call)
+}

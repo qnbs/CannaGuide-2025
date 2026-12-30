@@ -61,15 +61,16 @@ const readStoredCatalog = async (): Promise<void> => {
     const generation = catalogGeneration
     try {
         const raw = await indexedDBStorage.getItem(OPENROUTER_MODEL_CATALOG_KEY)
-        if (raw && catalog === null && generation === catalogGeneration) {
-            catalog = parseCatalogCacheEntry(raw)
-        }
+        if (generation !== catalogGeneration) return
+        // A catalog that was loaded meanwhile is newer than the stored one.
+        if (raw) catalog ??= parseCatalogCacheEntry(raw)
     } catch {
-        // Without the stored copy the catalog is loaded again.
+        // Read again at the next use.
+        storedCatalogRead = null
     }
 }
 
-/** Reads the stored catalog into memory, once per page. */
+/** Reads the stored catalog into memory, once per page unless that fails. */
 export const loadOpenRouterCatalog = (): Promise<void> => {
     storedCatalogRead ??= readStoredCatalog()
     return storedCatalogRead
@@ -108,9 +109,12 @@ const parseModelsPayload = (body: unknown): OpenRouterCatalogModel[] => {
     if (!isRecord(body) || !Array.isArray(body['data'])) {
         throw new Error('settingsView.openRouter.catalogError')
     }
-    return body['data']
+    const models = body['data']
         .map(parseOpenRouterModel)
         .filter((item): item is OpenRouterCatalogModel => item !== null)
+    // An empty list is a fault on the way, and must not replace a good catalog for an hour.
+    if (models.length === 0) throw new Error('settingsView.openRouter.catalogError')
+    return models
 }
 
 const fetchRemoteCatalog = async (
@@ -254,8 +258,6 @@ export const toggleOpenRouterFavorite = (modelId: string): string[] => {
 
 /** Resolve live catalog price first, falling back to static known prices; undefined when unknown. */
 export const resolveOpenRouterModelPrice = (modelId: string): CloudModelPrice | undefined => {
-    // An answer normally carries its cost; without it, the next lookup finds the live price.
-    void loadOpenRouterCatalog()
     const cached = getCachedOpenRouterModel(modelId)
     if (cached?.pricing) {
         return {

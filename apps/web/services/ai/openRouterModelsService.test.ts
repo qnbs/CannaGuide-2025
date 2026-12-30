@@ -18,6 +18,9 @@ import {
     parseOpenRouterModel,
 } from '@/services/ai/openRouterModelParser'
 import {
+    loadOpenRouterCatalog,
+    isOpenRouterCatalogCacheFresh,
+    getCachedOpenRouterModels,
     OPENROUTER_CATALOG_TTL_MS,
     OPENROUTER_DEFAULT_MODEL,
     OPENROUTER_MODELS_ENDPOINT,
@@ -264,6 +267,31 @@ describe('catalog cache age', () => {
         )
         expect(getCachedOpenRouterModel('openrouter/free')).toBeDefined()
         setItem.mockRestore()
+    })
+
+    it('keeps the last good catalog when OpenRouter lists no usable model', async () => {
+        mockCatalogFetch()
+        await fetchOpenRouterModels()
+
+        for (const nothing of [[], [{ name: 'without an id' }]]) {
+            mockCatalogFetch(nothing)
+            await expect(fetchOpenRouterModels({ forceRefresh: true })).rejects.toThrow(
+                'settingsView.openRouter.catalogError',
+            )
+        }
+        expect(getCachedOpenRouterModels()).toHaveLength(SAMPLE_API_MODELS.length)
+    })
+
+    it('reads the stored catalog again after a failed read', async () => {
+        await cacheStampedAt(Date.now())
+        const getItem = vi.spyOn(indexedDBStorage, 'getItem')
+        getItem.mockRejectedValueOnce(new Error('blocked'))
+
+        await loadOpenRouterCatalog()
+        expect(isOpenRouterCatalogCacheFresh()).toBe(false)
+        await loadOpenRouterCatalog()
+        expect(isOpenRouterCatalogCacheFresh()).toBe(true)
+        getItem.mockRestore()
     })
 
     it('reloads a catalog stamped in the future, for example after a clock change', async () => {

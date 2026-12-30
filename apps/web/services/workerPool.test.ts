@@ -379,6 +379,51 @@ describe('WorkerPool', () => {
         workerBus.reset()
     })
 
+    it('gives the next task a new worker after the idle one was ended', async () => {
+        const { factory, instances } = createMockFactory()
+        pool.registerFactory('test', { factory, hot: false })
+        workerBus.setWorkerPool(pool)
+        pool.getOrCreate('test')
+        pool.release('test')
+        vi.advanceTimersByTime(45_000)
+        expect(instances[0]?.terminated).toBe(true)
+        expect(() => workerBus.getWorker('test')).toThrow('No worker registered')
+
+        const answer = workerBus.dispatch('test', 'PING', {}, { retries: 0 }).catch(() => undefined)
+        expect(workerBus.getWorker('test')).toBe(instances[1])
+        workerBus.reset()
+        await answer
+    })
+
+    it('does not end a worker for idling while it works on a task', async () => {
+        const { factory, instances } = createMockFactory()
+        pool.registerFactory('test', { factory, hot: false })
+        workerBus.setWorkerPool(pool)
+        pool.getOrCreate('test')
+        pool.release('test')
+        vi.advanceTimersByTime(40_000)
+
+        const answer = workerBus
+            .dispatch('test', 'LONG', {}, { retries: 0, timeoutMs: 120_000 })
+            .catch(() => undefined)
+        vi.advanceTimersByTime(60_000)
+        expect(instances[0]?.terminated).toBe(false)
+        workerBus.reset()
+        await answer
+    })
+
+    it('rejects a running task at once when memory pressure ends its worker', async () => {
+        const { factory } = createMockFactory()
+        pool.registerFactory('test', { factory, hot: false })
+        workerBus.setWorkerPool(pool)
+        const answer = workerBus.dispatch('test', 'LONG', {}, { retries: 0, timeoutMs: 120_000 })
+        const failed = expect(answer).rejects.toThrow('unregistered')
+
+        pool.terminateWorker('test')
+        await failed
+        workerBus.reset()
+    })
+
     it('getOrCreate re-spawns after idle timeout termination', () => {
         const { factory, instances } = createMockFactory()
         pool.registerFactory('test', { factory, hot: false })

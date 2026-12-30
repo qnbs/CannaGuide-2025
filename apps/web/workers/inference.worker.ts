@@ -45,10 +45,10 @@ export interface InferencePayload {
 }
 
 /**
- * This worker keeps its own copy of Local-Only Mode, set by the app (LOCAL_ONLY).
- * It applies to every task on top of the task's own flag, so a task dispatched
- * before the switch -- or replayed after a preemption -- cannot turn remote
- * downloads back on (GH #700). The guard also ends requests under way (GH #1079).
+ * Refuses requests to the internet in Local-Only Mode and ends those under way
+ * (GH #1079). The mode here is this worker's own copy in localOnlyModeService, set
+ * by the app (LOCAL_ONLY). It applies on top of a task's own flag, so a task sent
+ * before the switch cannot turn downloads back on (GH #700).
  */
 installNetworkGuard()
 

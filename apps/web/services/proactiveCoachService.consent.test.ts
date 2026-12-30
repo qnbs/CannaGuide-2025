@@ -37,7 +37,7 @@ vi.mock('@/stores/useUIStore', () => ({
         getState: () => ({ requestProviderConsent: mocks.ask, addNotification: vi.fn() }),
     },
 }))
-vi.mock('@/services/aiFacade', async () => import('@/services/aiService'))
+vi.mock('@/services/aiFacade', () => import('@/services/ai/unaskedPlantAdvice'))
 vi.mock('@/services/nativeBridgeService', () => ({ sendNotification: vi.fn() }))
 
 import { useAlertsStore } from '@/stores/useAlertsStore'

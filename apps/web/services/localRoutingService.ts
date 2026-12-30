@@ -99,23 +99,6 @@ export const shouldRouteLocally = (): boolean => {
 }
 
 /**
- * Wraps a cloud AI call with an automatic fallback to the local AI stack.
- * If the cloud call throws (network error, quota, invalid key, ...)
- * the `localFallback` callback is invoked instead so the user always
- * gets a response.
- *
- * In **local** or **localOnlyMode** the cloud call is never attempted.
- *
- * Before the first cloud call to a provider the user is prompted for
- * per-provider data-transmission consent (GDPR Art. 6/7). Denial routes
- * to the local fallback without making any network request.
- */
-interface CloudCallOptions {
-    /** False for a service that works by itself: only something the user started may ask. */
-    mayAskForConsent?: boolean
-}
-
-/**
  * Per-provider data-transmission consent (GDPR Art. 6/7).
  *
  * Resolves false when the user declines, so the caller routes to the local
@@ -171,15 +154,15 @@ const notifyIfActionable = async (error: unknown): Promise<void> => {
 }
 
 const runConsentedCloud = async <T>(
+    mayAsk: boolean,
     cloudFn: () => Promise<T>,
     localFallback: () => T | Promise<T>,
-    mayAskForConsent: boolean,
 ): Promise<T> => {
     // The consent gate sits inside the try deliberately. A failing dynamic
     // import, a throwing provider lookup or a rejected prompt must land in the
     // local fallback like any other failure -- otherwise the guarantee this
     // function documents ("the user always gets a response") does not hold.
-    if (!(await ensureProviderConsent(mayAskForConsent))) {
+    if (!(await ensureProviderConsent(mayAsk))) {
         console.debug('[AI] Provider consent denied, falling back to local AI.')
         return localFallback()
     }
@@ -190,24 +173,42 @@ const runConsentedCloud = async <T>(
     return cloudFn()
 }
 
-export const withLocalFallback = async <T>(
-    cloudFn: () => Promise<T>,
-    localFallback: () => T | Promise<T>,
-    { mayAskForConsent = true }: CloudCallOptions = {},
-): Promise<T> => {
-    if (isCloudDisabled()) return localFallback()
+const withConsentRule =
+    (mayAsk: boolean) =>
+    async <T>(cloudFn: () => Promise<T>, localFallback: () => T | Promise<T>): Promise<T> => {
+        if (isCloudDisabled()) return localFallback()
 
-    try {
-        return await runConsentedCloud(cloudFn, localFallback, mayAskForConsent)
-    } catch (error) {
-        // The provider was switched meanwhile: the user has to hear it, and choose.
-        if (error instanceof CloudTaskUnsupportedError) throw error
-        await notifyIfActionable(error)
-        const msg = error instanceof Error ? error.message : String(error)
-        logProviderError('[AI] Cloud call failed, falling back to local AI:', msg)
-        return localFallback()
+        try {
+            return await runConsentedCloud(mayAsk, cloudFn, localFallback)
+        } catch (error) {
+            // The provider was switched meanwhile: the user has to hear it, and choose.
+            if (error instanceof CloudTaskUnsupportedError) throw error
+            await notifyIfActionable(error)
+            const msg = error instanceof Error ? error.message : String(error)
+            logProviderError('[AI] Cloud call failed, falling back to local AI:', msg)
+            return localFallback()
+        }
     }
-}
+
+/**
+ * Wraps a cloud AI call with an automatic fallback to the local AI stack.
+ * If the cloud call throws (network error, quota, invalid key, ...)
+ * the `localFallback` callback is invoked instead so the user always
+ * gets a response.
+ *
+ * In **local** or **localOnlyMode** the cloud call is never attempted.
+ *
+ * Before the first cloud call to a provider the user is prompted for
+ * per-provider data-transmission consent (GDPR Art. 6/7). Denial routes
+ * to the local fallback without making any network request.
+ */
+export const withLocalFallback = withConsentRule(true)
+
+/**
+ * The same for a service that works by itself. Only something the user started may open the
+ * consent window, so without consent this goes to the local fallback at once (GH #1105).
+ */
+export const withUnaskedCloud = withConsentRule(false)
 
 /**
  * Routes an AI call through local-first, cloud, or heuristic fallback

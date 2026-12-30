@@ -230,9 +230,9 @@ async function requestAiAdvice(
 
     pendingCalls++
     try {
-        const { aiService } = await import('@/services/aiFacade')
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
         const lang = document.documentElement.lang === 'de' ? 'de' : 'en'
-        const response = await aiService.getUnaskedPlantAdvice(plant, lang)
+        const response = await getUnaskedPlantAdvice(plant, lang)
         const advice = response.content.trim()
         if (!advice) return
 

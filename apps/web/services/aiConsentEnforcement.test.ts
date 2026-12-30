@@ -159,8 +159,8 @@ describe('withLocalFallback — per-provider consent gate', () => {
         mockHasProviderConsent.mockReturnValue(hasConsent)
         mockRequestProviderConsent.mockResolvedValue(true)
 
-        const withLocalFallback = await importWithLocalFallback()
-        const result = await withLocalFallback(cloudFn, localFn, { mayAskForConsent: false })
+        const { withUnaskedCloud } = await import('@/services/localRoutingService')
+        const result = await withUnaskedCloud(cloudFn, localFn)
 
         expect(result).toBe(expected)
         expect(mockRequestProviderConsent).not.toHaveBeenCalled()

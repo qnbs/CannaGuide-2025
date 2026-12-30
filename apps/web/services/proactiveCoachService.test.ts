@@ -3,9 +3,7 @@ import { useAlertsStore } from '@/stores/useAlertsStore'
 
 // Mock AI facade
 vi.mock('@/services/aiFacade', () => ({
-    aiService: {
-        getUnaskedPlantAdvice: vi.fn().mockResolvedValue({ content: 'Lower temperature to 25C' }),
-    },
+    getUnaskedPlantAdvice: vi.fn().mockResolvedValue({ content: 'Lower temperature to 25C' }),
 }))
 
 // Mock native bridge
@@ -481,10 +479,8 @@ describe('proactiveCoachService', () => {
 
     it('handles AI advice failure gracefully', async () => {
         // Override the aiFacade mock for this test
-        const { aiService } = await import('@/services/aiFacade')
-        vi.mocked(aiService.getUnaskedPlantAdvice).mockRejectedValueOnce(
-            new Error('AI unavailable'),
-        )
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        vi.mocked(getUnaskedPlantAdvice).mockRejectedValueOnce(new Error('AI unavailable'))
 
         const { proactiveCoachService } = await import('@/services/proactiveCoachService')
 

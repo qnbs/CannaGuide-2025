@@ -46,24 +46,31 @@ const table = (head, rows) =>
               '',
           ]
 
+/** Links between two different own files, with both files resolved. */
+const linksBetweenFiles = (graph, nodes) =>
+    graph.links
+        .map(({ source, target, relation }) => ({
+            relation,
+            target,
+            from: nodes.get(source)?.source_file,
+            to: nodes.get(target)?.source_file,
+        }))
+        .filter(({ from, to }) => from !== to && isOwnCode(from) && isOwnCode(to))
+
 /** Who uses whom, counted by distinct files so that one busy file does not outrank ten users. */
 function collect(graph) {
     const nodes = new Map(graph.nodes.map((node) => [node.id, node]))
+    const links = linksBetweenFiles(graph, nodes)
+    const imports = links.filter(({ relation }) => FILE_LINKS.has(relation))
+    const uses = links.filter(({ relation }) => USE_LINKS.has(relation))
     const importers = new Map()
     const users = new Map()
     const areaLinks = new Map()
-    for (const link of graph.links) {
-        const from = nodes.get(link.source)?.source_file
-        const target = nodes.get(link.target)
-        const to = target?.source_file
-        if (from === to || !isOwnCode(from) || !isOwnCode(to)) continue
-        if (FILE_LINKS.has(link.relation)) {
-            addTo(importers, to, from)
-            if (areaOf(from) !== areaOf(to))
-                addTo(areaLinks, `${areaOf(from)}\0${areaOf(to)}`, from)
-        } else if (USE_LINKS.has(link.relation)) {
-            addTo(users, target.id, from)
-        }
+    for (const { from, to } of imports) addTo(importers, to, from)
+    for (const { from, target } of uses) addTo(users, target, from)
+    for (const { from, to } of imports) {
+        const [here, there] = [areaOf(from), areaOf(to)]
+        if (here !== there) addTo(areaLinks, `${here}\0${there}`, from)
     }
     return { nodes, importers, users, areaLinks }
 }

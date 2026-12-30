@@ -15,13 +15,18 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - name: switch-one-off
-                      args: diag-firefox --repeat-each=2 --workers=2
+                    - name: playwright-1.65.1
+                      ref: 550784e39c614ef489ed0d2e3f5ad61a36131be7
+                    - name: playwright-1.66.1
+                      ref: cc64cb74550a9fbe0351befb2a19703fccec952b
         steps:
-            - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+            - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
               with:
                   egress-policy: audit
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ matrix.ref }}
+            - run: git fetch -q --depth=1 origin "$GITHUB_SHA" && git show FETCH_HEAD:apps/web/tests/e2e/diag-firefox.e2e.ts > apps/web/tests/e2e/diag-firefox.e2e.ts
             - uses: ./.github/actions/setup-node-ci
             - run: pnpm --filter @cannaguide/web exec playwright install-deps firefox
               timeout-minutes: 8
@@ -35,7 +40,7 @@ jobs:
               working-directory: apps/web
               env:
                   DEBUG: pw:browser
-                  ARGS: ${{ matrix.args }}
+                  ARGS: diag-firefox local-only-network --repeat-each=2 --workers=2
               run: |
                   (while true; do echo "$(date -u +%T) $(free -m | awk 'NR==2{print "avail " $7}') $(ps -eo rss,comm --sort=-rss | awk 'NR<8{printf "%s:%d ", $2, $1/1024}')"; sleep 2; done) > memory.log &
                   eval "pnpm exec playwright test -c playwright.config.ts --project=firefox --retries=0 $ARGS" 2> stderr.log || true

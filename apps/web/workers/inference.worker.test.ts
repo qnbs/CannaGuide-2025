@@ -19,21 +19,27 @@ const pipelineCalls = vi.hoisted(() => ({ count: 0 }))
 const pipelineGate = vi.hoisted(() => ({ wait: Promise.resolve() }))
 // A failure the next pipeline creation throws, if set.
 const pipelineError = vi.hoisted(() => ({ value: null as Error | null }))
+// How loading the library itself goes: held open by `wait`, failing with `error`.
+const libraryLoad = vi.hoisted(() => ({ wait: Promise.resolve(), error: null as Error | null }))
 // One env object for the whole worker, as transformers.js has.
 const workerEnv = vi.hoisted(
     () => ({ backends: { onnx: { wasm: {} } } }) as Record<string, unknown>,
 )
 vi.mock('@cannaguide/ai-core/ml', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@cannaguide/ai-core/ml')>()),
-    loadTransformers: async () => ({
-        env: workerEnv,
-        pipeline: async () => {
-            pipelineCalls.count += 1
-            await pipelineGate.wait
-            if (pipelineError.value) throw pipelineError.value
-            return async () => pipeOutput.value
-        },
-    }),
+    loadTransformers: async () => {
+        await libraryLoad.wait
+        if (libraryLoad.error) throw libraryLoad.error
+        return {
+            env: workerEnv,
+            pipeline: async () => {
+                pipelineCalls.count += 1
+                await pipelineGate.wait
+                if (pipelineError.value) throw pipelineError.value
+                return async () => pipeOutput.value
+            },
+        }
+    },
 }))
 
 describe('inference.worker replies', () => {
@@ -276,6 +282,31 @@ describe('inference.worker replies', () => {
         } finally {
             pipelineError.value = null
         }
+    })
+
+    it('loads the library again after its first load failed', async () => {
+        vi.resetModules()
+        pipeOutput.value = [{ label: 'ok' }]
+        libraryLoad.error = new Error('offline')
+        expect(await infer('text-classification', 'lib-1')).toMatchObject({ success: false })
+        libraryLoad.error = null
+        expect(await infer('text-classification', 'lib-2')).toMatchObject({ success: true })
+    })
+
+    // Without the catch in the worker, Vitest fails this run with an unhandled rejection.
+    it('survives LOCAL_ONLY while a load of the library is failing', async () => {
+        vi.resetModules()
+        let release = () => {}
+        libraryLoad.wait = new Promise<void>((resolve) => (release = resolve))
+        libraryLoad.error = new Error('offline')
+        const reply = infer('text-classification', 'lib-3')
+        await import('./inference.worker')
+        await tellLocalOnly(true)
+        release()
+        expect(await reply).toMatchObject({ success: false })
+        libraryLoad.wait = Promise.resolve()
+        libraryLoad.error = null
+        await tellLocalOnly(false)
     })
 
     it('a later LOCAL_ONLY off wins over an earlier on that was still waiting', async () => {

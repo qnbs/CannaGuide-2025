@@ -11,8 +11,9 @@ import { classifyDestination, EgressBlockedError } from './egress'
  * switched on is aborted, also while its body is still arriving.
  *
  * Requests to the app's own host, inline URLs and private hosts pass, but may
- * not be redirected while the mode is on: the desktop app talks to its native side through `ipc://localhost` and
- * `http://ipc.localhost`. Not covered: WebSocket (the MQTT clients check the
+ * not be redirected while the mode is on. They are never aborted: the desktop
+ * app talks to its native side through `ipc://localhost` and
+ * `http://ipc.localhost`, and a lost answer could repeat a command. Not covered: WebSocket (the MQTT clients check the
  * gate themselves), images and the service worker, which has its own scope.
  */
 

@@ -61,6 +61,10 @@ const getTransformers = (): Promise<TransformersModule> => {
             }
             return mod
         })()
+        // A failed load (offline, a missing chunk) is not kept, so the next task tries again.
+        transformersPromise.catch(() => {
+            transformersPromise = null
+        })
     }
     return transformersPromise
 }
@@ -187,9 +191,10 @@ function failureResponse(messageId: string, err: unknown) {
 async function applyLocalOnlyMessage(enabled: boolean): Promise<void> {
     setLocalOnlyMode(enabled)
     if (!enabled || !transformersPromise) return
-    const { env } = await transformersPromise
+    // A library that failed to load downloads nothing; its own task reports the failure.
+    const loaded = await transformersPromise.catch(() => null)
     // A later "off" may have arrived while this waited: the newest message wins.
-    if (isLocalOnlyMode()) applyLocalOnlyToTransformersEnv(env)
+    if (loaded && isLocalOnlyMode()) applyLocalOnlyToTransformersEnv(loaded.env)
 }
 
 const isTrustedWorkerMessage = (event: MessageEvent<unknown>): boolean => {

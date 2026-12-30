@@ -1,0 +1,959 @@
+/* Sketch for #1093. One pair of rules per role; the theme only changes the tools, the plant stays green. */
+@font-face {
+    font-family: Lexend;
+    src: url(../../apps/web/public/fonts/lexend-latin.woff2) format('woff2');
+    font-weight: 100 900;
+}
+@font-face {
+    font-family: Atkinson;
+    src: url(../../apps/web/public/fonts/atkinson-400.woff2) format('woff2');
+    font-weight: 400;
+}
+@font-face {
+    font-family: Atkinson;
+    src: url(../../apps/web/public/fonts/atkinson-700.woff2) format('woff2');
+    font-weight: 700;
+}
+:root {
+    --page: #f1f5ec;
+    --raised: #ffffff;
+    --ink: #16261c;
+    --ink2: #4b6052;
+    --line: #c9d4c4;
+    --act: #176b41;
+    --onact: #ffffff;
+    --lamp: #f2c230;
+    --lampink: #8a5a00;
+    --night: #24364a;
+    --tag: #ffffff;
+    --tagink: #16261c;
+    --tagline: #4b6052;
+    --soft: #e2ebdb;
+    --warn: #a33b12;
+    --pot: #5a6b62;
+    --pot2: #44534b;
+    --glass: #ffffff55;
+}
+.dark {
+    --page: #0f172a;
+    --raised: #1a2438;
+    --ink: #eff5ea;
+    --ink2: #a8b8ae;
+    --line: #334158;
+    --act: #7ccb4c;
+    --onact: #0f172a;
+    --lamp: #f4c95d;
+    --lampink: #f4c95d;
+    --night: #070c17;
+    --tag: #dce7d0;
+    --tagink: #16261c;
+    --tagline: #dce7d0;
+    --soft: #222e45;
+    --warn: #ffa77f;
+    --pot: #51617a;
+    --pot2: #3c4a61;
+    --glass: #ffffff18;
+}
+.midnight {
+    --page: #eef4f7;
+    --soft: #dce9ee;
+    --line: #c2d2da;
+    --ink: #0e2530;
+    --ink2: #456070;
+    --act: #0e6a84;
+}
+.dark.midnight {
+    --tagline: #d5e8ee;
+    --page: #050a14;
+    --raised: #0f1928;
+    --soft: #17263a;
+    --line: #2a3b52;
+    --ink: #f1f5f9;
+    --ink2: #a3b3c6;
+    --act: #22d3ee;
+    --onact: #050a14;
+    --tag: #d5e8ee;
+    --pot: #46586f;
+    --pot2: #33435a;
+}
+.forest {
+    --page: #eef5f0;
+    --soft: #daebe1;
+    --line: #bfd5c8;
+    --act: #04684a;
+}
+.dark.forest {
+    --tagline: #dbe9df;
+    --page: #121d1b;
+    --raised: #1c2927;
+    --soft: #263734;
+    --line: #38504b;
+    --ink2: #a6bbb3;
+    --act: #6ee7b7;
+    --onact: #121d1b;
+    --tag: #dbe9df;
+    --pot: #54706a;
+    --pot2: #3f5751;
+}
+.rose {
+    --tagline: #7a4a60;
+    --page: #fbf1f4;
+    --soft: #f5dfe6;
+    --line: #e3c3ce;
+    --ink: #3a1428;
+    --ink2: #7a4a60;
+    --act: #a81859;
+    --tagink: #3a1428;
+}
+.dark.rose {
+    --tagline: #f7dfe7;
+    --page: #2b1221;
+    --raised: #451c36;
+    --soft: #552644;
+    --line: #754260;
+    --ink: #fceef3;
+    --ink2: #ddb0c1;
+    --act: #fbabc1;
+    --onact: #2b1221;
+    --tag: #f7dfe7;
+    --tagink: #3a1428;
+    --pot: #84566e;
+    --pot2: #683f56;
+}
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+body {
+    font:
+        400 17px/1.45 Atkinson,
+        sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+.name {
+    font-family: Lexend, sans-serif;
+    line-height: 1.15;
+    text-wrap: balance;
+}
+h1 {
+    font-weight: 650;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+}
+h2 {
+    font-weight: 600;
+    font-size: 20px;
+}
+button {
+    font:
+        700 17px/1.2 Atkinson,
+        sans-serif;
+    color: inherit;
+    background: none;
+    border: 0;
+    min-height: 56px;
+    cursor: pointer;
+}
+button:focus-visible {
+    outline: 3px solid var(--lamp);
+    outline-offset: 2px;
+}
+.do {
+    background: var(--act);
+    color: var(--onact);
+    border-radius: 6px;
+    padding: 0 22px;
+}
+.quiet {
+    border: 2px solid var(--line);
+    border-radius: 6px;
+    padding: 0 16px;
+}
+.app {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 18px 18px 112px;
+}
+.top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.top svg {
+    width: 34px;
+    height: 34px;
+    flex: none;
+}
+.top p {
+    margin-left: auto;
+    color: var(--ink2);
+}
+nav {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    background: var(--raised);
+    border-top: 2px solid var(--line);
+    padding-bottom: 6px;
+}
+nav button {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    min-height: 62px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink2);
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 3px;
+}
+nav svg {
+    width: 26px;
+    height: 26px;
+}
+nav [aria-current] {
+    color: var(--act);
+    font-weight: 700;
+    box-shadow: inset 0 4px 0 var(--act);
+}
+
+/* Tasks: a torn-off list, one line and one big button each */
+.due {
+    margin-bottom: 26px;
+}
+.due li {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 2px solid var(--line);
+}
+.due ul {
+    padding: 0;
+}
+.due b {
+    display: block;
+    font-size: 18px;
+}
+.due span {
+    color: var(--ink2);
+}
+.due li > div {
+    flex: 1;
+}
+.late {
+    color: var(--warn) !important;
+    font-weight: 700;
+}
+
+/* The strip of light */
+.lamp {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    height: 26px;
+    position: relative;
+    border-radius: 3px;
+    background: var(--night);
+}
+.lamp i {
+    background: var(--lamp);
+}
+.lamp i.off {
+    background: var(--night);
+}
+.lamp i:nth-of-type(1) {
+    border-radius: 3px 0 0 3px;
+}
+.lamp i:nth-of-type(24) {
+    border-radius: 0 3px 3px 0;
+}
+.lamp {
+    box-shadow: 0 0 0 1.5px var(--line);
+}
+.now {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 4px;
+    margin-left: -2px;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--page);
+}
+.hours {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink2);
+    font-size: 14px;
+    margin-top: 7px;
+}
+
+/* The tent: lamp above, plants to one scale below */
+.tent {
+    margin-bottom: 30px;
+}
+.tent header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.tent header p {
+    color: var(--ink2);
+    margin-left: auto;
+    text-align: right;
+}
+.bench {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    background: linear-gradient(var(--raised), var(--raised));
+    border: 2px solid var(--line);
+    border-top: 0;
+    padding: 0 0 0;
+}
+.rule {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    pointer-events: none;
+}
+:root {
+    --cm: 3.5px;
+}
+.tents {
+    display: grid;
+    gap: 0 30px;
+}
+.tent {
+    display: flex;
+    flex-direction: column;
+}
+.bench {
+    flex: 1;
+}
+.tiny {
+    display: block;
+    width: 100%;
+    max-width: 230px;
+}
+.tiny .point {
+    height: 17px;
+}
+.tiny .point svg {
+    width: 16px;
+    height: 26px;
+    margin-left: -8px;
+}
+.tiny .phases {
+    height: 12px;
+    gap: 2px;
+}
+.tiny .phases div {
+    border-width: 1px;
+    border-radius: 2px;
+}
+.tiny .phases i {
+    inset: -1px auto -1px -1px;
+}
+.bench button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 22px 8px 14px;
+    justify-content: flex-end;
+    font-weight: 400;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.bench button svg {
+    display: block;
+    overflow: visible;
+}
+.stick {
+    --w: 14px;
+    position: relative;
+    background: var(--tag);
+    color: var(--tagink);
+    border-radius: 5px;
+    padding: 9px 12px 10px;
+    text-align: left;
+    position: relative;
+    z-index: 3;
+    border: 1.5px solid var(--tagline);
+    width: 100%;
+    max-width: 230px;
+}
+.stick .name {
+    font-weight: 650;
+    font-size: 17px;
+    display: block;
+}
+.stick small {
+    font-size: 15px;
+    display: block;
+    color: color-mix(in srgb, var(--tagink) 78%, var(--tag));
+}
+
+/* The label stuck into the life of the plant */
+.life {
+    position: relative;
+    margin-top: 6px;
+}
+.label {
+    background: var(--tag);
+    color: var(--tagink);
+    border: 1.5px solid var(--tagline);
+    border-radius: 9px;
+    padding: 16px 18px;
+    display: flex;
+    gap: 14px;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+.label h1 {
+    font-size: 27px;
+}
+.label p {
+    color: color-mix(in srgb, var(--tagink) 78%, var(--tag));
+}
+.label .day {
+    text-align: right;
+    white-space: nowrap;
+}
+.label .day b {
+    font: 650 27px/1.1 Lexend;
+}
+.point {
+    position: relative;
+    height: 46px;
+}
+.point svg {
+    position: absolute;
+    top: -1px;
+    width: 34px;
+    height: 58px;
+    margin-left: -17px;
+    z-index: 2;
+}
+.phases {
+    display: flex;
+    gap: 3px;
+    height: 26px;
+}
+.phases div {
+    position: relative;
+    background: var(--soft);
+    border: 2px solid var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.phases div > i {
+    position: absolute;
+    inset: -2px auto -2px -2px;
+    background: linear-gradient(#7ccb4c 50%, #1f8a54 50%);
+}
+.phases .full {
+    border-color: #1f8a54;
+}
+.phnames {
+    display: flex;
+    gap: 3px;
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--ink2);
+}
+.phnames span {
+    overflow: hidden;
+    white-space: nowrap;
+}
+.phnames b {
+    color: var(--ink);
+}
+.next {
+    margin: 12px 0 26px;
+}
+
+/* Where a value comes from: a solid dot is measured, an equals sign calculated, a wave estimated */
+.vals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    column-gap: 22px;
+}
+.vals div {
+    border-top: 2px solid var(--line);
+    padding: 10px 0 14px;
+}
+.vals dt {
+    color: var(--ink2);
+}
+.vals dd {
+    font: 600 24px/1.2 Lexend;
+    margin: 0;
+}
+.src {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font: 400 15px/1.3 Atkinson;
+    color: var(--ink2);
+    margin-top: 4px;
+}
+.src svg {
+    width: 18px;
+    height: 14px;
+    flex: none;
+    color: var(--ink);
+}
+.cols {
+    display: grid;
+    gap: 26px;
+}
+.draw {
+    text-align: center;
+}
+.draw svg {
+    max-height: 360px;
+    width: 100%;
+}
+.draw p {
+    color: var(--ink2);
+    font-size: 15px;
+    text-wrap: balance;
+}
+.log li {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 88px 1fr;
+    gap: 12px;
+    padding: 11px 0;
+    border-top: 2px solid var(--line);
+}
+.log {
+    padding: 0;
+    margin-top: 8px;
+}
+.log time {
+    color: var(--ink2);
+}
+.acts {
+    display: flex;
+    gap: 10px;
+    position: sticky;
+    bottom: 76px;
+    background: var(--page);
+    padding: 10px 0;
+    margin-top: 16px;
+}
+.acts button {
+    flex: 1;
+    min-width: 0;
+    padding: 0 8px;
+}
+
+/* The seed packet */
+.packet {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    color: #16261c;
+    background: #f7f8f0;
+    border-radius: 4px 4px 8px 8px;
+    border: 1px solid #9aa892;
+}
+.packet .flap {
+    height: 46px;
+    background: var(--pk);
+    clip-path: polygon(0 0, 100% 0, 100% 68%, 96% 100%, 4% 100%, 0 68%);
+    display: grid;
+    place-items: center;
+}
+.flap::after {
+    content: '';
+    width: 52px;
+    height: 12px;
+    border-radius: 9px;
+    background: var(--page);
+}
+.packet .front {
+    padding: 14px 20px 18px;
+}
+.packet h1,
+.packet .name {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+.packet .art {
+    background: var(--pk);
+    margin: 12px -20px;
+    height: 236px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+.packet .art svg {
+    height: 220px;
+}
+.packet dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 16px;
+}
+.packet dt {
+    color: #4b6052;
+}
+.packet dd {
+    margin: 0;
+    font-weight: 700;
+}
+.back {
+    max-width: 560px;
+}
+.back table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 18px;
+}
+.back td {
+    padding: 11px 0;
+    border-top: 2px solid var(--line);
+    vertical-align: top;
+}
+.back td:nth-child(2) {
+    font-weight: 700;
+}
+.back td:first-child {
+    color: var(--ink2);
+    white-space: nowrap;
+    padding-right: 20px;
+}
+.back p {
+    color: var(--ink2);
+}
+.shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    gap: 18px 14px;
+}
+.mini {
+    text-align: left;
+    padding: 0;
+    font-weight: 400;
+}
+.mini .packet .flap {
+    height: 22px;
+}
+.mini .flap::after {
+    width: 26px;
+    height: 6px;
+}
+.mini .front {
+    padding: 10px 12px 12px;
+}
+.mini .name {
+    font-size: 18px;
+    min-height: 2.3em;
+    display: block;
+}
+.mini .art {
+    height: 104px;
+    margin: 8px -12px;
+}
+.mini .art svg {
+    height: 98px;
+}
+.mini small {
+    font-size: 15px;
+    display: block;
+    color: #4b6052;
+}
+.find {
+    width: 100%;
+    height: 58px;
+    border: 2px solid var(--ink2);
+    border-radius: 6px;
+    background: var(--raised);
+    color: var(--ink);
+    font: 400 18px Atkinson;
+    padding: 0 16px;
+    margin-bottom: 12px;
+}
+.find::placeholder {
+    color: var(--ink2);
+}
+.chips {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    overflow: auto;
+}
+.chips button {
+    flex: none;
+    min-height: 48px;
+}
+.chips [aria-pressed='true'] {
+    background: var(--act);
+    color: var(--onact);
+    border-color: var(--act);
+}
+
+/* The calculator in the tent */
+.dial {
+    display: grid;
+    grid-template-columns: 76px 1fr 76px;
+    align-items: center;
+    background: var(--raised);
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+.dial button {
+    min-height: 92px;
+    font: 600 38px Lexend;
+    color: var(--act);
+}
+.dial div {
+    text-align: center;
+}
+.dial output {
+    font: 650 38px/1.1 Lexend;
+    display: block;
+}
+.dial small {
+    font-size: 16px;
+    color: var(--ink2);
+}
+.verdict {
+    margin: 22px 0 10px;
+}
+.verdict h2 {
+    font-size: 28px;
+}
+.verdict .big {
+    font: 650 58px/1 Lexend;
+    letter-spacing: -0.03em;
+    margin: 4px 0;
+}
+.scale {
+    position: relative;
+    height: 54px;
+    display: flex;
+    gap: 3px;
+    margin-top: 44px;
+}
+.scale div {
+    border-radius: 3px;
+    background: var(--soft);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    color: var(--ink2);
+    min-width: 0;
+    text-align: center;
+    line-height: 1.1;
+}
+.scale .good {
+    background: linear-gradient(#7ccb4c 50%, #1f8a54 50%);
+}
+.scale .mark {
+    position: absolute;
+    background: none;
+    top: -40px;
+    width: 34px;
+    height: 60px;
+    margin-left: -17px;
+}
+
+/* Second direction: the log is the plant */
+.stem {
+    position: relative;
+    padding: 0;
+}
+.stem li {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr 112px 1fr;
+    min-height: 104px;
+    align-items: center;
+}
+.stem .mid {
+    align-self: stretch;
+    position: relative;
+}
+.stem .mid svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.stem .txt {
+    padding: 8px 0;
+}
+.stem .l {
+    text-align: right;
+}
+.stem time {
+    color: var(--ink2);
+    display: block;
+    font-size: 15px;
+}
+.stem b {
+    font-size: 18px;
+    line-height: 1.2;
+    display: block;
+}
+.stem .phase {
+    font: 600 17px Lexend;
+    color: var(--act);
+}
+.sheet {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 26px 18px;
+}
+.sheet figure {
+    text-align: center;
+}
+.sheet svg {
+    width: 100%;
+    height: 190px;
+}
+.sheet figcaption {
+    margin-top: 8px;
+}
+.sheet small {
+    color: var(--ink2);
+    display: block;
+}
+@media (max-width: 899px) {
+    .phnames .minor {
+        visibility: hidden;
+    }
+    .withdraw {
+        display: flex;
+        flex-direction: column;
+    }
+    .withdraw .draw {
+        order: -1;
+    }
+    .draw svg {
+        max-height: 250px;
+    }
+    .acts {
+        position: static;
+        margin: 0 0 6px;
+    }
+}
+@media (min-width: 900px) {
+    .app {
+        padding: 26px 40px 40px 128px;
+        margin: 0;
+    }
+    h1 {
+        font-size: 38px;
+    }
+    nav {
+        inset: 0 auto 0 0;
+        width: 96px;
+        flex-direction: column;
+        justify-content: flex-start;
+        border-top: 0;
+        border-right: 2px solid var(--line);
+        padding-top: 22px;
+    }
+    nav button {
+        flex: none;
+        min-height: 78px;
+    }
+    nav [aria-current] {
+        box-shadow: inset 4px 0 0 var(--act);
+    }
+    .tents {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    }
+    .bench {
+        min-height: 470px;
+    }
+    :root {
+        --cm: 4.4px;
+    }
+    .due ul {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 44px;
+    }
+    .sheet {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    .two {
+        grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+        gap: 44px;
+        align-items: start;
+    }
+    .label h1,
+    .label .day b {
+        font-size: 36px;
+    }
+    .acts {
+        position: static;
+    }
+    .draw svg {
+        max-height: 470px;
+    }
+    .two .verdict {
+        margin-top: 0;
+    }
+    .vals {
+        grid-template-columns: 1fr 1fr;
+    }
+    .stem {
+        max-width: 720px;
+    }
+    .shelf {
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    }
+    .strain {
+        grid-template-columns: 380px 1fr;
+    }
+}
+@media (max-width: 380px) {
+    nav button {
+        font-size: 13px;
+    }
+    .acts button {
+        font-size: 15px;
+        padding: 0 4px;
+    }
+    .scale + .phnames {
+        font-size: 12.5px;
+    }
+    .app {
+        padding-inline: 14px;
+    }
+    .label {
+        padding: 14px;
+    }
+    .label h1,
+    .label .day b {
+        font-size: 24px;
+    }
+}
+
+.scale + .phnames span {
+    overflow: visible;
+}
+.scale + .phnames {
+    gap: 2px;
+    font-size: 13px;
+}

@@ -1,5 +1,5 @@
 import { act, render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { SettingsView } from './SettingsView'
 import { defaultSettings } from '@/stores/slices/settingsSlice'
 
@@ -68,9 +68,15 @@ vi.mock('./AboutTab', () => ({
 }))
 
 describe('SettingsView navigation smoke', () => {
+    beforeAll(async () => {
+        // The privacy tab is the only one that is not mocked. A cold transform of it can take
+        // longer than the time limit of one test, and that failure took the next tests with it.
+        await import('./PrivacySettingsTab')
+    }, 120_000)
+
     beforeEach(() => {
         vi.clearAllMocks()
-        // usePwaInstall calls window.matchMedia which isn't available in jsdom
+        // usePwaInstall calls window.matchMedia; no media query matches in this test.
         Object.defineProperty(window, 'matchMedia', {
             writable: true,
             value: vi.fn().mockImplementation((query: string) => ({

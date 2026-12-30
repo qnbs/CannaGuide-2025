@@ -15,14 +15,8 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - name: shard-2-workers
-                      args: --grep-invert "Visual Regression|App Screenshots|WebGPU|Bluetooth|mobile-no-overflow" --shard=2/2 --workers=2
-                    - name: shard-1-worker
-                      args: --grep-invert "Visual Regression|App Screenshots|WebGPU|Bluetooth|mobile-no-overflow" --shard=2/2 --workers=1
-                    - name: one-test-2-workers
-                      args: local-only-network --repeat-each=6 --workers=2
-                    - name: one-test-1-worker
-                      args: local-only-network --repeat-each=4 --workers=1
+                    - name: switch-one-off
+                      args: diag-firefox --repeat-each=2 --workers=2
         steps:
             - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
               with:

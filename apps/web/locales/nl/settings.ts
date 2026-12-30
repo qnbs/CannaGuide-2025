@@ -899,6 +899,8 @@ export const settingsView = {
         clearArchivesConfirm:
             'Weet je zeker dat je al je opgeslagen AI-antwoorden wilt verwijderen?',
         clearArchivesSuccess: 'Alle AI-archieven zijn gewist.',
+        clearArchivesError:
+            'Een oudere kopie van je gegevens bevat de AI-antwoorden nog. Wis de archieven opnieuw.',
         runCleanup: 'Opslagruimte nu opschonen',
         runCleanupDesc:
             "Archiveert automatisch oude kweeklogboeken en verwijdert oudere foto's die geen logboekitem meer gebruikt om ruimte vrij te maken. Foto's in je logboek blijven bewaard.",

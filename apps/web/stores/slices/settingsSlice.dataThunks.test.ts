@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { exportAllData, resetAllData, resetSliceData } from '@/stores/slices/settingsSlice'
+import { REDUX_STATE_PRE_UPGRADE_KEY } from '@/constants'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { stopPersistenceForOwnershipLoss } from '@/bootstrap/persistenceCoordinator'
 import {
@@ -11,7 +12,10 @@ import { porcupineKeyService } from '@/services/porcupineKeyService'
 const clearFailureMarkers = vi.hoisted(() => vi.fn())
 
 vi.mock('@/stores/indexedDBStorage', () => ({
-    indexedDBStorage: { removeItem: vi.fn(async () => undefined) },
+    indexedDBStorage: {
+        updateItem: vi.fn(() => Promise.resolve()),
+        removeItem: vi.fn(() => Promise.resolve()),
+    },
 }))
 vi.mock('@/bootstrap/persistenceCoordinator', () => ({
     stopPersistenceForOwnershipLoss: vi.fn(() => Promise.resolve()),
@@ -20,17 +24,17 @@ vi.mock('@/services/persistenceFailureMarker', () => ({
     clearAllSnapshotSaveFailures: clearFailureMarkers,
 }))
 vi.mock('@/services/persistedStateService', () => ({
-    removePrimaryPersistedSnapshot: vi.fn(async () => true),
+    removePrimaryPersistedSnapshot: vi.fn(() => Promise.resolve(true)),
     updatePrimaryPersistedSnapshot: vi.fn(),
 }))
 vi.mock('@/services/aiProviderService', () => ({
-    aiProviderService: { clearAllProviderApiKeys: vi.fn(async () => undefined) },
+    aiProviderService: { clearAllProviderApiKeys: vi.fn(() => Promise.resolve()) },
 }))
 vi.mock('@/services/cloudTtsKeyService', () => ({
-    cloudTtsKeyService: { clearApiKey: vi.fn(async () => undefined) },
+    cloudTtsKeyService: { clearApiKey: vi.fn(() => Promise.resolve()) },
 }))
 vi.mock('@/services/porcupineKeyService', () => ({
-    porcupineKeyService: { clearApiKey: vi.fn(async () => undefined) },
+    porcupineKeyService: { clearApiKey: vi.fn(() => Promise.resolve()) },
 }))
 
 const reload = vi.fn()
@@ -54,6 +58,7 @@ describe('resetAllData (#711 review)', () => {
                 'cannaguide-redux-storage-backup',
                 'cannaguide-redux-storage-recovery-rollback',
                 'cannaguide-redux-storage-quarantine',
+                'cannaguide-redux-storage-pre-upgrade',
                 'geminiApiKey',
             ]),
         )
@@ -98,6 +103,30 @@ describe('resetAllData (#711 review)', () => {
         expect(vi.mocked(stopPersistenceForOwnershipLoss).mock.invocationCallOrder[0]).toBeLessThan(
             reload.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
         )
+    })
+
+    it('removes the AI history from the pre-upgrade copy when that slice is reset', async () => {
+        vi.mocked(updatePrimaryPersistedSnapshot).mockResolvedValueOnce(true)
+        const copy = JSON.stringify({ archives: 'saved answer', notes: 'mine' })
+
+        await resetSliceData('archives')(vi.fn(), () => ({}), null)
+
+        const [key, update] = vi.mocked(indexedDBStorage.updateItem).mock.calls[0] ?? []
+        expect(key).toBe(REDUX_STATE_PRE_UPGRADE_KEY)
+        expect(update?.(copy)).toBe(JSON.stringify({ notes: 'mine' }))
+        expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('changes nothing and fails when the AI history stays in the pre-upgrade copy', async () => {
+        vi.mocked(indexedDBStorage.updateItem).mockRejectedValueOnce(
+            new Error('QuotaExceededError'),
+        )
+
+        const result = await resetSliceData('archives')(vi.fn(), () => ({}), null)
+
+        expect(result.meta.requestStatus).toBe('rejected')
+        expect(updatePrimaryPersistedSnapshot).not.toHaveBeenCalled()
+        expect(reload).not.toHaveBeenCalled()
     })
 
     it('keeps every copy when safe recovery blocks the reset', async () => {

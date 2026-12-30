@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **Your data from before an app upgrade is kept.** When a new version changes the storage format, the original now stays on your device until the next such change, without stored keys. Before, the second start replaced it. If there is no room for that copy, the app reports that it could not save and leaves the original untouched. ([#1073](https://github.com/qnbs/CannaGuide-2025/issues/1073))
 - **The update card in the desktop app shows what is new.** The release notes there held only the name and number of the version. This works for updates to versions after v1.12.6. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
 
 ### Changed

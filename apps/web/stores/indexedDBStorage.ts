@@ -126,7 +126,8 @@ const putOrDelete = (store: IDBObjectStore, name: string, value: string | null):
  * never expects that, see stores/snapshotRevision.ts). Reading the
  * revision and both writes are one readwrite transaction, which IndexedDB
  * serializes across tabs, so of two overlapping saves exactly one is applied.
- * Resolves to whether it was applied.
+ * `alongside` is a further value stored in the same transaction: if it cannot be
+ * stored, `name` keeps its old value too. Resolves to whether it was applied.
  */
 const putIfRevision = async (
     name: string,
@@ -134,6 +135,7 @@ const putIfRevision = async (
     revisionName: string,
     expected: string | null,
     next: string,
+    alongside: { readonly name: string; readonly value: string } | null = null,
 ): Promise<boolean> => {
     const conn = await openDB()
     return new Promise<boolean>((resolve, reject) => {
@@ -144,6 +146,7 @@ const putIfRevision = async (
         const read = store.get(revisionName)
         read.onsuccess = () => {
             if (revisionOf(read.result) !== expected) return
+            if (alongside) store.put(alongside.value, alongside.name)
             store.put(value, name)
             store.put(next, revisionName)
             applied = true
@@ -194,6 +197,27 @@ const replaceRotatingRevision = async (
     })
 }
 
+/**
+ * Replaces a stored value with `update(value)` in one transaction, so a value that is
+ * stored meanwhile is never overwritten with an older one. Nothing stored: nothing to do.
+ */
+const updateStoredItem = async (
+    name: string,
+    update: (stored: string) => string,
+): Promise<void> => {
+    const conn = await openDB()
+    return new Promise<void>((resolve, reject) => {
+        const transaction = conn.transaction(STORE_NAME, 'readwrite')
+        const store = transaction.objectStore(STORE_NAME)
+        const read: IDBRequest<unknown> = store.get(name)
+        read.onsuccess = () => {
+            if (typeof read.result === 'string') store.put(update(read.result), name)
+        }
+        transaction.oncomplete = () => resolve()
+        transaction.onabort = () => reject(transaction.error ?? new Error('Transaction aborted'))
+    })
+}
+
 /** Whether `name` is stored, without reading its value (the snapshot can be megabytes). */
 export const hasStoredItem = async (name: string): Promise<boolean> =>
     (await performTx('readonly', (store) => store.count(name))) > 0
@@ -201,11 +225,13 @@ export const hasStoredItem = async (name: string): Promise<boolean> =>
 export type RevisionedStateStorage = StateStorage & {
     setItemIfRevision: typeof putIfRevision
     replaceItemRotatingRevision: typeof replaceRotatingRevision
+    updateItem: typeof updateStoredItem
 }
 
 export const indexedDBStorage: RevisionedStateStorage = {
     setItemIfRevision: putIfRevision,
     replaceItemRotatingRevision: replaceRotatingRevision,
+    updateItem: updateStoredItem,
     getItem: async (name: string): Promise<string | null> => {
         const result = await performTx('readonly', (store) => store.get(name))
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- IDB returns unknown

@@ -922,6 +922,8 @@ export const settingsView = {
         clearArchivesConfirm:
             'Etes-vous sur de vouloir supprimer toutes vos reponses IA sauvegardees ?',
         clearArchivesSuccess: 'Toutes les archives IA ont ete effacees.',
+        clearArchivesError:
+            "Une copie plus ancienne de vos données contient encore les réponses de l'IA. Veuillez effacer à nouveau les archives.",
         runCleanup: 'Lancer le nettoyage du stockage maintenant',
         runCleanupDesc:
             "Archive automatiquement les anciens journaux de culture et supprime les anciennes photos qu'aucune entree du journal n'utilise pour liberer de l'espace. Les photos de votre journal sont conservees.",

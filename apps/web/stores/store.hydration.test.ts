@@ -36,6 +36,11 @@ vi.mock('@/stores/indexedDBStorage', () => ({
             db.data.set(key, value)
             return Promise.resolve()
         },
+        updateItem: (key: string, update: (stored: string) => string) => {
+            const stored = db.data.get(key)
+            if (stored !== undefined) db.data.set(key, update(stored))
+            return Promise.resolve()
+        },
         removeItem: (key: string) => {
             db.data.delete(key)
             return Promise.resolve()
@@ -63,12 +68,16 @@ vi.mock('@/stores/indexedDBStorage', () => ({
             revisionName: string,
             expected: string | null,
             next: string,
+            alongside?: { name: string; value: string } | null,
         ) => {
-            if (db.writeFails(name, revisionName)) {
+            // One transaction: a stale save writes nothing, and when any of the writes
+            // fails, none is applied.
+            if (!db.isCurrent(revisionName, expected)) return Promise.resolve(false)
+            if (db.writeFails(name, revisionName, ...(alongside ? [alongside.name] : []))) {
                 return Promise.reject(new Error('QuotaExceededError'))
             }
-            if (!db.isCurrent(revisionName, expected)) return Promise.resolve(false)
             db.put(name, value)
+            if (alongside) db.put(alongside.name, alongside.value)
             db.data.set(revisionName, next)
             return Promise.resolve(true)
         },
@@ -102,12 +111,14 @@ import {
     APP_VERSION,
     REDUX_STATE_BACKUP_KEY,
     REDUX_STATE_KEY,
+    REDUX_STATE_PRE_UPGRADE_KEY,
     REDUX_STATE_QUARANTINE_KEY,
     REDUX_STATE_REVISION_KEY,
     SLICE_SCHEMA_VERSIONS,
 } from '@/constants'
 import { PlantStage } from '@/types'
 import { createAppStore, getStartupHydration } from './store'
+import { clearArchives } from './slices/archivesSlice'
 import { NewerSnapshotError } from '@/services/migration/newerSnapshot'
 import { UnreadableStorageError } from '@/services/unreadableStorage'
 
@@ -159,6 +170,9 @@ const unreadableSnapshot = (): string =>
         _sliceVersions: { userStrains: 0 },
         userStrains: [{ id: 'mine-1', name: 'My Cross' }],
     })
+
+/** One start of the app followed by one save. */
+const startAndSave = async (): Promise<boolean> => setupPersistedStateSync(await createAppStore())()
 
 /** Every case starts from an empty, healthy store with quiet consoles. */
 beforeEach(() => {
@@ -529,5 +543,97 @@ describe('createAppStore with a saved data store that cannot be opened (GH #987)
 
         expect(store).toBeDefined()
         expect(getStartupHydration()).toBe('fresh')
+    })
+})
+
+describe('the copy from before a schema upgrade (#1073)', () => {
+    it('stays through later starts, while the startup backup moves on', async () => {
+        db.data.set(REDUX_STATE_KEY, olderSnapshotWithPlant())
+
+        await expect(startAndSave()).resolves.toBe(true)
+        await expect(startAndSave()).resolves.toBe(true)
+        await expect(startAndSave()).resolves.toBe(true)
+
+        expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant())
+        expect(db.data.get(REDUX_STATE_BACKUP_KEY)).not.toBe(olderSnapshotWithPlant())
+    })
+
+    it.each([
+        ['before the first save stored it', true],
+        ['long after it was stored', false],
+    ])('loses the AI history, and nothing else, when that is cleared %s', async (_, early) => {
+        const older: unknown = JSON.parse(olderSnapshotWithPlant())
+        const withAnswer = { ...Object(older), archives: { mentor: 'saved answer' } }
+        db.data.set(REDUX_STATE_KEY, JSON.stringify(withAnswer))
+        const store = await createAppStore()
+        const save = setupPersistedStateSync(store)
+
+        if (!early) {
+            await save()
+            expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toContain('saved answer')
+        }
+        store.dispatch(clearArchives())
+        await save()
+
+        await vi.waitFor(() =>
+            expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant()),
+        )
+    })
+
+    it('is replaced by the next upgrade, so there is never more than one', async () => {
+        db.data.set(REDUX_STATE_PRE_UPGRADE_KEY, '{"version":4}')
+        db.data.set(REDUX_STATE_KEY, olderSnapshotWithPlant())
+
+        await expect(startAndSave()).resolves.toBe(true)
+
+        expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant())
+    })
+
+    it('is not made by a first start or a start on the current schema', async () => {
+        await expect(startAndSave()).resolves.toBe(true)
+        await expect(startAndSave()).resolves.toBe(true)
+
+        expect(db.data.has(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(false)
+    })
+
+    it('leaves the original in place when neither copy can be written', async () => {
+        db.data.set(REDUX_STATE_KEY, olderSnapshotWithPlant())
+        db.failSet.add(REDUX_STATE_BACKUP_KEY)
+        db.failSet.add(REDUX_STATE_PRE_UPGRADE_KEY)
+
+        const store = await createAppStore()
+        expect(store.getState().simulation.plants.ids).toEqual(['plant-1'])
+        const save = setupPersistedStateSync(store)
+        await expect(save()).resolves.toBe(false)
+        expect(db.data.get(REDUX_STATE_KEY)).toBe(olderSnapshotWithPlant())
+
+        // Once there is room again, the same page saves and keeps the original.
+        db.failSet.clear()
+        await expect(save()).resolves.toBe(true)
+        expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant())
+        expect(db.data.get(REDUX_STATE_KEY)).not.toBe(olderSnapshotWithPlant())
+    })
+
+    it('starts from an older backup again when its copy could not be stored', async () => {
+        db.data.set(REDUX_STATE_KEY, '{corrupt')
+        db.data.set(REDUX_STATE_BACKUP_KEY, olderSnapshotWithPlant())
+        db.failSet.add(REDUX_STATE_PRE_UPGRADE_KEY)
+
+        for (const _start of ['first', 'second']) {
+            const store = await createAppStore()
+            expect(store.getState().simulation.plants.ids).toEqual(['plant-1'])
+            await setupPersistedStateSync(store)().catch(() => undefined)
+            expect(db.data.get(REDUX_STATE_BACKUP_KEY)).toBe(olderSnapshotWithPlant())
+        }
+    })
+
+    it('also keeps an older backup that a start had to recover from', async () => {
+        db.data.set(REDUX_STATE_KEY, '{corrupt')
+        db.data.set(REDUX_STATE_BACKUP_KEY, olderSnapshotWithPlant())
+
+        await expect(startAndSave()).resolves.toBe(true)
+        await expect(startAndSave()).resolves.toBe(true)
+
+        expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant())
     })
 })

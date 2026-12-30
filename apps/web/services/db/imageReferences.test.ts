@@ -10,7 +10,11 @@ vi.mock('@/stores/indexedDBStorage', () => ({ indexedDBStorage: { getItem: mocks
 vi.mock('./metadataStore', () => ({ metadataStore: { getMetadata: mocks.getMetadata } }))
 vi.mock('@/services/uiStateBridge', () => ({ getReduxSnapshot: mocks.getReduxSnapshot }))
 
-import { REDUX_STATE_KEY, REDUX_STATE_QUARANTINE_KEY } from '@/constants'
+import {
+    REDUX_STATE_KEY,
+    REDUX_STATE_PRE_UPGRADE_KEY,
+    REDUX_STATE_QUARANTINE_KEY,
+} from '@/constants'
 import { collectReferencedImageIds } from './imageReferences'
 
 const snapshotWithImage = (imageId: string): string =>
@@ -61,6 +65,18 @@ describe('collectReferencedImageIds', () => {
 
         await expect(collectReferencedImageIds()).resolves.toEqual(
             new Set(['img-primary', 'img-old']),
+        )
+    })
+
+    it('keeps the photos of the copy from before a schema upgrade, whatever its shape', async () => {
+        useStorage({
+            [REDUX_STATE_KEY]: snapshotWithImage('img-primary'),
+            [REDUX_STATE_PRE_UPGRADE_KEY]:
+                '{"plants":{"p1":{"journal":[{"details":{"imageId":"img-before"}}]}}}',
+        })
+
+        await expect(collectReferencedImageIds()).resolves.toEqual(
+            new Set(['img-primary', 'img-before']),
         )
     })
 

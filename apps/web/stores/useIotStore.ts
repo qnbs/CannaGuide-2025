@@ -1,6 +1,19 @@
 import { create } from 'zustand'
 import { subscribeWithSelector, persist, createJSONStorage, devtools } from 'zustand/middleware'
-import { encrypt, decrypt } from '@/services/cryptoService'
+import { DecryptionError, encrypt, decrypt } from '@/services/cryptoService'
+
+/**
+ * The saved password, or null when it is unreadable for good. Rejects on a failure that
+ * may pass, such as a key database that does not open.
+ */
+const readPassword = async (encrypted: string): Promise<string | null> => {
+    try {
+        return await decrypt(encrypted)
+    } catch (error) {
+        if (error instanceof DecryptionError) return null
+        throw error
+    }
+}
 
 export type IotConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
@@ -118,15 +131,17 @@ export const useIotStore = create<IotState>()(
                     loadPersistedPassword: async (): Promise<void> => {
                         const { encryptedPassword } = get()
                         if (!encryptedPassword) return
-                        // A password typed while this decrypted replaced the stored one: keep it.
-                        const unchanged = (): boolean =>
-                            get().encryptedPassword === encryptedPassword
                         try {
-                            const password = await decrypt(encryptedPassword)
-                            if (unchanged()) set({ password })
-                        } catch {
-                            // Decryption failed (key rotated or corrupted) -- clear stored credential
-                            if (unchanged()) set({ password: '', encryptedPassword: '' })
+                            const password = await readPassword(encryptedPassword)
+                            // Another one was typed meanwhile and replaced the stored one: keep it.
+                            if (get().encryptedPassword !== encryptedPassword) return
+                            set(
+                                password === null
+                                    ? { password: '', encryptedPassword: '' }
+                                    : { password },
+                            )
+                        } catch (error) {
+                            console.debug('[IoT] The saved password cannot be read now:', error)
                         }
                     },
                 }),

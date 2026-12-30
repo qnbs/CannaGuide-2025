@@ -64,8 +64,8 @@ export const createSecretKeyStore = (storageKey: string): SecretKeyStore => {
             } catch {
                 return null
             }
-            // decrypt() returns its input when AES-GCM authentication fails
-            // (missing or rotated encryption key): that is no key, not a key.
+            // decrypt() returns text that is not one of its payloads unchanged:
+            // that is no key either.
             if (resolved === stored) return null
         } else {
             try {

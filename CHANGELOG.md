@@ -12,6 +12,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **Saved API keys and the MQTT password no longer become unreadable.** Two tabs that were opened for the first time could each create an encryption key, and the second replaced the first. The key of an older version was deleted even when moving it failed. A stored key that cannot be decrypted now counts as missing and is never sent to a provider. ([#660](https://github.com/qnbs/CannaGuide-2025/issues/660))
 - **The update card in the desktop app shows what is new.** The release notes there held only the name and number of the version. This works for updates to versions after v1.12.6. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
 
 ### Changed

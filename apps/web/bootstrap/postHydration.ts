@@ -9,7 +9,6 @@ import { initializeSimulation } from '@/stores/slices/simulationSlice'
 import { ttsService } from '@/services/ttsService'
 import { growReminderService } from '@/services/growReminderService'
 import { setSetting } from '@/stores/slices/settingsSlice'
-import { clearArchives } from '@/stores/slices/archivesSlice'
 import { platform } from '@/services/platformService'
 import { getNotificationPermissionState } from '@/services/nativeBridgeService'
 import {
@@ -17,6 +16,7 @@ import {
     NOTIFICATION_CONSENT_STORAGE_KEY,
     seedNotificationConsentState,
 } from '@/services/notificationConsentFence'
+import { clearAiHistoryIfAsked } from './clearAiHistory'
 import type { FlushPersistedState } from './persistence'
 
 /**
@@ -244,11 +244,7 @@ export const runPostHydrationServices = async (
         (hydratedStore.getState() as RootState).settings.settings.privacy?.localOnlyMode === true
     setLocalOnlyMode(localOnly)
 
-    // "Clear AI History on Exit" (#678): every start follows an exit, and only the loaded
-    // store holds the saved answers, so the setting is honoured here.
-    if ((hydratedStore.getState() as RootState).settings.settings.privacy?.clearAiHistoryOnExit) {
-        hydratedStore.dispatch(clearArchives())
-    }
+    await clearAiHistoryIfAsked(hydratedStore)
 
     // Before any slower startup work: every desktop quit waits for this listener's
     // confirmation, so it has to exist as soon as there is state to save.

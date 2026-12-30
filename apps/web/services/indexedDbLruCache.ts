@@ -166,6 +166,8 @@ export function createIndexedDbLruCache<T extends BaseCacheEntry>(
                     captureLocalAiError(tx.error, { stage: config.stages.persist })
                     reject(tx.error)
                 }
+                // An abort during the commit fires no error event, for example when the disk is full.
+                tx.onabort = () => reject(tx.error)
             })
         } catch (error) {
             captureLocalAiError(error, { stage: config.stages.write })
@@ -181,6 +183,7 @@ export function createIndexedDbLruCache<T extends BaseCacheEntry>(
                 store.clear()
                 tx.oncomplete = () => resolve()
                 tx.onerror = () => reject(tx.error)
+                tx.onabort = () => reject(tx.error)
             })
         } catch (error) {
             captureLocalAiError(error, { stage: config.stages.clear })

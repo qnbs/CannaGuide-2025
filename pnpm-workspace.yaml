@@ -100,7 +100,8 @@ overrides:
     fflate: '>=0.8.4 <0.9'
     uuid: '>=11.1.1'
     esbuild: '>=0.25.0'
-    ws: '>=8.20.1'
+    # Tools only (Lighthouse, Wrangler, jsdom). 8.23.2 fixes GHSA-rx28-c24h-x234 (memory use).
+    ws: '>=8.23.4 <9'
     workbox-build: 7.4.1
     workbox-window: 7.4.1
     linkify-it: '>=5.0.2 <6'
@@ -136,10 +137,11 @@ overrides:
     # CREATED it, while dependabot.yml stayed muted on js-yaml because the package
     # was "pinned here". Bounded, depcheck gets the patched 3.15.1 and the advisory
     # disappears. There is no js-yaml 5.x consumer in this tree at all.
-    # 4.3.2 / 3.15.2 fix GHSA-2883-xcg3-v3hh (merge-key CPU). Stay off 5.x:
+    # 4.3.2 / 3.15.2 fix GHSA-2883-xcg3-v3hh (merge-key CPU), 4.3.3 / 3.15.3 fix
+    # GHSA-2xrw-5p2q-h55j (resource consumption). Stay off 5.x:
     # an unbounded 3.x floor previously resolved into the vulnerable 5.x line.
-    js-yaml@3: '>=3.15.2 <4'
-    js-yaml@4: '>=4.3.2 <5'
+    js-yaml@3: '>=3.15.3 <4'
+    js-yaml@4: '>=4.3.3 <5'
     # postcss@8 currently accepts nanoid@3, including the advisory range. Remove
     # this override once every resolved postcss consumer requires >=3.3.17 itself.
     nanoid@3: '>=3.3.18 <4'

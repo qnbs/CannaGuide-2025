@@ -1,3 +1,5 @@
+import { egressFetch } from '@/services/net/egress'
+
 const BUILD_VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]*\+[0-9a-f]{40}$/i
 const RUNNING_BUILD_META = 'cannaguide-build'
 const DEPLOY_VERSION_TIMEOUT_MS = 2000
@@ -42,7 +44,7 @@ export async function readDeployVersion(
     try {
         const base = import.meta.env.BASE_URL || '/'
         const prefix = base.endsWith('/') ? base : `${base}/`
-        const response = await fetch(`${prefix}version.json`, {
+        const response = await egressFetch(`${prefix}version.json`, {
             cache: 'no-store',
             signal: controller.signal,
         })

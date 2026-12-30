@@ -20,6 +20,7 @@ vi.mock('@/services/workerBus', () => ({
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
 
+import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { getModelStatus, isModelCached, downloadModel } from './plantDiseaseModelService'
 
 // ---------------------------------------------------------------------------
@@ -29,6 +30,7 @@ import { getModelStatus, isModelCached, downloadModel } from './plantDiseaseMode
 describe('plantDiseaseModelService', () => {
     afterEach(() => {
         vi.unstubAllGlobals()
+        vi.mocked(isLocalOnlyMode).mockReturnValue(false)
     })
 
     describe('getModelStatus', () => {
@@ -61,6 +63,19 @@ describe('plantDiseaseModelService', () => {
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
             const result = await downloadModel()
             expect(result).toBe(false)
+        })
+
+        it('does not start the download when Local-Only Mode comes on after the first request', async () => {
+            const fetchMock = vi.fn((_url: string | URL, _init?: RequestInit) => {
+                vi.mocked(isLocalOnlyMode).mockReturnValue(true)
+                return Promise.resolve(new Response(null, { status: 200 }))
+            })
+            vi.stubGlobal('fetch', fetchMock)
+
+            await expect(downloadModel()).resolves.toBe(false)
+
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+            expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'HEAD' })
         })
     })
 })

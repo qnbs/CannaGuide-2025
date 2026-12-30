@@ -1,3 +1,4 @@
+import { egressFetch } from '@/services/net/egress'
 import { getT } from '@/i18n'
 import {
     encryptSyncPayload,
@@ -124,7 +125,7 @@ class SyncService {
             ? `https://api.github.com/gists/${encodeURIComponent(existingGistId)}`
             : 'https://api.github.com/gists'
 
-        const response = await fetch(url, {
+        const response = await egressFetch(url, {
             method: existingGistId ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -195,9 +196,12 @@ class SyncService {
         const gistId = extractGistId(gistUrlOrId)
         const t = getT()
 
-        const response = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-            headers: { Accept: 'application/json' },
-        })
+        const response = await egressFetch(
+            `https://api.github.com/gists/${encodeURIComponent(gistId)}`,
+            {
+                headers: { Accept: 'application/json' },
+            },
+        )
 
         if (!response.ok) {
             throw new Error(
@@ -364,7 +368,7 @@ class SyncService {
             ? `https://api.github.com/gists/${encodeURIComponent(existingGistId)}`
             : 'https://api.github.com/gists'
 
-        const response = await fetch(url, {
+        const response = await egressFetch(url, {
             method: existingGistId ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -395,9 +399,12 @@ class SyncService {
         const gistId = extractGistId(gistUrlOrId)
         const t = getT()
 
-        const response = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-            headers: { Accept: 'application/json' },
-        })
+        const response = await egressFetch(
+            `https://api.github.com/gists/${encodeURIComponent(gistId)}`,
+            {
+                headers: { Accept: 'application/json' },
+            },
+        )
 
         if (!response.ok) {
             throw new Error(

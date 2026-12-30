@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { workerBus } from './workerBus'
 import { WorkerPool } from './workerPool'
 
 // ---------------------------------------------------------------------------
@@ -7,6 +8,7 @@ import { WorkerPool } from './workerPool'
 
 vi.mock('@/utils/deviceCapabilities', () => ({
     getMaxPoolSize: () => 4,
+    getDeviceConcurrencyLimit: () => 2,
 }))
 
 vi.mock('@/utils/crossOriginIsolation', () => ({
@@ -360,6 +362,21 @@ describe('WorkerPool', () => {
         expect(instances).toHaveLength(2)
         expect(instances[0]!.terminated).toBe(true)
         expect(instances[1]!.terminated).toBe(false)
+    })
+
+    it('spawns a new worker after the bus unregistered the old one (GH #1079)', () => {
+        const { factory, instances } = createMockFactory()
+        pool.registerFactory('test', { factory, hot: false })
+        workerBus.setWorkerPool(pool)
+        pool.getOrCreate('test')
+
+        workerBus.unregister('test')
+        expect(instances[0]?.terminated).toBe(true)
+
+        const next = pool.getOrCreate('test')
+        expect(next).toBe(instances[1])
+        expect(workerBus.getWorker('test')).toBe(next)
+        workerBus.reset()
     })
 
     it('getOrCreate re-spawns after idle timeout termination', () => {

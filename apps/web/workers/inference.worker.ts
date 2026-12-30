@@ -14,6 +14,9 @@ import {
     workerErr,
     WorkerErrorCode,
 } from '@/types/workerBus.types'
+import { isLocalOnlyMode, setLocalOnlyMode } from '@/services/localOnlyModeService'
+import { isStoppedByLocalOnly } from '@/services/net/egress'
+import { installNetworkGuard } from '@/services/net/networkGuard'
 import { initAbortHandler, checkAborted, clearAborted } from '@/utils/workerAbort'
 import {
     applyLocalOnlyToTransformersEnv,
@@ -42,12 +45,12 @@ export interface InferencePayload {
 }
 
 /**
- * Local-Only Mode as the app last told this worker (LOCAL_ONLY). It applies to
- * every task on top of the task's own flag, so a task dispatched before the
- * switch -- or replayed after a preemption -- cannot turn remote downloads back
- * on (GH #700).
+ * This worker keeps its own copy of Local-Only Mode, set by the app (LOCAL_ONLY).
+ * It applies to every task on top of the task's own flag, so a task dispatched
+ * before the switch -- or replayed after a preemption -- cannot turn remote
+ * downloads back on (GH #700). The guard also ends requests under way (GH #1079).
  */
-let localOnlyMode = false
+installNetworkGuard()
 
 const getTransformers = (): Promise<TransformersModule> => {
     if (!transformersPromise) {
@@ -58,6 +61,10 @@ const getTransformers = (): Promise<TransformersModule> => {
             }
             return mod
         })()
+        // A failed load (offline, a missing chunk) is not kept, so the next task tries again.
+        transformersPromise.catch(() => {
+            transformersPromise = null
+        })
     }
     return transformersPromise
 }
@@ -66,7 +73,9 @@ const getTransformers = (): Promise<TransformersModule> => {
 function evictOldestPipeline(): void {
     if (pipelineCache.size < 8) return
     const oldest = pipelineCache.keys().next().value
-    if (oldest !== undefined) pipelineCache.delete(oldest)
+    if (oldest === undefined) return
+    pipelineCache.delete(oldest)
+    loadedPipelines.delete(oldest)
 }
 
 /** Keys whose pipeline finished loading: those need no download to reuse. */
@@ -165,23 +174,27 @@ export const toCloneableResult = (result: unknown): unknown => {
 function failureResponse(messageId: string, err: unknown) {
     const message = err instanceof Error ? err.message : 'Worker inference failed'
     // Refused before the load, or at a later file after the mode was switched on.
-    const blocked = err instanceof ModelDownloadBlockedError || isRemoteDownloadRefusal(err)
+    const blocked =
+        err instanceof ModelDownloadBlockedError ||
+        isRemoteDownloadRefusal(err) ||
+        isStoppedByLocalOnly(err)
     const code = blocked ? WorkerErrorCode.MODEL_DOWNLOAD_BLOCKED : WorkerErrorCode.EXECUTION_ERROR
     return workerErr(messageId, message, code)
 }
 
 /**
  * The app's Local-Only Mode changed. Switched on, the env becomes cache-only at
- * once, so a download under way stops at its next file (GH #700); without a
+ * once and the guard aborts the download under way (GH #700, #1079); without a
  * loaded module nothing is downloading, and nothing is imported just for this.
  * Not a bus request: it is posted outside the queue and needs no reply.
  */
 async function applyLocalOnlyMessage(enabled: boolean): Promise<void> {
-    localOnlyMode = enabled
+    setLocalOnlyMode(enabled)
     if (!enabled || !transformersPromise) return
-    const { env } = await transformersPromise
+    // A library that failed to load downloads nothing; its own task reports the failure.
+    const loaded = await transformersPromise.catch(() => null)
     // A later "off" may have arrived while this waited: the newest message wins.
-    if (localOnlyMode) applyLocalOnlyToTransformersEnv(env)
+    if (loaded && isLocalOnlyMode()) applyLocalOnlyToTransformersEnv(loaded.env)
 }
 
 const isTrustedWorkerMessage = (event: MessageEvent<unknown>): boolean => {
@@ -197,7 +210,7 @@ async function runInference(messageId: string, payload: InferencePayload): Promi
             task,
             modelId,
             pipelineOptions ?? { quantized: true },
-            localOnly === true || localOnlyMode,
+            localOnly === true || isLocalOnlyMode(),
         )
         checkAborted(messageId)
         const result = await pipe(input, inferenceOptions)

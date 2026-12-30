@@ -189,44 +189,41 @@ class WorkerBusImpl {
         })
     }
 
+    /** Ends a worker. The pool must forget it too, or it would hand it out again. */
+    private endWorker(name: string, worker: Worker): void {
+        this.rt.workers.delete(name)
+        if (this.rt.pool?.get(name) === worker) this.rt.pool.terminateWorker(name)
+        else worker.terminate()
+    }
+
+    private rejectPending(name: string, error: WorkerBusError): void {
+        for (const [id, entry] of this.rt.pending) {
+            if (entry.workerName !== name) continue
+            clearTimeout(entry.timer)
+            entry.abortCleanup?.()
+            entry.reject(error)
+            this.rt.pending.delete(id)
+        }
+    }
+
+    private rejectQueued(name: string, error: WorkerBusError): void {
+        const queue = this.rt.queues.get(name)
+        for (let item = queue?.dequeue(); item; item = queue?.dequeue()) item.reject(error)
+        this.rt.queues.delete(name)
+    }
+
     unregister(name: string): void {
         const worker = this.rt.workers.get(name)
-        if (worker) {
-            worker.terminate()
-            this.rt.workers.delete(name)
-        }
+        if (worker) this.endWorker(name, worker)
         this.rt.activeCount.delete(name)
 
-        for (const [id, entry] of this.rt.pending) {
-            if (entry.workerName === name) {
-                clearTimeout(entry.timer)
-                entry.abortCleanup?.()
-                entry.reject(
-                    new WorkerBusError(
-                        `[WorkerBus] Worker "${name}" unregistered`,
-                        WorkerErrorCode.NOT_REGISTERED,
-                        name,
-                    ),
-                )
-                this.rt.pending.delete(id)
-            }
-        }
-
-        const queue = this.rt.queues.get(name)
-        if (queue) {
-            let item = queue.dequeue()
-            while (item !== undefined) {
-                item.reject(
-                    new WorkerBusError(
-                        `[WorkerBus] Worker "${name}" unregistered`,
-                        WorkerErrorCode.NOT_REGISTERED,
-                        name,
-                    ),
-                )
-                item = queue.dequeue()
-            }
-            this.rt.queues.delete(name)
-        }
+        const error = new WorkerBusError(
+            `[WorkerBus] Worker "${name}" unregistered`,
+            WorkerErrorCode.NOT_REGISTERED,
+            name,
+        )
+        this.rejectPending(name, error)
+        this.rejectQueued(name, error)
 
         this.rt.channelRegistry.closeChannelsForWorker(name)
     }

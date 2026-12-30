@@ -203,11 +203,12 @@ const plantSvg = (p, { w = 60, h = 80, potW = 20, label = '', scale = 0 } = {}) 
 // Sketch for #1093. Address: index.html?view=today&lang=de&mode=dark&theme=midnight
 const q = new URLSearchParams(location.search)
 const V = q.get('view') || 'today',
-    L = q.get('lang') === 'en' ? 'en' : 'de',
+    L = ['en', 'fr'].includes(q.get('lang')) ? q.get('lang') : 'de',
+    STATE = q.get('state') || 'day',
     T = q.get('theme') || 'standard'
 document.documentElement.lang = L
 document.documentElement.className = `${q.get('mode') === 'dark' ? 'dark' : ''} ${T}`
-const t = (de, en) => (L === 'de' ? de : en)
+const t = (de, en, fr = en) => ({ de, en, fr })[L]
 const num = (v, d = 1) =>
     v.toLocaleString(L, { minimumFractionDigits: d, maximumFractionDigits: d })
 const LOGO = `<svg viewBox="0 0 100 100" aria-hidden="true">${[
@@ -243,19 +244,19 @@ const PLANTS = [
     },
 ]
 const lamp = (on, len, now) =>
-    `<div class="lamp" role="img" aria-label="${t(`Licht ${on} bis ${(on + len) % 24} Uhr, jetzt ${now} Uhr`, `Light from ${on}:00 to ${(on + len) % 24}:00, now ${now}:00`)}">${Array.from({ length: 24 }, (_, h) => `<i class="${(h - on + 24) % 24 < len ? '' : 'off'}"></i>`).join('')}<b class="now" style="left:${(now / 24) * 100}%"></b></div><div class="hours"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`
+    `<div class="lamp" role="img" aria-label="${t(`Licht ${on} bis ${(on + len) % 24} Uhr, jetzt ${now} Uhr`, `Light from ${on}:00 to ${(on + len) % 24}:00, now ${now}:00`, `Lumière de ${on} h à ${(on + len) % 24} h, il est ${now} h`)}">${Array.from({ length: 24 }, (_, h) => `<i class="${(h - on + 24) % 24 < len ? '' : 'off'}"></i>`).join('')}<b class="now" style="left:${(now / 24) * 100}%"></b></div><div class="hours"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`
 const SRC = {
     measured: [
         '<svg viewBox="0 0 18 14"><circle cx="9" cy="7" r="5" fill="currentColor"/></svg>',
-        t('Gemessen', 'Measured'),
+        t('Gemessen', 'Measured', 'Mesuré'),
     ],
     calc: [
         '<svg viewBox="0 0 18 14"><path d="M3 4.5h12M3 9.500h12" stroke="currentColor" stroke-width="2.4"/></svg>',
-        t('Berechnet', 'Calculated'),
+        t('Berechnet', 'Calculated', 'Calculé'),
     ],
     sim: [
         '<svg viewBox="0 0 18 14"><path d="M1 8q4-7 8 0t8 0" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
-        t('Simuliert', 'Simulated'),
+        t('Simuliert', 'Simulated', 'Simulé'),
     ],
 }
 const val = (name, v, src, note) =>
@@ -414,7 +415,239 @@ const alt = () => {
         },
     ).join('')}</ul>`
 }
-const VIEWS = new Map(Object.entries({ today, plant, packet, list, calc, phases, alt }))
+// Direction 2, chosen on 2026-12-30: the log is the plant. Every entry is a leaf, every phase a node.
+const GO = tone(GREEN, ['#A9D66A', '#3F8F4C'], 0.55)
+const tip = (kind, x, y) =>
+    kind === 'bud'
+        ? bud(x, y, 40, 0.25, GO)
+        : kind === 'done'
+          ? `<path d="M${x - 9} ${y}h18" stroke="#4C8B45" stroke-width="5" stroke-linecap="round"/>`
+          : leaf(x, y, kind === 'top' ? 34 : 22, 0, GO, { n: kind === 'top' ? 5 : 3 })
+const TRUNKS = {
+    nl: { tip: 'bud', older: 38, log: ['leaf', 'yellow', 'node', 'leaf', 'leaf'] },
+    ah: { tip: 'top', older: 13, log: ['leaf', 'leaf', 'node', 'leaf'] },
+    ww: { tip: 'sprout', older: 0, log: ['node', 'leaf'] },
+    done: { tip: 'done', older: 64, log: ['node', 'leaf', 'node', 'leaf', 'leaf'] },
+}
+const trunk = (id) => {
+    const { tip: kind, older, log } = TRUNKS[id],
+        step = 34,
+        top = 46,
+        H = top + log.length * step + 26
+    const marks = log.map((k, i) => {
+        const y = top + 22 + i * step
+        return k === 'node'
+            ? `<circle cx="55" cy="${y}" r="6.500" fill="var(--page)" stroke="#4C8B45" stroke-width="4"/>`
+            : leaf(55, y, 36, i % 2 ? -72 : 72, k === 'yellow' ? YELLOW : GREEN, { n: 3 })
+    })
+    const foot = older
+        ? `<path d="M55 ${H - 12}V${H}" stroke="#4C8B45" stroke-width="5" stroke-dasharray="4 4"/>`
+        : seedShape(55, H - 6, 9)
+    return `<svg class="trunk" viewBox="0 0 110 ${H}" width="110" height="${H}" aria-hidden="true"><path d="M55 ${top - 6}V${H - 14}" stroke="#4C8B45" stroke-width="4.500"/>${foot}${marks.join('')}${tip(kind, 55, top)}</svg>`
+}
+const long = STATE === 'long'
+const TODAY = [
+    {
+        id: 'nl',
+        name: long ? 'Wohnzimmerfenster Northern Lights Automatic Nr. 2' : 'Northern Lights',
+        phase: t('Blüte, Tag 21', 'Flowering, day 21', 'Floraison, jour 21'),
+        last: t('Vor 3 Tagen gegossen', 'Watered 3 days ago', 'Arrosée il y a 3 jours'),
+        place: t('Großes Zelt', 'Large tent', 'Grande tente'),
+        air: [
+            'measured',
+            `${num(24.6)} °C`,
+            t('vor 3\u00a0Min.', '3\u00a0min ago', 'il y a 3\u00a0min'),
+        ],
+        need: STATE !== 'quiet',
+    },
+    {
+        id: 'ah',
+        name: 'Amnesia Haze',
+        phase: t('Wachstum, Tag 15', 'Vegetative, day 15', 'Croissance, jour 15'),
+        last: t('Gestern gegossen', 'Watered yesterday', 'Arrosée hier'),
+        place: t('Kleines Zelt', 'Small tent', 'Petite tente'),
+        air: null,
+        need: STATE !== 'quiet',
+    },
+    STATE === 'done'
+        ? {
+              id: 'done',
+              name: 'White Widow',
+              phase: t('Fertig, 71\u00a0g', 'Finished, 71\u00a0g', 'Terminée, 71\u00a0g'),
+              last: t(
+                  'Seit 12. Dez. im Glas',
+                  'In the jar since 12 Dec',
+                  'En bocal depuis le 12 déc.',
+              ),
+              place: t('Abgeschlossen', 'Closed', 'Clôturée'),
+          }
+        : {
+              id: 'ww',
+              name: 'White Widow',
+              phase: t('Sämling, Tag 5', 'Seedling, day 5', 'Semis, jour 5'),
+              last: t('Heute früh gegossen', 'Watered this morning', 'Arrosée ce matin'),
+              place: t('Kleines Zelt', 'Small tent', 'Petite tente'),
+              air: null,
+          },
+]
+const airLine = (x) => {
+    if (x.air === undefined) return ''
+    if (!x.air) return `<small>${t('Kein Sensor', 'No sensor', 'Pas de capteur')}</small>`
+    return `<small class="src">${SRC[x.air[0]][0]}<span>${SRC[x.air[0]][1]} ${x.air[2]}: <b>${x.air[1]}</b></span></small>`
+}
+const job = (what, why, act, cls = '') =>
+    `<li><div><b>${what}</b><span class="${cls}">${why}</span></div><button class="do">${act}</button></li>`
+const written = (what, at) =>
+    `<li class="written"><div><b>${what}</b><span>${at}</span></div><button class="quiet">${t('Rückgängig', 'Undo', 'Annuler')}</button></li>`
+const jobs = () => {
+    if (STATE === 'quiet')
+        return `<p class="calm">${t('Heute ist nichts fällig. Als Nächstes: Amnesia Haze düngen, am Freitag.', 'Nothing is due today. Next: feed Amnesia Haze, on Friday.', "Rien à faire aujourd'hui. Ensuite : fertiliser Amnesia Haze, vendredi.")}</p>`
+    const n = TODAY[0].name
+    const water =
+        STATE === 'tapped'
+            ? written(
+                  t(`${n} gegossen`, `${n} watered`, `${n} arrosée`),
+                  t(
+                      'Im Tagebuch, heute 14:02',
+                      'In the log, today 14:02',
+                      "Dans le journal, aujourd'hui 14:02",
+                  ),
+              )
+            : job(
+                  t(`${n} gießen`, `Water ${n}`, `Arroser ${n}`),
+                  t('Seit gestern fällig', 'Due since yesterday', 'Prévu depuis hier'),
+                  t('Gegossen', 'Watered', 'Arrosée'),
+                  'late',
+              )
+    return `<ul>${water}${job(t('Amnesia Haze düngen', 'Feed Amnesia Haze', 'Fertiliser Amnesia Haze'), t('Heute, zuletzt vor 7 Tagen', 'Today, last fed 7 days ago', "Aujourd'hui, dernier apport il y a 7 jours"), t('Gedüngt', 'Fed', 'Fertilisée'))}</ul>
+  <p class="later">${t('Später: White Widow umtopfen, in 3 Tagen', 'Later: repot White Widow, in 3 days', 'Plus tard : rempoter White Widow, dans 3 jours')}</p>`
+}
+const head = {
+    quiet: t('Heute ist Ruhe', 'A quiet day', 'Journée calme'),
+    tapped: t('Noch eine Aufgabe heute', 'One more task today', "Encore une tâche aujourd'hui"),
+}[STATE]
+const log2 = () =>
+    STATE === 'empty'
+        ? `<section class="first"><div>${`<svg viewBox="0 0 110 120" width="110" height="120" aria-hidden="true"><path d="M55 60V104" stroke="var(--line)" stroke-width="4.500" stroke-dasharray="4 6"/>${seedShape(55, 110, 11)}</svg>`}</div><div><h1>${t('Welche Pflanze willst du begleiten?', 'Which plant do you want to follow?', 'Quelle plante veux-tu suivre ?')}</h1><p>${t('Wähle eine Sorte. Ab dann wird jeder Eintrag ein Blatt an ihrem Stamm.', 'Choose a strain. From then on every entry becomes a leaf on its stem.', 'Choisis une variété. Ensuite, chaque note devient une feuille sur sa tige.')}</p><button class="do">${t('Sorte wählen', 'Choose a strain', 'Choisir une variété')}</button></div></section>`
+        : `<section class="due jobs"><h1>${head || t('Zwei Aufgaben heute', 'Two tasks today', "Deux tâches aujourd'hui")}</h1>${jobs()}</section>
+  <section class="row"><h2>${t('Deine Pflanzen', 'Your plants', 'Tes plantes')}</h2><p class="key">${t('Jedes Blatt ist ein Eintrag, jeder Ring eine neue Phase.', 'Every leaf is an entry, every ring a new phase.', 'Chaque feuille est une note, chaque anneau une nouvelle phase.')}</p><div class="stand">${TODAY.map((x) => `<button>${trunk(x.id)}<span class="who"><span class="name">${x.name}</span><span>${x.phase}</span><small>${x.last}</small><small>${x.place}</small>${airLine(x)}</span></button>`).join('')}</div></section>`
+const entry = (kind, day, what, more = '', o = {}) =>
+    `<li class="${kind} ${o.side || ''} ${o.same ? 'same' : ''}"><div class="rail" aria-hidden="true">${
+        kind === 'node'
+            ? '<i class="ring"></i>'
+            : kind === 'tip'
+              ? `<svg viewBox="-30 -58 60 62" width="60" height="62">${bud(0, 0, 50, 0.25, GO)}</svg>`
+              : `<svg viewBox="-2 -26 48 52" width="48" height="52">${leaf(0, 0, 42, o.lean || 74, kind === 'yellow' ? YELLOW : GREEN, { n: 3 })}</svg>`
+    }</div><div class="txt">${o.same ? '' : `<time>${day}</time>`}${kind === 'node' ? `<h3>${what}</h3>` : `<b>${what}</b>`}${more ? `<p>${more}</p>` : ''}${o.act || ''}</div></li>`
+const plant2 = () => {
+    const src = (k, s) => `<span class="src">${SRC[k][0]}<span>${SRC[k][1]}: ${s}</span></span>`
+    const items = [
+        entry(
+            'tip',
+            t('Heute', 'Today', "Aujourd'hui"),
+            t(
+                'Gießen ist seit gestern fällig',
+                'Watering is due since yesterday',
+                "L'arrosage est prévu depuis hier",
+            ),
+            t(
+                'Zuletzt 1,5\u00a0l vor 3 Tagen',
+                'Last time 1.5\u00a0l, 3 days ago',
+                'Dernier apport : 1,5\u00a0l, il y a 3 jours',
+            ),
+            { act: `<button class="do">${t('Gegossen', 'Watered', 'Arrosée')}</button>` },
+        ),
+        entry(
+            'leaf',
+            t('27. Dez.', '27 Dec', '27 déc.'),
+            t('Zwei Fotos', 'Two photos', 'Deux photos'),
+            t(
+                '19:30, von oben und von der Seite',
+                '19:30, from above and from the side',
+                '19:30, de dessus et de côté',
+            ),
+            {
+                side: 'l',
+                act: `<button class="quiet small">${t('Fotos ansehen', 'View photos', 'Voir les photos')}</button>`,
+            },
+        ),
+        entry(
+            'leaf',
+            '',
+            t('Gegossen, 1,5\u00a0l', 'Watered, 1.5\u00a0l', 'Arrosée, 1,5\u00a0l'),
+            `${t('8:10', '8:10', '8:10')} ${src('measured', `pH ${num(6.3)}, EC ${num(1.4)}`)}`,
+            { same: true, side: 'l', lean: 66 },
+        ),
+        entry(
+            'yellow',
+            t('24. Dez.', '24 Dec', '24 déc.'),
+            t(
+                'Drei untere Blätter entfernt',
+                'Three lower leaves removed',
+                'Trois feuilles du bas retirées',
+            ),
+            t(
+                'Auffällig: gelb zwischen den Blattadern, die Triebspitzen sehen gesund aus. Beim nächsten Düngen Magnesium prüfen.',
+                'Noticed: yellow between the veins, the shoot tips look healthy. Check magnesium at the next feeding.',
+                "À surveiller : jaunissement entre les nervures, l'extrémité des pousses paraît saine. Vérifier le magnésium au prochain apport d'engrais.",
+            ),
+            { side: 'r' },
+        ),
+        entry(
+            'node',
+            t('9. Dez.', '9 Dec', '9 déc.'),
+            t('Blüte beginnt', 'Flowering starts', 'Début de la floraison'),
+            t('Tag 37', 'Day 37', 'Jour 37'),
+            { side: 'r' },
+        ),
+        entry(
+            'leaf',
+            t('6. Dez.', '6 Dec', '6 déc.'),
+            t(
+                'Licht auf 12\u00a0Stunden gestellt',
+                'Light set to 12\u00a0hours',
+                'Lumière réglée sur 12\u00a0heures',
+            ),
+            '',
+            { side: 'l', lean: 80 },
+        ),
+        entry(
+            'leaf',
+            t('28. Nov.', '28 Nov', '28 nov.'),
+            t('Gedüngt', 'Fed', 'Fertilisée'),
+            src('measured', `EC ${num(1.2)}`),
+            { side: 'r' },
+        ),
+        entry(
+            'node',
+            t('20. Nov.', '20 Nov', '20 nov.'),
+            t('Wachstum beginnt', 'Vegetative phase starts', 'Début de la croissance'),
+            t('Tag 18', 'Day 18', 'Jour 18'),
+            { side: 'r' },
+        ),
+    ]
+    const tools = [
+        t('Messwerte', 'Readings', 'Mesures'),
+        t('Umgebung', 'Environment', 'Environnement'),
+        t('Auswertung', 'Analytics', 'Analyses'),
+        t('Alle Fotos', 'All photos', 'Toutes les photos'),
+        t('Aufgaben', 'Tasks', 'Tâches'),
+        t('Planer', 'Planner', 'Planificateur'),
+        t('Probleme', 'Problems', 'Problèmes'),
+        t('Simulation', 'Simulation', 'Simulation'),
+        t('KI-Rat', 'AI advice', "Conseil de l'IA"),
+        t('Bericht', 'Report', 'Rapport'),
+    ]
+    const ago = t('vor 3\u00a0Min.', '3\u00a0min ago', 'il y a 3\u00a0min')
+    return `<div class="who1"><button class="quiet back1" aria-label="${t('Zurück zu den Pflanzen', 'Back to the plants', 'Retour aux plantes')}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><div><h1>Northern Lights</h1><p>${t('Blüte, Tag 21. Insgesamt Tag 58. Großes Zelt', 'Flowering, day 21. Day 58 overall. Large tent', 'Floraison, jour 21. Jour 58 au total. Grande tente')}</p></div></div>
+  <p class="brief"><b>${num(24.6)} °C</b> <b>52 %</b> <b>VPD ${num(1.13, 2)} kPa</b><span class="src">${SRC.measured[0]}<span>${SRC.measured[1]} ${ago}, ${t('VPD berechnet', 'VPD calculated', 'VPD calculé')}</span></span></p>
+  <div class="both"><section class="chron"><div class="jump"><h2>${t('Tagebuch', 'Log', 'Journal')}</h2><button class="quiet small">${t('Datum suchen', 'Find a date', 'Chercher une date')}</button><button class="quiet small">${t('Filtern', 'Filter', 'Filtrer')}</button></div><ol class="stem2">${items.join('')}</ol><button class="quiet older">${t('38 ältere Einträge zeigen', 'Show 38 older entries', 'Afficher 38 notes plus anciennes')}</button></section>
+  <aside class="nowcol"><h2>${t('Jetzt', 'Now', 'Maintenant')}</h2><dl class="vals">${val(t('Temperatur', 'Temperature', 'Température'), `${num(24.6)} °C`, 'measured', ago)}${val(t('Luftfeuchte', 'Humidity', 'Humidité'), '52 %', 'measured', ago)}${val('VPD', `${num(1.13, 2)} kPa`, 'calc')}${val(t('Wasser im Topf', 'Water in the pot', 'Eau dans le pot'), t('ca. 30 %', 'about 30 %', 'env. 30 %'), 'sim')}</dl><h2 class="lt">${t('Licht heute', 'Light today', "Lumière aujourd'hui")}</h2>${lamp(6, 12, 14)}<h2 class="lt">${t('Mehr zu dieser Pflanze', 'More about this plant', 'Plus sur cette plante')}</h2><ul class="tools">${tools.map((n) => `<li><button>${n}</button></li>`).join('')}</ul></aside></div>
+  <div class="add"><button class="do">${t('Eintrag schreiben', 'Write an entry', 'Écrire une note')}</button><button class="quiet">${t('Foto', 'Photo', 'Photo')}</button></div>`
+}
+const VIEWS = new Map(
+    Object.entries({ today, plant, packet, list, calc, phases, alt, log: log2, stem: plant2 }),
+)
 const draw = VIEWS.get(V)
 const content =
     typeof draw === 'function'
@@ -427,12 +660,14 @@ const icon = {
     know: '<path d="M13 6C9 3 5 3 2 4v17c4-1 7 0 11 3 4-3 7-4 11-3V4c-3-1-7-1-11 2zM13 6v18" fill="none" stroke="currentColor" stroke-width="2.2"/>',
     more: '<circle cx="5" cy="13" r="2.6" fill="currentColor"/><circle cx="13" cy="13" r="2.6" fill="currentColor"/><circle cx="21" cy="13" r="2.6" fill="currentColor"/>',
 }
-const cur = { today: 0, plant: 0, alt: 0, phases: 0, list: 1, packet: 1, calc: 2 }[V]
-const NAV = [
-    ['today', t('Pflanzen', 'Plants')],
-    ['list', t('Sorten', 'Strains')],
-    ['tool', t('Ausrüstung', 'Equipment')],
-    ['know', t('Wissen', 'Knowledge')],
-    ['more', t('Mehr', 'More')],
+const cur = { today: 0, plant: 0, alt: 0, phases: 0, log: 0, stem: 0, list: 1, packet: 1, calc: 2 }[
+    V
 ]
-document.body.innerHTML = `<main class="app">${V === 'today' ? `<div class="top">${LOGO}<h1>${t('Pflanzen', 'Plants')}</h1><p>${t('Mi., 30. Dezember', 'Wed, 30 December')}</p></div>` : ''}${content}</main><nav aria-label="${t('Hauptnavigation', 'Main navigation')}">${NAV.map(([i, n], k) => `<button ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 26 26" aria-hidden="true">${icon[i]}</svg>${n}</button>`).join('')}</nav>`
+const NAV = [
+    ['today', t('Pflanzen', 'Plants', 'Plantes')],
+    ['list', t('Sorten', 'Strains', 'Variétés')],
+    ['tool', t('Ausrüstung', 'Equipment', 'Matériel')],
+    ['know', t('Wissen', 'Knowledge', 'Savoir')],
+    ['more', t('Mehr', 'More', 'Plus')],
+]
+document.body.innerHTML = `<main class="app">${V === 'log' ? `<div class="top day">${LOGO}<p>${t('Mittwoch, 30. Dezember', 'Wednesday, 30 December', 'Mercredi 30 décembre')}</p></div>` : ''}${V === 'today' ? `<div class="top">${LOGO}<h1>${t('Pflanzen', 'Plants')}</h1><p>${t('Mi., 30. Dezember', 'Wed, 30 December')}</p></div>` : ''}${content}</main><nav aria-label="${t('Hauptnavigation', 'Main navigation')}">${NAV.map(([i, n], k) => `<button ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 26 26" aria-hidden="true">${icon[i]}</svg>${n}</button>`).join('')}</nav>`

@@ -56,8 +56,19 @@ const send = (method, params = {}) =>
     })
 await send('Page.enable')
 const jobs = []
-const add = (view, w, lang, mode, theme = 'standard') => jobs.push({ view, w, lang, mode, theme })
-if (set === 'quick') {
+const add = (view, w, lang, mode, theme = 'standard', state = 'day') =>
+    jobs.push({ view, w, lang, mode, theme, state })
+if (set === 'stem') {
+    for (const v of ['log', 'stem'])
+        for (const w of [390, 1280])
+            for (const l of ['de', 'en']) for (const m of ['light', 'dark']) add(v, w, l, m)
+    for (const w of [360, 768])
+        for (const l of ['de', 'fr']) for (const v of ['log', 'stem']) add(v, w, l, 'light')
+    for (const th of ['midnight', 'forest', 'rose'])
+        for (const m of ['light', 'dark']) for (const v of ['log', 'stem']) add(v, 390, 'de', m, th)
+    for (const s of ['empty', 'quiet', 'tapped', 'long', 'done'])
+        add('log', 360, 'de', 'light', 'standard', s)
+} else if (set === 'quick') {
     for (const v of ['plant', 'packet', 'calc', 'today']) add(v, 360, 'de', 'light')
     add('calc', 390, 'en', 'dark')
     add('plant', 390, 'de', 'dark', 'midnight')
@@ -87,16 +98,23 @@ for (const j of jobs) {
     })
     const ready = new Promise((ok) => (loaded = ok))
     await send('Page.navigate', {
-        url: `${page}?view=${j.view}&lang=${j.lang}&mode=${j.mode}&theme=${j.theme}`,
+        url: `${page}?view=${j.view}&lang=${j.lang}&mode=${j.mode}&theme=${j.theme}&state=${j.state}`,
     })
     await ready
     const { result } = await send('Runtime.evaluate', {
         awaitPromise: true,
         returnByValue: true,
-        expression: `document.fonts.ready.then(() => { document.querySelector('nav').style.position = innerWidth < 900 ? 'static' : 'fixed'; const cut = [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 && !b.closest('.bench')).map((b) => b.textContent.trim().slice(0, 30)); return { h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, font: document.fonts.check('17px Atkinson') && document.fonts.check('20px Lexend'), cut } })`,
+        expression: `document.fonts.ready.then(() => { document.querySelector('nav').style.position = innerWidth < 900 ? 'static' : 'fixed'; const bar = document.querySelector('.add'); if (bar && innerWidth < 900) bar.style.position = 'static'; const cut = [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 && !b.closest('.bench')).map((b) => b.textContent.trim().slice(0, 30)); return { h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, font: document.fonts.check('17px Atkinson') && document.fonts.check('20px Lexend'), cut } })`,
     })
     const r = result.value
-    const name = [j.view, j.w, j.lang, j.mode, j.theme === 'standard' ? '' : j.theme]
+    const name = [
+        j.view,
+        j.w,
+        j.lang,
+        j.mode,
+        j.theme === 'standard' ? '' : j.theme,
+        j.state === 'day' ? '' : j.state,
+    ]
         .filter(Boolean)
         .join('-')
     if (r.w > j.w || r.cut.length || !r.font) {

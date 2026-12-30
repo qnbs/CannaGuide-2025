@@ -33,6 +33,7 @@ const PAIRS = [
     ['tagink', 'tag', 4.5],
     ['warn', 'page', 4.5],
     ['lamp', 'night', 3],
+    ['trunk', 'page', 3],
     ['act', 'page', 3],
 ]
 let bad = 0

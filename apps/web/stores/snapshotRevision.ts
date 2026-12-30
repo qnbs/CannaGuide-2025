@@ -116,7 +116,7 @@ export const setItemIfSnapshotUnchanged = async (name: string, value: string): P
 }
 
 /** The snapshot from before a schema upgrade, until a save has stored it (#1073). */
-let preUpgradeCopy: string | null = null
+let preUpgradeCopy: { readonly name: string; readonly value: string } | null = null
 
 /**
  * Has the next save store `copy` under the pre-upgrade key together with the snapshot,
@@ -125,7 +125,17 @@ let preUpgradeCopy: string | null = null
  * Null: nothing to keep.
  */
 export const keepWithNextSave = (copy: string | null): void => {
-    preUpgradeCopy = copy
+    preUpgradeCopy = copy === null ? null : { name: REDUX_STATE_PRE_UPGRADE_KEY, value: copy }
+}
+
+/** The save without the revision check. The copy goes first, so a failure keeps the original. */
+const writeUnchecked = async (serializedState: string): Promise<void> => {
+    if (!mayWriteUnchecked()) throw new UnverifiedSnapshotError()
+    if (preUpgradeCopy !== null) {
+        await indexedDBStorage.setItem(preUpgradeCopy.name, preUpgradeCopy.value)
+        preUpgradeCopy = null
+    }
+    await indexedDBStorage.setItem(REDUX_STATE_KEY, serializedState)
 }
 
 /**
@@ -134,12 +144,7 @@ export const keepWithNextSave = (copy: string | null): void => {
  */
 export const writeSnapshot = async (serializedState: string): Promise<void> => {
     if (knownRevision === undefined) {
-        if (!mayWriteUnchecked()) throw new UnverifiedSnapshotError()
-        if (preUpgradeCopy !== null) {
-            await indexedDBStorage.setItem(REDUX_STATE_PRE_UPGRADE_KEY, preUpgradeCopy)
-            preUpgradeCopy = null
-        }
-        await indexedDBStorage.setItem(REDUX_STATE_KEY, serializedState)
+        await writeUnchecked(serializedState)
         return
     }
 
@@ -150,9 +155,7 @@ export const writeSnapshot = async (serializedState: string): Promise<void> => {
         REDUX_STATE_REVISION_KEY,
         knownRevision,
         next,
-        preUpgradeCopy === null
-            ? null
-            : { name: REDUX_STATE_PRE_UPGRADE_KEY, value: preUpgradeCopy },
+        preUpgradeCopy,
     )
     if (!applied) throw new StaleSnapshotError()
     preUpgradeCopy = null

@@ -1,6 +1,6 @@
 /**
  * Local-Only Mode holds only when every request passes `services/net/egress.ts`
- * (GH #683, #1081). This gate parses the web app and lists the files that open a
+ * (GH #683, #1081). This gate parses the web app and its packages and lists the files that open a
  * connection themselves. Send a new request through `egressFetch` instead of
  * adding a file to REVIEWED.
  *
@@ -10,24 +10,25 @@
  */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
 
-const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '../../apps/web')
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const WORKSPACES = ['apps/web', 'packages/ai-core', 'packages/ui']
 
 const REVIEWED = {
-    'services/net/egress.ts': ['fetch'],
+    'apps/web/services/net/egress.ts': ['fetch'],
     // Checks each request itself, and ends those under way when the mode is switched on.
-    'services/net/networkGuard.ts': ['fetch'],
+    'apps/web/services/net/networkGuard.ts': ['fetch'],
     // Both call assertEgressAllowed or isEgressAllowed before they connect.
-    'services/mqttClientService.ts': ['mqtt.connect'],
-    'services/mqttSensorService.ts': ['mqtt.connect'],
+    'apps/web/services/mqttClientService.ts': ['mqtt.connect'],
+    'apps/web/services/mqttSensorService.ts': ['mqtt.connect'],
 }
 
-const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'coverage', 'tests', 'public', 'e2e'])
+const SKIPPED = /(^|\/)(node_modules|dist|coverage|tests|e2e|public)\//u
 const isSource = (file) =>
     /\.tsx?$/u.test(file) && !/\.(test|spec|stories|config|d)\.tsx?$/u.test(file)
 
@@ -72,13 +73,12 @@ const findConnections = (source, fileName = 'sample.tsx') => {
     return found.filter(Boolean)
 }
 
-const sourceFiles = () =>
-    readdirSync(WEB, { withFileTypes: true }).flatMap((entry) => {
-        if (entry.isFile()) return isSource(entry.name) ? [entry.name] : []
-        if (!entry.isDirectory() || SKIPPED_FOLDERS.has(entry.name)) return []
-        return readdirSync(join(WEB, entry.name), { recursive: true, encoding: 'utf8' })
-            .filter(isSource)
-            .map((file) => `${entry.name}/${file.split(sep).join('/')}`)
+/** Reads folder by folder, so that node_modules is never entered. */
+const filesBelow = (folder) =>
+    readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
+        const path = `${folder}/${entry.name}`
+        if (entry.isDirectory()) return SKIPPED.test(`${path}/`) ? [] : filesBelow(path)
+        return entry.isFile() && isSource(path) ? [path] : []
     })
 
 const FORMS = [
@@ -102,11 +102,17 @@ for (const [source, expected] of FORMS) {
 }
 
 test('no file outside the reviewed list opens a connection itself', () => {
-    const files = sourceFiles()
+    const files = WORKSPACES.flatMap(filesBelow)
+    for (const workspace of WORKSPACES) {
+        assert.ok(
+            files.some((file) => file.startsWith(`${workspace}/`)),
+            `nothing was scanned in ${workspace}`,
+        )
+    }
     assert.ok(files.length > 500, `only ${files.length} files were scanned`)
     const actual = {}
     for (const file of files) {
-        const source = readFileSync(join(WEB, file), 'utf8')
+        const source = readFileSync(join(ROOT, file), 'utf8')
         const connections = CANDIDATE.test(source) ? findConnections(source, file) : []
         if (connections.length > 0) actual[file] = connections
     }

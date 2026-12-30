@@ -111,6 +111,7 @@ vi.mock('@/services/local-ai/models/webLlmService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/services/local-ai/models/webLlmService')>()),
     applyLocalOnlyModeToWebLlm: vi.fn(() => Promise.resolve()),
 }))
+vi.mock('@/services/imageGenerationService', () => ({ terminateImageGenWorker: vi.fn() }))
 vi.mock('@/services/mqttClientService', () => ({
     mqttClientService: { enforceLocalOnlyMode: vi.fn(), resumeAfterLocalOnlyMode: vi.fn() },
 }))
@@ -370,6 +371,15 @@ describe('listenerMiddleware', () => {
                 expect(mqttClientService.enforceLocalOnlyMode).toHaveBeenCalled()
                 expect(mqttSensorService.enforceLocalOnlyMode).toHaveBeenCalled()
             })
+        })
+
+        it('ends the image generator worker when local-only mode is enabled (GH #1079)', async () => {
+            const { terminateImageGenWorker } = await import('@/services/imageGenerationService')
+            vi.mocked(terminateImageGenWorker).mockClear()
+
+            store.dispatch(setSetting({ path: 'privacy.localOnlyMode', value: true }))
+
+            await vi.waitFor(() => expect(terminateImageGenWorker).toHaveBeenCalledOnce())
         })
 
         it('keeps Transformers.js cache-only when the WebLLM cleanup fails (GH #700)', async () => {

@@ -6,6 +6,7 @@ import {
     prepareTransformersLoad,
 } from '@cannaguide/ai-core/ml'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
+import { isStoppedByLocalOnly } from '@/services/net/egress'
 import { reportModelDownloadBlocked } from './modelDownloadBlocked'
 import { acquireGpu, releaseGpu } from '../device/gpuResourceManager'
 
@@ -242,7 +243,8 @@ const loadedPipelineKeys = new Set<string>()
  * ModelDownloadBlockedError, reported to the user once (GH #700).
  */
 export const asDownloadBlocked = (error: unknown, modelId: string): unknown => {
-    const blocked = isRemoteDownloadRefusal(error) ? new ModelDownloadBlockedError(modelId) : error
+    const refused = isRemoteDownloadRefusal(error) || isStoppedByLocalOnly(error)
+    const blocked = refused ? new ModelDownloadBlockedError(modelId) : error
     reportModelDownloadBlocked(blocked)
     return blocked
 }
@@ -264,6 +266,16 @@ export const applyLocalOnlyPolicy = async (modelId: string): Promise<void> => {
 }
 
 /**
+ * Applies the mode as it is now to the load that starts next. A refusal stands
+ * only while the mode is still on after the cache lookup (GH #1079).
+ */
+export const applyLiveModeToLoad = async (modelId: string): Promise<void> => {
+    const { env } = await getTransformersModule()
+    if (isLocalOnlyMode()) await applyLocalOnlyPolicy(modelId)
+    else await prepareTransformersLoad(env, modelId, false)
+}
+
+/**
  * Called when Local-Only Mode changes: while it is on, the loaded
  * transformers.js module becomes cache-only at once, so a download under way --
  * whoever holds its promise -- fails at its next file instead of continuing
@@ -277,14 +289,18 @@ export const enforceLocalOnlyOnTransformers = async (): Promise<void> => {
     if (isLocalOnlyMode()) applyLocalOnlyToTransformersEnv(env)
 }
 
+/** Forgets the oldest pipeline, also as a loaded one: using it again is a new load. */
+const evictOldestPipeline = (): boolean => {
+    const oldest = pipelineCache.keys().next().value
+    if (oldest === undefined) return false
+    loadedPipelineKeys.delete(oldest)
+    return pipelineCache.delete(oldest)
+}
+
 /** Evict the oldest pipelines BEFORE inserting -- prevents exceeding the limit during a load. */
 function evictForNewPipeline(): void {
     const evictionLimit = isMemoryPressureElevated() ? 6 : 12
-    while (pipelineCache.size >= evictionLimit) {
-        const oldest = pipelineCache.keys().next().value
-        if (oldest === undefined) break
-        pipelineCache.delete(oldest)
-    }
+    while (pipelineCache.size >= evictionLimit && evictOldestPipeline());
 }
 
 export const loadTransformersPipeline = async (
@@ -311,9 +327,9 @@ export const loadTransformersPipeline = async (
             await acquireGpu('onnx-webgpu')
         }
         try {
-            const { pipeline, env } = await getTransformersModule()
+            const { pipeline } = await getTransformersModule()
             // The mode may have changed while waiting for a slot: apply it as it is now.
-            await prepareTransformersLoad(env, modelId, isLocalOnlyMode())
+            await applyLiveModeToLoad(modelId)
             const mergedOptions = buildPipelineOptions(modelId, backend, options)
             return await executePipelineLoad(pipeline, task, modelId, mergedOptions)
         } catch (error) {
@@ -358,11 +374,7 @@ const isMemoryPressureElevated = (): boolean => {
  * Called from a visibility-change listener to free GPU/WASM memory while idle.
  */
 export const evictIdlePipelines = (keepCount = 3): void => {
-    while (pipelineCache.size > keepCount) {
-        const oldest = pipelineCache.keys().next().value
-        if (oldest) pipelineCache.delete(oldest)
-        else break
-    }
+    while (pipelineCache.size > keepCount && evictOldestPipeline());
     console.debug(`[LocalAI] Evicted idle pipelines, ${pipelineCache.size} remaining.`)
 }
 

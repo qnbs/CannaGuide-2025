@@ -1,0 +1,105 @@
+import { isLocalOnlyMode, onLocalOnlyModeChange } from '@/services/localOnlyModeService'
+import { classifyDestination, EgressBlockedError } from './egress'
+
+/**
+ * The last barrier of Local-Only Mode in one page or worker (GH #1079).
+ *
+ * Callers of ours go through egress.ts. Libraries do not: Transformers.js calls
+ * `fetch`, WebLLM calls `Cache.add`, and neither lets us stop every request it
+ * makes. So both functions are wrapped where they live. While the mode is on, a
+ * request to a public host is refused; one already under way when the mode is
+ * switched on is aborted, also while its body is still arriving.
+ *
+ * Requests to the app's own host, inline URLs and private hosts pass untouched:
+ * the desktop app talks to its native side through `ipc://localhost` and
+ * `http://ipc.localhost`. Not covered: WebSocket (the MQTT clients check the
+ * gate themselves), images and the service worker, which has its own scope.
+ */
+
+type FetchInput = Parameters<typeof fetch>[0]
+
+/** Aborted when the mode is switched on; replaced when it is switched off. */
+let openSession = new AbortController()
+let installed = false
+
+const urlOf = (input: FetchInput): string => (input instanceof Request ? input.url : String(input))
+
+const isPublic = (input: FetchInput): boolean => classifyDestination(urlOf(input)) === 'public'
+
+/** Follows the first of two signals, for browsers without `AbortSignal.any`. */
+const followBoth = (first: AbortSignal, second: AbortSignal): AbortSignal => {
+    const both = new AbortController()
+    for (const signal of [first, second]) {
+        if (signal.aborted) both.abort(signal.reason)
+        signal.addEventListener('abort', () => both.abort(signal.reason), { once: true })
+    }
+    return both.signal
+}
+
+const withSession = (own: AbortSignal | null | undefined, session: AbortSignal): AbortSignal => {
+    if (!own) return session
+    return typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([own, session])
+        : followBoth(own, session)
+}
+
+/** Sends a public request that ends when the mode is switched on. */
+const sendWhileAllowed = async <T>(
+    input: FetchInput,
+    own: AbortSignal | null | undefined,
+    send: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+    if (isLocalOnlyMode()) throw new EgressBlockedError(urlOf(input))
+    const session = openSession.signal
+    try {
+        return await send(withSession(own, session))
+    } catch (error) {
+        throw session.aborted ? new EgressBlockedError(urlOf(input)) : error
+    }
+}
+
+const signalOf = (input: FetchInput, init?: RequestInit): AbortSignal | null | undefined => {
+    if (init?.signal !== undefined) return init.signal
+    return input instanceof Request ? input.signal : undefined
+}
+
+const guardFetch = (): void => {
+    const nativeFetch = globalThis.fetch.bind(globalThis)
+    globalThis.fetch = (input, init) =>
+        isPublic(input)
+            ? sendWhileAllowed(input, signalOf(input, init), (signal) =>
+                  nativeFetch(input, { ...init, signal }),
+              )
+            : nativeFetch(input, init)
+}
+
+const guardCacheDownloads = (): void => {
+    if (typeof Cache === 'undefined') return
+    const nativeAdd = Cache.prototype.add
+    const add = function (this: Cache, input: RequestInfo | URL): Promise<void> {
+        if (!isPublic(input)) return nativeAdd.call(this, input)
+        return sendWhileAllowed(input, signalOf(input), (signal) =>
+            nativeAdd.call(this, new Request(input, { signal })),
+        )
+    }
+    Cache.prototype.add = add
+    // Like the native addAll it fails as a whole, but may leave finished files behind.
+    Cache.prototype.addAll = async function (this: Cache, inputs: Iterable<RequestInfo>) {
+        await Promise.all([...inputs].map((input) => add.call(this, input)))
+    }
+}
+
+/** Installs the barrier once; call it before any library can send a request. */
+export const installNetworkGuard = (): void => {
+    if (installed) return
+    installed = true
+    onLocalOnlyModeChange((enabled) => {
+        if (enabled) {
+            openSession.abort(new DOMException('Local-Only Mode was switched on', 'AbortError'))
+        } else {
+            openSession = new AbortController()
+        }
+    })
+    guardFetch()
+    guardCacheDownloads()
+}

@@ -52,6 +52,15 @@ export class EgressBlockedError extends Error {
     }
 }
 
+/**
+ * Whether Local-Only Mode ended a request: refused before it was sent, or
+ * aborted under way (networkGuard.ts). The body of an aborted response fails
+ * with a plain AbortError, which counts only while the mode is on.
+ */
+export const isStoppedByLocalOnly = (error: unknown): boolean =>
+    error instanceof EgressBlockedError ||
+    (isLocalOnlyMode() && error instanceof Error && error.name === 'AbortError')
+
 const INLINE_PROTOCOLS = new Set(['data:', 'blob:'])
 
 const PRIVATE_SUFFIXES = ['.local', '.home.arpa', '.localhost']

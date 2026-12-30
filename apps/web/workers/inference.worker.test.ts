@@ -202,6 +202,18 @@ describe('inference.worker replies', () => {
         }
     })
 
+    it('after LOCAL_ONLY the worker refuses requests to the internet (GH #1079)', async () => {
+        await import('./inference.worker')
+        await tellLocalOnly(true)
+        try {
+            await expect(fetch('https://huggingface.co/model.onnx')).rejects.toThrow(
+                'Blocked by Local-Only Mode',
+            )
+        } finally {
+            await tellLocalOnly(false)
+        }
+    })
+
     it('after LOCAL_ONLY a task with a stale localOnly: false still loads cache-only', async () => {
         await import('./inference.worker')
         await tellLocalOnly(true)

@@ -93,6 +93,15 @@ const applyLocalOnlyModeToLocalAi = async (): Promise<void> => {
     }
 }
 
+/** The image generator needs a model download, so its worker ends while the mode is on (GH #1079). */
+const applyLocalOnlyModeToImageGenerator = async (): Promise<void> => {
+    const [{ isLocalOnlyMode }, { terminateImageGenWorker }] = await Promise.all([
+        import('@/services/localOnlyModeService'),
+        import('@/services/imageGenerationService'),
+    ])
+    if (isLocalOnlyMode()) terminateImageGenWorker()
+}
+
 const syncLocalOnlyMode = async (enabled: boolean) => {
     const { setLocalOnlyMode } = await import('@/services/localOnlyModeService')
     setLocalOnlyMode(enabled)
@@ -102,6 +111,7 @@ const syncLocalOnlyMode = async (enabled: boolean) => {
     const results = await Promise.allSettled([
         applyLocalOnlyModeToMqtt(enabled),
         applyLocalOnlyModeToLocalAi(),
+        applyLocalOnlyModeToImageGenerator(),
     ])
     for (const result of results) {
         if (result.status === 'rejected') {

@@ -29,8 +29,13 @@ import {
 } from './listenerMiddleware'
 import { voiceOrchestratorService } from '@/services/voiceOrchestratorService'
 import { indexedDBStorage } from './indexedDBStorage'
-import { rememberStoredRevision, setItemIfSnapshotUnchanged } from './snapshotRevision'
+import {
+    keepWithNextSave,
+    rememberStoredRevision,
+    setItemIfSnapshotUnchanged,
+} from './snapshotRevision'
 import { parseAndMigratePersistedSnapshot } from '@/services/migration/persistedSnapshot'
+import { buildPreUpgradeCopy } from '@/services/migration/preUpgradeCopy'
 import {
     isNewerSnapshotError,
     isNewerThanThisBuild,
@@ -143,6 +148,14 @@ const refreshStartupBackup = async (snapshot: string): Promise<void> => {
 }
 
 /**
+ * Writes the backup over the unusable primary before a start from it; false when that
+ * failed. A backup in an older schema may be the only original left: written back now, it
+ * would be stored migrated and without a copy, so the first save stores both (#1073).
+ */
+const prepareBackupStart = async (backup: string): Promise<boolean> =>
+    buildPreUpgradeCopy(backup) !== null || (await tryRepairPrimaryPersistedSnapshot(backup))
+
+/**
  * Where the last `createAppStore()` took its state from: the saved snapshot, the
  * startup backup, or nothing (a first start, or data that could not be read). The
  * desktop startup report sends it, so the runtime smoke test can tell a restart that
@@ -166,6 +179,7 @@ export interface CreateAppStoreOptions {
 
 export const createAppStore = async (options: CreateAppStoreOptions = {}): Promise<AppStore> => {
     startupHydration = 'fresh'
+    keepWithNextSave(null)
     let preloadedState: Partial<RootState> | undefined
     let persistedUiState: Partial<UIState> | undefined
 
@@ -180,6 +194,8 @@ export const createAppStore = async (options: CreateAppStoreOptions = {}): Promi
             delete (migrated as Record<string, unknown>).ui
         }
 
+        // Migrated from an older schema: the first save keeps the original (#1073).
+        keepWithNextSave(buildPreUpgradeCopy(persistedString))
         return migrated
     }
 
@@ -191,8 +207,8 @@ export const createAppStore = async (options: CreateAppStoreOptions = {}): Promi
             }
 
             console.debug('[Store] Attempting recovery from pre-migration backup snapshot.')
-            const repaired = await tryRepairPrimaryPersistedSnapshot(backupString)
-            return repaired ? hydratePersistedState(backupString) : undefined
+            const usable = await prepareBackupStart(backupString)
+            return usable ? hydratePersistedState(backupString) : undefined
         } catch (backupError) {
             // A newer build's backup stops the start like a newer primary does (#666).
             if (isNewerSnapshotError(backupError)) throw backupError

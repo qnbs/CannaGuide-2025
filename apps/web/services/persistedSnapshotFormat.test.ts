@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { APP_VERSION } from '@/constants'
 import { createAppStoreSync } from '@/stores/store'
 import { addGrow } from '@/stores/slices/growsSlice'
 import { setSetting } from '@/stores/slices/settingsSlice'
@@ -33,6 +34,15 @@ describe('JSON export format (persisted snapshot)', () => {
         expect(passesImportCheck(json)).toBe(true)
         const restored = parseAndMigratePersistedSnapshot(json)
         expect(restored.grows?.grows.ids).toContain('grow-tent')
+    })
+
+    it('labels the data of a new installation with the current format', () => {
+        const state = createAppStoreSync().getState()
+
+        const snapshot = buildPersistedSnapshot(state, state.simulation)
+
+        expect(snapshot.version).toBe(APP_VERSION)
+        expect(snapshot.settings?.version).toBe(APP_VERSION)
     })
 
     it('fixes the old export, which the import refused (whole Redux state, no version)', () => {

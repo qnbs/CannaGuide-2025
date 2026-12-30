@@ -1,4 +1,4 @@
-import { REDUX_STATE_KEY, REDUX_STATE_REVISION_KEY } from '@/constants'
+import { REDUX_STATE_KEY, REDUX_STATE_PRE_UPGRADE_KEY, REDUX_STATE_REVISION_KEY } from '@/constants'
 import { indexedDBStorage } from './indexedDBStorage'
 
 /**
@@ -115,14 +115,41 @@ export const setItemIfSnapshotUnchanged = async (name: string, value: string): P
     )
 }
 
+/** The snapshot from before a schema upgrade, until a save has stored it (#1073). */
+let preUpgradeCopy: { readonly name: string; readonly value: string } | null = null
+
+/**
+ * Has the next save store `copy` under the pre-upgrade key together with the snapshot,
+ * and fail as a whole when the copy cannot be stored. The first save after a schema
+ * upgrade replaces the only original, so it must not go through without a copy of it.
+ * Null: nothing to keep.
+ */
+export const keepWithNextSave = (copy: string | null): void => {
+    preUpgradeCopy = copy === null ? null : { name: REDUX_STATE_PRE_UPGRADE_KEY, value: copy }
+}
+
+/** Changes the copy that waits for the next save, if there is one. */
+export const editPendingCopy = (edit: (copy: string) => string): void => {
+    if (preUpgradeCopy) preUpgradeCopy = { ...preUpgradeCopy, value: edit(preUpgradeCopy.value) }
+}
+
+/** The save without the revision check. The copy goes first, so a failure keeps the original. */
+const writeUnchecked = async (serializedState: string): Promise<void> => {
+    if (!mayWriteUnchecked()) throw new UnverifiedSnapshotError()
+    if (preUpgradeCopy !== null) {
+        await indexedDBStorage.setItem(preUpgradeCopy.name, preUpgradeCopy.value)
+        preUpgradeCopy = null
+    }
+    await indexedDBStorage.setItem(REDUX_STATE_KEY, serializedState)
+}
+
 /**
  * Saves the snapshot; throws StaleSnapshotError when another tab saved since, and
  * UnverifiedSnapshotError when the check is off and this page holds no writer lock.
  */
 export const writeSnapshot = async (serializedState: string): Promise<void> => {
     if (knownRevision === undefined) {
-        if (!mayWriteUnchecked()) throw new UnverifiedSnapshotError()
-        await indexedDBStorage.setItem(REDUX_STATE_KEY, serializedState)
+        await writeUnchecked(serializedState)
         return
     }
 
@@ -133,8 +160,10 @@ export const writeSnapshot = async (serializedState: string): Promise<void> => {
         REDUX_STATE_REVISION_KEY,
         knownRevision,
         next,
+        preUpgradeCopy,
     )
     if (!applied) throw new StaleSnapshotError()
+    preUpgradeCopy = null
     knownRevision = next
 }
 
@@ -256,6 +285,7 @@ export const updateSnapshot = async (
         REDUX_STATE_REVISION_KEY,
         expected,
         newRevision(),
+        preUpgradeCopy,
     )
     if (!applied) {
         onStaleSnapshot?.()

@@ -126,4 +126,44 @@ describe('OpenRouterModelCatalogSection', () => {
             expect(screen.getByText('GPT 6.2 Sol')).toBeTruthy()
         })
     })
+
+    it('warns about missing JSON support only while a structured task uses the default', async () => {
+        const plain = {
+            id: 'plain/text-only',
+            name: 'Plain Text',
+            architecture: { modality: 'text->text' },
+            pricing: { prompt: '0', completion: '0' },
+            supported_parameters: ['max_tokens'],
+        }
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(JSON.stringify({ data: [...CATALOG_RESPONSE.data, plain] })),
+                ),
+            ),
+        )
+        const jsonModel = 'openai/gpt-6.2-sol'
+        const store = (models: Record<string, string>) =>
+            localStorage.setItem(
+                'cg.ai.provider.openrouter.taskModels.v1',
+                JSON.stringify({ default: plain.id, ...models }),
+            )
+        const warning = /jsonUnsupportedNotice/
+
+        store({ mentor: jsonModel })
+        const first = render(<OpenRouterModelCatalogSection />)
+        expect(await screen.findByText(warning)).toBeTruthy()
+        first.unmount()
+
+        store({
+            mentor: jsonModel,
+            strainTips: jsonModel,
+            equipment: jsonModel,
+            deepDive: jsonModel,
+        })
+        render(<OpenRouterModelCatalogSection />)
+        await screen.findByText('Plain Text')
+        expect(screen.queryByText(warning)).toBeNull()
+    })
 })

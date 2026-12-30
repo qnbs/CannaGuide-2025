@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
     filterOpenRouterModels,
+    isDefaultModelUsedForJson,
     type OpenRouterCatalogModel,
 } from '@/services/ai/openRouterModelParser'
 import { OPENROUTER_AUTO_FREE_MODEL } from '@/services/ai/openRouterModelsService'
@@ -31,7 +32,7 @@ const FilterToggle: React.FC<FilterToggleProps> = ({ active, label, onToggle }) 
         type="button"
         aria-pressed={active}
         onClick={onToggle}
-        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+        className={`min-h-11 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
             active
                 ? 'border-primary-500 bg-primary-500/20 text-primary-200'
                 : 'border-slate-700 bg-slate-900/50 text-slate-300 hover:border-slate-500'
@@ -54,7 +55,8 @@ const resolveVisionLabel = (
 const ActiveModelSummary: React.FC<{
     selectedModelId: string
     catalogModel: OpenRouterCatalogModel | undefined
-}> = ({ selectedModelId, catalogModel }) => {
+    usedForJson: boolean
+}> = ({ selectedModelId, catalogModel, usedForJson }) => {
     const { t } = useTranslation()
     const priceText = catalogModel
         ? formatModelPriceLabel(catalogModel, t)
@@ -75,7 +77,7 @@ const ActiveModelSummary: React.FC<{
             {selectedModelId === OPENROUTER_AUTO_FREE_MODEL && (
                 <p className="text-amber-300">{t('settingsView.openRouter.autoFreeNotice')}</p>
             )}
-            {catalogModel?.supportsJson === false && (
+            {usedForJson && catalogModel?.supportsJson === false && (
                 <p className="text-amber-300">
                     {t('settingsView.openRouter.jsonUnsupportedNotice', {
                         model: selectedModelId,
@@ -285,9 +287,9 @@ export const OpenRouterModelCatalogSection: React.FC = () => {
     return (
         <div className="border-t border-slate-700/50 pt-4 mt-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h5 className="text-sm font-semibold text-slate-100">
+                <h4 className="text-sm font-semibold text-slate-100">
                     {t('settingsView.openRouter.catalogTitle')}
-                </h5>
+                </h4>
                 <Button
                     variant="secondary"
                     size="sm"
@@ -307,6 +309,7 @@ export const OpenRouterModelCatalogSection: React.FC = () => {
             <ActiveModelSummary
                 selectedModelId={catalog.selectedModelId}
                 catalogModel={activeCatalogModel}
+                usedForJson={isDefaultModelUsedForJson(catalog.taskModels)}
             />
             <CatalogFilterControls filters={filters} onPatch={patchFilters} />
             <CatalogModelList

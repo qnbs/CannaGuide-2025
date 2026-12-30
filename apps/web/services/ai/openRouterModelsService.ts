@@ -81,8 +81,12 @@ const writeCatalogCache = (entry: CatalogCacheEntry): void => {
     }
 }
 
-const isCacheFresh = (entry: CatalogCacheEntry | null): entry is CatalogCacheEntry =>
-    entry !== null && Date.now() - entry.fetchedAt <= OPENROUTER_CATALOG_TTL_MS
+/** A stamp in the future (clock change, edited storage) would never expire: it is stale. */
+const isCacheFresh = (entry: CatalogCacheEntry | null): entry is CatalogCacheEntry => {
+    if (entry === null) return false
+    const age = Date.now() - entry.fetchedAt
+    return age >= 0 && age <= OPENROUTER_CATALOG_TTL_MS
+}
 
 export const isOpenRouterCatalogCacheFresh = (): boolean => isCacheFresh(readCatalogCache())
 

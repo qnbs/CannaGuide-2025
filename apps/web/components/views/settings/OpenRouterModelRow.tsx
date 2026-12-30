@@ -48,7 +48,7 @@ const ModelBadges: React.FC<{
         : t('settingsView.openRouter.badgeTextOnly')
 
     return (
-        <div className="flex flex-wrap gap-1.5 text-[11px]">
+        <div className="flex flex-wrap gap-1.5 text-2xs">
             <span className={`rounded px-1.5 py-0.5 font-medium ${priceClass}`}>{priceLabel}</span>
             <span className={`rounded px-1.5 py-0.5 ${visionClass}`}>{visionLabel}</span>
             <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
@@ -84,7 +84,7 @@ const FavoriteButton: React.FC<{
             onClick={() => onToggleFavorite(model.id)}
             aria-pressed={isFavorite}
             aria-label={t('settingsView.openRouter.toggleFavoriteAria', { model: model.name })}
-            className={`rounded px-1.5 py-0.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${favoriteClass}`}
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${favoriteClass}`}
         >
             {isFavorite ? '*' : '+'}
         </button>
@@ -116,7 +116,7 @@ export const OpenRouterModelRow: React.FC<OpenRouterModelRowProps> = ({
                         />
                         <span className="truncate font-semibold text-slate-100">{model.name}</span>
                     </div>
-                    <p className="truncate font-mono text-[11px] text-slate-400">{model.id}</p>
+                    <p className="truncate font-mono text-2xs text-slate-400">{model.id}</p>
                     <ModelBadges model={model} t={t} />
                 </div>
                 <div className="flex-shrink-0">

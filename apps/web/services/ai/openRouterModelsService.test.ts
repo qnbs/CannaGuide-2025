@@ -227,3 +227,28 @@ describe('openRouterModelsService', () => {
         expect(resolveOpenRouterModelPrice('vendor/unknown-price-model')).toBeUndefined()
     })
 })
+
+describe('catalog cache age', () => {
+    const cacheStampedAt = (fetchedAt: number): void => {
+        localStorage.setItem(
+            'cg.ai.provider.openrouter.models.v1',
+            JSON.stringify({ fetchedAt, models: [] }),
+        )
+    }
+
+    it('reloads a catalog stamped in the future, for example after a clock change', async () => {
+        cacheStampedAt(Date.now() + OPENROUTER_CATALOG_TTL_MS * 24)
+        const fetchMock = mockCatalogFetch()
+
+        await expect(fetchOpenRouterModels()).resolves.toHaveLength(SAMPLE_API_MODELS.length)
+        expect(fetchMock).toHaveBeenCalledOnce()
+    })
+
+    it('keeps using a catalog younger than the limit', async () => {
+        cacheStampedAt(Date.now() - OPENROUTER_CATALOG_TTL_MS / 2)
+        const fetchMock = mockCatalogFetch()
+
+        await expect(fetchOpenRouterModels()).resolves.toEqual([])
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+})

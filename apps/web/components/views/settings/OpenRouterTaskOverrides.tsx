@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+    OPENROUTER_JSON_TASK_SLOTS,
     OPENROUTER_TASK_SLOTS,
     type OpenRouterCatalogModel,
     type OpenRouterTaskSlot,
@@ -9,12 +10,6 @@ import {
 const PER_TASK_SLOTS: readonly OpenRouterTaskSlot[] = OPENROUTER_TASK_SLOTS.filter(
     (slot) => slot !== 'default',
 )
-const JSON_TASK_SLOTS: ReadonlySet<OpenRouterTaskSlot> = new Set([
-    'mentor',
-    'strainTips',
-    'equipment',
-    'deepDive',
-])
 const MAX_SELECT_OPTIONS = 40
 
 const buildSlotOptions = (
@@ -67,7 +62,7 @@ const TaskSlotSelect: React.FC<TaskSlotSelectProps> = ({
                 id={selectId}
                 value={value}
                 onChange={(e) => onChange(slot, e.target.value)}
-                className="w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="min-h-11 w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             >
                 <option value="">
                     {t('settingsView.openRouter.useDefaultModel', { model: defaultModelId })}
@@ -97,7 +92,7 @@ const findJsonUnsupportedModel = (
     defaultModelId: string,
     allModels: readonly OpenRouterCatalogModel[],
 ): string | null => {
-    for (const slot of JSON_TASK_SLOTS) {
+    for (const slot of OPENROUTER_JSON_TASK_SLOTS) {
         const modelId = taskModels[slot] ?? defaultModelId
         if (allModels.find((m) => m.id === modelId)?.supportsJson === false) {
             return modelId
@@ -133,7 +128,7 @@ export const OpenRouterTaskOverrides: React.FC<OpenRouterTaskOverridesProps> = (
             className="rounded-md border border-slate-700/60 bg-slate-900/30 p-3"
             onToggle={(e) => setIsExpanded(e.currentTarget.open)}
         >
-            <summary className="cursor-pointer text-xs font-semibold text-slate-200">
+            <summary className="min-h-11 cursor-pointer rounded-md py-3 text-xs font-semibold text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                 {t('settingsView.openRouter.perTaskTitle')}
             </summary>
             {isExpanded && (

@@ -277,3 +277,16 @@ export const formatContextLength = (tokens: number | undefined, unknownLabel: st
     if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k`
     return String(tokens)
 }
+
+/** Tasks whose answers the app reads as JSON. */
+export const OPENROUTER_JSON_TASK_SLOTS = [
+    'mentor',
+    'strainTips',
+    'equipment',
+    'deepDive',
+] as const satisfies readonly OpenRouterTaskSlot[]
+
+/** Whether a task that needs JSON has no model of its own and so uses the default one. */
+export const isDefaultModelUsedForJson = (
+    taskModels: Partial<Record<OpenRouterTaskSlot, string>>,
+): boolean => OPENROUTER_JSON_TASK_SLOTS.some((slot) => !taskModels[slot])

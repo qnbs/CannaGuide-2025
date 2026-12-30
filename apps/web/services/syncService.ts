@@ -66,6 +66,11 @@ function logSyncDecision(action: string, details?: Record<string, unknown>): voi
 // Sync Service (CRDT-aware)
 // ---------------------------------------------------------------------------
 
+const fetchGist = (gistId: string): Promise<Response> =>
+    egressFetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+        headers: { Accept: 'application/json' },
+    })
+
 class SyncService {
     /**
      * Push the current Y.Doc state to a GitHub Gist.
@@ -196,12 +201,7 @@ class SyncService {
         const gistId = extractGistId(gistUrlOrId)
         const t = getT()
 
-        const response = await egressFetch(
-            `https://api.github.com/gists/${encodeURIComponent(gistId)}`,
-            {
-                headers: { Accept: 'application/json' },
-            },
-        )
+        const response = await fetchGist(gistId)
 
         if (!response.ok) {
             throw new Error(
@@ -399,12 +399,7 @@ class SyncService {
         const gistId = extractGistId(gistUrlOrId)
         const t = getT()
 
-        const response = await egressFetch(
-            `https://api.github.com/gists/${encodeURIComponent(gistId)}`,
-            {
-                headers: { Accept: 'application/json' },
-            },
-        )
+        const response = await fetchGist(gistId)
 
         if (!response.ok) {
             throw new Error(

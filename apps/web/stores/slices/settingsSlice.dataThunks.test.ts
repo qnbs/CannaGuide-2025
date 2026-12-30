@@ -13,9 +13,9 @@ const clearFailureMarkers = vi.hoisted(() => vi.fn())
 
 vi.mock('@/stores/indexedDBStorage', () => ({
     indexedDBStorage: {
-        getItem: vi.fn(async () => null),
-        setItem: vi.fn(async () => undefined),
-        removeItem: vi.fn(async () => undefined),
+        getItem: vi.fn(() => Promise.resolve(null)),
+        setItem: vi.fn(() => Promise.resolve()),
+        removeItem: vi.fn(() => Promise.resolve()),
     },
 }))
 vi.mock('@/bootstrap/persistenceCoordinator', () => ({
@@ -25,17 +25,17 @@ vi.mock('@/services/persistenceFailureMarker', () => ({
     clearAllSnapshotSaveFailures: clearFailureMarkers,
 }))
 vi.mock('@/services/persistedStateService', () => ({
-    removePrimaryPersistedSnapshot: vi.fn(async () => true),
+    removePrimaryPersistedSnapshot: vi.fn(() => Promise.resolve(true)),
     updatePrimaryPersistedSnapshot: vi.fn(),
 }))
 vi.mock('@/services/aiProviderService', () => ({
-    aiProviderService: { clearAllProviderApiKeys: vi.fn(async () => undefined) },
+    aiProviderService: { clearAllProviderApiKeys: vi.fn(() => Promise.resolve()) },
 }))
 vi.mock('@/services/cloudTtsKeyService', () => ({
-    cloudTtsKeyService: { clearApiKey: vi.fn(async () => undefined) },
+    cloudTtsKeyService: { clearApiKey: vi.fn(() => Promise.resolve()) },
 }))
 vi.mock('@/services/porcupineKeyService', () => ({
-    porcupineKeyService: { clearApiKey: vi.fn(async () => undefined) },
+    porcupineKeyService: { clearApiKey: vi.fn(() => Promise.resolve()) },
 }))
 
 const reload = vi.fn()

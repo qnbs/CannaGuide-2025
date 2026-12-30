@@ -1,5 +1,6 @@
 # What the knowledge graph leaves out: generated files, texts and data that have no structure of
-# their own. .gitignore applies as well.
+# their own. .gitignore applies as well. pnpm-lock.yaml is not listed: graphify leaves it out
+# itself, but watches it, because a new version can change where an import leads.
 graphify-out/
 .codegraph/
 .ai-context/
@@ -7,7 +8,6 @@ graphify-out/
 **/dist/
 **/coverage/
 **/node_modules/
-pnpm-lock.yaml
 CHANGELOG.md
 docs/changelog/
 docs/release-notes/

@@ -10,31 +10,26 @@
  * are used here. `codegraph upgrade` and `codegraph install` rewrite the agent files of the whole
  * machine (~/.claude/CLAUDE.md, ~/.codex/config.toml), so this script never calls them.
  */
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 
 import { readReportHeader, renderReport, reportAgeDays } from './graph-report.mjs'
 import { uvRunWithPins } from './graphify-pins.mjs'
+import { endLike, isInstalled, runChild } from './run-child.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const GRAPH = path.join(ROOT, 'graphify-out', 'graph.json')
 const REPORT = path.join(ROOT, 'graphify-out', 'GRAPH_REPORT.md')
-const QUIET = { CODEGRAPH_TELEMETRY: '0', CODEGRAPH_NO_UPDATE_CHECK: '1', DO_NOT_TRACK: '1' }
-
-const run = (command, args) => {
-    const { error, status } = spawnSync(command, args, {
-        cwd: ROOT,
-        env: { ...process.env, ...QUIET },
-        stdio: 'inherit',
-    })
-    if (error) throw error
-    if (status !== 0) throw new Error(`${command} ${args.join(' ')} ended with ${status}`)
+const CHILD = {
+    cwd: ROOT,
+    env: {
+        ...process.env,
+        CODEGRAPH_TELEMETRY: '0',
+        CODEGRAPH_NO_UPDATE_CHECK: '1',
+        DO_NOT_TRACK: '1',
+    },
 }
-
-const isInstalled = (command) =>
-    spawnSync(command, ['--version'], { env: { ...process.env, ...QUIET } }).status === 0
 
 function report() {
     const graph = JSON.parse(readFileSync(GRAPH, 'utf8'))
@@ -43,14 +38,14 @@ function report() {
 }
 
 function update() {
-    run('uv', [...uvRunWithPins(), 'python', '-m', 'graphify', 'update', '.'])
+    runChild('uv', [...uvRunWithPins(), 'python', '-m', 'graphify', 'update', '.'], CHILD)
     report()
-    if (!isInstalled('codegraph')) {
+    if (!isInstalled('codegraph', CHILD)) {
         console.log('[SKIP] codegraph is not installed; it is optional.')
         return
     }
     const known = existsSync(path.join(ROOT, '.codegraph', 'codegraph.db'))
-    run('codegraph', known ? ['sync', '.'] : ['init', '--local-only', '--yes', '.'])
+    runChild('codegraph', known ? ['sync', '.'] : ['init', '--local-only', '--yes', '.'], CHILD)
 }
 
 function status(args) {
@@ -80,8 +75,7 @@ if (command) {
     try {
         command(rest)
     } catch (error) {
-        console.error(`[FAIL] ${error.message}`)
-        process.exitCode = 1
+        endLike(error)
     }
 } else {
     console.error(`Usage: node ./scripts/graphs.mjs ${[...COMMANDS.keys()].join('|')}`)

@@ -112,8 +112,17 @@ function groupRows(graph) {
         ])
 }
 
+/** Without what graphify made itself: it reads saved answers in graphify-out/memory back in. */
+function withoutOwnOutput(graph) {
+    const nodes = graph.nodes.filter((node) => !node.source_file?.startsWith('graphify-out/'))
+    const ids = new Set(nodes.map((node) => node.id))
+    const links = graph.links.filter(({ source, target }) => ids.has(source) && ids.has(target))
+    return { ...graph, nodes, links }
+}
+
 /** The Markdown text of the short report. */
-export function renderReport(graph, builtAt) {
+export function renderReport(fullGraph, builtAt) {
+    const graph = withoutOwnOutput(fullGraph)
     const { nodes, importers, users, areaLinks } = collect(graph)
     const files = new Set(graph.nodes.map((node) => node.source_file).filter(isOwnCode))
     const symbols = sizes(users)
@@ -155,11 +164,18 @@ export function renderReport(graph, builtAt) {
     ].join('\n')
 }
 
+/** Rejects 2026-13-30, which has no age, and 2026-02-30, which JavaScript moves to March. */
+function isRealDay(day) {
+    const time = Date.parse(`${day}T00:00:00Z`)
+    return Number.isFinite(time) && new Date(time).toISOString().startsWith(day)
+}
+
 /** Commit and day a report was built from, or null when the text is not such a report. */
 export function readReportHeader(text) {
-    const commit = /^- Built from commit: `([0-9a-f]{7,40})`$/m.exec(text)?.[1]
-    const day = /^- Built on: (\d{4}-\d{2}-\d{2})$/m.exec(text)?.[1]
-    return commit && day ? { commit, day } : null
+    const lines =
+        /^- Built from commit: `(?<commit>[0-9a-f]{7,40})`\n- Built on: (?<day>\d{4}-\d{2}-\d{2})$/m
+    const header = lines.exec(text)?.groups
+    return header && isRealDay(header.day) ? { ...header } : null
 }
 
 /** Whole days between the day in the report and `now`. */

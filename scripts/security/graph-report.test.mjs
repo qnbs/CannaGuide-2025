@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 
+import { isInstalled } from '../run-child.mjs'
 import { areaOf, readReportHeader, renderReport, reportAgeDays } from '../graph-report.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -48,6 +50,45 @@ test('the header gives commit and day back, and other text gives nothing', () =>
     const header = readReportHeader(renderReport(GRAPH, '2026-12-30'))
     assert.deepEqual(header, { commit: GRAPH.built_at_commit, day: '2026-12-30' })
     assert.equal(readReportHeader('# Graph Report - CannaGuide-2025  (2026-07-13)'), null)
+})
+
+test('a day that does not exist is no header', () => {
+    for (const day of ['2026-13-30', '2026-02-30', '2026-00-10'])
+        assert.equal(readReportHeader(renderReport(GRAPH, day)), null, day)
+    assert.ok(readReportHeader(renderReport(GRAPH, '2028-02-29')))
+})
+
+test('saved answers of graphify do not count', () => {
+    const saved = node('note', 'graphify-out/memory/answer.md')
+    const graph = {
+        ...GRAPH,
+        nodes: [...GRAPH.nodes, saved],
+        links: [...GRAPH.links, link('note', 'store', 'references')],
+    }
+    assert.equal(renderReport(graph, '2026-12-30'), renderReport(GRAPH, '2026-12-30'))
+})
+
+const endOf = (code) => {
+    const url = new URL('../run-child.mjs', import.meta.url).href
+    const script = `import { endLike, runChild } from '${url}'
+try { runChild(process.execPath, ['-e', ${JSON.stringify(code)}]) } catch (error) { endLike(error) }`
+    return spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' })
+}
+
+test('a failed child passes on its exit code or its signal', () => {
+    assert.equal(endOf('process.exit(7)').status, 7)
+    assert.equal(
+        endOf("process.kill(process.pid, 'SIGTERM'); setTimeout(() => {}, 9e3)").signal,
+        'SIGTERM',
+    )
+    assert.equal(endOf('').status, 0)
+})
+
+test('only a missing program counts as not installed', () => {
+    assert.equal(isInstalled('cannaguide-no-such-program'), false)
+    assert.equal(isInstalled(process.execPath), true)
+    // `false --version` starts and fails: that is a problem to show, not an absent program.
+    assert.throws(() => isInstalled('false'), /ended with code 1/)
 })
 
 test('the age comes from the day in the report', () => {

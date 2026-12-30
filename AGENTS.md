@@ -72,17 +72,10 @@ Reinstall only when `pnpm-lock.yaml` actually changed, and always with `--frozen
 ### Local verification on low-end hardware (BINDING)
 
 The maintainer's machine is dual-core with ~4 GB RAM, and **memory is the binding constraint,
-not CPU**. Measured against `apps/web` (TS 6.0.3; method in
-[`docs/toolchain-update.md`](docs/toolchain-update.md)):
-
-| run                                              | wall time | max RSS     |
-| ------------------------------------------------ | --------- | ----------- |
-| `tsc --noEmit`, no `incremental` (the old state) | 321-341 s | **1.54 GB** |
-| `tsc --noEmit`, `incremental`, warm              | **91 s**  | **0.85 GB** |
-
-With ~1.5 GB free in normal use, a 1.5 GB peak was an OOM waiting to happen — that, not the
-wall time, is what kept crashing sessions. `apps/web` now sets `incremental`. An unfiltered
-`turbo run typecheck` builds five tasks on top of this and takes **6-9 minutes**.
+not CPU**. An `apps/web` typecheck costs about 49 s and 0.5 GB warm, or 2 min and 1.4 GB cold
+(method in [`docs/toolchain-update.md`](docs/toolchain-update.md)). With ~1.5 GB free in normal
+use, a cold run is an OOM candidate, and an unfiltered `turbo run typecheck` builds five tasks on
+top of it.
 
 - **Never** run a bare `turbo run <task>`, and never run `pnpm typecheck` / `test` / `lint`
   without `--filter`. Use `pnpm verify` / `verify:test` / `verify:lint`
@@ -108,10 +101,9 @@ wall time, is what kept crashing sessions. `apps/web` now sets `incremental`. An
 
 #### tsgo: measured and rejected
 
-`@typescript/native-preview` measured **171 s / 1.72 GB** — slower _and_ heavier than the
-incremental `tsc` above (91 s / 0.85 GB), so it loses on both axes. It also reports a `TS2430`
-that `tsc` does not, and a gate that goes red on an unfixable error gets switched off. Do not
-adopt it. See [`docs/toolchain-update.md`](docs/toolchain-update.md).
+Typechecks already run the native TypeScript CLI through `scripts/run-native-tsc.mjs`. Do not
+swap in `@typescript/native-preview` or another compiler without new comparative measurements.
+See [`docs/toolchain-update.md`](docs/toolchain-update.md).
 
 ### Secrets
 

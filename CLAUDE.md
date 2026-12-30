@@ -36,18 +36,9 @@ These derive the affected workspaces from the git diff against the merge-base an
 `--concurrency=1`. Calling `turbo run` directly, or an unfiltered pnpm task, is a rule
 violation and must be caught **before** it is executed.
 
-**What a typecheck actually costs here** (measured, `apps/web`, TS 6.0.3 -- see
-`docs/toolchain-update.md` for the method):
-
-| run                                 | wall time | max RSS     |
-| ----------------------------------- | --------- | ----------- |
-| `tsc --noEmit`, no `incremental`    | 321-341 s | **1.54 GB** |
-| `tsc --noEmit`, `incremental`, warm | **91 s**  | **0.85 GB** |
-
-`apps/web` now sets `incremental` (it never did; `packages/ui` and `ai-core` always had a
-cache). The memory drop is the point: at a 1.5 GB peak with ~1.5 GB free, every typecheck was
-an OOM candidate. Do **not** claim "~40 s" -- that figure was in this file, was never
-reproducible, and is what made a slow hook look affordable on paper.
+An `apps/web` typecheck costs about 49 s and 0.5 GB warm, or 2 min and 1.4 GB cold, so a cold
+run is an OOM candidate with ~1.5 GB free (method: `docs/toolchain-update.md`).
+Do **not** claim any other figure without a new measurement.
 
 Work each PR on a **named local branch** (`git switch -c ...`), never in a detached HEAD --
 otherwise every switch invalidates the turbo hash and the cache never hits.
@@ -98,30 +89,21 @@ These look like the safe command. They are not. Each one has cost a session.
 
 4. **An unbounded pnpm override floor can resolve straight into the vulnerability.**
    `overrides:` lives in `pnpm-workspace.yaml` (pnpm 11 ignores package.json's `"pnpm"`
-   field), and `.github/dependabot.yml` _ignores_ those packages **because** they are pinned
-   there -- the two are a pair. Three ways that pair rots, all observed in this repo:
-   an open floor resolves to the newest major, which can itself be vulnerable
-   (`fast-uri: '>=3.1.2'` resolved to 4.1.0, the version GHSA-v2hh-gcrm-f6hx names); an open
-   floor can drag a consumer _into_ an advisory (`js-yaml@3: '>=3.15.0'` resolved depcheck's
-   `js-yaml@^3` up two majors to 5.2.1, i.e. the pin **created** GHSA-pm4m-ph32-ghv5); and a
-   major-scoped key stops matching once the tree moves on, leaving the package both unpinned
+   field), and `.github/dependabot.yml` _ignores_ those packages because they are pinned there.
+   A major-scoped key that stops matching leaves a package both unpinned
    and un-Dependaboted. **Always bound the range** (`>=x.y.z <next-major`), and never add a
    name to the ignore list without an override.
 
-    `node scripts/security/check-override-floors.mjs` (Security job) **fails** on a new
-    unbounded floor, on an orphaned `name@major` selector, and on an ignored package with no
-    override. Remaining pre-existing unbounded pins are an explicit `LEGACY_UNBOUNDED` allowlist
+    `node scripts/security/check-override-floors.mjs` (Security job) enforces this. Remaining
+    pre-existing unbounded pins are an explicit `LEGACY_UNBOUNDED` allowlist
     inside that script -- a ratchet that **may only shrink**, since two of them have already
-    crossed a major (`uuid >=11.1.1` -> 14.0.0, `linkify-it` -> 6.0.0). `basic-ftp` was
-    retired onto `>=6.2.1 <7`. Retiring each remaining pin is a per-package compatibility call.
+    crossed a major (background: `docs/DEVOPS-GATES.md`).
 
 ## Do not reach for tsgo
 
-Measured 2026-07-14 on `apps/web`: `tsgo` (`@typescript/native-preview`) runs in **171 s at a
-1.72 GB peak** -- **slower and heavier** than the incremental `tsc` we actually run (91 s /
-0.85 GB), so it loses on both axes. It also reports a `TS2430` that tsc does not, and a gate
-that goes red on something nobody can fix is a gate that gets switched off. See
-`docs/toolchain-update.md` for the method.
+Typechecks already run the native TypeScript CLI through `scripts/run-native-tsc.mjs`. Do not
+swap in `@typescript/native-preview` or another compiler without new comparative measurements
+(`docs/toolchain-update.md`).
 
 ## Git hooks: run them, do not bypass them
 
@@ -143,11 +125,8 @@ branch, remote or flag out literally (`git push -u origin "refs/heads/$BRANCH"` 
 - `pre-push`: scoped typecheck + `lint-scopes --changed` + file budget + `check:doc-metrics`
   (README badges vs source).
 
-Both slow steps used to ignore the diff: typecheck ran a bare `turbo run` (6-9 min), and
-`lint-scopes` linted every file under the strict scopes -- **measured at 7 min 34 s for a
-branch that touched only docs**. Both are now scoped to what the branch actually changed;
-a push that touches nothing in a strict scope skips that step in 0.2 s. CI still runs the
-full matrix and the full strict-scope lint, so nothing is lost.
+Typecheck and `lint-scopes` are the slow steps. Both are now scoped to what the branch actually changed;
+CI still runs the full matrix and the full strict-scope lint.
 
 If a hook fails, preserve the branch and fix its reported cause. Running the following
 checks can diagnose a failure; it does not authorize bypassing the hook:
@@ -164,20 +143,8 @@ pnpm run check:i18n
 ## Pull requests
 
 - **Keep every PR under ~100 changed files.** CodeRabbit and similar bots silently skip
-  inline review on larger PRs, so the review loop never starts. Warn near 8 commits or
-  50 files; stop adding scope near 12 commits or 75 files; open a successor before
-  15 commits or about 100 files. PR #757 is a documented historical exception (26 commits,
-  89 files at `6b57be331c9841545c5de2a0dfcbfe9d1e77552b`); preserve its history. Count a
-  stacked pull against its parent and the whole stack against `origin/main`:
-
-    ```bash
-    # Stacked pull: this pull, counted against its parent.
-    git rev-list --count "$(git merge-base origin/<parent> HEAD)"..HEAD
-    git diff --name-only "$(git merge-base origin/<parent> HEAD)"...HEAD | wc -l
-    # Against origin/main. For a stacked pull this is the whole stack.
-    git rev-list --count "$(git merge-base origin/main HEAD)"..HEAD
-    git diff --name-only "$(git merge-base origin/main HEAD)"...HEAD | wc -l
-    ```
+  inline review on larger PRs, so the review loop never starts. The budget is under
+  "PR budget" below, and the counting commands are in `docs/PR-REVIEW-LOOP.md`.
 
 **Review coverage:** One qualified review on the exact current head is required for every risk tier (owner decision, 2026-12-22). No second review is requested or awaited once one qualifies, and zero qualified reviews never suffices. Qualified providers are listed in [the review runbook](docs/PR-REVIEW-LOOP.md), which also records the historical PR #857 transition. Record notable changes in the root changelog using the [release runbook](docs/release-process.md#continuous-changelog).
 
@@ -226,10 +193,7 @@ terminal or a CI log renders.
 
 This is a **convention, not a gate** -- do not assume a tool will catch you. `anti-trojan-source`
 runs in the pre-commit `lint-staged` step over `*.{js,jsx,ts,tsx,mjs,cjs}` only, and it detects
-**Trojan Source** attacks (bidirectional-override and other control/confusable characters), not
-non-ASCII in general. Ordinary accented text and dashes pass it: 193 tracked JS/TS files already
-contain non-ASCII bytes. `.yml`/`.json` are not in that glob at all, and `locales/*` plus `*.md`
-are exempt by design.
+**Trojan Source** attacks (control and confusable characters), not non-ASCII in general.
 
 # Architecture at a glance
 
@@ -252,7 +216,7 @@ Two maps orient a session before you open individual files (full detail:
 
 ## Scoped architecture
 
-For Claude, read the nearest nested `CLAUDE.md`: web architecture is in `apps/web/CLAUDE.md`, database and persistence in `apps/web/services/db/CLAUDE.md`, local inference in `apps/web/services/local-ai/CLAUDE.md`, worker dispatch in `apps/web/services/worker-bus/CLAUDE.md`, and shared AI-core in `packages/ai-core/CLAUDE.md`. Codex reads the corresponding nested `AGENTS.md` chain instead. These files add detail and cannot relax the root privacy, legal, integrity or release safeguards.
+Nested `CLAUDE.md` files add scoped detail and cannot relax the root privacy, legal, integrity or release safeguards.
 
 ## Drift gates: docs-truth and a11y ratchet
 

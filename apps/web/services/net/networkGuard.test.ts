@@ -128,6 +128,45 @@ describe('network guard (GH #1079)', () => {
         expect(stored).toEqual([])
     })
 
+    it('writes nothing when one file of a batch fails, like the native addAll', async () => {
+        const failing = 'https://huggingface.co/missing.json'
+        nativeFetch.mockImplementation((input) => {
+            const { url } = input instanceof Request ? input : new Request(input)
+            return Promise.resolve(new Response('x', { status: url === failing ? 404 : 200 }))
+        })
+        await install()
+        await expect(openCache().addAll([MODEL, failing])).rejects.toThrow('status 404')
+        expect(stored).toEqual([])
+    })
+
+    it('sends nothing for a request that a cache cannot hold', async () => {
+        await install()
+        const post = new Request(MODEL, { method: 'POST' })
+        await expect(openCache().add(post)).rejects.toThrow(TypeError)
+        await expect(openCache().add('data:text/plain,x')).rejects.toThrow(TypeError)
+        expect(nativeFetch).not.toHaveBeenCalled()
+    })
+
+    it('leaves no listener behind when a request is cancelled, without AbortSignal.any', async () => {
+        vi.stubGlobal('AbortSignal', { any: undefined })
+        const added = vi.spyOn(EventTarget.prototype, 'addEventListener')
+        nativeFetch.mockImplementation((_input, init) => untilAborted(init?.signal))
+        await install()
+        const cancel = new AbortController()
+        const request = fetch(MODEL, { signal: cancel.signal })
+        cancel.abort(new Error('cancelled'))
+        await expect(request).rejects.toThrow('cancelled')
+
+        const forwarding = added.mock.calls.filter(
+            ([, , options]) => typeof options === 'object' && options.signal,
+        )
+        expect(forwarding).toHaveLength(2)
+        for (const [, , options] of forwarding) {
+            expect(options).toMatchObject({ signal: { aborted: true } })
+        }
+        added.mockRestore()
+    })
+
     it("caches the app's own files while the mode is on", async () => {
         const { setLocalOnlyMode } = await install()
         setLocalOnlyMode(true)

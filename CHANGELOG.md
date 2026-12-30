@@ -14,7 +14,6 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 ### Fixed
 
 - **Local AI in the inference worker recovers after a failed start.** If its AI library could not be loaded once, for example without a connection, every later task failed until the app was restarted. The next task now tries again ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).
-- **Local-Only mode now stops AI model downloads at once.** A file that was already downloading when you switched the mode on used to finish, and one part of the large local language model could still be requested afterwards. Once your saved setting is loaded at the start, every request to the internet that an AI library makes from the app or its inference worker is refused while the mode is on, and running ones are cancelled ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).
 - **Saved API keys and the MQTT password no longer become unreadable.** Two tabs that were opened for the first time could each create an encryption key, and the second replaced the first. The key of an older version was deleted even when moving it failed. A stored key that cannot be decrypted now counts as missing and is never sent to a provider. ([#660](https://github.com/qnbs/CannaGuide-2025/issues/660))
 - **Your data from before an app upgrade is kept.** When a new version changes the storage format, the original now stays on your device until the next such change, without stored keys. Before, the second start replaced it. If there is no room for that copy, the app reports that it could not save and leaves the original untouched. ([#1073](https://github.com/qnbs/CannaGuide-2025/issues/1073))
 - **The update card in the desktop app shows what is new.** The release notes there held only the name and number of the version. This works for updates to versions after v1.12.6. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
@@ -25,6 +24,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Security
 
+- **Local-Only mode now stops AI model downloads at once.** A file that was already downloading when you switched the mode on used to finish, and one part of the large local language model could still be requested afterwards. Once your saved setting is loaded at the start, every request to the internet that an AI library makes from the app or its inference worker is refused while the mode is on, and running ones are cancelled ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).
 - **The desktop app on Linux no longer loses its connection to the desktop, or uses up memory, because of a single malformed D-Bus message.** The affected Rust libraries are updated to fixed versions (`zbus` 5.19.2 and `zvariant` 5.15.2 for RUSTSEC-2026-0724, -0740 and -0741; `rustix` 1.1.6 and `tao` 0.37.2 for the memory-safety notices RUSTSEC-2026-0486 and -0717), and a test keeps them from falling back. ([#1091](https://github.com/qnbs/CannaGuide-2025/pull/1091))
 
 ### Internal

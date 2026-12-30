@@ -522,6 +522,33 @@ describe('snapshot revision (GH #669)', () => {
         await expect(tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).resolves.toBeNull()
     })
 
+    it('stores the pre-upgrade copy with an update that comes before the first save', async () => {
+        const tab = await openTab()
+        await tab.storage.setItem(REDUX_STATE_KEY, 'older')
+        tab.revision.keepWithNextSave('before the upgrade')
+
+        await tab.revision.updateSnapshot((current) => `${current}+updated`)
+
+        expect(await tab.storage.getItem(REDUX_STATE_KEY)).toBe('older+updated')
+        expect(await tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).toBe('before the upgrade')
+    })
+
+    it('keeps the new copy when the AI history is cleared during the first save', async () => {
+        const tab = await openTab()
+        const { removeAiHistoryFromPreUpgradeCopy } =
+            await import('@/services/migration/preUpgradeCopy')
+        await tab.storage.setItem(REDUX_STATE_PRE_UPGRADE_KEY, '{"version":4,"archives":"old"}')
+        await tab.revision.rememberStoredRevision()
+        tab.revision.keepWithNextSave('{"version":5,"archives":"new"}')
+
+        await Promise.all([
+            removeAiHistoryFromPreUpgradeCopy(),
+            tab.revision.writeSnapshot('first save'),
+        ])
+
+        expect(await tab.storage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)).toBe('{"version":5}')
+    })
+
     it('stores neither the copy nor the snapshot for a stale tab', async () => {
         const first = await openTab()
         const second = await openTab()

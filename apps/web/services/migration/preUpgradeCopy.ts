@@ -69,10 +69,7 @@ export const buildPreUpgradeCopy = (snapshot: string): string | null => {
 export const removeAiHistoryFromPreUpgradeCopy = async (): Promise<void> => {
     editPendingCopy(withoutAiHistory)
     try {
-        const copy = await indexedDBStorage.getItem(REDUX_STATE_PRE_UPGRADE_KEY)
-        if (!copy) return
-        const kept = withoutAiHistory(copy)
-        if (kept !== copy) await indexedDBStorage.setItem(REDUX_STATE_PRE_UPGRADE_KEY, kept)
+        await indexedDBStorage.updateItem(REDUX_STATE_PRE_UPGRADE_KEY, withoutAiHistory)
     } catch (error) {
         console.debug('[Migration] The pre-upgrade copy still holds AI history:', error)
     }

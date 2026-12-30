@@ -13,8 +13,7 @@ const clearFailureMarkers = vi.hoisted(() => vi.fn())
 
 vi.mock('@/stores/indexedDBStorage', () => ({
     indexedDBStorage: {
-        getItem: vi.fn(() => Promise.resolve(null)),
-        setItem: vi.fn(() => Promise.resolve()),
+        updateItem: vi.fn(() => Promise.resolve()),
         removeItem: vi.fn(() => Promise.resolve()),
     },
 }))
@@ -96,16 +95,13 @@ describe('resetAllData (#711 review)', () => {
 
     it('removes the AI history from the pre-upgrade copy when that slice is reset', async () => {
         vi.mocked(updatePrimaryPersistedSnapshot).mockResolvedValueOnce(true)
-        vi.mocked(indexedDBStorage.getItem).mockResolvedValueOnce(
-            JSON.stringify({ archives: 'saved answer', notes: 'mine' }),
-        )
+        const copy = JSON.stringify({ archives: 'saved answer', notes: 'mine' })
 
         await resetSliceData('archives')(vi.fn(), () => ({}), null)
 
-        expect(indexedDBStorage.setItem).toHaveBeenCalledExactlyOnceWith(
-            REDUX_STATE_PRE_UPGRADE_KEY,
-            JSON.stringify({ notes: 'mine' }),
-        )
+        const [key, update] = vi.mocked(indexedDBStorage.updateItem).mock.calls[0] ?? []
+        expect(key).toBe(REDUX_STATE_PRE_UPGRADE_KEY)
+        expect(update?.(copy)).toBe(JSON.stringify({ notes: 'mine' }))
         expect(reload).toHaveBeenCalledOnce()
     })
 

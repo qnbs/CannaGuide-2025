@@ -285,6 +285,7 @@ export const updateSnapshot = async (
         REDUX_STATE_REVISION_KEY,
         expected,
         newRevision(),
+        preUpgradeCopy,
     )
     if (!applied) {
         onStaleSnapshot?.()

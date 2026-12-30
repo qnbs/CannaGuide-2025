@@ -36,6 +36,11 @@ vi.mock('@/stores/indexedDBStorage', () => ({
             db.data.set(key, value)
             return Promise.resolve()
         },
+        updateItem: (key: string, update: (stored: string) => string) => {
+            const stored = db.data.get(key)
+            if (stored !== undefined) db.data.set(key, update(stored))
+            return Promise.resolve()
+        },
         removeItem: (key: string) => {
             db.data.delete(key)
             return Promise.resolve()
@@ -607,6 +612,19 @@ describe('the copy from before a schema upgrade (#1073)', () => {
         await expect(save()).resolves.toBe(true)
         expect(db.data.get(REDUX_STATE_PRE_UPGRADE_KEY)).toBe(olderSnapshotWithPlant())
         expect(db.data.get(REDUX_STATE_KEY)).not.toBe(olderSnapshotWithPlant())
+    })
+
+    it('starts from an older backup again when its copy could not be stored', async () => {
+        db.data.set(REDUX_STATE_KEY, '{corrupt')
+        db.data.set(REDUX_STATE_BACKUP_KEY, olderSnapshotWithPlant())
+        db.failSet.add(REDUX_STATE_PRE_UPGRADE_KEY)
+
+        for (const _start of ['first', 'second']) {
+            const store = await createAppStore()
+            expect(store.getState().simulation.plants.ids).toEqual(['plant-1'])
+            await setupPersistedStateSync(store)().catch(() => undefined)
+            expect(db.data.get(REDUX_STATE_BACKUP_KEY)).toBe(olderSnapshotWithPlant())
+        }
     })
 
     it('also keeps an older backup that a start had to recover from', async () => {

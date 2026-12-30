@@ -148,6 +148,14 @@ const refreshStartupBackup = async (snapshot: string): Promise<void> => {
 }
 
 /**
+ * Writes the backup over the unusable primary before a start from it; false when that
+ * failed. A backup in an older schema may be the only original left: written back now, it
+ * would be stored migrated and without a copy, so the first save stores both (#1073).
+ */
+const prepareBackupStart = async (backup: string): Promise<boolean> =>
+    buildPreUpgradeCopy(backup) !== null || (await tryRepairPrimaryPersistedSnapshot(backup))
+
+/**
  * Where the last `createAppStore()` took its state from: the saved snapshot, the
  * startup backup, or nothing (a first start, or data that could not be read). The
  * desktop startup report sends it, so the runtime smoke test can tell a restart that
@@ -199,8 +207,8 @@ export const createAppStore = async (options: CreateAppStoreOptions = {}): Promi
             }
 
             console.debug('[Store] Attempting recovery from pre-migration backup snapshot.')
-            const repaired = await tryRepairPrimaryPersistedSnapshot(backupString)
-            return repaired ? hydratePersistedState(backupString) : undefined
+            const usable = await prepareBackupStart(backupString)
+            return usable ? hydratePersistedState(backupString) : undefined
         } catch (backupError) {
             // A newer build's backup stops the start like a newer primary does (#666).
             if (isNewerSnapshotError(backupError)) throw backupError

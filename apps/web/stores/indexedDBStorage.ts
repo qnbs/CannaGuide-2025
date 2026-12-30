@@ -197,6 +197,27 @@ const replaceRotatingRevision = async (
     })
 }
 
+/**
+ * Replaces a stored value with `update(value)` in one transaction, so a value that is
+ * stored meanwhile is never overwritten with an older one. Nothing stored: nothing to do.
+ */
+const updateStoredItem = async (
+    name: string,
+    update: (stored: string) => string,
+): Promise<void> => {
+    const conn = await openDB()
+    return new Promise<void>((resolve, reject) => {
+        const transaction = conn.transaction(STORE_NAME, 'readwrite')
+        const store = transaction.objectStore(STORE_NAME)
+        const read: IDBRequest<unknown> = store.get(name)
+        read.onsuccess = () => {
+            if (typeof read.result === 'string') store.put(update(read.result), name)
+        }
+        transaction.oncomplete = () => resolve()
+        transaction.onabort = () => reject(transaction.error ?? new Error('Transaction aborted'))
+    })
+}
+
 /** Whether `name` is stored, without reading its value (the snapshot can be megabytes). */
 export const hasStoredItem = async (name: string): Promise<boolean> =>
     (await performTx('readonly', (store) => store.count(name))) > 0
@@ -204,11 +225,13 @@ export const hasStoredItem = async (name: string): Promise<boolean> =>
 export type RevisionedStateStorage = StateStorage & {
     setItemIfRevision: typeof putIfRevision
     replaceItemRotatingRevision: typeof replaceRotatingRevision
+    updateItem: typeof updateStoredItem
 }
 
 export const indexedDBStorage: RevisionedStateStorage = {
     setItemIfRevision: putIfRevision,
     replaceItemRotatingRevision: replaceRotatingRevision,
+    updateItem: updateStoredItem,
     getItem: async (name: string): Promise<string | null> => {
         const result = await performTx('readonly', (store) => store.get(name))
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- IDB returns unknown

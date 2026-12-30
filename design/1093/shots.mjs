@@ -3,7 +3,7 @@
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import console from 'node:console'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -11,6 +11,7 @@ import { URL } from 'node:url'
 const [out, set = 'quick'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
 const page = new URL('./index.html', import.meta.url).href
+const profile = mkdtempSync(join(tmpdir(), 'sketch-'))
 const chrome = spawn(
     'google-chrome',
     [
@@ -19,11 +20,23 @@ const chrome = spawn(
         '--no-first-run',
         '--allow-file-access-from-files',
         '--remote-debugging-port=0',
-        `--user-data-dir=${mkdtempSync(join(tmpdir(), 'sketch-'))}`,
+        `--user-data-dir=${profile}`,
         'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
 )
+// The profile goes when Chrome has gone, also after an error in this script.
+const gone = new Promise((ok) => chrome.once('exit', ok)).then(() =>
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
+)
+const fail = async (error) => {
+    console.error(error)
+    chrome.kill()
+    await gone
+    process.exit(1)
+}
+process.on('uncaughtException', fail)
+process.on('unhandledRejection', fail)
 const wsUrl = await new Promise((ok) => {
     let t = ''
     chrome.stderr.on('data', (d) => {
@@ -104,7 +117,7 @@ for (const j of jobs) {
     const { result } = await send('Runtime.evaluate', {
         awaitPromise: true,
         returnByValue: true,
-        expression: `document.fonts.ready.then(() => { document.querySelector('nav').style.position = innerWidth < 900 ? 'static' : 'fixed'; const bar = document.querySelector('.add'); if (bar && innerWidth < 900) bar.style.position = 'static'; const cut = [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 && !b.closest('.bench')).map((b) => b.textContent.trim().slice(0, 30)); return { h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, font: document.fonts.check('17px Atkinson') && document.fonts.check('20px Lexend'), cut } })`,
+        expression: `document.fonts.ready.then(() => { const cut = [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1 && !b.closest('.bench')).map((b) => b.textContent.trim().slice(0, 30)); return { h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, font: document.fonts.check('17px Atkinson') && document.fonts.check('20px Lexend'), cut } })`,
     })
     const r = result.value
     const name = [
@@ -121,6 +134,17 @@ for (const j of jobs) {
         bad++
         console.log(`[WARN] ${name}: width ${r.w}, cut ${JSON.stringify(r.cut)}, fonts ${r.font}`)
     }
+    // Below 900 px two pictures: the screen as it is, with its fixed bars, and the whole page,
+    // where the bars stand at the end so that they do not cover the middle of a long picture.
+    if (j.w < 900) {
+        const screen = await send('Page.captureScreenshot', { format: 'png' })
+        writeFileSync(join(out, `${name}-screen.png`), Buffer.from(screen.data, 'base64'))
+        const flat = await send('Runtime.evaluate', {
+            returnByValue: true,
+            expression: `for (const bar of document.querySelectorAll('nav, .add')) bar.style.position = 'static'; document.documentElement.scrollHeight`,
+        })
+        r.h = flat.result.value
+    }
     const { data } = await send('Page.captureScreenshot', {
         format: 'png',
         captureBeyondViewport: true,
@@ -131,3 +155,4 @@ for (const j of jobs) {
 console.log(`${jobs.length} pictures, ${bad} with a finding`)
 ws.close()
 chrome.kill()
+await gone

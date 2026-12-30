@@ -1,0 +1,43 @@
+# Diagnosis only, never merged: which step of the Local-Only switch crashes the Firefox page?
+name: Diag Firefox crash
+on:
+    push:
+        branches: ['diag/firefox-local-only-crash']
+permissions:
+    contents: read
+    actions: read
+jobs:
+    probe:
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        steps:
+            - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+              with:
+                  egress-policy: audit
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: ./.github/actions/setup-node-ci
+            - run: pnpm --filter @cannaguide/web exec playwright install-deps firefox
+            - run: pnpm --filter @cannaguide/web exec playwright install firefox
+            - name: Build of main 3234191d, as tested in run 52794854027
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh run download 52794854027 -R "$GITHUB_REPOSITORY" -n dist -D apps/web/dist
+            - name: Probe
+              working-directory: apps/web
+              env:
+                  DEBUG: pw:browser
+              run: pnpm exec playwright test -c playwright.config.ts --project=firefox --retries=0 --workers=1 diag-firefox 2> stderr.log || true
+            - name: Firefox output around the crashes
+              if: always()
+              working-directory: apps/web
+              run: |
+                  grep -vE "Sandbox|glxtest|dbus|libEGL" stderr.log | grep -iE "crash|assert|panic|signal|fatal|exited|MOZ_|IPC|worker" | cut -c1-400 | tail -120 || true
+                  wc -l stderr.log
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: always()
+              with:
+                  name: diag-firefox
+                  path: |
+                      apps/web/stderr.log
+                      apps/web/test-results/
+                  retention-days: 3

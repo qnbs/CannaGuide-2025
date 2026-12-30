@@ -24,6 +24,18 @@ const discardSecureDb = (): void => {
 }
 let cachedEncryptionKey: CryptoKey | null = null
 
+/**
+ * The payload is encrypted, but not with this profile's key, or it is damaged. Callers
+ * treat the value as missing: the ciphertext itself must never be used as a credential.
+ */
+export class DecryptionError extends Error {
+    override readonly name = 'DecryptionError'
+
+    constructor() {
+        super('[cryptoService] The stored value cannot be decrypted.')
+    }
+}
+
 const toIndexedDbError = (error: DOMException | null, fallbackMessage: string): Error =>
     error ?? new Error(fallbackMessage)
 
@@ -77,9 +89,7 @@ const parseEncryptedPayload = (payload: string): EncryptedPayload | null => {
 }
 
 async function getOrCreateEncryptionKey(): Promise<CryptoKey> {
-    if (cachedEncryptionKey) {
-        return cachedEncryptionKey
-    }
+    if (cachedEncryptionKey) return cachedEncryptionKey
 
     const persisted = await getPersistedEncryptionKey()
     if (persisted) {
@@ -87,19 +97,15 @@ async function getOrCreateEncryptionKey(): Promise<CryptoKey> {
         return persisted
     }
 
-    const migrated = await migrateLegacyEncryptionKey()
-    if (migrated) {
-        cachedEncryptionKey = migrated
-        return migrated
-    }
+    const legacy = await importLegacyEncryptionKey()
+    if (legacy) return migrateLegacyEncryptionKey(legacy)
 
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
         'encrypt',
         'decrypt',
     ])
-    await persistEncryptionKey(key)
-    cachedEncryptionKey = key
-    return key
+    cachedEncryptionKey = await storeEncryptionKeyOnce(key)
+    return cachedEncryptionKey
 }
 
 function openSecureDb(): Promise<IDBDatabase> {
@@ -167,57 +173,71 @@ async function getPersistedEncryptionKey(): Promise<CryptoKey | null> {
     return result instanceof CryptoKey ? result : null
 }
 
-async function persistEncryptionKey(key: CryptoKey): Promise<void> {
-    cachedEncryptionKey = key
+/**
+ * Stores `key` unless a key exists, and resolves to the stored one when the transaction
+ * is complete. Two tabs that both start without a key thus end up with the same one;
+ * replacing a key would make everything encrypted with it unreadable (#660).
+ */
+async function storeEncryptionKeyOnce(key: CryptoKey): Promise<CryptoKey> {
     const db = await openSecureDb()
-    const transaction = db.transaction(SECURE_STORE, 'readwrite')
-    const store = transaction.objectStore(SECURE_STORE)
-    await requestToPromise(store.put(key, SECURE_KEY_ID))
+    return new Promise<CryptoKey>((resolve, reject) => {
+        const transaction = db.transaction(SECURE_STORE, 'readwrite')
+        const store = transaction.objectStore(SECURE_STORE)
+        const existing: IDBRequest<unknown> = store.get(SECURE_KEY_ID)
+        let stored = key
+        existing.onsuccess = () => {
+            if (existing.result instanceof CryptoKey) stored = existing.result
+            else store.put(key, SECURE_KEY_ID)
+        }
+        transaction.oncomplete = () => resolve(stored)
+        transaction.onabort = () =>
+            reject(
+                toIndexedDbError(
+                    transaction.error,
+                    '[cryptoService] The encryption key could not be stored.',
+                ),
+            )
+    })
 }
 
-async function migrateLegacyEncryptionKey(): Promise<CryptoKey | null> {
-    let storedRaw: string | null = null
-
+/** The key that older versions kept in localStorage, or null when there is no usable one. */
+async function importLegacyEncryptionKey(): Promise<CryptoKey | null> {
     try {
-        storedRaw = localStorage.getItem(CRYPTO_KEY_STORAGE)
-    } catch {
-        return null
-    }
-
-    if (!storedRaw) {
-        return null
-    }
-
-    try {
-        const raw = base64ToBytes(storedRaw)
+        const storedRaw = localStorage.getItem(CRYPTO_KEY_STORAGE)
+        if (!storedRaw) return null
         // Pass Uint8Array directly as BufferSource -- avoids Node.js
         // ArrayBuffer pool issues where .buffer returns oversized backing store.
-        const importedKey = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, [
-            'encrypt',
-            'decrypt',
-        ])
-        await persistEncryptionKey(importedKey)
-        cachedEncryptionKey = importedKey
-
-        try {
-            localStorage.removeItem(CRYPTO_KEY_STORAGE)
-        } catch {
-            // Ignore cleanup failures after successful migration.
-        }
-
-        return importedKey
-    } catch (error) {
-        console.debug(
-            '[cryptoService] Legacy key migration failed, ignoring legacy payload.',
-            error,
+        return await crypto.subtle.importKey(
+            'raw',
+            base64ToBytes(storedRaw),
+            { name: 'AES-GCM' },
+            false,
+            ['encrypt', 'decrypt'],
         )
-        try {
-            localStorage.removeItem(CRYPTO_KEY_STORAGE)
-        } catch {
-            // Ignore cleanup failures.
-        }
+    } catch (error) {
+        console.debug('[cryptoService] The legacy key cannot be read.', error)
         return null
     }
+}
+
+/**
+ * Moves the legacy key into the secure database. It is removed from localStorage only
+ * once it is stored there: until then it is the only key that can read the user's
+ * credentials, so a failed move keeps it, works with it and is tried again later.
+ */
+async function migrateLegacyEncryptionKey(legacy: CryptoKey): Promise<CryptoKey> {
+    try {
+        cachedEncryptionKey = await storeEncryptionKeyOnce(legacy)
+    } catch (error) {
+        console.debug('[cryptoService] The legacy key stays in place for now.', error)
+        return legacy
+    }
+    try {
+        localStorage.removeItem(CRYPTO_KEY_STORAGE)
+    } catch {
+        // Ignore cleanup failures after successful migration.
+    }
+    return cachedEncryptionKey
 }
 
 /** Close the secure-key database connection and refuse new opens until release. */
@@ -243,6 +263,7 @@ export async function encrypt(plaintext: string): Promise<string> {
     })
 }
 
+/** Decrypts a payload of `encrypt`; other text is returned as it is. Throws DecryptionError. */
 export async function decrypt(payload: string): Promise<string> {
     const parsed = parseEncryptedPayload(payload)
     if (!parsed) return payload
@@ -256,7 +277,7 @@ export async function decrypt(payload: string): Promise<string> {
         const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, encrypted)
         return new TextDecoder().decode(decrypted)
     } catch {
-        return payload
+        throw new DecryptionError()
     }
 }
 
@@ -278,38 +299,6 @@ export async function ensureEncrypted(
     }
     const encrypted = await encrypt(value)
     return { payload: encrypted, migrated: true }
-}
-
-/**
- * Rotate the encryption key: generate a new AES-256-GCM key and re-encrypt
- * all provided encrypted payloads with the new key.
- *
- * Returns an array of re-encrypted payloads in the same order as the input.
- * Callers are responsible for persisting the re-encrypted values.
- */
-export async function rotateEncryptionKey(
-    encryptedPayloads: string[],
-): Promise<{ reEncrypted: string[] }> {
-    // 1. Decrypt all payloads with the current key
-    const decrypted: string[] = []
-    for (const payload of encryptedPayloads) {
-        decrypted.push(await decrypt(payload))
-    }
-
-    // 2. Generate a new key and persist it (replaces old key)
-    const newKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
-        'encrypt',
-        'decrypt',
-    ])
-    await persistEncryptionKey(newKey)
-
-    // 3. Re-encrypt all values with the new key
-    const reEncrypted: string[] = []
-    for (const plain of decrypted) {
-        reEncrypted.push(await encrypt(plain))
-    }
-
-    return { reEncrypted }
 }
 
 /**

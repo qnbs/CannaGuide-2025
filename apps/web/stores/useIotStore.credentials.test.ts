@@ -5,14 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const crypto = vi.hoisted(() => ({
     releaseDecrypt: (): void => undefined,
-    failDecrypt: false,
+    failure: null as Error | null,
+    DecryptionError: class extends Error {},
 }))
 vi.mock('@/services/cryptoService', () => ({
+    DecryptionError: crypto.DecryptionError,
     encrypt: async (value: string) => `sealed:${value}`,
     decrypt: (value: string) =>
         new Promise<string>((resolve, reject) => {
             crypto.releaseDecrypt = () =>
-                crypto.failDecrypt ? reject(new Error('bad key')) : resolve(value.slice(7))
+                crypto.failure ? reject(crypto.failure) : resolve(value.slice(7))
         }),
 }))
 
@@ -25,7 +27,7 @@ const load = async () => {
 describe('loading the saved broker credential', () => {
     beforeEach(() => {
         localStorage.clear()
-        crypto.failDecrypt = false
+        crypto.failure = null
     })
 
     it('applies the saved value when nothing changed meanwhile', async () => {
@@ -40,20 +42,42 @@ describe('loading the saved broker credential', () => {
     })
 
     it.each([
-        ['succeeds', false],
-        ['fails', true],
-    ])('keeps a value typed while the saved one decrypts, when decryption %s', async (_, fails) => {
+        ['succeeds', null],
+        ['fails', new crypto.DecryptionError()],
+    ])(
+        'keeps a value typed while the saved one decrypts, when decryption %s',
+        async (_, failure) => {
+            const store = await load()
+            await store.getState().setPassword('grow-room')
+            store.setState({ password: '' })
+            const loading = store.getState().loadPersistedPassword()
+            const typedLater = 'grow-room-2'
+            await store.getState().setPassword(typedLater)
+            crypto.failure = failure
+            crypto.releaseDecrypt()
+            await loading
+            // Neither the saved value nor a failed decryption may replace the newer one.
+            expect(store.getState().password).toBe(typedLater)
+            expect(store.getState().encryptedPassword).toBe(`sealed:${typedLater}`)
+        },
+    )
+
+    it.each([
+        ['removes a saved value that is unreadable for good', new crypto.DecryptionError(), ''],
+        [
+            'keeps the saved value when the key database does not open',
+            new Error('blocked'),
+            'sealed:grow-room',
+        ],
+    ])('%s', async (_, failure, expected) => {
         const store = await load()
         await store.getState().setPassword('grow-room')
         store.setState({ password: '' })
         const loading = store.getState().loadPersistedPassword()
-        const typedLater = 'grow-room-2'
-        await store.getState().setPassword(typedLater)
-        crypto.failDecrypt = fails
+        crypto.failure = failure
         crypto.releaseDecrypt()
         await loading
-        // Neither the saved value nor a failed decryption may replace the newer one.
-        expect(store.getState().password).toBe(typedLater)
-        expect(store.getState().encryptedPassword).toBe(`sealed:${typedLater}`)
+        expect(store.getState().encryptedPassword).toBe(expected)
+        expect(store.getState().password).toBe('')
     })
 })

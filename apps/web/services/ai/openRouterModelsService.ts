@@ -261,7 +261,8 @@ const PREFERENCE_KEYS: readonly string[] = [OPENROUTER_TASK_MODELS_KEY, OPENROUT
 /** For "Reset all data": forgets the chosen models and the favorites. */
 export const clearOpenRouterPreferences = (): void => {
     try {
-        for (const key of PREFERENCE_KEYS) localStorage.removeItem(key)
+        localStorage.removeItem(OPENROUTER_TASK_MODELS_KEY)
+        localStorage.removeItem(OPENROUTER_FAVORITES_KEY)
     } catch {
         // Without access to localStorage nothing was stored either.
     }

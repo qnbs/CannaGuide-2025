@@ -1,0 +1,27 @@
+[
+    {
+        "file": "visual-regression.e2e.ts",
+        "reason": "The 45 references are outdated and 36 of them do not show their color theme (evidence in #1099). New visual tests with their own required job replace them."
+    },
+    {
+        "file": "screenshots.e2e.ts",
+        "reason": "Takes pictures for the help pages and checks nothing (#657)."
+    },
+    {
+        "project": "chromium",
+        "file": "voice-workflow.e2e.ts",
+        "title": "graceful degradation without SpeechRecognition API",
+        "reason": "Chromium has this interface; the test is about a browser without it and runs in Firefox."
+    },
+    {
+        "project": "firefox",
+        "file": "mobile-no-overflow.e2e.ts",
+        "reason": "Playwright cannot emulate a phone in Firefox. It runs in Chromium and in mobile Chrome."
+    },
+    {
+        "project": "firefox",
+        "file": "webllm-inference.e2e.ts",
+        "title": "WebGPU-dependent preload",
+        "reason": "Firefox on the runner has no WebGPU. It runs in Chromium."
+    }
+]

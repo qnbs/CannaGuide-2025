@@ -4,6 +4,8 @@ import type { Plant } from '@/types'
 import type { RoomSlot } from '@/utils/roomSlots'
 import { ASPECT_RATIO, MAX_PIXEL_RATIO, ROOM_HEIGHT } from './constants'
 import {
+    type Atmosphere,
+    atmosphereOf,
     createAtmosphereParticles,
     createGrowRoom,
     createPlant3D,
@@ -122,14 +124,11 @@ const moveParticles = (particles: THREE.Points, time: number): void => {
     positions.needsUpdate = true
 }
 
-/** Throws when the browser gives no graphics context. */
-export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement): RoomView => {
-    const renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: false,
-        failIfMajorPerformanceCaveat: true,
-    })
+const buildView = (
+    renderer: THREE.WebGLRenderer,
+    canvas: HTMLCanvasElement,
+    container: HTMLElement,
+): RoomView => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.1
@@ -141,6 +140,7 @@ export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement
 
     const placePlants = createPlaces(scene)
     let particles: THREE.Points | null = null
+    let air: Atmosphere | null = null
     let still = false
     let touched = false
     let closed = false
@@ -197,8 +197,11 @@ export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement
             requestDraw()
         },
         showVpd: (vpd) => {
+            const next = atmosphereOf(vpd)
+            if (next.count === air?.count && next.color === air.color) return
+            air = next
             if (particles) removeFrom(scene, particles)
-            particles = createAtmosphereParticles(vpd)
+            particles = createAtmosphereParticles(next)
             scene.add(particles)
             requestDraw()
         },
@@ -230,5 +233,21 @@ export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement
             disposeObject(scene)
             renderer.dispose()
         },
+    }
+}
+
+/** Throws when the browser gives no graphics context, and then leaves none behind. */
+export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement): RoomView => {
+    const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        failIfMajorPerformanceCaveat: true,
+    })
+    try {
+        return buildView(renderer, canvas, container)
+    } catch (error) {
+        renderer.dispose()
+        throw error
     }
 }

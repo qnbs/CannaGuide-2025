@@ -209,8 +209,10 @@ describe('GrowRoom3D', () => {
     it('comes back with a new picture and working keys after the context was lost', () => {
         roomWith({ 0: plant('one') }, true)
         settle()
+        canvas().focus()
         fireEvent(canvas(), new Event('webglcontextlost', { cancelable: true }))
         expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Try Again' })).toHaveFocus()
         expect(gpu.disposed).toBe(1)
         expect(settle()).toBe(0)
 
@@ -218,6 +220,7 @@ describe('GrowRoom3D', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         settle()
         expect(screen.queryByRole('alert')).toBeNull()
+        expect(canvas()).toHaveFocus()
         expect(gpu.drawings.length).toBeGreaterThan(before)
         const { camera } = lastDrawing()
         fireEvent.keyDown(canvas(), { key: 'ArrowRight' })
@@ -230,11 +233,40 @@ describe('GrowRoom3D', () => {
         gpu.refuse = true
         roomWith({ 0: plant('one') })
         expect(screen.getByRole('alert')).toBeInTheDocument()
+        // Nobody was working in the room yet, so the focus stays where it is.
+        expect(document.body).toHaveFocus()
         expect(gpu.drawings).toEqual([])
+        fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
+        expect(screen.getByRole('button', { name: 'Try Again' })).toHaveFocus()
         gpu.refuse = false
         fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         settle()
         expect(lastDrawing().plantsAt).toEqual([-0.8])
+    })
+
+    it('gives the graphics context back when the rest of the room cannot be built', () => {
+        vi.stubGlobal(
+            'ResizeObserver',
+            vi.fn(function () {
+                throw new Error('not here')
+            }),
+        )
+        roomWith({ 0: plant('one') })
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect([gpu.created, gpu.disposed]).toEqual([1, 1])
+    })
+
+    it('keeps still when only the device asks for less motion, and follows a change', () => {
+        const media = Object.assign(new EventTarget(), { matches: true })
+        vi.stubGlobal('matchMedia', () => media)
+        roomWith({ 0: plant('one') })
+        settle()
+        expect(settle()).toBe(0)
+        media.matches = false
+        act(() => {
+            media.dispatchEvent(new Event('change'))
+        })
+        expect(settle()).toBeGreaterThan(0)
     })
 
     it('leaves nothing running after it is closed twenty times', () => {

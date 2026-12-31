@@ -140,8 +140,18 @@ export const createGrowRoom = (): THREE.Group => {
     return group
 }
 
-export const createAtmosphereParticles = (vpd: number): THREE.Points => {
-    const count = Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES)
+export interface Atmosphere {
+    count: number
+    color: ReturnType<typeof vpdToColor>
+}
+
+/** How the air looks at this vapour pressure deficit. */
+export const atmosphereOf = (vpd: number): Atmosphere => ({
+    count: Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES),
+    color: vpdToColor(vpd),
+})
+
+export const createAtmosphereParticles = ({ count, color }: Atmosphere): THREE.Points => {
     const geometry = new THREE.BufferGeometry()
     const positions = new Float32Array(count * 3)
     const randomBuffer = new Uint32Array(Math.max(1, count * 3))
@@ -165,7 +175,6 @@ export const createAtmosphereParticles = (vpd: number): THREE.Points => {
 
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
 
-    const color = vpdToColor(vpd)
     const material = new THREE.PointsMaterial({
         size: 0.03,
         color,

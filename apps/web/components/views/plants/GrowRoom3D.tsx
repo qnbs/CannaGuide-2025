@@ -11,7 +11,8 @@ import { useTranslation } from 'react-i18next'
 import { sensorStore } from '@/stores/sensorStore'
 import { Card } from '@/components/common/Card'
 import { useAppSelector } from '@/stores/store'
-import { selectGardenHealthMetrics, selectSettings } from '@/stores/selectors'
+import { selectGardenHealthMetrics } from '@/stores/selectors'
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { useRoomSlots } from '@/hooks/useSimulationBridge'
 import { Button } from '@/components/common/Button'
 import { cn } from '@/lib/utils'
@@ -27,14 +28,16 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
     const containerRef = useRef<HTMLDivElement | null>(null)
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
     const viewRef = useRef<RoomView | null>(null)
+    const retryRef = useRef<HTMLButtonElement | null>(null)
+    /** The keyboard was in the room when it failed, or on "try again": it goes with the change. */
+    const keepsFocusRef = useRef(false)
     const [failure, setFailure] = useState<'unavailable' | 'lost' | null>(null)
     const [isFullscreen, setIsFullscreen] = useState(false)
 
     const roomSlots = useRoomSlots()
     const plantCount = roomSlots.filter(({ state }) => state === 'assigned').length
     const gardenMetrics = useAppSelector(selectGardenHealthMetrics)
-    const settings = useAppSelector(selectSettings)
-    const reducedMotion = settings.general.reducedMotion
+    const reducedMotion = usePrefersReducedMotion()
 
     const vpdValue = gardenMetrics.avgVPD
     const avgTemp = gardenMetrics.avgTemp
@@ -109,7 +112,10 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
             return
         }
         viewRef.current = view
-        const handleContextLost = (): void => setFailure('lost')
+        const handleContextLost = (): void => {
+            keepsFocusRef.current = document.activeElement === canvas
+            setFailure('lost')
+        }
         canvas.addEventListener('webglcontextlost', handleContextLost)
         return () => {
             canvas.removeEventListener('webglcontextlost', handleContextLost)
@@ -122,6 +128,15 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
     useEffect(() => viewRef.current?.showSlots(roomSlots), [roomSlots, failure])
     useEffect(() => viewRef.current?.showVpd(vpdValue), [vpdValue, failure])
     useEffect(() => viewRef.current?.setStill(reducedMotion), [reducedMotion, failure])
+
+    useEffect(() => {
+        if (keepsFocusRef.current) (retryRef.current ?? canvasRef.current)?.focus()
+    }, [failure])
+
+    const retry = useCallback(() => {
+        keepsFocusRef.current = true
+        setFailure(null)
+    }, [])
 
     const showFallback = failure !== null
 
@@ -250,7 +265,7 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
                                 {t('plantsView.growRoom3d.webglUnavailableHint')}
                             </p>
                         </div>
-                        <Button variant="secondary" size="sm" onClick={() => setFailure(null)}>
+                        <Button ref={retryRef} variant="secondary" size="sm" onClick={retry}>
                             {t('common.errorBoundary.retry')}
                         </Button>
                     </div>

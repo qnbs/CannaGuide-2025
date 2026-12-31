@@ -20,7 +20,6 @@
         "test:e2e:deps:chromium": "playwright install-deps chromium",
         "test:e2e:install:ci": "playwright install chromium firefox webkit",
         "test:e2e:install:chromium:ci": "playwright install chromium",
-        "test:ct": "playwright test -c playwright-ct.config.ts",
         "test:e2e:deploy": "playwright test -c playwright.deploy.config.ts",
         "test:fuzz": "vitest run fuzz",
         "lint": "eslint . --report-unused-disable-directives"
@@ -71,7 +70,6 @@
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.12.1",
-        "@playwright/experimental-ct-react": "^1.62.1",
         "@playwright/test": "^1.66.1",
         "@rolldown/plugin-babel": "^0.3.0",
         "@stryker-mutator/core": "^10.2.0",

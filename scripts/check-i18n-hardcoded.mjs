@@ -127,7 +127,7 @@ export function collectTsxFiles(dir = WEB_DIR, root = dir) {
 }
 
 /** Test and component-test files are not app UI. */
-const NOT_SCANNED = ['.test.tsx', '.ct.tsx']
+const NOT_SCANNED = ['.test.tsx']
 
 /** Whether a file is app UI source: a .tsx file, not a test, not excluded by path. */
 function isScannedFile(entry, full, root) {

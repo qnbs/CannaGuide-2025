@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import { Input } from './input'
 
@@ -41,6 +42,23 @@ describe('Input', () => {
         render(<Input data-testid="input" aria-describedby="help-text" />)
         const input = screen.getByTestId('input')
         expect(input).toHaveAttribute('aria-describedby', 'help-text')
+    })
+
+    it('names both the description and the error when it has both', () => {
+        render(<Input aria-describedby="hint" error="Too long" errorId="err" />)
+        expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('hint err')
+    })
+
+    it('is a text field that takes input unless it is disabled', async () => {
+        render(<Input placeholder="Name" />)
+        const input = screen.getByPlaceholderText<HTMLInputElement>('Name')
+        expect(input.type).toBe('text')
+        await userEvent.type(input, 'Northern Lights')
+        expect(input.value).toBe('Northern Lights')
+        render(<Input disabled placeholder="Locked" />)
+        const locked = screen.getByPlaceholderText<HTMLInputElement>('Locked')
+        await userEvent.type(locked, 'x')
+        expect(locked.value).toBe('')
     })
 
     it('applies error border class when error is set', () => {

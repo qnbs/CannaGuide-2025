@@ -29,7 +29,6 @@ tests:
                 - '**/*.test.tsx'
                 - vitest.setup.ts
                 - playwright.config.ts
-                - playwright-ct.config.ts
 
 ai:
     - changed-files:

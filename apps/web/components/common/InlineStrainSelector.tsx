@@ -148,7 +148,6 @@ const DifficultyMeter: React.FC<{
                 return (
                     <PhosphorIcons.Cannabis
                         key={`difficulty-marker-${marker}`}
-                        weight="fill"
                         className={`w-4 h-4 ${markerColorClassName}`}
                     />
                 )

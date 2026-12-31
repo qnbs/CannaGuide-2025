@@ -74,7 +74,7 @@ export const WebLlmPreloadBanner = memo(function WebLlmPreloadBanner() {
                     className="shrink-0 rounded p-0.5 text-slate-400 transition-colors hover:text-slate-200"
                     aria-label={t('common.dismiss')}
                 >
-                    <PhosphorIcons.X weight="regular" className="h-4 w-4" />
+                    <PhosphorIcons.X className="h-4 w-4" />
                 </button>
             </div>
         </div>

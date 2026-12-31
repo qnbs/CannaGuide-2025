@@ -76,6 +76,13 @@ test('saved answers of graphify do not count', () => {
     assert.equal(renderReport(graph, '2026-12-30'), renderReport(GRAPH, '2026-12-30'))
 })
 
+test('reads the links under both names, and says when there are none', () => {
+    const { links, ...rest } = GRAPH
+    const text = renderReport(GRAPH, '2026-12-30')
+    assert.equal(renderReport({ ...rest, edges: links }, '2026-12-30'), text)
+    assert.throws(() => renderReport(rest, '2026-12-30'), /neither links nor edges/)
+})
+
 const endOf = (code) => {
     const url = new URL('../run-child.mjs', import.meta.url).href
     const script = `import { endLike, runChild } from '${url}'

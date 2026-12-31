@@ -113,11 +113,18 @@ function groupRows(graph) {
         ])
 }
 
+/** The links of a graph; graphify names them `links`, networkx also writes `edges`. */
+function linksOf(graph) {
+    const links = graph.links ?? graph.edges
+    if (!Array.isArray(links)) throw new Error('graph.json has neither links nor edges')
+    return links
+}
+
 /** Without what graphify made itself: it reads saved answers in graphify-out/memory back in. */
 function withoutOwnOutput(graph) {
     const nodes = graph.nodes.filter((node) => !node.source_file?.startsWith('graphify-out/'))
     const ids = new Set(nodes.map((node) => node.id))
-    const links = graph.links.filter(({ source, target }) => ids.has(source) && ids.has(target))
+    const links = linksOf(graph).filter(({ source, target }) => ids.has(source) && ids.has(target))
     return { ...graph, nodes, links }
 }
 

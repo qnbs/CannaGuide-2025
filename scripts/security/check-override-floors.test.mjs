@@ -16,7 +16,6 @@ const LEGACY = [
     "protobufjs: '>=8.2.0'",
     "uuid: '>=11.1.1'",
     "esbuild: '>=0.25.0'",
-    "ws: '>=8.20.1'",
 ]
 
 const run = (override, lockEntry) => {

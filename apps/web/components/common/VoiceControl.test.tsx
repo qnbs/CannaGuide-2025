@@ -365,6 +365,27 @@ describe('VoiceControl -- error handling', () => {
         expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(null)
     })
 
+    it('consumes endedByError on end and ignores wake-word errors when clearing command status', async () => {
+        mockHotwordEnabled = true
+        const VC = await importVoiceControl()
+        render(React.createElement(VC))
+        const [command, hotword] = mockInstances
+
+        // A wake-word error must not prevent a later command end from clearing status.
+        act(() => hotword?.fire('error', { error: 'no-speech' }))
+        command?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(null)
+
+        // A command error suppresses only its own matching end event, not a later end.
+        command?.fire('error', { error: 'not-allowed' })
+        command?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(
+            'common.voiceControl.errors.notAllowed',
+        )
+        command?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(null)
+    })
+
     it('shows silence only to somebody who is speaking a command', async () => {
         const VC = await importVoiceControl()
         render(React.createElement(VC))

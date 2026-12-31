@@ -52,7 +52,7 @@ const installStandIn = (page: Page) =>
             // Like a browser: an error ends the session.
             fail: (error) => {
                 send('error', { error })
-                for (const recognizer of [...running]) {
+                for (const recognizer of Array.from(running)) {
                     running.delete(recognizer)
                     recognizer.dispatchEvent(new Event('end'))
                 }

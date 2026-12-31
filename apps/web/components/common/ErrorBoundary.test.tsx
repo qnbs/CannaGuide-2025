@@ -35,6 +35,18 @@ describe('ErrorBoundary', () => {
         expect(buttons.length).toBeGreaterThanOrEqual(1)
     })
 
+    it.each([
+        { place: 'inside a view, below the heading of the header', wholePage: false, level: 2 },
+        { place: 'around the whole app', wholePage: true, level: 1 },
+    ])('has a heading of the right level $place', ({ wholePage, level }) => {
+        render(
+            <ErrorBoundary wholePage={wholePage}>
+                <ThrowingComponent />
+            </ErrorBoundary>,
+        )
+        expect(screen.getAllByRole('heading')).toEqual([screen.getByRole('heading', { level })])
+    })
+
     it('does not request destructive recovery when a child throws', () => {
         const recoveryHandler = vi.fn()
         window.addEventListener('cannaguide-safe-recovery-request', recoveryHandler)

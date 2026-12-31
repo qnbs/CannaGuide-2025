@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { TFunction } from 'i18next'
 import type {
     OpenRouterCatalogModel,
@@ -16,7 +16,8 @@ import {
     setSelectedOpenRouterModel,
     toggleOpenRouterFavorite,
 } from '@/services/ai/openRouterModelsService'
-import { isLocalOnlyMode } from '@/services/localOnlyModeService'
+import { isLocalOnlyMode, onLocalOnlyModeChange } from '@/services/localOnlyModeService'
+import { EgressBlockedError } from '@/services/net/egress'
 import { formatSecurityError } from './securityKeyHelpers'
 
 interface FetchCatalogParams {
@@ -40,9 +41,9 @@ const executeCatalogFetch = async ({
         const loaded = await fetchOpenRouterModels({ forceRefresh, signal: controller.signal })
         if (!controller.signal.aborted) onLoaded(loaded)
     } catch (error) {
-        if (!controller.signal.aborted) {
-            onError(formatSecurityError(error, 'settingsView.openRouter.catalogError', t))
-        }
+        // A request that Local-Only Mode stopped is no error; the section already says so.
+        if (controller.signal.aborted || error instanceof EgressBlockedError) return
+        onError(formatSecurityError(error, 'settingsView.openRouter.catalogError', t))
     } finally {
         onDone(controller)
     }
@@ -72,10 +73,7 @@ const useCatalogFetcher = (
 
     const startCatalogFetch = useCallback(
         async (forceRefresh: boolean) => {
-            if (isLocalOnlyMode()) {
-                setErrorMessage(t('settingsView.openRouter.catalogBlockedLocalOnly'))
-                return
-            }
+            if (isLocalOnlyMode()) return
             cancelPendingFetch()
             const controller = new AbortController()
             abortRef.current = controller
@@ -95,6 +93,8 @@ const useCatalogFetcher = (
 
     useEffect(() => {
         let active = true
+        // An older failure to load says nothing once the mode allows no loading.
+        if (localOnly) setErrorMessage(null)
         const showStoredThenRefresh = async (): Promise<void> => {
             await loadOpenRouterCatalog()
             if (!active) return
@@ -108,7 +108,7 @@ const useCatalogFetcher = (
             cancelPendingFetch()
             setIsLoading(false)
         }
-    }, [localOnly, setModels, startCatalogFetch, cancelPendingFetch])
+    }, [localOnly, setModels, setErrorMessage, startCatalogFetch, cancelPendingFetch])
 
     return { isLoading, refreshCatalog: () => void startCatalogFetch(true) }
 }
@@ -129,7 +129,7 @@ export interface OpenRouterCatalogState {
 }
 
 export const useOpenRouterCatalog = (t: TFunction): OpenRouterCatalogState => {
-    const localOnly = isLocalOnlyMode()
+    const localOnly = useSyncExternalStore(onLocalOnlyModeChange, isLocalOnlyMode)
     const [models, setModels] = useState<OpenRouterCatalogModel[]>(() =>
         getCachedOpenRouterModels(),
     )

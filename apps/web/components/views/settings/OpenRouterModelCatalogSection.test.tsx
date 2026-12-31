@@ -1,10 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-
-const mocks = vi.hoisted(() => ({
-    localOnly: false,
-}))
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 vi.mock('react-i18next', () => {
     const t = (key: string, params?: Record<string, unknown>) =>
@@ -12,11 +8,8 @@ vi.mock('react-i18next', () => {
     return { useTranslation: () => ({ t }) }
 })
 
-vi.mock('@/services/localOnlyModeService', () => ({
-    isLocalOnlyMode: () => mocks.localOnly,
-}))
-
 import { OPENROUTER_MODEL_CATALOG_KEY } from '@/constants'
+import { setLocalOnlyMode } from '@/services/localOnlyModeService'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { clearOpenRouterModelCache } from '@/services/ai/openRouterModelsService'
 import { OpenRouterModelCatalogSection } from './OpenRouterModelCatalogSection'
@@ -57,7 +50,7 @@ const CATALOG_RESPONSE = {
 beforeEach(async () => {
     localStorage.clear()
     await clearOpenRouterModelCache()
-    mocks.localOnly = false
+    setLocalOnlyMode(false)
 })
 
 afterEach(() => {
@@ -175,7 +168,7 @@ describe('OpenRouterModelCatalogSection', () => {
         )
         const fetchMock = vi.fn()
         vi.stubGlobal('fetch', fetchMock)
-        mocks.localOnly = true
+        setLocalOnlyMode(true)
 
         render(<OpenRouterModelCatalogSection />)
         expect(screen.getByText('settingsView.openRouter.catalogBlockedLocalOnly')).toBeTruthy()
@@ -184,6 +177,37 @@ describe('OpenRouterModelCatalogSection', () => {
             screen.getByRole('button', { name: 'settingsView.openRouter.refreshCatalog' }),
         ).toBeDisabled()
         expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('drops an older failure to load when the mode is switched on', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+        render(<OpenRouterModelCatalogSection />)
+        await screen.findByRole('alert')
+        act(() => setLocalOnlyMode(true))
+        expect(screen.queryByRole('alert')).toBeNull()
+        screen.getByText('settingsView.openRouter.catalogBlockedLocalOnly')
+    })
+
+    it('says once that the mode stopped a running request, and ends the request', async () => {
+        const signals: AbortSignal[] = []
+        const fetchMock = vi.fn((_url: string, { signal }: { signal: AbortSignal }) => {
+            signals.push(signal)
+            return new Promise<Response>(() => {})
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        render(<OpenRouterModelCatalogSection />)
+        await waitFor(() => expect(signals).toHaveLength(1))
+        expect(screen.queryByText('settingsView.openRouter.catalogBlockedLocalOnly')).toBeNull()
+
+        // The mode changes while the section is open, for example in another tab.
+        act(() => setLocalOnlyMode(true))
+        // getBy fails when the page says it twice.
+        screen.getByText('settingsView.openRouter.catalogBlockedLocalOnly')
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(signals[0]?.aborted).toBe(true)
+        expect(
+            screen.getByRole('button', { name: 'settingsView.openRouter.refreshCatalog' }),
+        ).toBeDisabled()
     })
 
     it('revalidates an expired cached catalog automatically on mount', async () => {

@@ -763,7 +763,7 @@ export const plantsView = {
         exitFullscreen: 'Exit fullscreen',
         contextLost:
             'The graphics card stopped drawing the room. Your plants and their log are not affected.',
-        canvasAriaLabel: '3D visualization of the grow room with {{count}} active plants',
+        canvasAriaLabel: '3D visualization of the grow room with {{count}} plants',
         keyboardHint:
             'Use the arrow keys to orbit the camera, plus and minus to zoom, and Home to reset the view.',
         legendAriaLabel: 'VPD status legend',

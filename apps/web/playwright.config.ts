@@ -18,7 +18,11 @@ export default defineConfig({
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
     workers: process.env.CI ? 2 : '50%',
-    reporter: process.env.CI ? [['list'], ['github']] : [['list']],
+    // scripts/check-e2e-evidence.mjs reads the JSON report and these two values.
+    metadata: { commit: process.env.GITHUB_SHA, group: process.env.E2E_GROUP },
+    reporter: process.env.CI
+        ? [['list'], ['github'], ['json', { outputFile: 'e2e-report/report.json' }]]
+        : [['list']],
     use: {
         baseURL: 'http://localhost:4173/CannaGuide-2025/',
         trace: 'on-first-retry',

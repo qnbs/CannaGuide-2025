@@ -251,7 +251,7 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
                             </p>
                         </div>
                         <Button variant="secondary" size="sm" onClick={() => setFailure(null)}>
-                            {t('common.retry')}
+                            {t('common.errorBoundary.retry')}
                         </Button>
                     </div>
                 ) : (

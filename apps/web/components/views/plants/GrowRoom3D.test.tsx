@@ -215,7 +215,7 @@ describe('GrowRoom3D', () => {
         expect(settle()).toBe(0)
 
         const before = gpu.drawings.length
-        fireEvent.click(screen.getByRole('button', { name: 'common.retry' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         settle()
         expect(screen.queryByRole('alert')).toBeNull()
         expect(gpu.drawings.length).toBeGreaterThan(before)
@@ -232,7 +232,7 @@ describe('GrowRoom3D', () => {
         expect(screen.getByRole('alert')).toBeInTheDocument()
         expect(gpu.drawings).toEqual([])
         gpu.refuse = false
-        fireEvent.click(screen.getByRole('button', { name: 'common.retry' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         settle()
         expect(lastDrawing().plantsAt).toEqual([-0.8])
     })

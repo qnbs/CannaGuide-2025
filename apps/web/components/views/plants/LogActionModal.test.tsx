@@ -17,6 +17,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/stores/store', () => ({ useAppDispatch: () => mocks.dispatch }))
 vi.mock('@/stores/slices/simulationSlice', () => ({
     addJournalEntry: (payload: unknown) => ({ type: 'addJournalEntry', payload }),
+}))
+vi.mock('@/stores/slices/simulation/simulationThunks', () => ({
     applyWateringAction: (payload: unknown) => ({ type: 'applyWateringAction', payload }),
     applyTrainingAction: (payload: unknown) => ({ type: 'applyTrainingAction', payload }),
     applyPestControlAction: (payload: unknown) => ({ type: 'applyPestControlAction', payload }),

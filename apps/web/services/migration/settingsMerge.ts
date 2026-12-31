@@ -1,5 +1,5 @@
 import type { AppSettings } from '@/types'
-import { defaultSettings } from '@/stores/slices/settingsSlice'
+import { defaultSettings } from '@/stores/defaultSettings'
 
 /* eslint-disable @typescript-eslint/no-unsafe-type-assertion */
 

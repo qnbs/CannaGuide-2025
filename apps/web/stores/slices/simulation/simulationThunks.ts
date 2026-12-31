@@ -2,7 +2,7 @@ import { createAsyncThunk } from '@reduxjs/toolkit'
 import { Plant, PlantStage, JournalEntry, Task, JournalEntryType } from '@/types'
 import { plantSimulationService, vpdService } from '@/services/plantSimulationService'
 import { equipmentWithPolicy } from '@/services/simulation/floweringMode'
-import { RootState } from '../../store'
+import type { RootState } from '../../store'
 import { getUISnapshot } from '../../useUIStore'
 import { getT } from '@/i18n'
 import {

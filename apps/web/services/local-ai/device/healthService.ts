@@ -15,12 +15,18 @@ import {
     loadPersistedSnapshot,
     getCacheSize,
 } from '../core/infrastructureService'
-import {
-    getPerformanceMemory,
-    getDeviceMemoryGB,
-    getGpuAdapterDescription,
-} from '@/utils/browserApis'
+import { getPerformanceMemory, getDeviceMemoryGB } from '@/utils/browserApis'
 import { captureLocalAiError } from '@/services/errorReporting'
+import {
+    getCachedVramInfo,
+    isVramInsufficient,
+    MIN_VRAM_FOR_WEBGPU_MB,
+    probeGpuVram,
+    resetVramCache,
+    type VramInfo,
+} from './gpuVram'
+
+export { getCachedVramInfo, isVramInsufficient, probeGpuVram, resetVramCache, type VramInfo }
 
 /**
  * Local AI Health Service — monitors the health, performance, and resource
@@ -39,15 +45,6 @@ import { captureLocalAiError } from '@/services/errorReporting'
 
 export type DeviceClass = 'high-end' | 'mid-range' | 'low-end' | 'unknown'
 export type HealthStatus = 'healthy' | 'degraded' | 'critical' | 'unknown'
-
-export interface VramInfo {
-    /** Detected VRAM in MB via WebGPU adapter (null if unavailable). */
-    vramMB: number | null
-    /** Whether the device was probed successfully. */
-    probed: boolean
-    /** GPU adapter description (if available). */
-    adapterDescription: string | null
-}
 
 export interface MemoryInfo {
     /** Estimated JS heap size in MB (if available). */
@@ -150,68 +147,6 @@ export const getMemoryInfo = (): MemoryInfo => {
     }
 }
 
-// ─── GPU VRAM Detection ──────────────────────────────────────────────────────
-
-let cachedVramInfo: VramInfo | null = null
-
-/** Minimum VRAM in MB to allow WebGPU model loading. Below this -> force WASM/quantized. */
-const MIN_VRAM_FOR_WEBGPU_MB = 4096
-
-/**
- * Probe actual GPU VRAM via WebGPU adapter.
- * Caches the result after the first successful probe.
- * Falls back gracefully if WebGPU is unavailable or adapter request fails.
- */
-export const probeGpuVram = async (): Promise<VramInfo> => {
-    if (cachedVramInfo) return cachedVramInfo
-
-    if (typeof navigator === 'undefined' || !('gpu' in navigator)) {
-        cachedVramInfo = { vramMB: null, probed: false, adapterDescription: null }
-        return cachedVramInfo
-    }
-
-    try {
-        const gpu = navigator.gpu as GPU
-        const adapter = await Promise.race([
-            gpu.requestAdapter(),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
-        ])
-
-        if (!adapter) {
-            cachedVramInfo = { vramMB: null, probed: true, adapterDescription: null }
-            return cachedVramInfo
-        }
-
-        // maxBufferSize is a reliable proxy for usable VRAM
-        const maxBufferBytes = (adapter.limits as GPUSupportedLimits).maxBufferSize ?? 0
-        const vramMB = maxBufferBytes > 0 ? Math.round(maxBufferBytes / (1024 * 1024)) : null
-        const adapterDescription = getGpuAdapterDescription(adapter) ?? null
-        const vramLabel = vramMB ?? 'unknown'
-        const adapterLabel = adapterDescription ?? 'unknown'
-
-        cachedVramInfo = { vramMB, probed: true, adapterDescription }
-        console.debug(`[LocalAI] GPU probe: VRAM ≈ ${vramLabel}MB, adapter: ${adapterLabel}`)
-        return cachedVramInfo
-    } catch {
-        cachedVramInfo = { vramMB: null, probed: true, adapterDescription: null }
-        return cachedVramInfo
-    }
-}
-
-/** Synchronous access to the last probed VRAM info (null if not yet probed). */
-export const getCachedVramInfo = (): VramInfo | null => cachedVramInfo
-
-/** Returns true if VRAM is known and below the safe threshold for WebGPU models. */
-export const isVramInsufficient = (): boolean => {
-    if (!cachedVramInfo?.probed || cachedVramInfo.vramMB === null) return false
-    return cachedVramInfo.vramMB < MIN_VRAM_FOR_WEBGPU_MB
-}
-
-/** Reset the cached VRAM info (useful for tests). */
-export const resetVramCache = (): void => {
-    cachedVramInfo = null
-}
-
 // ─── Storage Monitoring ──────────────────────────────────────────────────────
 
 /**
@@ -262,10 +197,9 @@ export const classifyDevice = (): DeviceClass => {
     const hasWebGpu = 'gpu' in navigator
     const coreCount = navigator.hardwareConcurrency ?? 0
     const memoryGB = getDeviceMemoryGB() ?? 0
-    const vram = cachedVramInfo
 
     // Downgrade if VRAM is probed and insufficient (<4GB)
-    if (vram?.probed && vram.vramMB !== null && vram.vramMB < MIN_VRAM_FOR_WEBGPU_MB) {
+    if (isVramInsufficient()) {
         return coreCount >= 4 ? 'mid-range' : 'low-end'
     }
 
@@ -318,7 +252,7 @@ export const getModelRecommendation = (options?: { ecoMode?: boolean }): ModelRe
     const deviceClass = classifyDevice()
     const memory = getMemoryInfo()
     const backend = detectOnnxBackend()
-    const vram = cachedVramInfo
+    const vram = getCachedVramInfo()
 
     // Resolve the progressive quantization profile with VRAM data
     const profile = resolveModelProfile(vram?.vramMB ?? null)
@@ -341,13 +275,13 @@ export const getModelRecommendation = (options?: { ecoMode?: boolean }): ModelRe
     }
 
     // Force WASM + quantized model when VRAM is insufficient for WebGPU
-    if (vram?.probed && vram.vramMB !== null && vram.vramMB < MIN_VRAM_FOR_WEBGPU_MB) {
+    if (isVramInsufficient()) {
         return {
             textModel: 'qwen3',
             enableWebLlm: false,
             enableImageGen: false,
             preferredBackend: 'wasm',
-            reason: `Low VRAM detected (${vram.vramMB}MB < ${MIN_VRAM_FOR_WEBGPU_MB}MB) — forcing quantized model and WASM backend to prevent GPU crash.`,
+            reason: `Low VRAM detected (${vram?.vramMB}MB < ${MIN_VRAM_FOR_WEBGPU_MB}MB) — forcing quantized model and WASM backend to prevent GPU crash.`,
             quantLevel: profile.quantLevel,
             sizeTier: profile.sizeTier,
             estimatedSavingsPercent: profile.estimatedSavingsPercent,
@@ -519,7 +453,7 @@ export const generateHealthReport = async (): Promise<HealthReport> => {
     const { status, warnings } = assessHealth(preloadStatus, memory, telemetry)
 
     // Add VRAM warning if insufficient
-    if (vram.probed && vram.vramMB !== null && vram.vramMB < MIN_VRAM_FOR_WEBGPU_MB) {
+    if (isVramInsufficient()) {
         warnings.push(
             `Low GPU VRAM detected (${vram.vramMB}MB). WebGPU disabled — using WASM backend with quantized models.`,
         )

@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The last entry before closing is kept.** The app waited 1.5 seconds before it saved, or longer while something kept changing, and closing it earlier lost the entry. A change after a pause is now saved after a quarter of a second. ([#1133](https://github.com/qnbs/CannaGuide-2025/issues/1133))
 - **The icons can be recognized.** About half of them were shapes nobody could read, among them the plant, the gear, the wrench and the question mark, and the one for an upload pointed down. They now come from the original icon set, and the cannabis leaf from our logo. ([#1131](https://github.com/qnbs/CannaGuide-2025/issues/1131))
 - **The 3D grow room shows each plant at its own place.** With an empty place in the middle, the third plant stood in the second place, and harvested plants you had hidden were shown. With reduced motion the arrow keys and zoom now show their effect, and the room rests when nothing changes. A change of plants or climate no longer resets the view, and after a failure of the graphics card there is a "Try Again". ([#1125](https://github.com/qnbs/CannaGuide-2025/pull/1125))
 - **Temperature, humidity and pH can be changed again, and drying and curing work.** The sliders on the dashboard, saved climate readings, values taken over from a sensor, climate settings per grow and the steps after the harvest all ended in an error, so nothing was stored. ([#1124](https://github.com/qnbs/CannaGuide-2025/pull/1124))

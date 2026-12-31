@@ -18,7 +18,7 @@ const gpu = vi.hoisted(() => ({
     created: 0,
     disposed: 0,
     refuse: false,
-    drawings: [] as { plantsAt: number[]; camera: number[] }[],
+    drawings: [] as { plantsAt: number[]; camera: number[]; parts: string[] }[],
 }))
 
 vi.mock('three', async (importOriginal) => {
@@ -40,10 +40,12 @@ vi.mock('three', async (importOriginal) => {
             },
             render: (scene: Scene, camera: PerspectiveCamera) => {
                 const plantsAt: number[] = []
+                const parts: string[] = []
                 scene.traverse((object) => {
+                    parts.push(object.uuid)
                     if (isPot(object)) plantsAt.push(object.getWorldPosition(new three.Vector3()).x)
                 })
-                gpu.drawings.push({ plantsAt, camera: camera.position.toArray() })
+                gpu.drawings.push({ plantsAt, camera: camera.position.toArray(), parts })
             },
         }
     })
@@ -254,6 +256,9 @@ describe('GrowRoom3D', () => {
         roomWith({ 0: plant('one') })
         expect(screen.getByRole('alert')).toBeInTheDocument()
         expect([gpu.created, gpu.disposed]).toEqual([1, 1])
+        // Coming back to the tab must not wake the half-built room.
+        document.dispatchEvent(new Event('visibilitychange'))
+        expect(settle()).toBe(0)
     })
 
     it('keeps still when only the device asks for less motion, and follows a change', () => {
@@ -267,6 +272,31 @@ describe('GrowRoom3D', () => {
             media.dispatchEvent(new Event('change'))
         })
         expect(settle()).toBeGreaterThan(0)
+    })
+
+    it('builds a plant or the air again only when it looks different', () => {
+        const { store } = roomWith({ 0: plant('seed', PlantStage.Seed), 1: plant('leaves') }, true)
+        const partsAfter = (change: () => void) => {
+            act(change)
+            settle()
+            return lastDrawing().parts
+        }
+        const climate = (humidity: number) => () => {
+            store.dispatch(setGlobalEnvironment({ temperature: 25, humidity }))
+        }
+        const health = (id: string) => () => {
+            store.dispatch(updatePlant({ id, changes: { health: 35 } }))
+        }
+        const first = partsAfter(climate(60))
+        const drawings = gpu.drawings.length
+        expect(partsAfter(climate(60.1))).toEqual(first)
+        expect(partsAfter(health('seed'))).toEqual(first)
+        // The changes did arrive, there was only nothing new to build.
+        expect(gpu.drawings.length).toBeGreaterThan(drawings)
+
+        const dry = partsAfter(climate(20))
+        expect(dry).not.toEqual(first)
+        expect(partsAfter(health('leaves'))).not.toEqual(dry)
     })
 
     it('leaves nothing running after it is closed twenty times', () => {

@@ -10,7 +10,7 @@ import {
     selectPlantSlots,
     selectSettings,
 } from '@/stores/selectors'
-import { readRoomSlots } from '@/utils/roomSlots'
+import { readRoomSlots, type RoomSlot } from '@/utils/roomSlots'
 
 /**
  * Custom hook to get the list of currently active plants from the simulation state.
@@ -36,7 +36,7 @@ export const useGardenSummary = () => {
 }
 
 /** What stands on each slot; the cards and the 3D room read the same list. */
-export const useRoomSlots = () => {
+export const useRoomSlots = (): RoomSlot[] => {
     const slots = useAppSelector(selectPlantSlots)
     const plants = useAppSelector((state) => state.simulation.plants.entities)
     const { showArchived } = useAppSelector(selectSettings).plantsView

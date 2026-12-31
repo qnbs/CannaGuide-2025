@@ -4,6 +4,22 @@ import { PlantStage } from '@/types'
 import { MAX_PARTICLES, ROOM_DEPTH, ROOM_HEIGHT, ROOM_WIDTH } from './constants'
 import { healthToLeafGreen, stageToHeight, vpdToColor } from './colorHelpers'
 
+const isSprout = ({ stage }: Plant): boolean =>
+    stage === PlantStage.Seed || stage === PlantStage.Germination
+
+const leavesLook = ({ stage, age, health }: Plant): string =>
+    [
+        stage === PlantStage.Flowering,
+        stageToHeight(stage, age),
+        healthToLeafGreen(health).getHex(),
+    ].join('|')
+
+/** Two plants with the same look give the same model; it names all that createPlant3D reads. */
+export const lookOf = (plant: Plant | null): string => {
+    if (!plant) return ''
+    return isSprout(plant) ? 'sprout' : leavesLook(plant)
+}
+
 export const createPlant3D = (plant: Plant): THREE.Group => {
     const group = new THREE.Group()
     const height = stageToHeight(plant.stage, plant.age)
@@ -21,7 +37,7 @@ export const createPlant3D = (plant: Plant): THREE.Group => {
     soil.position.y = 0.21
     group.add(soil)
 
-    if (plant.stage === PlantStage.Seed || plant.stage === PlantStage.Germination) {
+    if (isSprout(plant)) {
         const sprout = new THREE.Mesh(
             new THREE.SphereGeometry(0.03, 8, 8),
             new THREE.MeshStandardMaterial({ color: 0x7acc52 }),
@@ -142,13 +158,14 @@ export const createGrowRoom = (): THREE.Group => {
 
 export interface Atmosphere {
     count: number
-    color: ReturnType<typeof vpdToColor>
+    /** As a number, so that two values can be compared. */
+    color: number
 }
 
 /** How the air looks at this vapour pressure deficit. */
 export const atmosphereOf = (vpd: number): Atmosphere => ({
     count: Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES),
-    color: vpdToColor(vpd),
+    color: vpdToColor(vpd).getHex(),
 })
 
 export const createAtmosphereParticles = ({ count, color }: Atmosphere): THREE.Points => {

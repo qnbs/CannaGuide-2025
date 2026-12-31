@@ -10,6 +10,7 @@ import {
     createGrowRoom,
     createPlant3D,
     disposeObject,
+    lookOf,
 } from './sceneBuilders'
 
 /** Keyboard camera steps -- one keypress should be noticeable but not jarring. */
@@ -88,10 +89,6 @@ const removeFrom = (scene: THREE.Scene, object: THREE.Object3D): void => {
     disposeObject(object)
 }
 
-/** Everything that changes the look of a plant in the room; empty for a free place. */
-const lookOf = (plant: Plant | null): string =>
-    plant ? [plant.id, plant.stage, plant.age, plant.health].join('|') : ''
-
 const modelOf = (plant: Plant | null, x: number): THREE.Group => {
     const model = plant ? createPlant3D(plant) : new THREE.Group()
     model.position.x = x
@@ -128,15 +125,18 @@ const buildView = (
     renderer: THREE.WebGLRenderer,
     canvas: HTMLCanvasElement,
     container: HTMLElement,
-): RoomView => {
+    onDispose: (cleanup: () => void) => void,
+): Omit<RoomView, 'dispose'> => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.1
 
     const scene = createScene()
+    onDispose(() => disposeObject(scene))
     const camera = new THREE.PerspectiveCamera(45, ASPECT_RATIO, 0.1, 50)
     camera.position.copy(CAMERA_START)
     const controls = createControls(camera, canvas)
+    onDispose(() => controls.dispose())
 
     const placePlants = createPlaces(scene)
     let particles: THREE.Points | null = null
@@ -182,12 +182,20 @@ const buildView = (
     const handleStart = (): void => {
         touched = true
     }
+    onDispose(() => {
+        closed = true
+        cancelAnimationFrame(frame)
+        document.removeEventListener('visibilitychange', requestDraw)
+        controls.removeEventListener('start', handleStart)
+        controls.removeEventListener('change', requestDraw)
+    })
     controls.addEventListener('start', handleStart)
     controls.addEventListener('change', requestDraw)
     document.addEventListener('visibilitychange', requestDraw)
     const observer = new ResizeObserver(([entry]) => {
         if (entry) resize(Math.round(entry.contentRect.width))
     })
+    onDispose(() => observer.disconnect())
     observer.observe(container)
     resize(container.clientWidth || 640)
 
@@ -222,21 +230,10 @@ const buildView = (
             requestDraw()
             return true
         },
-        dispose: () => {
-            closed = true
-            cancelAnimationFrame(frame)
-            document.removeEventListener('visibilitychange', requestDraw)
-            observer.disconnect()
-            controls.removeEventListener('start', handleStart)
-            controls.removeEventListener('change', requestDraw)
-            controls.dispose()
-            disposeObject(scene)
-            renderer.dispose()
-        },
     }
 }
 
-/** Throws when the browser gives no graphics context, and then leaves none behind. */
+/** Throws when the browser gives no graphics context, and then leaves nothing behind. */
 export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement): RoomView => {
     const renderer = new THREE.WebGLRenderer({
         canvas,
@@ -244,10 +241,16 @@ export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement
         alpha: false,
         failIfMajorPerformanceCaveat: true,
     })
+    const cleanups = [() => renderer.dispose()]
+    // The last thing that was set up goes first, also when only a part of the room exists.
+    const dispose = (): void => {
+        for (const cleanup of cleanups.splice(0).toReversed()) cleanup()
+    }
     try {
-        return buildView(renderer, canvas, container)
+        const view = buildView(renderer, canvas, container, (cleanup) => cleanups.push(cleanup))
+        return { ...view, dispose }
     } catch (error) {
-        renderer.dispose()
+        dispose()
         throw error
     }
 }

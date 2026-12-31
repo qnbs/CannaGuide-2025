@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **Temperature, humidity and pH can be changed again, and drying and curing work.** The sliders on the dashboard, saved climate readings, values taken over from a sensor, climate settings per grow and the steps after the harvest all ended in an error, so nothing was stored. ([#1124](https://github.com/qnbs/CannaGuide-2025/pull/1124))
 - **A view that could not be loaded once no longer stays broken until the app is reloaded.** A lost connection was enough for that. The app now tries the file up to three times, "Try Again" really loads it anew, and the message says that a part could not be loaded or that you are offline. ([#1104](https://github.com/qnbs/CannaGuide-2025/issues/1104))
 - **Calculations and AI tasks no longer hang after a pause.** Background workers are shut down when they are idle, but the app went on using the one that had been shut down, so the next task ran into its time limit. A long task could also be cut off because the idle timer kept running. ([#1106](https://github.com/qnbs/CannaGuide-2025/pull/1106))
 - **Local AI in the inference worker recovers after a failed start.** If its AI library could not be loaded once, for example without a connection, every later task failed until the app was restarted. The next task now tries again ([#1079](https://github.com/qnbs/CannaGuide-2025/issues/1079)).

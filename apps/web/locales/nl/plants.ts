@@ -710,8 +710,8 @@ export const plantsView = {
         legendDanger: 'Gevaar',
         fullscreen: 'Volledig scherm',
         exitFullscreen: 'Volledig scherm verlaten',
-        contextLost: 'WebGL-context verloren -- 3D-weergave herstelt automatisch.',
-        loading: '3D-scene laden...',
+        contextLost:
+            'De grafische kaart tekent de ruimte niet meer. Je planten en hun logboek zijn niet aangetast.',
         canvasAriaLabel: '3D-visualisatie van de kweekruimte met {{count}} actieve planten',
         keyboardHint:
             'Gebruik de pijltoetsen om de camera te draaien, plus en min om te zoomen, en Home om de weergave te herstellen.',

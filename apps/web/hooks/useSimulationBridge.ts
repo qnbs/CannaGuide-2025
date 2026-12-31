@@ -10,14 +10,7 @@ import {
     selectPlantSlots,
     selectSettings,
 } from '@/stores/selectors'
-import { PlantStage } from '@/types'
-
-const HIDDEN_ARCHIVED_STAGES = new Set<PlantStage>([
-    PlantStage.Harvest,
-    PlantStage.Drying,
-    PlantStage.Curing,
-    PlantStage.Finished,
-])
+import { readRoomSlots } from '@/utils/roomSlots'
 
 /**
  * Custom hook to get the list of currently active plants from the simulation state.
@@ -42,31 +35,29 @@ export const useGardenSummary = () => {
     return { ...healthMetrics, tasks, problems }
 }
 
+/** What stands on each slot; the cards and the 3D room read the same list. */
+export const useRoomSlots = () => {
+    const slots = useAppSelector(selectPlantSlots)
+    const plants = useAppSelector((state) => state.simulation.plants.entities)
+    const { showArchived } = useAppSelector(selectSettings).plantsView
+    return useMemo(() => readRoomSlots(slots, plants, showArchived), [slots, plants, showArchived])
+}
+
 /**
  * Custom hook to retrieve the state of plant slots and their content.
  * @returns An object with an array of plant data for each slot (or null if empty) and a boolean indicating if slots are available.
  */
 export const usePlantSlotsData = () => {
-    const slots = useAppSelector(selectPlantSlots)
-    const plantEntities = useAppSelector((state) => state.simulation.plants.entities)
+    const roomSlots = useRoomSlots()
     const hasAvailable = useAppSelector(selectHasAvailableSlots)
-    const settings = useAppSelector(selectSettings)
-
     const slotsWithData = useMemo(
         () =>
-            slots.map((id) => {
-                const plant = id ? plantEntities[id] || null : null
-                if (!plant) {
-                    return { plant: null, isArchivedHidden: false }
-                }
-
-                const isArchivedHidden =
-                    !settings.plantsView.showArchived && HIDDEN_ARCHIVED_STAGES.has(plant.stage)
-                const visiblePlant = isArchivedHidden ? null : plant
-                const archivedPlantId = isArchivedHidden ? plant.id : undefined
-                return { plant: visiblePlant, isArchivedHidden, archivedPlantId }
-            }),
-        [plantEntities, settings.plantsView.showArchived, slots],
+            roomSlots.map(({ state, plant, plantId }) => ({
+                plant,
+                isArchivedHidden: state === 'hidden',
+                ...(state === 'hidden' ? { archivedPlantId: plantId } : {}),
+            })),
+        [roomSlots],
     )
 
     return { slotsWithData, hasAvailable }

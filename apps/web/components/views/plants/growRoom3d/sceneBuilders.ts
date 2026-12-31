@@ -1,12 +1,7 @@
 import * as THREE from 'three'
 import type { Plant } from '@/types'
 import { PlantStage } from '@/types'
-import {
-    MAX_PARTICLES,
-    ROOM_DEPTH,
-    ROOM_HEIGHT,
-    ROOM_WIDTH,
-} from './constants'
+import { MAX_PARTICLES, ROOM_DEPTH, ROOM_HEIGHT, ROOM_WIDTH } from './constants'
 import { healthToLeafGreen, stageToHeight, vpdToColor } from './colorHelpers'
 
 export const createPlant3D = (plant: Plant): THREE.Group => {
@@ -181,18 +176,11 @@ export const createAtmosphereParticles = (vpd: number): THREE.Points => {
     return new THREE.Points(geometry, material)
 }
 
-export const disposeScene = (scene: THREE.Scene, renderer: THREE.WebGLRenderer): void => {
-    scene.traverse((obj) => {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-        const mesh = obj as THREE.Mesh
-        if (mesh.geometry) {
-            mesh.geometry.dispose()
-            if (Array.isArray(mesh.material)) {
-                mesh.material.forEach((m) => m.dispose())
-            } else {
-                mesh.material.dispose()
-            }
-        }
+/** Frees geometry and material of an object and everything in it. */
+export const disposeObject = (root: THREE.Object3D): void => {
+    root.traverse((object) => {
+        if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return
+        object.geometry.dispose()
+        for (const material of [object.material].flat()) material.dispose()
     })
-    renderer.dispose()
 }

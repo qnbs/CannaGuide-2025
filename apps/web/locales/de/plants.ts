@@ -784,8 +784,8 @@ export const plantsView = {
         legendDanger: 'Gefahr',
         fullscreen: 'Vollbild',
         exitFullscreen: 'Vollbild verlassen',
-        contextLost: 'WebGL-Kontext verloren – die 3D-Ansicht wird automatisch wiederhergestellt.',
-        loading: '3D-Szene wird geladen…',
+        contextLost:
+            'Die Grafikkarte zeichnet den Raum nicht mehr. Deine Pflanzen und ihr Journal sind davon nicht betroffen.',
         canvasAriaLabel: '3D-Visualisierung des Grow-Rooms mit {{count}} aktiven Pflanzen',
         keyboardHint:
             'Mit den Pfeiltasten die Kamera drehen, mit Plus und Minus zoomen, mit Pos1 die Ansicht zurücksetzen.',

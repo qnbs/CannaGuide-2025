@@ -53,11 +53,15 @@ export function ageProblem(day, limit, now = Date.now()) {
     return age > limit ? `${age} days old, more than ${limit}` : null
 }
 
+const isCommitId = (value) => typeof value === 'string' && /^[0-9a-f]{7,40}$/.test(value)
+
 /**
- * Where the commit of the graph stands: `equal`, `same-source` (only graph output changed since),
- * `behind`, `ahead`, `diverged`, or `unknown` when this clone cannot compare the two.
+ * Where the commit of the graph stands: `unnamed` when it is no commit id at all, `equal`,
+ * `same-source` (only graph output changed since), `behind`, `ahead`, `diverged`, or `unknown`
+ * when this clone cannot compare the two.
  */
 export function compareToHead(root, commit) {
+    if (!isCommitId(commit)) return { state: 'unnamed', ahead: 0, behind: 0 }
     const counts = git(root, ['rev-list', '--left-right', '--count', `${commit}...HEAD`, '--'])
     if (counts.status !== 0) return { state: 'unknown', ahead: 0, behind: 0 }
     const [ahead, behind] = counts.text.split(/\s+/).map(Number)

@@ -168,6 +168,8 @@ test('tells equal, report-only, behind, ahead, diverged and unknown apart', (t) 
     commit('b.ts', 'other')
     assert.equal(stateOf(second), 'diverged')
     assert.equal(stateOf('0'.repeat(40)), 'unknown')
+    for (const text of [undefined, null, '', 'main', '--all', 7])
+        assert.equal(stateOf(text), 'unnamed', String(text))
 })
 
 test('a commit whose files are missing counts as unknown, not as changed source', (t) => {

@@ -15,7 +15,7 @@ import path from 'node:path'
 import process from 'node:process'
 
 import { ageInDays, ageProblem, dayOfCommit, parseDayLimit } from './graph-freshness.mjs'
-import { readReportHeader, renderReport } from './graph-report.mjs'
+import { readReportHeader, renderReport, withoutOwnOutput } from './graph-report.mjs'
 import { uvRunWithPins } from './graphify-pins.mjs'
 import { endLike, isInstalled, runChild } from './run-child.mjs'
 
@@ -33,7 +33,7 @@ const CHILD = {
 }
 
 function report() {
-    const graph = JSON.parse(readFileSync(GRAPH, 'utf8'))
+    const graph = withoutOwnOutput(JSON.parse(readFileSync(GRAPH, 'utf8')))
     writeFileSync(REPORT, renderReport(graph, dayOfCommit(ROOT, graph.built_at_commit)))
     console.log(`[OK] ${path.relative(ROOT, REPORT)} from ${graph.nodes.length} nodes`)
 }
@@ -57,11 +57,12 @@ function status(args) {
         )
     const flag = args.indexOf('--max-age-days')
     const limit = flag === -1 ? Number.POSITIVE_INFINITY : parseDayLimit(args[flag + 1])
+    const problem = ageProblem(header.day, limit)
+    if (problem)
+        throw new Error(`${header.commit}: ${problem}; run: node ./scripts/graphs.mjs update`)
     console.log(
         `Report built from ${header.commit} of ${header.day}, ${ageInDays(header.day)} days ago`,
     )
-    const problem = ageProblem(header.day, limit)
-    if (problem) throw new Error(`${problem}; run: node ./scripts/graphs.mjs update`)
 }
 
 const COMMANDS = new Map([

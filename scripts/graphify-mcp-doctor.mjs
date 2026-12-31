@@ -126,6 +126,7 @@ if (!existsSync(graphJson)) {
         const { state, ahead, behind } = compareToHead(root, parsed.built_at_commit);
         if (state === "equal") ok("graph.json was built from the current commit");
         else if (state === "same-source") ok("graph.json: no source changed since it was built");
+        else if (state === "unnamed") bad("graph.json does not name the commit it was built from");
         else if (state === "unknown") warn("graph.json was built from a commit that this clone does not have completely");
         else {
             warn(

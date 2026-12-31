@@ -124,7 +124,7 @@ function linksOf(graph) {
 }
 
 /** Without what graphify made itself: it reads saved answers in graphify-out/memory back in. */
-function withoutOwnOutput(graph) {
+export function withoutOwnOutput(graph) {
     const nodes = graph.nodes.filter((node) => !node.source_file?.startsWith('graphify-out/'))
     const ids = new Set(nodes.map((node) => node.id))
     const links = linksOf(graph).filter(({ source, target }) => ids.has(source) && ids.has(target))

@@ -564,7 +564,7 @@ test('ci.yml routes agent files to the policy gate and judges it before the docs
     assert.equal(AGENT_FILES.includes('docs/ARCHITECTURE.md'), false)
     assert.equal(policy.test('README.md'), false, 'README stays a plain doc')
 
-    assert.match(ci, /needs: \[changes, build, test, verify, security, policy, rust, e2e\]/)
+    assert.match(ci, /needs: \[changes, build, test, verify, security, policy, rust, e2e, e2e-evidence\]/)
     assert.match(ci, /run: node scripts\/security\/check-agent-policy\.mjs/)
     // The condition and the early exit must both precede the docs-only exit.
     const docsExit = ci.indexOf('Docs-only change -- no code pipeline to run')

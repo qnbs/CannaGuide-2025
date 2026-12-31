@@ -44,7 +44,7 @@ export const BottomNav: React.FC = () => {
             )
             if (activeButton) {
                 setIndicatorStyle({
-                    left: `${activeButton.offsetLeft}px`,
+                    transform: `translateX(${activeButton.offsetLeft}px)`,
                     width: `${activeButton.offsetWidth}px`,
                 })
             } else {
@@ -73,12 +73,12 @@ export const BottomNav: React.FC = () => {
             </div>
             <div
                 ref={navRef}
-                className="bottom-nav-surface relative mx-auto flex max-w-md justify-around rounded-[1.75rem] border-white/10 px-2 py-2"
+                className="bottom-nav-surface relative mx-auto flex max-w-md justify-around rounded-[1.75rem] px-2 py-2"
             >
                 {indicatorStyle && (
                     <div
                         data-testid="bottom-nav-indicator"
-                        className="absolute inset-y-2 h-auto rounded-2xl border border-white/10 bg-white/8 transition-all duration-300 ease-out"
+                        className="absolute inset-y-2 left-0 h-auto rounded-2xl border border-white/10 bg-white/8 transition-transform duration-300 ease-out"
                         style={indicatorStyle}
                     >
                         <div className="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-primary-300/70 to-transparent"></div>

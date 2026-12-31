@@ -20,6 +20,13 @@ describe('VitalBar', () => {
         expect(progress.className).toContain('bg-transparent')
         expect(progress.className).toContain('[&::-webkit-progress-value]:bg-emerald-500')
         expect(progress.className).not.toMatch(/(^|\s)bg-emerald-500(\s|$)/)
+
+        const idealZone = screen.getByTestId('vital-ideal-zone')
+        expect(idealZone.className).toContain('z-10')
+        expect(idealZone.className).toContain('pointer-events-none')
+        expect(progress.compareDocumentPosition(idealZone) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        )
     })
 
     it('uses amber for mild deviation and red for severe out-of-range values', () => {

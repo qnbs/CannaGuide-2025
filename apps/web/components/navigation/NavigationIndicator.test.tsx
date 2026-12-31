@@ -4,10 +4,10 @@ import { View } from '@/types'
 import { BottomNav } from './BottomNav'
 import { SideNav } from './SideNav'
 
-let mockActiveView: View = View.Plants
-const mockSetActiveView = vi.fn((view: View) => {
-    mockActiveView = view
-})
+const mockState = vi.hoisted(() => ({
+    activeView: 'plants' as View,
+    setActiveView: vi.fn(),
+}))
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
@@ -16,8 +16,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/stores/useUIStore', () => ({
     useUIStore: (selector: (s: Record<string, unknown>) => unknown) =>
         selector({
-            activeView: mockActiveView,
-            setActiveView: mockSetActiveView,
+            activeView: mockState.activeView,
+            setActiveView: mockState.setActiveView,
         }),
 }))
 
@@ -33,8 +33,11 @@ class MockResizeObserver {
 
 describe('Navigation active indicator and bottom bar surface', () => {
     beforeEach(() => {
-        mockActiveView = View.Plants
-        mockSetActiveView.mockClear()
+        mockState.activeView = View.Plants
+        mockState.setActiveView.mockReset()
+        mockState.setActiveView.mockImplementation((view: View) => {
+            mockState.activeView = view
+        })
         vi.stubGlobal('ResizeObserver', MockResizeObserver)
     })
 
@@ -47,15 +50,15 @@ describe('Navigation active indicator and bottom bar surface', () => {
         const { rerender } = render(<SideNav />)
         expect(screen.getByTestId('side-nav-indicator')).toBeTruthy()
 
-        mockActiveView = View.Help
+        mockState.activeView = View.Help
         rerender(<SideNav />)
         expect(screen.queryByTestId('side-nav-indicator')).toBeNull()
 
-        mockActiveView = View.Settings
+        mockState.activeView = View.Settings
         rerender(<SideNav />)
         expect(screen.queryByTestId('side-nav-indicator')).toBeNull()
 
-        mockActiveView = View.Equipment
+        mockState.activeView = View.Equipment
         rerender(<SideNav />)
         expect(screen.getByTestId('side-nav-indicator')).toBeTruthy()
     })
@@ -65,11 +68,11 @@ describe('Navigation active indicator and bottom bar surface', () => {
         expect(screen.getByTestId('bottom-nav-indicator')).toBeTruthy()
         expect(container.querySelector('.bottom-nav-surface')).toBeTruthy()
 
-        mockActiveView = View.Help
+        mockState.activeView = View.Help
         rerender(<BottomNav />)
         expect(screen.queryByTestId('bottom-nav-indicator')).toBeNull()
 
-        mockActiveView = View.Settings
+        mockState.activeView = View.Settings
         rerender(<BottomNav />)
         expect(screen.queryByTestId('bottom-nav-indicator')).toBeNull()
     })

@@ -56,16 +56,17 @@ export const VitalBar: React.FC<VitalBarProps> = memo(
                     <p className="text-sm font-semibold text-slate-300">{label}</p>
                 </div>
                 <div className="relative w-full bg-slate-700 rounded-full h-2.5 my-1 overflow-hidden">
-                    {/* Ideal zone background */}
-                    <div
-                        className="pointer-events-none absolute inset-y-0 bg-emerald-500/20 rounded-full"
-                        style={{ left: `${zoneLeft}%`, width: `${zoneWidth}%` }}
-                    />
                     <progress
                         value={Math.round(percentage)}
                         max={100}
                         aria-label={label}
                         className={`absolute inset-0 block h-full w-full appearance-none rounded-full bg-transparent [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full ${barColorClasses}`}
+                    />
+                    {/* Ideal zone overlay stays visible above the fill even for above-range values */}
+                    <div
+                        data-testid="vital-ideal-zone"
+                        className="pointer-events-none absolute inset-y-0 z-10 bg-emerald-500/20 rounded-full"
+                        style={{ left: `${zoneLeft}%`, width: `${zoneWidth}%` }}
                     />
                 </div>
                 <p className={`text-xs font-mono ${valueColorClassName}`}>

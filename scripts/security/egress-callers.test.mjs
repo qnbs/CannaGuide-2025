@@ -23,8 +23,10 @@ const REVIEWED = {
     'apps/web/services/net/egress.ts': ['fetch'],
     // Checks each request itself, and ends those under way when the mode is switched on.
     'apps/web/services/net/networkGuard.ts': ['fetch'],
-    // Both call assertEgressAllowed or isEgressAllowed before they connect.
+    // MQTT cannot go through egressFetch. All three ask services/mqttBrokerRules.ts, which calls
+    // isEgressAllowed, before they connect, and end the connection when the mode is switched on.
     'apps/web/services/mqttClientService.ts': ['mqtt.connect'],
+    'apps/web/services/mqttConnectionTest.ts': ['mqtt.connect'],
     'apps/web/services/mqttSensorService.ts': ['mqtt.connect'],
 }
 

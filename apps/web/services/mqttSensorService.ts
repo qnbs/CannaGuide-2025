@@ -1,8 +1,7 @@
 import mqtt from 'mqtt'
 import type { SensorReading } from './webBluetoothSensorService'
 import { getT } from '@/i18n'
-import { EgressBlockedError, isEgressAllowed } from '@/services/net/egress'
-import { isValidBrokerUrl } from '@/services/mqttBrokerRules'
+import { blockedBrokerMessage, isBrokerAllowed, isValidBrokerUrl } from '@/services/mqttBrokerRules'
 import { permanentConnackRefusal } from '@/services/mqttConnackRefusal'
 import { sensorStore } from '@/stores/sensorStore'
 import {
@@ -305,13 +304,12 @@ class MqttSensorService {
      * not. Reports the refusal and returns true when the broker is blocked.
      */
     private refuseBlockedBroker(brokerUrl: string = this.config.brokerUrl): boolean {
-        if (isEgressAllowed(brokerUrl, { allowPrivateNetwork: true })) return false
+        if (isBrokerAllowed(brokerUrl)) return false
         this.pausedByLocalOnly = true
-        const { destination } = new EgressBlockedError(brokerUrl)
         this.setConnectionState('error')
         this.emitEvent({
             type: 'egress_blocked',
-            message: String(getT()('common.egress.blockedByLocalOnly', { destination })),
+            message: blockedBrokerMessage(brokerUrl),
             timestamp: Date.now(),
         })
         return true
@@ -370,7 +368,7 @@ class MqttSensorService {
     /** The broker the open client was created for, when the gate now refuses it. */
     private blockedConnectionUrl(): string | null {
         const url = this.client ? this.connectedBrokerUrl : null
-        return url !== null && !isEgressAllowed(url, { allowPrivateNetwork: true }) ? url : null
+        return url !== null && !isBrokerAllowed(url) ? url : null
     }
 
     /** Local-Only Mode was switched on: close a connection to a broker it blocks. */

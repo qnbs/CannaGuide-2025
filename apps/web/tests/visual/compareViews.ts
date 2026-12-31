@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
     bootFreshAppPastOnboarding,
@@ -87,6 +88,9 @@ const startGrow = async (page: Page) => {
     await page.getByRole('button', { name: 'Start Growing' }).click()
     await page.getByRole('button', { name: 'Confirm & Start' }).click()
     await expect(page.getByTestId('plant-card')).toHaveCount(1)
+    await expect
+        .poll(() => readStoredValue(page, 'cannaguide-redux-storage'))
+        .toContain(`"${PLANT}"`)
 }
 
 const chooseTheme = async (page: Page, theme: Theme) => {
@@ -106,6 +110,20 @@ const expectOnlyTheView = async (page: Page, theme: Theme) => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.locator('main [aria-busy="true"], main .animate-spin')).toHaveCount(0)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
+}
+
+/**
+ * Without a reference the comparison fails and keeps nothing. This puts the picture next to the
+ * failure, so that somebody can check it and make it the reference.
+ */
+const comparePicture = async (page: Page, picture: string) => {
+    if (!existsSync(test.info().snapshotPath(picture, { kind: 'screenshot' }))) {
+        await page.screenshot({
+            path: test.info().outputPath(`new-${picture}`),
+            animations: 'disabled',
+        })
+    }
+    await expect.soft(page).toHaveScreenshot(picture)
 }
 
 const prepare = async (page: Page) => {
@@ -142,7 +160,7 @@ export const compareViews = (theme: Theme) => {
             await test.step(view, async () => {
                 await expect(await VIEWS[view](page)).toBeVisible()
                 await expectOnlyTheView(page, theme)
-                await expect.soft(page).toHaveScreenshot(pictureOf(theme, view))
+                await comparePicture(page, pictureOf(theme, view))
             })
         }
         expect(blocked).toEqual([])

@@ -13,7 +13,7 @@
  * Usage: node scripts/check-import-cycles.mjs [root]
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
@@ -110,7 +110,7 @@ export const describeCycle = (group, graph) =>
         return `  ${file} -> ${inside.join(', ')}`
     })
 
-const readSources = (root) => {
+export const readSources = (root) => {
     const listed = execFileSync(
         'git',
         ['ls-files', '-co', '--exclude-standard', 'apps', 'packages'],
@@ -120,8 +120,13 @@ const readSources = (root) => {
             maxBuffer: 64 * 1024 * 1024,
         },
     )
-    const files = listed.split('\n').filter((file) => SOURCE.test(file) && !NOT_SHIPPED.test(file))
-    return new Map(files.map((file) => [file, readFileSync(path.join(root, file), 'utf8')]))
+    const files = listed
+        .split('\n')
+        .filter((file) => SOURCE.test(file) && !NOT_SHIPPED.test(file))
+        .map((file) => [file, path.join(root, file)])
+        // Git still lists a file that was deleted but not staged.
+        .filter(([, onDisk]) => existsSync(onDisk))
+    return new Map(files.map(([file, onDisk]) => [file, readFileSync(onDisk, 'utf8')]))
 }
 
 function main(root) {

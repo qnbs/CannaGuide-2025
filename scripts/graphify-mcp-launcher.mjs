@@ -16,9 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const graphJson = join(root, 'graphify-out', 'graph.json')
 
 if (!existsSync(graphJson)) {
-    console.error(
-        `graphify-mcp: missing ${graphJson} — run from repo root: graphify update .`,
-    )
+    console.error(`graphify-mcp: missing ${graphJson} -- run: node ./scripts/graphs.mjs update`)
     process.exit(2)
 }
 

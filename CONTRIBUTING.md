@@ -114,11 +114,11 @@ resulting main and production separately; a green PR is not production evidence.
 
 ## Graphify knowledge graph & MCP
 
-The repository ships a Graphify knowledge graph under `graphify-out/` and configures the Graphify + GitKraken MCP servers in `.mcp.json` (Claude Code reads it at the repo root; approve via `/mcp`).
+The repository ships a short report of its code graph in `graphify-out/GRAPH_REPORT.md` and configures the Graphify + GitKraken MCP servers in `.mcp.json` (Claude Code reads it at the repo root; approve via `/mcp`).
 
 - MCP servers (`.mcp.json`): Graphify via `node scripts/graphify-mcp-launcher.mjs` (requires **`uv`**), GitKraken via `node scripts/gitkraken-mcp-launcher.mjs` (requires **`gk auth login`**). Diagnose: **`pnpm run mcp:doctor`** / **`pnpm run graphify:mcp:doctor`**.
 - Codespaces / Dev Container: `.devcontainer/Dockerfile` installs **`uv`** into the image (`/usr/local/bin/uv`) so Graphify-MCP works without extra setup.
-- Refresh the graph with `graphify update .` (AST-only, no API cost).
+- Refresh the graphs with `node ./scripts/graphs.mjs update` (parses the source, no API cost); see [`docs/context-engine.md`](docs/context-engine.md).
 
 **Maintainers:** deliver changes through a branch and pull request. A failed PR-creation call
 does not authorize a direct push to main or a ruleset bypass.

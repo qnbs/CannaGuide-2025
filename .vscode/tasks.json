@@ -20,15 +20,15 @@
         },
         {
             "label": "Context: refresh both layers",
-            "detail": "graphify update . (macro, committed) + codegraph (micro, local).",
+            "detail": "graphify graph, short report, CodeGraph index and the micro import map.",
             "type": "shell",
-            "command": "graphify update . && node ./scripts/codegraph.mjs",
+            "command": "node ./scripts/graphs.mjs update && node ./scripts/codegraph.mjs",
             "problemMatcher": [],
             "presentation": { "reveal": "always", "panel": "shared", "clear": true }
         },
         {
             "label": "Context: open GRAPH_REPORT",
-            "detail": "Open the Graphify macro report (god nodes + communities).",
+            "detail": "Open the short graph report (most used files, folders, groups).",
             "type": "shell",
             "command": "code graphify-out/GRAPH_REPORT.md",
             "problemMatcher": [],

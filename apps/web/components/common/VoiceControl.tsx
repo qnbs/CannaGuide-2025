@@ -16,8 +16,10 @@ import {
     abortSpeechRecognition,
     HOTWORD_ACTIVATION_MS,
     hasSpeechRecognitionSupport,
+    microphoneRefused,
     micTitleKey,
     recognitionLang,
+    speechErrorKey,
     SpeechRecognitionAPI,
     wakeWordAllowed,
     type WSpeechRecognition,
@@ -163,18 +165,13 @@ export const VoiceControl: React.FC = () => {
     const handleError = useCallback(
         (event: WSpeechRecognitionErrorEvent) => {
             console.debug('Speech recognition error:', event.error)
-            const refused = event.error === 'not-allowed' || event.error === 'service-not-allowed'
-            let errorMessageKey = 'common.voiceControl.errors.generic'
-            if (event.error === 'no-speech') {
-                errorMessageKey = 'common.voiceControl.errors.noSpeech'
-            } else if (refused) {
-                errorMessageKey = 'common.voiceControl.errors.notAllowed'
-            }
-            const message = t(errorMessageKey)
+            const message = t(speechErrorKey(event.error))
             endedByErrorRef.current = true
             setVoiceStatusMessage(message)
             // The wake word waits in the background and hears nothing most of the time.
-            if (refused || isListeningRef.current) addNotification({ message, type: 'error' })
+            if (microphoneRefused(event.error) || isListeningRef.current) {
+                addNotification({ message, type: 'error' })
+            }
             isListeningRef.current = false
             setVoiceListening(false)
             setTimeout(() => {

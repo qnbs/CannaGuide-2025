@@ -153,7 +153,7 @@ test('agent-doc changes still run this file', () => {
     const paths = /POLICY_PATHS='([^']+)'/.exec(ci)?.[1]
     assert.ok(paths)
     const policyPaths = new RegExp(paths)
-    assert.equal(policyPaths.test('docs/GRAPHIFY-COMPLETE-GUIDE.md'), true)
+    assert.equal(policyPaths.test('docs/context-engine.md'), true)
     assert.equal(policyPaths.test('docs/ARCHITECTURE.md'), true)
     assert.equal(policyPaths.test('README.md'), false)
 })
@@ -177,18 +177,12 @@ test('agent docs name the lease and the current stack', () => {
     const agents = read('AGENTS.md')
     assert.match(agents, /QNB-259/)
     assert.equal(agents.includes('currently Claude Code'), false)
-    const guide = read('docs/GRAPHIFY-COMPLETE-GUIDE.md').split('\n').slice(0, 14).join('\n')
-    assert.match(guide, /Claude Code CLI/)
-    assert.match(guide, /Cursor does not run those tools/)
+    const guide = read('docs/context-engine.md')
+    assert.match(guide, /Claude Code CLI reads the root `\.mcp\.json`/)
+    assert.match(guide, /Cursor does not run\s+those tools/)
     assert.match(guide, /\.cursor\/rules\/\*\.mdc/)
-    const guideFull = read('docs/GRAPHIFY-COMPLETE-GUIDE.md')
-    const section5 = guideFull.slice(guideFull.indexOf('## 5.'), guideFull.indexOf('## 6.'))
-    assert.match(section5, /This repository has no `\.cursor\/mcp\.json`/)
-    assert.equal(section5.includes('| `.cursor/mcp.json`'), false)
-    assert.match(section5, /\| `\.mcp\.json`/)
-    const section7 = guideFull.slice(guideFull.indexOf('## 7.'), guideFull.indexOf('## 8.'))
-    assert.match(section7, /not the current repository path/)
-    assert.equal(guide.includes('Cursor project MCP'), false)
+    assert.match(guide, /this repository has no `\.cursor\/mcp\.json`/)
+    assert.match(guide, /Never run `codegraph upgrade` or `codegraph install`/)
     const copilot = read('.github/copilot-instructions.md')
     // The stated version follows the root package.json, so a release does not break this.
     const { version } = JSON.parse(read('package.json'))
@@ -210,8 +204,10 @@ test('agent docs name the lease and the current stack', () => {
 test('the doctor warns on an old graph and requires the launcher entry', () => {
     const doctor = read('scripts/graphify-mcp-doctor.mjs')
     assert.match(doctor, /selectsGraphifyNodeLauncher/)
-    assert.match(doctor, /graph\.json older than last commit/)
+    assert.match(doctor, /compareToHead\(root, parsed\.built_at_commit\)/)
     assert.equal(doctor.includes('bad("graph.json older than last git commit'), false)
+    // A checkout gives every file a new date, so the date of the file says nothing in CI.
+    assert.equal(doctor.includes('mtimeMs'), false)
     assert.equal(selectsGraphifyNodeLauncher(['scripts/graphify-mcp-launcher.mjs']), true)
     assert.equal(
         selectsGraphifyNodeLauncher(['--version', 'scripts/graphify-mcp-launcher.mjs']),
@@ -220,7 +216,7 @@ test('the doctor warns on an old graph and requires the launcher entry', () => {
     assert.equal(selectsGraphifyNodeLauncher(['scripts/other.mjs']), false)
     assert.equal(selectsGraphifyNodeLauncher([]), false)
     assert.match(
-        read('docs/GRAPHIFY-COMPLETE-GUIDE.md'),
-        /warns when `graph\.json` is older than HEAD/,
+        read('docs/context-engine.md'),
+        /warns when the report is older than 30 days, or when source files changed since `graph\.json`/,
     )
 })

@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { plantSimulationService } from '@/services/plantSimulationService'
 import simulationReducer, {
     addPlant,
@@ -71,6 +71,17 @@ describe('climate and post-harvest actions of the simulation', () => {
             expect(plant(id).environment.vpd).toBeGreaterThan(before)
             expect(plant(id).medium.ph).toBe(6.4)
         }
+    })
+
+    it('keeps the records and does not copy them to work out the climate', () => {
+        const { store, plant } = storeWith('a')
+        const records = { journal: plant('p0').journal, history: plant('p0').history }
+        const clone = vi.spyOn(plantSimulationService, 'clonePlant')
+        store.dispatch(setGlobalEnvironment(HOT_AND_DRY))
+        expect(clone.mock.calls.map(([copied]) => copied.history)).toEqual([[]])
+        expect(plant('p0').journal).toBe(records.journal)
+        expect(plant('p0').history).toBe(records.history)
+        clone.mockRestore()
     })
 
     it('sets the climate of one grow and leaves the other alone', () => {

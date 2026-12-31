@@ -55,8 +55,13 @@ stryker-setup-*.js
 stryker.log
 reports/mutation/
 
-# Graphify AST cache (regrows every run — do not commit)
-graphify-out/cache/
+# graphify: only the short report is committed. The graph itself (about 19 MB) is rebuilt with
+# `node ./scripts/graphs.mjs update`.
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md
+
+# CodeGraph index (about 90 MB, local to each checkout)
+.codegraph/
 
 # Codegraph micro context layer (regenerated locally by scripts/codegraph.mjs — do not commit)
 .ai-context/

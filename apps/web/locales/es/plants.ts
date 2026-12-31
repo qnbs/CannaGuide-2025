@@ -724,8 +724,8 @@ export const plantsView = {
         legendDanger: 'Peligro',
         fullscreen: 'Pantalla completa',
         exitFullscreen: 'Salir de pantalla completa',
-        contextLost: 'Se perdio el contexto WebGL -- la vista 3D se recuperara automaticamente.',
-        loading: 'Cargando escena 3D...',
+        contextLost:
+            'La tarjeta gráfica dejó de dibujar la sala. Tus plantas y su diario no se ven afectados.',
         canvasAriaLabel: 'Visualizacion 3D de la sala de cultivo con {{count}} plantas activas',
         keyboardHint:
             'Usa las flechas para girar la camara, mas y menos para acercar, e Inicio para restablecer la vista.',

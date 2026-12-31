@@ -1,4 +1,3 @@
-const browserWindow = typeof window === 'undefined' ? null : window
 import React, {
     memo,
     useEffect,
@@ -8,61 +7,37 @@ import React, {
     useCallback,
     useSyncExternalStore,
 } from 'react'
-import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { useTranslation } from 'react-i18next'
 import { sensorStore } from '@/stores/sensorStore'
 import { Card } from '@/components/common/Card'
 import { useAppSelector } from '@/stores/store'
-import { selectActivePlants, selectGardenHealthMetrics, selectSettings } from '@/stores/selectors'
+import { selectGardenHealthMetrics } from '@/stores/selectors'
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
+import { useRoomSlots } from '@/hooks/useSimulationBridge'
+import { Button } from '@/components/common/Button'
 import { cn } from '@/lib/utils'
-import {
-    ASPECT_RATIO,
-    MAX_PIXEL_RATIO,
-    ROOM_HEIGHT,
-    getWebGLSupportError,
-} from './growRoom3d/constants'
-import {
-    createAtmosphereParticles,
-    createGrowRoom,
-    createPlant3D,
-    disposeScene,
-} from './growRoom3d/sceneBuilders'
+import { createRoomView, type RoomView } from './growRoom3d/roomView'
 
 interface GrowRoom3DProps {
     className?: string
 }
-
-/** Keyboard camera steps -- one keypress should be noticeable but not jarring. */
-const ORBIT_STEP = 0.12
-const DOLLY_STEP = 0.5
-const MIN_POLAR_ANGLE = 0.1
-const INITIAL_CAMERA_POSITION = new THREE.Vector3(3.5, 2.8, 4.0)
 
 const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
     const { t } = useTranslation()
     const keyboardHintId = React.useId()
     const containerRef = useRef<HTMLDivElement | null>(null)
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
-    const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
-    const sceneRef = useRef<THREE.Scene | null>(null)
-    const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
-    const controlsRef = useRef<OrbitControls | null>(null)
-    const userInteractedRef = useRef(false)
-    const frameRef = useRef(0)
-    const cancelledRef = useRef(false)
-    const animatingRef = useRef(false)
-    const [webglError, setWebglError] = useState<string | null>(null)
-    const [isLoading, setIsLoading] = useState(true)
+    const viewRef = useRef<RoomView | null>(null)
+    const retryRef = useRef<HTMLButtonElement | null>(null)
+    /** The keyboard was in the room when it failed, or on "try again": it goes with the change. */
+    const keepsFocusRef = useRef(false)
+    const [failure, setFailure] = useState<'unavailable' | 'lost' | null>(null)
     const [isFullscreen, setIsFullscreen] = useState(false)
 
-    const activePlants = useAppSelector(selectActivePlants)
+    const roomSlots = useRoomSlots()
+    const plantCount = roomSlots.filter(({ state }) => state === 'assigned').length
     const gardenMetrics = useAppSelector(selectGardenHealthMetrics)
-    const settings = useAppSelector(selectSettings)
-
-    const reducedMotion = settings.general.reducedMotion
-    const reducedMotionRef = useRef(reducedMotion)
-    reducedMotionRef.current = reducedMotion
+    const reducedMotion = usePrefersReducedMotion()
 
     const vpdValue = gardenMetrics.avgVPD
     const avgTemp = gardenMetrics.avgTemp
@@ -108,58 +83,9 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
         }
     }, [isFullscreen])
 
-    // Keyboard camera control. OrbitControls is pointer-only, which left the scene
-    // unreachable without a mouse -- arrows orbit, +/- dolly, Home restores the
-    // initial framing.
+    // OrbitControls only knows the pointer; arrows orbit, +/- zoom, Home goes back to the start.
     const handleCanvasKeyDown = useCallback((e: React.KeyboardEvent<HTMLCanvasElement>): void => {
-        const controls = controlsRef.current
-        const camera = cameraRef.current
-        if (!controls || !camera) return
-
-        const offset = new THREE.Vector3().subVectors(camera.position, controls.target)
-        const spherical = new THREE.Spherical().setFromVector3(offset)
-        let handled = true
-
-        switch (e.key) {
-            case 'ArrowLeft':
-                spherical.theta -= ORBIT_STEP
-                break
-            case 'ArrowRight':
-                spherical.theta += ORBIT_STEP
-                break
-            case 'ArrowUp':
-                spherical.phi = Math.max(MIN_POLAR_ANGLE, spherical.phi - ORBIT_STEP)
-                break
-            case 'ArrowDown':
-                spherical.phi = Math.min(controls.maxPolarAngle, spherical.phi + ORBIT_STEP)
-                break
-            case '+':
-            case '=':
-                spherical.radius = Math.max(controls.minDistance, spherical.radius - DOLLY_STEP)
-                break
-            case '-':
-            case '_':
-                spherical.radius = Math.min(controls.maxDistance, spherical.radius + DOLLY_STEP)
-                break
-            case 'Home':
-                spherical.setFromVector3(
-                    INITIAL_CAMERA_POSITION.clone().sub(controls.target) as THREE.Vector3,
-                )
-                break
-            default:
-                handled = false
-        }
-
-        if (!handled) return
-
-        e.preventDefault()
-        // Same signal the pointer path sets, so keyboard use also stops auto-orbit.
-        userInteractedRef.current = true
-
-        offset.setFromSpherical(spherical)
-        camera.position.copy(controls.target).add(offset)
-        camera.lookAt(controls.target)
-        controls.update()
+        if (viewRef.current?.press(e.key)) e.preventDefault()
     }, [])
 
     // Escape key exits fullscreen
@@ -172,224 +98,47 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
         return () => document.removeEventListener('keydown', handleKeyDown)
     }, [isFullscreen])
 
-    // Main Three.js scene setup & animation
+    // A failed view takes its canvas with it, so "try again" always starts on a new one.
     useEffect(() => {
         const canvas = canvasRef.current
         const container = containerRef.current
-        if (!canvas || !container) return
+        if (failure !== null || !canvas || !container) return
 
-        const supportError = getWebGLSupportError()
-        if (supportError) {
-            setWebglError(supportError)
-            setIsLoading(false)
-            return
-        }
-
-        setWebglError(null)
-
-        // Dispose previous scene/renderer before creating new ones
-        if (sceneRef.current && rendererRef.current) {
-            disposeScene(sceneRef.current, rendererRef.current)
-        }
-
-        cancelledRef.current = false
-        animatingRef.current = false
-
-        const scene = new THREE.Scene()
-        scene.background = new THREE.Color(0x0a0a1a)
-        scene.fog = new THREE.FogExp2(0x0a0a1a, 0.15)
-        sceneRef.current = scene
-
-        // Responsive camera based on container size
-        const containerWidth = container.clientWidth || 640
-        const containerHeight = Math.round(containerWidth / ASPECT_RATIO)
-        const camera = new THREE.PerspectiveCamera(45, containerWidth / containerHeight, 0.1, 50)
-        camera.position.copy(INITIAL_CAMERA_POSITION)
-        camera.lookAt(0, 0.5, 0)
-        cameraRef.current = camera
-
-        let renderer: THREE.WebGLRenderer
+        let view: RoomView
         try {
-            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
-        } catch (error) {
-            const message =
-                error instanceof Error ? error.message : 'Failed to create WebGL renderer.'
-            setWebglError(message)
-            setIsLoading(false)
+            view = createRoomView(canvas, container)
+        } catch {
+            setFailure('unavailable')
             return
         }
-        renderer.setSize(containerWidth, containerHeight, false)
-        renderer.setPixelRatio(Math.min(browserWindow?.devicePixelRatio ?? 1, MAX_PIXEL_RATIO))
-        renderer.toneMapping = THREE.ACESFilmicToneMapping
-        renderer.toneMappingExposure = 1.1
-        rendererRef.current = renderer
-
-        // OrbitControls for interactive camera
-        const controls = new OrbitControls(camera, canvas)
-        controls.enableDamping = true
-        controls.dampingFactor = 0.08
-        controls.target.set(0, 0.5, 0)
-        controls.minDistance = 2
-        controls.maxDistance = 10
-        controls.maxPolarAngle = Math.PI * 0.85
-        controls.enablePan = false
-        controlsRef.current = controls
-
-        // Track user interaction to stop auto-orbit
-        const handleControlStart = (): void => {
-            userInteractedRef.current = true
-        }
-        controls.addEventListener('start', handleControlStart)
-
-        // Lighting
-        const ambient = new THREE.AmbientLight(0x404060, 0.5)
-        scene.add(ambient)
-
-        const growLight = new THREE.PointLight(0xffe4b5, 1.5, 6)
-        growLight.position.set(0, ROOM_HEIGHT - 0.2, 0)
-        scene.add(growLight)
-
-        const rimLight = new THREE.DirectionalLight(0x4466aa, 0.4)
-        rimLight.position.set(-3, 2, 3)
-        scene.add(rimLight)
-
-        // Build the room
-        const room = createGrowRoom()
-        scene.add(room)
-
-        // Place plants in the room
-        const plantPositions = [
-            new THREE.Vector3(-0.8, 0, 0),
-            new THREE.Vector3(0, 0, 0),
-            new THREE.Vector3(0.8, 0, 0),
-        ]
-
-        activePlants.forEach((plant, index) => {
-            const pos = plantPositions[index]
-            if (index < 3 && pos) {
-                const model = createPlant3D(plant)
-                model.position.copy(pos)
-                scene.add(model)
-            }
-        })
-
-        // VPD atmosphere particles
-        const particles = createAtmosphereParticles(vpdValue)
-        scene.add(particles)
-
-        setIsLoading(false)
-
-        // --- Responsive canvas via ResizeObserver ---
-        const resizeObserver = new ResizeObserver((entries) => {
-            const entry = entries[0]
-            if (!entry) return
-            const newWidth = Math.round(entry.contentRect.width)
-            if (newWidth < 1) return
-            const newHeight = Math.round(newWidth / ASPECT_RATIO)
-            canvas.width = newWidth
-            canvas.height = newHeight
-            renderer.setSize(newWidth, newHeight, false)
-            camera.aspect = newWidth / newHeight
-            camera.updateProjectionMatrix()
-            // Render one frame on resize for reduced-motion users
-            if (reducedMotionRef.current && !cancelledRef.current) {
-                renderer.render(scene, camera)
-            }
-        })
-        resizeObserver.observe(container)
-
-        // --- WebGL context loss handling ---
-        const handleContextLost = (e: Event): void => {
-            e.preventDefault()
-            cancelledRef.current = true
-            browserWindow?.cancelAnimationFrame(frameRef.current)
-            animatingRef.current = false
-            setWebglError(t('plantsView.growRoom3d.contextLost'))
-        }
-        const handleContextRestored = (): void => {
-            setWebglError(null)
+        viewRef.current = view
+        const handleContextLost = (): void => {
+            keepsFocusRef.current = document.activeElement === canvas
+            setFailure('lost')
         }
         canvas.addEventListener('webglcontextlost', handleContextLost)
-        canvas.addEventListener('webglcontextrestored', handleContextRestored)
-
-        // --- Animation with visibility-based pause & reduced-motion support ---
-        const startAnimation = (): void => {
-            if (animatingRef.current || cancelledRef.current) return
-            animatingRef.current = true
-
-            const animate = (): void => {
-                if (cancelledRef.current) {
-                    animatingRef.current = false
-                    return
-                }
-                if (document.hidden) {
-                    animatingRef.current = false
-                    return
-                }
-
-                if (!reducedMotionRef.current) {
-                    const time = performance.now() * 0.0003
-
-                    // Only auto-orbit when user is not interacting
-                    if (!controls.enabled || !userInteractedRef.current) {
-                        camera.position.x = Math.cos(time) * 4.5
-                        camera.position.z = Math.sin(time) * 4.0
-                        camera.position.y = 2.4 + Math.sin(time * 0.5) * 0.3
-                        camera.lookAt(0, 0.5, 0)
-                    }
-
-                    controls.update()
-
-                    const positions = particles.geometry.attributes.position
-                    if (positions) {
-                        for (let i = 0; i < positions.count; i++) {
-                            const y = positions.getY(i)
-                            positions.setY(i, y + Math.sin(time * 3 + i) * 0.001)
-                            if (y > ROOM_HEIGHT * 0.9) {
-                                positions.setY(i, 0.3)
-                            }
-                        }
-                        positions.needsUpdate = true
-                    }
-
-                    renderer.render(scene, camera)
-                }
-
-                frameRef.current = browserWindow?.requestAnimationFrame(animate) ?? 0
-            }
-            animate()
-        }
-
-        const handleVisibility = (): void => {
-            if (!document.hidden && !cancelledRef.current) {
-                startAnimation()
-            }
-        }
-        document.addEventListener('visibilitychange', handleVisibility)
-
-        // Render initial frame (visible immediately, even for reduced-motion users)
-        renderer.render(scene, camera)
-        startAnimation()
-
         return () => {
-            cancelledRef.current = true
-            animatingRef.current = false
-            browserWindow?.cancelAnimationFrame(frameRef.current)
-            document.removeEventListener('visibilitychange', handleVisibility)
             canvas.removeEventListener('webglcontextlost', handleContextLost)
-            canvas.removeEventListener('webglcontextrestored', handleContextRestored)
-            resizeObserver.disconnect()
-            controls.removeEventListener('start', handleControlStart)
-            controls.dispose()
-            controlsRef.current = null
-            disposeScene(scene, renderer)
-            sceneRef.current = null
-            rendererRef.current = null
-            cameraRef.current = null
+            viewRef.current = null
+            view.dispose()
         }
-    }, [activePlants, vpdValue, t])
+    }, [failure])
 
-    const showFallback = webglError !== null
+    // These run after the effect above and again for each new view.
+    useEffect(() => viewRef.current?.showSlots(roomSlots), [roomSlots, failure])
+    useEffect(() => viewRef.current?.showVpd(vpdValue), [vpdValue, failure])
+    useEffect(() => viewRef.current?.setStill(reducedMotion), [reducedMotion, failure])
+
+    useEffect(() => {
+        if (keepsFocusRef.current) (retryRef.current ?? canvasRef.current)?.focus()
+    }, [failure])
+
+    const retry = useCallback(() => {
+        keepsFocusRef.current = true
+        setFailure(null)
+    }, [])
+
+    const showFallback = failure !== null
 
     return (
         <Card
@@ -482,14 +231,6 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
                     isFullscreen && 'flex-1 min-h-0',
                 )}
             >
-                {isLoading && !showFallback && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 z-10 rounded-lg">
-                        <p className="text-sm text-slate-400 animate-pulse">
-                            {t('plantsView.growRoom3d.loading')}
-                        </p>
-                    </div>
-                )}
-
                 {showFallback ? (
                     <div
                         className="flex min-h-[250px] sm:min-h-[400px] flex-col items-center justify-center gap-4 px-6 py-8 text-center"
@@ -516,12 +257,17 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
                                 {t('plantsView.growRoom3d.webglUnavailableTitle')}
                             </h4>
                             <p className="text-sm leading-6 text-slate-300">
-                                {t('plantsView.growRoom3d.webglUnavailableDescription')}
+                                {failure === 'lost'
+                                    ? t('plantsView.growRoom3d.contextLost')
+                                    : t('plantsView.growRoom3d.webglUnavailableDescription')}
                             </p>
                             <p className="text-xs leading-5 text-muted">
                                 {t('plantsView.growRoom3d.webglUnavailableHint')}
                             </p>
                         </div>
+                        <Button ref={retryRef} variant="secondary" size="sm" onClick={retry}>
+                            {t('common.errorBoundary.retry')}
+                        </Button>
                     </div>
                 ) : (
                     <>
@@ -532,7 +278,7 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
                             tabIndex={0}
                             role="img"
                             aria-label={t('plantsView.growRoom3d.canvasAriaLabel', {
-                                count: activePlants.length,
+                                count: plantCount,
                             })}
                             aria-describedby={keyboardHintId}
                             onKeyDown={handleCanvasKeyDown}
@@ -593,7 +339,7 @@ const GrowRoom3DComponent: React.FC<GrowRoom3DProps> = ({ className }) => {
                                     {t('plantsView.growRoom3d.plants')}
                                 </span>
                                 <span className="text-slate-200 font-semibold text-2xs sm:text-xs">
-                                    {activePlants.length}/3
+                                    {plantCount}/3
                                 </span>
                             </div>
                         </div>

@@ -1,13 +1,24 @@
 import * as THREE from 'three'
 import type { Plant } from '@/types'
 import { PlantStage } from '@/types'
-import {
-    MAX_PARTICLES,
-    ROOM_DEPTH,
-    ROOM_HEIGHT,
-    ROOM_WIDTH,
-} from './constants'
+import { MAX_PARTICLES, ROOM_DEPTH, ROOM_HEIGHT, ROOM_WIDTH } from './constants'
 import { healthToLeafGreen, stageToHeight, vpdToColor } from './colorHelpers'
+
+const isSprout = ({ stage }: Plant): boolean =>
+    stage === PlantStage.Seed || stage === PlantStage.Germination
+
+const leavesLook = ({ stage, age, health }: Plant): string =>
+    [
+        stage === PlantStage.Flowering,
+        stageToHeight(stage, age),
+        healthToLeafGreen(health).getHex(),
+    ].join('|')
+
+/** Two plants with the same look give the same model; it names all that createPlant3D reads. */
+export const lookOf = (plant: Plant | null): string => {
+    if (!plant) return ''
+    return isSprout(plant) ? 'sprout' : leavesLook(plant)
+}
 
 export const createPlant3D = (plant: Plant): THREE.Group => {
     const group = new THREE.Group()
@@ -26,7 +37,7 @@ export const createPlant3D = (plant: Plant): THREE.Group => {
     soil.position.y = 0.21
     group.add(soil)
 
-    if (plant.stage === PlantStage.Seed || plant.stage === PlantStage.Germination) {
+    if (isSprout(plant)) {
         const sprout = new THREE.Mesh(
             new THREE.SphereGeometry(0.03, 8, 8),
             new THREE.MeshStandardMaterial({ color: 0x7acc52 }),
@@ -145,8 +156,19 @@ export const createGrowRoom = (): THREE.Group => {
     return group
 }
 
-export const createAtmosphereParticles = (vpd: number): THREE.Points => {
-    const count = Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES)
+export interface Atmosphere {
+    count: number
+    /** As a number, so that two values can be compared. */
+    color: number
+}
+
+/** How the air looks at this vapour pressure deficit. */
+export const atmosphereOf = (vpd: number): Atmosphere => ({
+    count: Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES),
+    color: vpdToColor(vpd).getHex(),
+})
+
+export const createAtmosphereParticles = ({ count, color }: Atmosphere): THREE.Points => {
     const geometry = new THREE.BufferGeometry()
     const positions = new Float32Array(count * 3)
     const randomBuffer = new Uint32Array(Math.max(1, count * 3))
@@ -170,7 +192,6 @@ export const createAtmosphereParticles = (vpd: number): THREE.Points => {
 
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
 
-    const color = vpdToColor(vpd)
     const material = new THREE.PointsMaterial({
         size: 0.03,
         color,
@@ -181,18 +202,11 @@ export const createAtmosphereParticles = (vpd: number): THREE.Points => {
     return new THREE.Points(geometry, material)
 }
 
-export const disposeScene = (scene: THREE.Scene, renderer: THREE.WebGLRenderer): void => {
-    scene.traverse((obj) => {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-        const mesh = obj as THREE.Mesh
-        if (mesh.geometry) {
-            mesh.geometry.dispose()
-            if (Array.isArray(mesh.material)) {
-                mesh.material.forEach((m) => m.dispose())
-            } else {
-                mesh.material.dispose()
-            }
-        }
+/** Frees geometry and material of an object and everything in it. */
+export const disposeObject = (root: THREE.Object3D): void => {
+    root.traverse((object) => {
+        if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return
+        object.geometry.dispose()
+        for (const material of [object.material].flat()) material.dispose()
     })
-    renderer.dispose()
 }

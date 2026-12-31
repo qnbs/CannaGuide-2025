@@ -16,6 +16,8 @@ A custom TypeScript module declaration in `types/three.d.ts` provides type safet
 
 **Update (2026-04-07):** Custom `types/three.d.ts` replaced by `@types/three` (DefinitelyTyped). All Three.js classes now have full type safety instead of `any` stubs.
 
+**Update (2026-12-31):** The scene lives in `growRoom3d/roomView.ts`, outside React. It is built once and then takes over changes of the plants, the VPD and the motion setting, so the camera stays where the user put it. With reduced motion nothing moves by itself: a picture is drawn when something changes, and no frame runs while the room is at rest. Each plant stands at the place of its slot (`utils/roomSlots.ts`, shared with the slot cards). After a lost WebGL context the room shows a message with "Try Again" and starts on a new canvas.
+
 ## Consequences
 
 ### Positive

@@ -1,0 +1,168 @@
+name: v1.12.7 Tagless Qualification
+
+# A real in-app update of an installed, published DEB to a signed candidate, with the genuine
+# authorization prompt (D01, D02, D04, D05 in docs/release-process.md). The candidate is the
+# `desktop-release` artifact of a Desktop Build or Release Publish run; nothing is published.
+on:
+    push:
+        branches: [ci/v1127-qualification-20261231]
+
+permissions: {}
+
+env:
+    CANDIDATE_SHA: ef45a4e158b8a848364c1d64d7521dc4920fd4b1
+    CANDIDATE_RUN: '52979361295'
+    CANDIDATE_CI_RUN: '52976662144'
+
+jobs:
+    qualify:
+        name: DEB update (${{ matrix.os }}, ${{ matrix.installed }}, ${{ matrix.expect }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 25
+        permissions:
+            contents: read
+            actions: read
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    # The last DEB that starts on Ubuntu 22.04.
+                    - os: ubuntu-22.04
+                      installed: 1.12.2
+                      expect: refuse
+                      fuse: libfuse2
+                    - os: ubuntu-24.04
+                      installed: 1.12.6
+                      expect: update
+                      fuse: libfuse2t64
+        env:
+            INSTALLED: ${{ matrix.installed }}
+            EXPECT: ${{ matrix.expect }}
+            FUSE_PACKAGE: ${{ matrix.fuse }}
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+              with:
+                  egress-policy: audit
+
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .node-version
+
+            - name: Fetch the candidate and the published predecessor
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  source=$(gh run view "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" --json headSha,event,headBranch,conclusion \
+                      --jq '[.headSha,.event,.headBranch,.conclusion] | join(":")')
+                  test "$source" = "${CANDIDATE_SHA}:workflow_dispatch:main:success"
+                  mkdir -p /tmp/qualify/candidate /tmp/qualify/old /tmp/qualify/out
+                  gh run download "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" -n desktop-release \
+                      -D /tmp/qualify/candidate
+                  (cd /tmp/qualify/candidate && sha256sum -c SHA256SUMS)
+                  gh release download "v$INSTALLED" -R "$GITHUB_REPOSITORY" \
+                      -p '*_amd64.deb' -D /tmp/qualify/old
+
+            - name: Install the predecessor and a desktop session
+              run: |
+                  set -euo pipefail
+                  sudo apt-get update
+                  sudo apt-get install --no-install-recommends -y xvfb xauth dbus-x11 at-spi2-core \
+                      python3-gi gir1.2-atspi-2.0 openssl xdotool imagemagick openbox zenity \
+                      policykit-1-gnome "$FUSE_PACKAGE" /tmp/qualify/old/*.deb
+
+            - name: Update through the app
+              run: |
+                  set -euo pipefail
+                  password="$(openssl rand -hex 12)"
+                  echo "::add-mask::$password"
+                  sudo useradd --create-home --shell /bin/bash --groups sudo tester
+                  echo "tester:$password" | sudo chpasswd
+                  # The app reaches this machine only; everything else is refused and counted.
+                  sudo iptables -I OUTPUT -m owner --uid-owner tester ! -d 127.0.0.0/8 -j REJECT
+                  sudo ip6tables -I OUTPUT -m owner --uid-owner tester ! -d ::1/128 -j REJECT
+                  sudo cp -r . /home/tester/repo
+                  sudo install -m 755 "$(command -v node)" /usr/local/bin/qualify-node
+                  sudo chown -R tester /home/tester/repo /tmp/qualify
+                  sudo tee /usr/local/bin/qualify-session >/dev/null <<'SESSION'
+                  #!/bin/bash
+                  cd /home/tester/repo
+                  openbox &
+                  /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 &
+                  sleep 3
+                  exec qualify-node scripts/desktop-deb-update-qualify.mjs "$@"
+                  SESSION
+                  sudo chmod 755 /usr/local/bin/qualify-session
+                  # A login session: polkit finds the agent through it, as on a real desktop.
+                  sudo systemd-run --quiet --wait --collect --pipe \
+                      -p PAMName=login -p User=tester \
+                      -E QUALIFY_PASSWORD="$password" -E RUNNER_ENVIRONMENT=github-hosted \
+                      -E LANG=C.UTF-8 \
+                      dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" \
+                      /usr/local/bin/qualify-session --candidate /tmp/qualify/candidate \
+                      --installed "$INSTALLED" --expect "$EXPECT" --out /tmp/qualify/out
+
+            - name: Show refused direct connections
+              if: always()
+              run: sudo iptables -L OUTPUT -v -n | sudo tee /tmp/qualify/out/egress.txt
+
+            - name: Upload the evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: deb-update-${{ matrix.os }}
+                  path: /tmp/qualify/out
+                  retention-days: 14
+    pwa:
+        name: PWA archive offline use
+        runs-on: ubuntu-latest
+        timeout-minutes: 18
+        permissions:
+            contents: read
+            actions: read
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+              with:
+                  egress-policy: audit
+            - name: Checkout the qualification harness
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Set up Node and dependencies
+              uses: ./.github/actions/setup-node-ci
+            - name: Install Firefox and its runtime dependencies
+              run: |
+                  node scripts/check-node-engine.mjs --pinned
+                  pnpm --filter @cannaguide/web exec playwright install --with-deps firefox
+            - name: Download and verify the exact main CI archive
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  source=$(gh run view "$CANDIDATE_CI_RUN" -R "$GITHUB_REPOSITORY" --json headSha,event,headBranch,conclusion \
+                      --jq '[.headSha,.event,.headBranch,.conclusion] | join(":")')
+                  test "$source" = "${CANDIDATE_SHA}:push:main:success"
+                  gh run download "$CANDIDATE_CI_RUN" -R "$GITHUB_REPOSITORY" -n dist -D apps/web/dist
+                  BUILD_COMMIT="$CANDIDATE_SHA" node scripts/stamp-build-metadata.mjs --verify
+            - name: Verify the cached app and the offline fallback in Firefox
+              run: |
+                  node scripts/check-node-engine.mjs --pinned
+                  cd apps/web
+                  pnpm exec playwright test -c playwright.config.ts --project firefox --retries 0 --trace retain-on-failure pwa-release-qualification.e2e.ts
+            - name: Upload PWA qualification evidence
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: pwa-qualification-report
+                  path: |
+                      apps/web/e2e-report/report.json
+                      apps/web/test-results/
+                  retention-days: 14

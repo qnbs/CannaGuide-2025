@@ -1,15 +1,16 @@
 import mqtt from 'mqtt'
-import type { IClientOptions, MqttClient } from 'mqtt'
+import type { MqttClient } from 'mqtt'
 import { getT } from '@/i18n'
 import { onLocalOnlyModeChange } from '@/services/localOnlyModeService'
 import {
     blockedBrokerMessage,
+    brokerOptions,
     brokerRefusal,
+    CONNECT_TIMEOUT_MS,
     isBrokerAllowed,
+    sensorTopic,
     type MqttBroker,
 } from '@/services/mqttBrokerRules'
-
-export const TEST_TIMEOUT_MS = 10_000
 
 /** A grant of 0x80 or more is a refusal of the topic. */
 const FIRST_REFUSED_GRANT = 0x80
@@ -23,13 +24,6 @@ export type MqttTestResult = { state: 'ok' | 'aborted' } | { state: 'failed'; me
 
 const failed = (message: string): MqttTestResult => ({ state: 'failed', message })
 const text = (key: string): string => String(getT()(key))
-
-const optionsFor = ({ username, password }: MqttBroker): IClientOptions => ({
-    reconnectPeriod: 0,
-    connectTimeout: TEST_TIMEOUT_MS,
-    ...(username ? { username } : {}),
-    ...(password ? { password } : {}),
-})
 
 /** Connected alone is not enough: a broker can accept the login and refuse the topic. */
 const checkTopic = (client: MqttClient, topic: string, done: (r: MqttTestResult) => void): void => {
@@ -57,7 +51,7 @@ const watchForEnd = (
     const giveUp = (): void => finish({ state: 'aborted' })
     const timer = setTimeout(
         () => finish(failed(text('settingsView.iot.testNoAnswer'))),
-        TEST_TIMEOUT_MS,
+        CONNECT_TIMEOUT_MS,
     )
     const stopWatchingMode = onLocalOnlyModeChange(() => {
         if (!isBrokerAllowed(brokerUrl)) finish(failed(blockedBrokerMessage(brokerUrl)))
@@ -72,14 +66,14 @@ const watchForEnd = (
 
 const runTest = (target: MqttTestTarget, signal: AbortSignal): Promise<MqttTestResult> =>
     new Promise((resolve) => {
-        const client = mqtt.connect(target.brokerUrl, optionsFor(target))
+        const client = mqtt.connect(target.brokerUrl, brokerOptions(target))
         const stopWatching = watchForEnd(target, signal, (result) => finish(result))
         const finish = (result: MqttTestResult): void => {
             stopWatching()
             client.end(true)
             resolve(result)
         }
-        listen(client, `${target.topicPrefix}/#`, finish)
+        listen(client, sensorTopic(target.topicPrefix), finish)
     })
 
 /**

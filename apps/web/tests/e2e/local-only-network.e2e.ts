@@ -51,7 +51,7 @@ test.describe('Local-Only Mode', () => {
 
         // The test of the connection makes a real attempt, and this broker cannot be reached.
         await openSettingsTab(page, 'iot')
-        const testResult = page.getByRole('status').filter({ hasText: 'The test failed' })
+        const testResult = page.getByRole('alert').filter({ hasText: 'The test failed' })
         await page.getByRole('button', { name: 'Test Connection' }).click()
         await expect(testResult).toBeVisible({ timeout: 15_000 })
         await expect(testResult).not.toContainText('Local-Only')

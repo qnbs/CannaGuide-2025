@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientSubscribeCallback, IClientOptions } from 'mqtt'
 import { setLocalOnlyMode } from '@/services/localOnlyModeService'
 import { useIotStore } from '@/stores/useIotStore'
-import { TEST_TIMEOUT_MS, testMqttConnection } from './mqttConnectionTest'
+import { CONNECT_TIMEOUT_MS } from './mqttBrokerRules'
+import { testMqttConnection } from './mqttConnectionTest'
 
 /** The part of a broker that the test talks to; each test decides how it answers. */
 const createClient = () =>
@@ -78,7 +79,7 @@ describe('testMqttConnection (GH #675)', () => {
         ],
         [
             'stays silent',
-            () => vi.advanceTimersByTime(TEST_TIMEOUT_MS),
+            () => vi.advanceTimersByTime(CONNECT_TIMEOUT_MS),
             'settingsView.iot.testNoAnswer',
         ],
     ])('fails when the broker %s, and closes its connection', async (_name, act, message) => {
@@ -94,6 +95,11 @@ describe('testMqttConnection (GH #675)', () => {
         [
             'a login without encryption',
             { brokerUrl: 'ws://192.168.1.2:9001' },
+            'credentialsNeedWss',
+        ],
+        [
+            'a login inside an address without encryption',
+            { brokerUrl: 'ws://grower:secret@192.168.1.2:9001', username: '' },
             'credentialsNeedWss',
         ],
     ])('does not connect for %s', async (_name, change, key) => {
@@ -129,7 +135,7 @@ describe('testMqttConnection (GH #675)', () => {
     it('leaves the status of the live connection alone, also when an answer comes late', async () => {
         useIotStore.getState().setConnectionStatus('error', 'from the live connection')
         const { result } = start()
-        vi.advanceTimersByTime(TEST_TIMEOUT_MS)
+        vi.advanceTimersByTime(CONNECT_TIMEOUT_MS)
         await result
         answer(0)
         expect(useIotStore.getState()).toMatchObject({

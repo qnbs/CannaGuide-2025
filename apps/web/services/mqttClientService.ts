@@ -1,11 +1,13 @@
 import mqtt from 'mqtt'
-import type { MqttClient, IClientOptions } from 'mqtt'
+import type { MqttClient } from 'mqtt'
 import { getT } from '@/i18n'
 import {
     blockedBrokerMessage,
+    brokerOptions,
     isBrokerAllowed,
     isValidBrokerUrl,
     sendsCredentialsInClear,
+    sensorTopic,
 } from '@/services/mqttBrokerRules'
 import { permanentConnackRefusal } from '@/services/mqttConnackRefusal'
 import { useIotStore } from '@/stores/useIotStore'
@@ -174,17 +176,13 @@ class MqttClientService {
 
         useIotStore.getState().setConnectionStatus('connecting')
 
-        const opts: IClientOptions = {
-            reconnectPeriod: 0, // We handle reconnect ourselves with exponential backoff
-            connectTimeout: 10_000,
-            keepalive: KEEPALIVE_SECONDS,
-        }
-        if (username) opts.username = username
-        if (password) opts.password = password
-
         let client: MqttClient
         try {
-            client = mqtt.connect(brokerUrl, opts)
+            // The options turn off the reconnect of mqtt.js: this service has its own backoff.
+            client = mqtt.connect(brokerUrl, {
+                ...brokerOptions({ brokerUrl, username, password }),
+                keepalive: KEEPALIVE_SECONDS,
+            })
             this.client = client
             this.connectedBrokerUrl = brokerUrl
         } catch (err) {
@@ -194,7 +192,7 @@ class MqttClientService {
             return
         }
 
-        const topic = `${topicPrefix}/#`
+        const topic = sensorTopic(topicPrefix)
         this.currentTopic = topic
         // A client this one replaced (a reconnect for new credentials or a new broker) still
         // closes asynchronously; its events must not touch the state of its successor, or its

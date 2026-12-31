@@ -44,15 +44,20 @@ const ConnectionStatusBadge: React.FC<{
 })
 ConnectionStatusBadge.displayName = 'ConnectionStatusBadge'
 
-/** What the last test found. The region is always there, so that screen readers hear a change. */
+/** What the last test found. The status is always there, so that screen readers hear a change. */
 const BrokerTestResult: React.FC<{ result: BrokerTestState }> = ({ result }) => {
     const { t } = useTranslation()
     return (
-        <p role="status" className="min-w-0 break-words text-sm text-slate-200">
-            {result.state === 'ok' && t('settingsView.iot.testOk')}
-            {result.state === 'failed' &&
-                t('settingsView.iot.testFailed', { reason: result.message })}
-        </p>
+        <div className="min-w-0 break-words text-sm">
+            <p role="status" className="text-emerald-300">
+                {result.state === 'ok' && t('settingsView.iot.testOk')}
+            </p>
+            {result.state === 'failed' && (
+                <p role="alert" className="text-red-300">
+                    {t('settingsView.iot.testFailed', { reason: result.message })}
+                </p>
+            )}
+        </div>
     )
 }
 
@@ -72,7 +77,10 @@ const IotSettingsTab: React.FC = () => {
     const setPassword = useIotStore((s) => s.setPassword)
     const setTopicPrefix = useIotStore((s) => s.setTopicPrefix)
     const setEnabled = useIotStore((s) => s.setEnabled)
-    const { result, runTest } = useBrokerTest({ brokerUrl, username, password, topicPrefix })
+    const { result, runTest } = useBrokerTest(
+        { brokerUrl, username, password, topicPrefix },
+        isEnabled,
+    )
     const isTesting = result.state === 'running'
 
     return (

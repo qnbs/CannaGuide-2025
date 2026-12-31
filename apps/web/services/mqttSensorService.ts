@@ -1,7 +1,12 @@
 import mqtt from 'mqtt'
 import type { SensorReading } from './webBluetoothSensorService'
 import { getT } from '@/i18n'
-import { blockedBrokerMessage, isBrokerAllowed, isValidBrokerUrl } from '@/services/mqttBrokerRules'
+import {
+    blockedBrokerMessage,
+    isBrokerAllowed,
+    isValidBrokerUrl,
+    sendsCredentialsInClear,
+} from '@/services/mqttBrokerRules'
 import { permanentConnackRefusal } from '@/services/mqttConnackRefusal'
 import { sensorStore } from '@/stores/sensorStore'
 import {
@@ -145,12 +150,12 @@ class MqttSensorService {
 
     /** Check if broker URL uses unencrypted ws:// with credentials configured. */
     isInsecureWithCredentials(): boolean {
-        try {
-            const parsed = new URL(this.config.brokerUrl)
-            return parsed.protocol === 'ws:' && (!!this.config.username || !!this.config.password)
-        } catch {
-            return false
-        }
+        const { brokerUrl, username, password } = this.config
+        return sendsCredentialsInClear({
+            brokerUrl,
+            username: username ?? '',
+            password: password ?? '',
+        })
     }
 
     configure(config: Partial<MqttSensorConfig>): void {

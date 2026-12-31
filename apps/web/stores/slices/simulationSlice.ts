@@ -108,13 +108,17 @@ const slotIfFree = (slots: (string | null)[], plantId: string): void => {
 
 /**
  * The climate of a plant with its VPD worked out again. Inside a reducer a plant is an Immer
- * draft; the simulation clones what it gets, and a draft cannot be cloned.
+ * draft; the simulation clones what it gets, and a draft cannot be cloned. The records stay out:
+ * a slider asks for this at every step, and they grow with the plant.
  */
 const correctedClimate = (
     draft: Plant,
     settings?: AppSettings['simulation'],
 ): Plant['environment'] =>
-    plantSimulationService.applyEnvironmentalCorrections(current(draft), settings).environment
+    plantSimulationService.applyEnvironmentalCorrections(
+        { ...current(draft), journal: [], tasks: [], history: [], problems: [] },
+        settings,
+    ).environment
 
 export const simulationSlice = createSlice({
     name: 'simulation',

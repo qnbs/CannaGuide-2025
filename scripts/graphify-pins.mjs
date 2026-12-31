@@ -11,10 +11,10 @@
  * and keep .github/workflows/graphify-update.yml in step
  * (scripts/graphify-pins.test.mjs).
  */
-export const GRAPHIFYY_VERSION = '0.9.36'
-export const MCP_VERSION = '2.0.0'
-/** Just after graphifyy 0.9.36 (2026-08-07); mcp 2.0.0 is from 2026-07-28. */
-export const UV_EXCLUDE_NEWER = '2026-08-08T00:00:00Z'
+export const GRAPHIFYY_VERSION = '0.9.138'
+export const MCP_VERSION = '2.4.1'
+/** Just after graphifyy 0.9.138 (2026-12-29); mcp 2.4.1 is from 2026-12-23. */
+export const UV_EXCLUDE_NEWER = '2026-12-30T00:00:00Z'
 
 /** Whether `version` is a later release than `pinned` (numeric, segment by segment). */
 export const isNewerVersion = (version, pinned) =>

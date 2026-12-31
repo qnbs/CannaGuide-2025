@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The 3D grow room shows each plant at its own place.** With an empty place in the middle, the third plant stood in the second place, and harvested plants you had hidden were shown. With reduced motion the arrow keys and zoom now show their effect, and the room rests when nothing changes. A change of plants or climate no longer resets the view, and after a failure of the graphics card there is a "Try Again". ([#1125](https://github.com/qnbs/CannaGuide-2025/pull/1125))
 - **Temperature, humidity and pH can be changed again, and drying and curing work.** The sliders on the dashboard, saved climate readings, values taken over from a sensor, climate settings per grow and the steps after the harvest all ended in an error, so nothing was stored. ([#1124](https://github.com/qnbs/CannaGuide-2025/pull/1124))
 - **A view that could not be loaded once no longer stays broken until the app is reloaded.** A lost connection was enough for that. The app now tries the file up to three times, "Try Again" really loads it anew, and the message says that a part could not be loaded or that you are offline. ([#1104](https://github.com/qnbs/CannaGuide-2025/issues/1104))
 - **Calculations and AI tasks no longer hang after a pause.** Background workers are shut down when they are idle, but the app went on using the one that had been shut down, so the next task ran into its time limit. A long task could also be cut off because the idle timer kept running. ([#1106](https://github.com/qnbs/CannaGuide-2025/pull/1106))
@@ -37,6 +38,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **The map of the code is current again, and it says so when it is not.** It was five months old: the check in CI read the date of the checkout, not of the map. One command now refreshes both code graphs, only a short report of 14 KB instead of 11 MB is committed, and the weekly run fails when that report is older than 45 days. ([#1122](https://github.com/qnbs/CannaGuide-2025/pull/1122))
 - **Two new npm advisories in build and test tools are closed.** `ws` 8.23.4 (GHSA-rx28-c24h-x234) and `js-yaml` 3.15.3 and 4.3.3 (GHSA-2xrw-5p2q-h55j). The app itself already used the fixed `ws`; `js-yaml` is not part of it. The pin of `ws` now has an upper bound, so an update cannot move it to the next major unasked. ([#1123](https://github.com/qnbs/CannaGuide-2025/pull/1123))
 - **The libraries for Gemini and for AI in the browser are current.** @google/genai 3.12.0 and web-llm 0.2.89, which no longer fails on very long prompts. Two optional AI libraries accepted any version; they are now limited to their current line. ([#911](https://github.com/qnbs/CannaGuide-2025/pull/911))
 - **Unit tests run on jsdom 31.** Its new CSS engine makes tests that search by role about twice as fast. The test of the settings tabs no longer fails when the machine is busy: it loads the large privacy tab before the time limit starts. ([#1119](https://github.com/qnbs/CannaGuide-2025/pull/1119), [#1057](https://github.com/qnbs/CannaGuide-2025/pull/1057))

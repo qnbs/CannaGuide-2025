@@ -1,0 +1,19 @@
+# What the knowledge graph leaves out: generated files, texts and data that have no structure of
+# their own. .gitignore applies as well. pnpm-lock.yaml is not listed: graphify leaves it out
+# itself, but watches it, because a new version can change where an import leads.
+graphify-out/
+.codegraph/
+.ai-context/
+.worktrees/
+**/dist/
+**/coverage/
+**/node_modules/
+CHANGELOG.md
+docs/changelog/
+docs/release-notes/
+docs/audits/
+apps/web/public/
+apps/web/locales/
+**/*.svg
+**/*.webp
+**/*.png

@@ -11,7 +11,7 @@ permissions: {}
 
 env:
     CANDIDATE_SHA: ef45a4e158b8a848364c1d64d7521dc4920fd4b1
-    CANDIDATE_RUN: '52979361295'
+    CANDIDATE_RUN: '52984824175'
     CANDIDATE_CI_RUN: '52976662144'
 
 jobs:
@@ -62,7 +62,7 @@ jobs:
                   set -euo pipefail
                   source=$(gh run view "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" --json headSha,event,headBranch,conclusion \
                       --jq '[.headSha,.event,.headBranch,.conclusion] | join(":")')
-                  test "$source" = "${CANDIDATE_SHA}:workflow_dispatch:main:success"
+                  test "$source" = "${CANDIDATE_SHA}:push:v1.12.7:success"
                   mkdir -p /tmp/qualify/candidate /tmp/qualify/old /tmp/qualify/out
                   gh run download "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" -n desktop-release \
                       -D /tmp/qualify/candidate

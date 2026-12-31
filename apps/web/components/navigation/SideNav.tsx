@@ -19,7 +19,7 @@ export const SideNav: React.FC = () => {
     const activeView = useUIStore((s) => s.activeView)
     const setActiveView = useUIStore((s) => s.setActiveView)
     const navRef = useRef<HTMLDivElement>(null)
-    const [indicatorStyle, setIndicatorStyle] = useState({})
+    const [indicatorStyle, setIndicatorStyle] = useState<React.CSSProperties | null>(null)
 
     const navLabels: Record<View, string> = {
         [View.Strains]: t('nav.strains'),
@@ -32,17 +32,17 @@ export const SideNav: React.FC = () => {
 
     useLayoutEffect(() => {
         const calculateStyle = () => {
-            if (navRef.current) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-                const activeButton = navRef.current.querySelector(
-                    `[data-view-id="${activeView}"]`,
-                ) as HTMLElement
-                if (activeButton) {
-                    setIndicatorStyle({
-                        top: `${activeButton.offsetTop}px`,
-                        height: `${activeButton.offsetHeight}px`,
-                    })
-                }
+            if (!navRef.current) return
+            const activeButton = navRef.current.querySelector<HTMLElement>(
+                `[data-view-id="${activeView}"]`,
+            )
+            if (activeButton) {
+                setIndicatorStyle({
+                    top: `${activeButton.offsetTop}px`,
+                    height: `${activeButton.offsetHeight}px`,
+                })
+            } else {
+                setIndicatorStyle(null)
             }
         }
 
@@ -67,7 +67,13 @@ export const SideNav: React.FC = () => {
                     <CannabisLeafIcon className="h-8 w-8" />
                 </div>
                 <div ref={navRef} className="relative flex w-full flex-col items-center gap-2">
-                    <div className="side-nav-indicator" style={indicatorStyle}></div>
+                    {indicatorStyle && (
+                        <div
+                            data-testid="side-nav-indicator"
+                            className="side-nav-indicator"
+                            style={indicatorStyle}
+                        ></div>
+                    )}
                     {mainNavViews.map((view) => (
                         <button
                             type="button"

@@ -205,8 +205,8 @@ export function calculateTranspiration(input: TranspirationInput): Transpiration
     const canopyRate = Math.round(leafRate * lai * 100) / 100
 
     // Convert: mmol/m2/s * 18.015 g/mol / 1000 mmol/mol * 3600 s/h * hoursPerDay h/day
-    // = mL per m2 per day (water density ~1 g/mL)
-    const dailyWaterMlPerM2 = Math.round((canopyRate * 18.015 * 3.6 * hoursPerDay) / 1000)
+    // = canopyRate * 18.015 * 3.6 * hoursPerDay mL per m2 per day (water density ~1 g/mL)
+    const dailyWaterMlPerM2 = Math.round(canopyRate * 18.015 * 3.6 * hoursPerDay)
 
     const status: TranspirationResult['status'] =
         canopyRate < 1.0 ? 'low' : canopyRate > 6.0 ? 'high' : 'optimal'

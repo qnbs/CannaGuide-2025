@@ -13,6 +13,8 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The transpiration calculator now shows the real daily water use.** It previously divided by 1000 twice, reporting 7 instead of ~6900 mL/m2/day for typical values. ([#1135](https://github.com/qnbs/CannaGuide-2025/issues/1135))
+- **The phone bottom bar, navigation marker, plant bars, and equipment heading now render cleanly.** The phone bottom bar no longer lets content shine through, Help and Settings no longer keep the previous view highlighted in the navigation bar, plant card vital bars draw once inside their track, and the equipment configurator says "Number of Plants" instead of "0 Plants". ([#1135](https://github.com/qnbs/CannaGuide-2025/issues/1135))
 - **Voice input says when the microphone is refused.** The message was only for screen readers, and the browser's end event deleted it at once. Now everybody sees it. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **The sliders of the simulation match their numbers.** Pest pressure, for example, was 0.04 in the number field and 0.05 on the slider next to it. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **The last entry before closing is kept.** The app waited 1.5 seconds before it saved, or longer while something kept changing, and closing it earlier lost the entry. A change after a pause is now saved after a quarter of a second. ([#1133](https://github.com/qnbs/CannaGuide-2025/issues/1133))

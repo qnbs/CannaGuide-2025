@@ -397,7 +397,7 @@ export const SetupConfigurator: React.FC<SetupConfiguratorProps> = ({ onSaveSetu
             {step === 1 && (
                 <div className="space-y-6 animate-fade-in">
                     <FormSection
-                        title={t('equipmentView.configurator.plantCount_other', { count: 0 })}
+                        title={t('equipmentView.configurator.plantCount')}
                         defaultOpen
                     >
                         <SegmentedControl

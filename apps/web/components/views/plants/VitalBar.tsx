@@ -11,12 +11,16 @@ interface VitalBarProps {
     icon?: React.ReactNode
 }
 
-const getBarColor = (value: number, min: number, max: number): string => {
+const getBarColorClasses = (value: number, min: number, max: number): string => {
     const range = max - min
     const margin = range * 0.15
-    if (value < min - margin || value > max + margin) return 'bg-red-500'
-    if (value < min || value > max) return 'bg-amber-500'
-    return 'bg-emerald-500'
+    if (value < min - margin || value > max + margin) {
+        return '[&::-webkit-progress-value]:bg-red-500 [&::-moz-progress-bar]:bg-red-500'
+    }
+    if (value < min || value > max) {
+        return '[&::-webkit-progress-value]:bg-amber-500 [&::-moz-progress-bar]:bg-amber-500'
+    }
+    return '[&::-webkit-progress-value]:bg-emerald-500 [&::-moz-progress-bar]:bg-emerald-500'
 }
 
 export const VitalBar: React.FC<VitalBarProps> = memo(
@@ -32,7 +36,7 @@ export const VitalBar: React.FC<VitalBarProps> = memo(
         )
         const isIdeal = value >= min && value <= max
         const isHighlighted = highlightedElement === highlightId
-        const barColor = getBarColor(value, min, max)
+        const barColorClasses = getBarColorClasses(value, min, max)
         const iconColorClassName = isIdeal ? 'text-primary-400' : 'text-amber-400'
         const valueColorClassName = isIdeal ? 'text-slate-400' : 'text-amber-400'
 
@@ -51,17 +55,18 @@ export const VitalBar: React.FC<VitalBarProps> = memo(
                     )}
                     <p className="text-sm font-semibold text-slate-300">{label}</p>
                 </div>
-                <div className="relative w-full bg-slate-700 rounded-full h-2.5 my-1">
-                    {/* Ideal zone background */}
-                    <div
-                        className="absolute top-0 h-full bg-emerald-500/15 rounded-full"
-                        style={{ left: `${zoneLeft}%`, width: `${zoneWidth}%` }}
-                    />
+                <div className="relative w-full bg-slate-700 rounded-full h-2.5 my-1 overflow-hidden">
                     <progress
                         value={Math.round(percentage)}
                         max={100}
                         aria-label={label}
-                        className={`h-2.5 w-full appearance-none rounded-full bg-transparent [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full ${barColor}`}
+                        className={`absolute inset-0 block h-full w-full appearance-none rounded-full bg-transparent [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full ${barColorClasses}`}
+                    />
+                    {/* Ideal zone overlay stays visible above the fill even for above-range values */}
+                    <div
+                        data-testid="vital-ideal-zone"
+                        className="pointer-events-none absolute inset-y-0 z-10 bg-emerald-500/20 rounded-full"
+                        style={{ left: `${zoneLeft}%`, width: `${zoneWidth}%` }}
                     />
                 </div>
                 <p className={`text-xs font-mono ${valueColorClassName}`}>

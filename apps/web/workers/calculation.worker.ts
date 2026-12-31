@@ -153,7 +153,7 @@ function simulateTranspiration(
         const dayGs = Math.max(0, Math.min(1000, gsmmol + gsDrift * day))
         const leafRate = Math.round(((dayGs * dayVpd) / 101.3) * 100) / 100
         const canopyRate = Math.round(leafRate * lai * 100) / 100
-        const dailyWater = Math.round((canopyRate * 18.015 * 3.6 * hoursPerDay) / 1000)
+        const dailyWater = Math.round(canopyRate * 18.015 * 3.6 * hoursPerDay)
         leafCurve.push({ day, value: leafRate })
         canopyCurve.push({ day, value: canopyRate })
         dailyWaterCurve.push({ day, value: dailyWater })

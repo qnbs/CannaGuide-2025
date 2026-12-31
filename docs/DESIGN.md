@@ -33,6 +33,18 @@ The heading says how much there is to do. Then the tasks, each with one large bu
 - Long logs load in parts. "Find a date" and "Filter" lead to old entries without scrolling.
 - For screen readers the stem is an ordered list, newest first. Leaves and rings are decoration there; date, kind and text of the entry say everything.
 
+## The room
+
+The log is the main view of a plant. The room shows the same places a second time and leads back to the log.
+
+- It opens as a drawing from above with a list of the places. Everything can be done from the list; the drawing is never the only way.
+- **3D starts only after "Open in 3D".** Nothing of it is loaded before. If it cannot be drawn, the drawing from above stays and the page says so in one sentence.
+- A place keeps its number, from the list to the pot. A free place stays free and visible; nobody moves up. Two plants with the same name are told apart by number and phase.
+- The picked place carries the action color in the drawing and in the list, and its number is filled. "Open the log" opens exactly this plant, and "Show in the room" in the log comes back to it.
+- Turning, zooming and resetting have visible buttons. The room does not turn by itself.
+- Full screen shows the drawing and its buttons only; Escape and "Exit full screen" lead back to the same place.
+- The drawing says that it is a drawing. The air values stand next to it as text with their source, never as a color alone.
+
 ## Where a value comes from
 
 | Sign        | Word       | Meaning                                             |

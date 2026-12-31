@@ -1,4 +1,4 @@
-// Pictures of the sketch with one headless Chrome. usage: node shots.mjs <out-dir> [all|quick]
+// Pictures of the sketch with one headless Chrome. usage: node shots.mjs <out-dir> [all|quick|stem|room]
 // Reports every page that is wider than its screen and every button text that is cut off.
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
@@ -81,6 +81,16 @@ if (set === 'stem') {
         for (const m of ['light', 'dark']) for (const v of ['log', 'stem']) add(v, 390, 'de', m, th)
     for (const s of ['empty', 'quiet', 'tapped', 'long', 'done'])
         add('log', 360, 'de', 'light', 'standard', s)
+} else if (set === 'room') {
+    for (const s of ['day', '3d'])
+        for (const w of [390, 1280])
+            for (const l of ['de', 'en'])
+                for (const m of ['light', 'dark']) add('room', w, l, m, 'standard', s)
+    for (const s of ['day', '3d', 'fail'])
+        for (const l of ['de', 'fr']) add('room', 360, l, 'light', 'standard', s)
+    for (const w of [390, 1280]) add('room', w, 'de', 'dark', 'standard', 'full')
+    for (const th of ['midnight', 'forest', 'rose'])
+        for (const m of ['light', 'dark']) add('room', 390, 'de', m, th, '3d')
 } else if (set === 'quick') {
     for (const v of ['plant', 'packet', 'calc', 'today']) add(v, 360, 'de', 'light')
     add('calc', 390, 'en', 'dark')

@@ -542,7 +542,7 @@ const log2 = () =>
     STATE === 'empty'
         ? `<section class="first"><div>${`<svg viewBox="0 0 110 120" width="110" height="120" aria-hidden="true"><path d="M55 60V104" stroke="var(--line)" stroke-width="4.500" stroke-dasharray="4 6"/>${seedShape(55, 110, 11)}</svg>`}</div><div><h1>${t('Welche Pflanze willst du begleiten?', 'Which plant do you want to follow?', 'Quelle plante veux-tu suivre ?')}</h1><p>${t('W\u00e4hle eine Sorte. Ab dann wird jeder Eintrag ein Blatt an ihrem Stamm.', 'Choose a strain. From then on every entry becomes a leaf on its stem.', 'Choisis une vari\u00e9t\u00e9. Ensuite, chaque note devient une feuille sur sa tige.')}</p><button class="do">${t('Sorte w\u00e4hlen', 'Choose a strain', 'Choisir une vari\u00e9t\u00e9')}</button></div></section>`
         : `<section class="due jobs"><h1>${head || t('Zwei Aufgaben heute', 'Two tasks today', "Deux t\u00e2ches aujourd'hui")}</h1>${jobs()}</section>
-  <section class="row"><h2>${t('Deine Pflanzen', 'Your plants', 'Tes plantes')}</h2><p class="key">${t('Jedes Blatt ist ein Eintrag, jeder Ring eine neue Phase.', 'Every leaf is an entry, every ring a new phase.', 'Chaque feuille est une note, chaque anneau une nouvelle phase.')}</p><div class="stand">${TODAY.map((x) => `<button>${trunk(x.id)}<span class="who"><span class="name">${x.name}</span><span>${x.phase}</span><small>${x.last}</small><small>${x.place}</small>${airLine(x)}</span></button>`).join('')}</div></section>`
+  <section class="row"><div class="jump"><h2>${t('Deine Pflanzen', 'Your plants', 'Tes plantes')}</h2><button class="quiet small">${t('Raum ansehen', 'View the room', "Voir l'espace")}</button></div><p class="key">${t('Jedes Blatt ist ein Eintrag, jeder Ring eine neue Phase.', 'Every leaf is an entry, every ring a new phase.', 'Chaque feuille est une note, chaque anneau une nouvelle phase.')}</p><div class="stand">${TODAY.map((x) => `<button>${trunk(x.id)}<span class="who"><span class="name">${x.name}</span><span>${x.phase}</span><small>${x.last}</small><small>${x.place}</small>${airLine(x)}</span></button>`).join('')}</div></section>`
 const entry = (kind, day, what, more = '', o = {}) =>
     `<li class="${kind} ${o.side || ''} ${o.same ? 'same' : ''}"><div class="rail" aria-hidden="true">${
         kind === 'node'
@@ -643,6 +643,7 @@ const plant2 = () => {
         t('Umgebung', 'Environment', 'Environnement'),
         t('Auswertung', 'Analytics', 'Analyses'),
         t('Alle Fotos', 'All photos', 'Toutes les photos'),
+        t('Im Raum zeigen', 'Show in the room', "Voir dans l'espace"),
         t('Aufgaben', 'Tasks', 'T\u00e2ches'),
         t('Planer', 'Planner', 'Planificateur'),
         t('Probleme', 'Problems', 'Probl\u00e8mes'),
@@ -657,8 +658,175 @@ const plant2 = () => {
   <aside class="nowcol"><h2>${t('Jetzt', 'Now', 'Maintenant')}</h2><dl class="vals">${val(t('Temperatur', 'Temperature', 'Temp\u00e9rature'), `${num(24.6)} \u00b0C`, 'measured', ago)}${val(t('Luftfeuchte', 'Humidity', 'Humidit\u00e9'), '52 %', 'measured', ago)}${val('VPD', `${num(1.13, 2)} kPa`, 'calc')}${val(t('Wasser im Topf', 'Water in the pot', 'Eau dans le pot'), t('ca. 30 %', 'about 30 %', 'env. 30 %'), 'sim')}</dl><h2 class="lt">${t('Licht heute', 'Light today', "Lumi\u00e8re aujourd'hui")}</h2>${lamp(6, 12, 14)}<h2 class="lt">${t('Mehr zu dieser Pflanze', 'More about this plant', 'Plus sur cette plante')}</h2><ul class="tools">${tools.map((n) => `<li><button>${n}</button></li>`).join('')}</ul></aside></div>
   <div class="add"><button class="do">${t('Eintrag schreiben', 'Write an entry', '\u00c9crire une note')}</button><button class="quiet">${t('Foto', 'Photo', 'Photo')}</button></div>`
 }
+// The room: the same places a second time, seen from above and, on request, in 3D.
+// Places 1 and 3 carry the same name on purpose, place 2 is free.
+const PLACES = [
+    {
+        name: 'Northern Lights',
+        phase: t('Bl\u00fcte, Tag 21', 'Flowering, day 21', 'Floraison, jour 21'),
+        last: t('Vor 3 Tagen gegossen', 'Watered 3 days ago', 'Arros\u00e9e il y a 3 jours'),
+        size: 46,
+        p: PLANTS[0].p,
+    },
+    null,
+    {
+        name: 'Northern Lights',
+        phase: t('Wachstum, Tag 15', 'Vegetative, day 15', 'Croissance, jour 15'),
+        last: t('Gestern ged\u00fcngt', 'Fed yesterday', 'Fertilis\u00e9e hier'),
+        size: 34,
+        p: PLANTS[1].p,
+    },
+]
+const PICKED = 2
+const FREE = t('Frei', 'Free', 'Libre')
+/** A plant from above: the fan of the logo all the way round, younger leaves on top. */
+const fromAbove = (x, y, size, flower) => {
+    const ring = (n, l, turn, colors) =>
+        Array.from({ length: n }, (_, i) =>
+            leaf(x, y, l, turn + (i * 360) / n, colors, { n: 5, width: 0.9 }),
+        ).join('')
+    const top = flower ? bud(x, y + size * 0.16, size * 0.5, 0.25, GO) : ''
+    return ring(6, size, 0, GREEN) + ring(5, size * 0.62, 30, GO) + top
+}
+const placeSign = (x, y, n, picked) =>
+    `<g class="sign ${picked ? 'on' : ''}"><rect x="${x - 15}" y="${y - 15}" width="30" height="30" rx="4"/><text x="${x}" y="${y + 6.5}" text-anchor="middle">${n}</text></g>`
+const above = () =>
+    `<svg class="plan" viewBox="7 7 346 186" aria-hidden="true"><path class="floor" d="M8 8h344v184H8z"/><path class="door" d="M150 192h60"/>${PLACES.map(
+        (x, i) => {
+            const cx = 70 + i * 110
+            const on = i === PICKED
+            return `<circle class="spot ${on ? 'on' : ''} ${x ? '' : 'free'}" cx="${cx}" cy="92" r="50"/>${x ? fromAbove(cx, 92, x.size, i === 0) : ''}${placeSign(cx, 166, i + 1, on)}`
+        },
+    ).join('')}</svg>`
+/** The floor of the room in metres, seen by a camera in front of it, a little to the right. */
+const ROOM = { x: 1.75, back: -0.75, front: 1.05, high: 1.45 }
+const project = (x, y, z) => {
+    const [turn, tilt, far, scale] = [0.24, 0.52, 7, 88]
+    const side = x * Math.cos(turn) - z * Math.sin(turn)
+    const near = x * Math.sin(turn) + z * Math.cos(turn)
+    const k = far / (far - (y * Math.sin(tilt) + near * Math.cos(tilt)))
+    const up = y * Math.cos(tilt) - near * Math.sin(tilt)
+    return { x: 180 + side * scale * k, y: 158 - up * scale * k, k }
+}
+const shape = (points) =>
+    `M${points
+        .map((at) => project(...at))
+        .map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`)
+        .join('L')}z`
+const ringAt = (x, r) =>
+    shape(
+        Array.from({ length: 36 }, (_, i) => {
+            const a = (i * Math.PI) / 18
+            return [x + r * Math.cos(a), 0, r * Math.sin(a)]
+        }),
+    )
+/** What the 3D view shows after opening: calm, matt, from the front at an angle, at rest. */
+const inDepth = () => {
+    const { x: w, back, front, high } = ROOM
+    const wall = shape([
+        [-w, 0, back],
+        [-w, high, back],
+        [w, high, back],
+        [w, 0, back],
+    ])
+    const side = shape([
+        [-w, 0, back],
+        [-w, high, back],
+        [-w, high, front],
+        [-w, 0, front],
+    ])
+    const floor = shape([
+        [-w, 0, back],
+        [w, 0, back],
+        [w, 0, front],
+        [-w, 0, front],
+    ])
+    const places = PLACES.map((x, i) => {
+        const at = (i - 1) * 1.12
+        const { x: cx, y: cy, k } = project(at, 0, 0)
+        const on = i === PICKED
+        const mark = project(at, 0, 0.74)
+        const body = x
+            ? `<g transform="translate(${cx} ${cy - 13 * k}) scale(${k})">${pot(24)}${drawPlant({ ...x.p, height: x.p.height * 1.08 })}</g>`
+            : ''
+        return `<path class="spot ${on ? 'on' : ''} ${x ? '' : 'free'}" d="${ringAt(at, 0.42)}"/>${body}${placeSign(mark.x, mark.y, i + 1, on)}`
+    })
+    // The picture is cut to the room itself, so that no corner is lost at any width.
+    const corners = [-w, w].flatMap((x) =>
+        [
+            [0, back],
+            [0, front],
+            [high, back],
+            [high, front],
+        ].map(([y, z]) => project(x, y, z)),
+    )
+    const xs = corners.map(({ x }) => x)
+    const ys = corners.map(({ y }) => y)
+    const [left, up] = [Math.min(...xs) - 3, Math.min(...ys) - 3]
+    const view = [left, up, Math.max(...xs) + 3 - left, Math.max(...ys) + 3 - up]
+    return `<svg class="plan deep" viewBox="${view.map((n) => n.toFixed(1)).join(' ')}" aria-hidden="true"><path class="wall" d="${side}"/><path class="wall" d="${wall}"/><path class="floor" d="${floor}"/>${places.join('')}</svg>`
+}
+const room = () => {
+    const turn = (d) =>
+        `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>`
+    const steer = [
+        [
+            turn('M12 2v8M22 10c0 4-4 7-10 7-4 0-7-1.5-9-4M3 19.5v-7h7'),
+            t('Nach links drehen', 'Turn left', 'Tourner \u00e0 gauche'),
+        ],
+        [
+            turn('M12 2v8M2 10c0 4 4 7 10 7 4 0 7-1.5 9-4M21 19.5v-7h-7'),
+            t('Nach rechts drehen', 'Turn right', 'Tourner \u00e0 droite'),
+        ],
+        [turn('M12 4v16M4 12h16'), t('N\u00e4her', 'Closer', 'Plus pr\u00e8s')],
+        [turn('M4 12h16'), t('Weiter weg', 'Farther', 'Plus loin')],
+    ]
+    const arrows = steer.map(([i, n]) => `<button class="quiet" aria-label="${n}">${i}</button>`)
+    const failed = `<p class="fail" role="status">${t('Die 3D-Ansicht l\u00e4sst sich auf diesem Ger\u00e4t gerade nicht zeichnen. Die Pl\u00e4tze und Tageb\u00fccher sind vollst\u00e4ndig da.', 'This device cannot draw the 3D view right now. All places and logs are here.', "Cet appareil ne peut pas dessiner la vue 3D pour l'instant. Toutes les places et tous les journaux sont l\u00e0.")}</p>`
+    // The first button changes the view and stays in its place in all states.
+    const bigger = `<button class="quiet" aria-label="${t('Vollbild', 'Full screen', 'Plein \u00e9cran')}">${turn('M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6')}</button>`
+    const tools = {
+        day: `<button class="quiet">${t('In 3D \u00f6ffnen', 'Open in 3D', 'Ouvrir en 3D')}</button>`,
+        fail: `<button class="quiet">${t('Noch einmal versuchen', 'Try again', 'R\u00e9essayer')}</button>`,
+        '3d': `<button class="quiet">${t('Von oben zeigen', 'Show from above', 'Vue de dessus')}</button><button class="quiet">${t('Zur\u00fccksetzen', 'Reset', 'R\u00e9initialiser')}</button><div class="steer">${arrows.join('')}${bigger}</div>`,
+        full: `<button class="quiet">${t('Vollbild beenden', 'Exit full screen', 'Quitter le plein \u00e9cran')}</button><button class="quiet">${t('Zur\u00fccksetzen', 'Reset', 'R\u00e9initialiser')}</button><div class="steer">${arrows.join('')}</div>`,
+    }
+    const place = (x, i) => {
+        const on = i === PICKED
+        const n = `<span class="no">${i + 1}</span>`
+        if (!x)
+            return `<li class="free">${n}<span><b>${FREE}</b></span><button class="quiet small">${t('Pflanze anlegen', 'Add a plant', 'Ajouter une plante')}</button></li>`
+        return `<li class="${on ? 'on' : ''}"><button class="pick" aria-pressed="${on}">${n}<span><b>${x.name}</b><span>${x.phase}</span><span>${x.last}</span></span></button>${on ? `<button class="do">${t('Zum Tagebuch', 'Open the log', 'Ouvrir le journal')}</button>` : ''}</li>`
+    }
+    // The same three signs as everywhere: nobody may take a simulated value for a measurement.
+    const air = `<h2>${t('Luft im Raum', 'Air in the room', "L'air de l'espace")}</h2><dl class="vals">${val(
+        t('Temperatur', 'Temperature', 'Temp\u00e9rature'),
+        t('etwa 24,6\u00a0\u00b0C', 'about 24.6\u00a0\u00b0C', 'environ 24,6\u00a0\u00b0C'),
+        'sim',
+    )}${val(t('Feuchte', 'Humidity', 'Humidit\u00e9'), t('etwa 58\u00a0%', 'about 58%', 'environ 58\u00a0%'), 'sim')}${val(
+        t('VPD', 'VPD', 'DPV'),
+        t('1,1 kPa, passt', '1.1 kPa, good', '1,1 kPa, bon'),
+        'calc',
+        t('aus beiden Werten', 'from both values', 'avec ces deux valeurs'),
+    )}</dl>`
+    const deep = STATE === '3d' || STATE === 'full'
+    return `<div class="who1"><button class="quiet back1" aria-label="${t('Zur\u00fcck zu den Pflanzen', 'Back to the plants', 'Retour aux plantes')}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><div><h1>${t('Dein Raum', 'Your room', 'Ton espace')}</h1><p>${t('Zwei Pflanzen, ein Platz frei', 'Two plants, one place free', 'Deux plantes, une place libre')}</p></div></div>
+  <div class="room ${STATE === 'full' ? 'full' : ''}"><section>${deep ? inDepth() : above()}<p class="key">${t('Eine Zeichnung der Pl\u00e4tze, keine Messung.', 'A drawing of the places, not a measurement.', 'Un dessin des places, pas une mesure.')}</p>${STATE === 'fail' ? failed : ''}<div class="viewtools">${tools[STATE] ?? tools.day}</div></section>
+  <section><h2>${t('Pl\u00e4tze', 'Places', 'Places')}</h2><ol class="places">${PLACES.map(place).join('')}</ol></section><section class="air">${air}</section></div>`
+}
 const VIEWS = new Map(
-    Object.entries({ today, plant, packet, list, calc, phases, alt, log: log2, stem: plant2 }),
+    Object.entries({
+        today,
+        plant,
+        packet,
+        list,
+        calc,
+        phases,
+        alt,
+        log: log2,
+        stem: plant2,
+        room,
+    }),
 )
 const draw = VIEWS.get(V)
 const content =
@@ -672,9 +840,18 @@ const icon = {
     know: '<path d="M13 6C9 3 5 3 2 4v17c4-1 7 0 11 3 4-3 7-4 11-3V4c-3-1-7-1-11 2zM13 6v18" fill="none" stroke="currentColor" stroke-width="2.2"/>',
     more: '<circle cx="5" cy="13" r="2.6" fill="currentColor"/><circle cx="13" cy="13" r="2.6" fill="currentColor"/><circle cx="21" cy="13" r="2.6" fill="currentColor"/>',
 }
-const cur = { today: 0, plant: 0, alt: 0, phases: 0, log: 0, stem: 0, list: 1, packet: 1, calc: 2 }[
-    V
-]
+const cur = {
+    today: 0,
+    plant: 0,
+    alt: 0,
+    phases: 0,
+    log: 0,
+    stem: 0,
+    room: 0,
+    list: 1,
+    packet: 1,
+    calc: 2,
+}[V]
 const NAV = [
     ['today', t('Pflanzen', 'Plants', 'Plantes')],
     ['list', t('Sorten', 'Strains', 'Vari\u00e9t\u00e9s')],

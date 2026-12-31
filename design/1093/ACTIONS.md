@@ -11,6 +11,7 @@ The list from step 1 of #1093. After each redesigned view it is compared: nothin
 - **EquipmentControls:** Circulation Fan; Exhaust Fan; Light; Wattage
 - **GrowConfirmationModal:** Cancel; Confirm & Start
 - **GrowPlannerView:** Toggle between week and month view; Cancel; Complete; Next; Previous; Remove; Generate Tasks; Add Task; [done]; Month; [x]; Week
+- **GrowRoom3D** (missing in the first list, added on 2026-12-31): Fullscreen; Exit fullscreen, also with Escape; Try Again after a failure; turn, zoom and reset with pointer, touch, arrow keys, plus, minus and Home. It shows temperature, humidity, VPD with its rating and legend, the number of plants, and whether a sensor is connected
 - **GrowStatsDashboard:** Share Grow Summary
 - **HistoryChart:** Show growth metrics chart; Show substrate metrics chart; Growth; Vitals
 - **LeafDiagnosisPanel:** Capture photo with camera; Clear image; Download Model (~15 MB)

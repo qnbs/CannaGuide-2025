@@ -54,9 +54,8 @@ const steps = [
     },
     { name: 'i18n', cmd: 'pnpm run check:i18n' },
     {
-        name: 'service-acyclic',
-        cmd: 'node scripts/generate-service-map.mjs',
-        optional: true,
+        name: 'import-circles',
+        cmd: 'node scripts/check-import-cycles.mjs',
     },
 ]
 

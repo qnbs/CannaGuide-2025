@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit'
 import { ExperimentResult, SavedExperiment, Scenario, SandboxState } from '@/types'
-import { RootState } from '../store'
+import type { RootState } from '../store'
 import { workerBus } from '@/services/workerBus'
 
 const SCENARIO_WORKER = 'scenario'

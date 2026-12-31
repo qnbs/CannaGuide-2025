@@ -25,9 +25,10 @@ describe('PhosphorIcons', () => {
     })
 
     it('draws the filled form where there is one, and passes on class and style', () => {
-        const { Heart, Fan } = PhosphorIcons
+        const { Heart, ThumbsUp, Fan } = PhosphorIcons
         expect(drawingOf(<Heart weight="fill" />)).toEqual([phosphor.icons.Heart.fill])
-        expect(drawingOf(<Fan weight="fill" />)).toEqual([phosphor.icons.Fan.regular])
+        expect(drawingOf(<ThumbsUp weight="fill" />)).toEqual([phosphor.icons.ThumbsUp.fill])
+        expect(drawingOf(<ThumbsUp />)).toEqual([phosphor.icons.ThumbsUp.regular])
         const { container } = render(<Fan className="text-lg" style={{ opacity: 0.5 }} />)
         const svg = container.querySelector('svg')
         expect(svg?.getAttribute('class')).toBe('text-lg')

@@ -6,3 +6,6 @@ test-results
 artifacts
 .lighthouseci
 .turbo
+
+# Written by scripts/graphs.mjs
+graphify-out/

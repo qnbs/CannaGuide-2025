@@ -5,7 +5,8 @@
  * scripts/generate-phosphor-icons.mjs. Never write or change a path by hand: for a long time most
  * of them were made up, and the app showed shapes nobody could read.
  *
- * Icons take the color and size of the text around them. `weight="fill"` draws the filled form.
+ * Icons take the color and size of the text around them. `weight="fill"` draws the filled form
+ * of those that have one.
  */
 import React, { memo } from 'react'
 import leaf from './brandLeaf.json'
@@ -18,8 +19,11 @@ import phosphor from './phosphorPaths.json'
  */
 interface IconProps {
     className?: string
-    weight?: 'fill' | 'regular'
     style?: React.CSSProperties
+}
+
+interface FilledIconProps extends IconProps {
+    weight?: 'fill' | 'regular'
 }
 
 /**
@@ -48,17 +52,32 @@ const IconBase: React.FC<{
 
 // --- Icons ---
 
-type IconName = keyof typeof phosphor.icons
+type Drawings = typeof phosphor.icons
+type IconName = keyof Drawings
+type FilledName = {
+    [Name in IconName]: Drawings[Name] extends { fill: string } ? Name : never
+}[IconName]
 
-const icon = (name: IconName) => {
-    const { regular, fill }: { regular: string; fill?: string } = phosphor.icons[name]
-    const Icon: React.FC<IconProps> = memo(({ className, style, weight = 'regular' }) => (
+const draw = (name: IconName, regular: string, fill: string): React.FC<FilledIconProps> => {
+    const Icon: React.FC<FilledIconProps> = memo(({ className, style, weight = 'regular' }) => (
         <IconBase className={className} style={style}>
-            <path d={weight === 'fill' ? (fill ?? regular) : regular} />
+            <path d={weight === 'fill' ? fill : regular} />
         </IconBase>
     ))
     Icon.displayName = name
     return Icon
+}
+
+/** An icon with one form. It has no `weight`, so asking for a missing form is a type error. */
+const icon = (name: IconName): React.FC<IconProps> => {
+    const { regular } = phosphor.icons[name]
+    return draw(name, regular, regular)
+}
+
+/** An icon that also has a filled form, for example for a chosen state. */
+const filledIcon = (name: FilledName): React.FC<FilledIconProps> => {
+    const { regular, fill } = phosphor.icons[name]
+    return draw(name, regular, fill)
 }
 
 /** Phosphor has no cannabis leaf, so this is the leaf of our logo in the color of the text. */
@@ -89,7 +108,7 @@ export const PhosphorIcons = {
     BookBookmark: icon('BookBookmark'),
     BookOpenText: icon('BookOpenText'),
     BracketsCurly: icon('BracketsCurly'),
-    Brain: icon('Brain'),
+    Brain: filledIcon('Brain'),
     Broom: icon('Broom'),
     Calculator: icon('Calculator'),
     CalendarBlank: icon('CalendarBlank'),
@@ -97,7 +116,7 @@ export const PhosphorIcons = {
     Cannabis,
     ChartLineUp: icon('ChartLineUp'),
     ChartPieSlice: icon('ChartPieSlice'),
-    CheckCircle: icon('CheckCircle'),
+    CheckCircle: filledIcon('CheckCircle'),
     Checks: icon('Checks'),
     ChevronDown: icon('ChevronDown'),
     Clock: icon('Clock'),
@@ -121,23 +140,23 @@ export const PhosphorIcons = {
     GameController: icon('GameController'),
     Gear: icon('Gear'),
     GearSix: icon('GearSix'),
-    Globe: icon('Globe'),
+    Globe: filledIcon('Globe'),
     GraduationCap: icon('GraduationCap'),
     GridFour: icon('GridFour'),
-    Heart: icon('Heart'),
+    Heart: filledIcon('Heart'),
     Info: icon('Info'),
     Key: icon('Key'),
     Leafy: icon('Leafy'),
-    LightbulbFilament: icon('LightbulbFilament'),
-    Lightning: icon('Lightning'),
+    LightbulbFilament: filledIcon('LightbulbFilament'),
+    Lightning: filledIcon('Lightning'),
     ListBullets: icon('ListBullets'),
     ListChecks: icon('ListChecks'),
-    Lock: icon('Lock'),
+    Lock: filledIcon('Lock'),
     MagicWand: icon('MagicWand'),
     MagnifyingGlass: icon('MagnifyingGlass'),
     Microphone: icon('Microphone'),
     Minus: icon('Minus'),
-    PaperPlaneTilt: icon('PaperPlaneTilt'),
+    PaperPlaneTilt: filledIcon('PaperPlaneTilt'),
     Pause: icon('Pause'),
     PencilSimple: icon('PencilSimple'),
     Person: icon('Person'),
@@ -146,16 +165,16 @@ export const PhosphorIcons = {
     Plus: icon('Plus'),
     PlusCircle: icon('PlusCircle'),
     QrCode: icon('QrCode'),
-    Question: icon('Question'),
+    Question: filledIcon('Question'),
     Ruler: icon('Ruler'),
     Scissors: icon('Scissors'),
     ShareNetwork: icon('ShareNetwork'),
-    ShieldCheck: icon('ShieldCheck'),
+    ShieldCheck: filledIcon('ShieldCheck'),
     SkipForward: icon('SkipForward'),
     Sparkle: icon('Sparkle'),
     SpeakerHigh: icon('SpeakerHigh'),
-    Star: icon('Star'),
-    Stop: icon('Stop'),
+    Star: filledIcon('Star'),
+    Stop: filledIcon('Stop'),
     Storefront: icon('Storefront'),
     Sun: icon('Sun'),
     Tag: icon('Tag'),
@@ -163,15 +182,15 @@ export const PhosphorIcons = {
     TextBolder: icon('TextBolder'),
     TextItalic: icon('TextItalic'),
     Thermometer: icon('Thermometer'),
-    ThumbsDown: icon('ThumbsDown'),
-    ThumbsUp: icon('ThumbsUp'),
+    ThumbsDown: filledIcon('ThumbsDown'),
+    ThumbsUp: filledIcon('ThumbsUp'),
     TrashSimple: icon('TrashSimple'),
     TreeStructure: icon('TreeStructure'),
     UploadSimple: icon('UploadSimple'),
     Warning: icon('Warning'),
-    WarningCircle: icon('WarningCircle'),
+    WarningCircle: filledIcon('WarningCircle'),
     WifiHigh: icon('WifiHigh'),
     Wrench: icon('Wrench'),
     X: icon('X'),
-    XCircle: icon('XCircle'),
+    XCircle: filledIcon('XCircle'),
 }

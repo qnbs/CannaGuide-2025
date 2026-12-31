@@ -170,6 +170,9 @@ checks the desktop files in CI and, with `--tag`, again in Release Publish:
 - `apps/desktop/src-tauri/tauri.conf.json` (`version`: installer and updater version)
 - `apps/desktop/src-tauri/Cargo.toml` and its `cannaguide-desktop` entry in `Cargo.lock`
 
+Update the version shown in [the Copilot instructions](../.github/copilot-instructions.md) too.
+The agent configuration test compares that line with the root package version.
+
 ## Supply-Chain Verification
 
 Every release produces a production PWA archive and one CycloneDX SBOM per shipped

@@ -766,14 +766,29 @@ jobs:
     # E2E -- Playwright with sharding (reuses dist from the build job)
     # ---------------------------------------------------------------------
     e2e:
-        name: E2E Tests (${{ matrix.shard }})
+        name: E2E Tests (${{ matrix.name }})
         needs: build
-        runs-on: ubuntu-latest
+        # One fixed image for all: the visual references depend on its fonts and graphics.
+        runs-on: ubuntu-24.04
         timeout-minutes: 50
         strategy:
             fail-fast: false
             matrix:
-                shard: ['1/2', '2/2']
+                include:
+                    - name: 1/2
+                      group: chromium
+                      tests: >-
+                          --project=chromium --project=mobile-chrome --shard=1/2 --retries=2
+                          --grep-invert "Visual Regression|App Screenshots"
+                    - name: 2/2
+                      group: chromium
+                      tests: >-
+                          --project=chromium --project=mobile-chrome --shard=2/2 --retries=2
+                          --grep-invert "Visual Regression|App Screenshots"
+                    # No retry: a picture that is right only sometimes is a finding.
+                    - name: visual
+                      group: visual
+                      tests: --project=visual-desktop --project=visual-phone --retries=0
         steps:
             - name: Harden runner
               uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -812,11 +827,11 @@ jobs:
             - name: Run E2E tests (Chromium)
               working-directory: apps/web
               env:
-                  E2E_GROUP: chromium
+                  E2E_GROUP: ${{ matrix.group }}
               run: |
                   START_TIME=$SECONDS
-                  pnpm exec playwright test -c playwright.config.ts --project=chromium --project=mobile-chrome --grep-invert "Visual Regression|App Screenshots" --shard=${{ matrix.shard }} --retries=2
-                  echo "E2E Chromium shard ${{ matrix.shard }} duration: $(( SECONDS - START_TIME ))s"
+                  pnpm exec playwright test -c playwright.config.ts ${{ matrix.tests }}
+                  echo "E2E ${{ matrix.name }} duration: $(( SECONDS - START_TIME ))s"
               timeout-minutes: 30
 
             - name: Upload the report for the evidence check
@@ -829,7 +844,8 @@ jobs:
                   overwrite: true
                   retention-days: 7
 
-            - name: Upload Playwright traces on failure
+            # For a visual difference: the expected, the actual and the difference picture.
+            - name: Upload Playwright traces and pictures on failure
               if: failure()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
@@ -978,7 +994,7 @@ jobs:
                       ${{ github.event_name != 'pull_request' ||
                       contains(github.event.pull_request.labels.*.name, 'e2e-cross-browser') }}
               run: |
-                  PROJECTS=chromium,mobile-chrome
+                  PROJECTS=chromium,mobile-chrome,visual-desktop,visual-phone
                   if [[ "$WITH_FIREFOX" == "true" ]]; then PROJECTS="$PROJECTS,firefox"; fi
                   node scripts/check-e2e-evidence.mjs --plan "$PLAN" --reports "$REPORTS" \
                       --commit "$GITHUB_SHA" --projects "$PROJECTS"

@@ -221,3 +221,26 @@ export const attachRuntimeErrorTracking = (page: Page) => {
         },
     }
 }
+
+/** A text the app has saved in its state database, such as the whole Redux state. */
+export const readStoredValue = (page: Page, key: string): Promise<string | null> =>
+    page.evaluate(
+        (name) =>
+            new Promise<string | null>((resolve, reject) => {
+                const open = indexedDB.open('CannaGuideStateDB')
+                open.onerror = () => reject(open.error)
+                open.onsuccess = () => {
+                    const db = open.result
+                    const read = db
+                        .transaction('zustand_state')
+                        .objectStore('zustand_state')
+                        .get(name)
+                    read.onerror = () => reject(read.error)
+                    read.onsuccess = () => {
+                        db.close()
+                        resolve(typeof read.result === 'string' ? read.result : null)
+                    }
+                }
+            }),
+        key,
+    )

@@ -2,6 +2,7 @@ import mqtt from 'mqtt'
 import type { MqttClient } from 'mqtt'
 import { getT } from '@/i18n'
 import { onLocalOnlyModeChange } from '@/services/localOnlyModeService'
+import { isLoginRefusal, permanentConnackRefusal } from '@/services/mqttConnackRefusal'
 import {
     blockedBrokerMessage,
     brokerOptions,
@@ -23,7 +24,16 @@ export interface MqttTestTarget extends MqttBroker {
 export type MqttTestResult = { state: 'ok' | 'aborted' } | { state: 'failed'; message: string }
 
 const failed = (message: string): MqttTestResult => ({ state: 'failed', message })
-const text = (key: string): string => String(getT()(key))
+const text = (key: string, values: { code?: number } = {}): string => String(getT()(key, values))
+
+/** The messages of mqtt.js are English only, so the reason comes from the code. */
+const reasonOf = (error: Error): string => {
+    console.debug('[MQTT] Connection test failed:', error.message)
+    const code = permanentConnackRefusal(error)
+    if (code === null) return text('common.mqtt.connectionFailed')
+    if (isLoginRefusal(code)) return text('settingsView.iot.testLoginRefused')
+    return text('settingsView.iot.testRefused', { code })
+}
 
 /** Connected alone is not enough: a broker can accept the login and refuse the topic. */
 const checkTopic = (client: MqttClient, topic: string, done: (r: MqttTestResult) => void): void => {
@@ -36,10 +46,9 @@ const checkTopic = (client: MqttClient, topic: string, done: (r: MqttTestResult)
 
 /** Runs the test on an open client; `finish` may be called more than once, the first one counts. */
 const listen = (client: MqttClient, topic: string, finish: (r: MqttTestResult) => void): void => {
-    const lost = (): void => finish(failed(text('common.mqtt.connectionFailed')))
     client.on('connect', () => checkTopic(client, topic, finish))
-    client.on('error', ({ message }) => (message ? finish(failed(message)) : lost()))
-    client.on('close', lost)
+    client.on('error', (error) => finish(failed(reasonOf(error))))
+    client.on('close', () => finish(failed(text('common.mqtt.connectionFailed'))))
 }
 
 /** Ends a running test early; gives back what stops listening. */
@@ -75,7 +84,12 @@ const runTest = (target: MqttTestTarget, signal: AbortSignal): Promise<MqttTestR
         // Before connecting: mqtt.js has a timer of the same length, and its message is English only.
         const stopWatching = watchForEnd(target, signal, finish)
         try {
-            client = mqtt.connect(target.brokerUrl, brokerOptions(target))
+            client = mqtt.connect(target.brokerUrl, {
+                ...brokerOptions(target),
+                // mqtt.js takes a client id from the query of the address. With the same id the
+                // broker would close the live connection, so the test always uses one of its own.
+                query: {},
+            })
             listen(client, sensorTopic(target.topicPrefix), finish)
         } catch {
             finish(failed(text('common.mqtt.connectionFailed')))

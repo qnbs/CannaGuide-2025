@@ -27,6 +27,11 @@ const PERMANENT_REFUSALS: ReadonlySet<number> = new Set([
     0x9d, // server moved
 ])
 
+/** Bad user name or password, or not authorized: in MQTT 3.1.1 and in MQTT 5. */
+const LOGIN_REFUSALS: ReadonlySet<number> = new Set([4, 5, 0x86, 0x87])
+
+export const isLoginRefusal = (code: number): boolean => LOGIN_REFUSALS.has(code)
+
 const REFUSAL_PREFIX = 'Connection refused:'
 
 /** The reason code of a refused CONNECT that retrying cannot fix, or null. */

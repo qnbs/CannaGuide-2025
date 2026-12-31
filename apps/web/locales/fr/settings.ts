@@ -1369,6 +1369,8 @@ export const settingsView = {
         testOk: 'Le broker répond et accepte le sujet des capteurs.',
         testFailed: 'Le test a échoué : {{reason}}',
         testNoAnswer: 'Le broker n’a pas répondu en 10 secondes.',
+        testLoginRefused: 'Le broker a refusé le nom d’utilisateur ou le mot de passe.',
+        testRefused: 'Le broker a refusé la connexion (code {{code}}).',
         testTopicRefused: 'Le broker a accepté la connexion, mais a refusé le sujet des capteurs.',
         telemetryTitle: 'Telemetrie MQTT',
         messages: 'Messages',

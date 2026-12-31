@@ -24,6 +24,10 @@ const TARGET = {
     topicPrefix: 'tent',
 }
 
+/** A refused login, as mqtt.js reports it. */
+const refusal = (code: number) =>
+    Object.assign(new Error('Connection refused: Not authorized'), { code })
+
 let client = createClient()
 
 const start = (target = TARGET) => {
@@ -73,8 +77,18 @@ describe('testMqttConnection (GH #675)', () => {
     it.each([
         [
             'refuses the login',
-            () => client.emit('error', new Error('Not authorized')),
-            'Not authorized',
+            () => client.emit('error', refusal(5)),
+            'settingsView.iot.testLoginRefused',
+        ],
+        [
+            'refuses the connection',
+            () => client.emit('error', refusal(0x8a)),
+            'settingsView.iot.testRefused',
+        ],
+        [
+            'cannot be reached',
+            () => client.emit('error', new Error('WebSocket error')),
+            'common.mqtt.connectionFailed',
         ],
         ['closes the connection', () => client.emit('close'), 'common.mqtt.connectionFailed'],
         ['refuses the topic', () => answer(128), 'settingsView.iot.testTopicRefused'],
@@ -148,6 +162,16 @@ describe('testMqttConnection (GH #675)', () => {
             connectionStatus: 'error',
             lastError: 'from the live connection',
         })
+    })
+
+    it('does not take over the client id of the live connection from the address', () => {
+        const brokerUrl = 'wss://broker.example.invalid/mqtt?clientId=tent'
+        start({ ...TARGET, brokerUrl })
+        // mqtt.js reads the id from `query`, and options win over the address.
+        expect(broker.connect).toHaveBeenCalledWith(
+            brokerUrl,
+            expect.objectContaining({ query: {} }),
+        )
     })
 
     it('reports a connection that cannot even be opened', async () => {

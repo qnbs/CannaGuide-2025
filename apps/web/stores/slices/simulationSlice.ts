@@ -444,15 +444,3 @@ export const {
 } = simulationSlice.actions
 
 export default simulationSlice.reducer
-
-export {
-    generatePlantVpdProfile,
-    startNewPlant,
-    updatePlantToNow,
-    initializeSimulation,
-    waterAllPlants,
-    applyWateringAction,
-    applyTrainingAction,
-    applyPestControlAction,
-    applyAmendmentAction,
-} from './simulation/simulationThunks'

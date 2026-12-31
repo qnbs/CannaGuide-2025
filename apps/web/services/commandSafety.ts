@@ -4,7 +4,7 @@
  * voice settings.
  */
 import { getT } from '@/i18n'
-import { waterAllPlants } from '@/stores/slices/simulationSlice'
+import { waterAllPlants } from '@/stores/slices/simulation/simulationThunks'
 import type { AppDispatch, RootState } from '@/stores/store'
 import { getUISnapshot } from '@/stores/useUIStore'
 

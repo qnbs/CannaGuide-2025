@@ -119,7 +119,7 @@ Heavy ML dependencies (`@xenova/transformers`, `@mlc-ai/web-llm`, `onnxruntime-w
     - `CannaGuideStateDB`: Redux state with promise-locked hydration, debounce-save (1s), force-save on visibilitychange
     - `CannaGuideDB`: Strains, images (auto-pruned), full-text search index
 
-3. **AI Service Facade:** `services/aiFacade.ts` is the single public entry point for all AI capabilities (cloud + local). It re-exports `aiService` (routed methods), `aiProviderService` (BYOK multi-provider), and `localAIInfrastructure` (cache + telemetry + preload as a unified class in `LocalAIInfrastructure.ts`). Structured JSON output via `responseSchema`. Local fallback via `localAiFallbackService.ts`. Dependency map: `docs/architecture/service-dependencies.md` (Mermaid, auto-generated via `scripts/generate-service-map.mjs`).
+| `scripts/check-import-cycles.mjs` | Fails on import circles of any length (types and lazy imports do not count) |
 
 4. **Safe Recovery:** Boot wraps store creation in try/catch. Corrupted state → auto-clear + restart. Session flag prevents infinite recovery loops.
 
@@ -682,7 +682,7 @@ After implementation is complete with all validations passing, update **all affe
 | `.npmrc`                                                                        | pnpm config (shamefully-hoist, auto-install-peers, strict-peer-dependencies=false)                                                                                           |
 | `stryker.conf.json`                                                             | Stryker mutation testing config (perTest coverage, TS checker, 6 workers, incremental cache, 50% break)                                                                      |
 | `scripts/run-native-tsc.mjs`                                                    | Native TypeScript CLI with serialized execution and RTK TS2719 filter (known upstream bug)                                                                                   |
-| `scripts/generate-service-map.mjs`                                              | AI service Mermaid dependency map generator                                                                                                                                  |
+| `scripts/check-import-cycles.mjs`                                               | Finds import circles of any length in the web app                                                                                                                            |
 | `scripts/github/pr-push.mjs`                                                    | Automated PR workflow (branch -> PR -> auto-merge -> cleanup)                                                                                                                |
 | `.devcontainer/devcontainer.json`                                               | DevContainer config (Dockerfile build, ports, extensions)                                                                                                                    |
 | `.devcontainer/Dockerfile`                                                      | Dev container image (Playwright + system deps)                                                                                                                               |

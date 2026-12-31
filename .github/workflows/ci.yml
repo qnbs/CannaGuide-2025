@@ -434,8 +434,8 @@ jobs:
             - name: Unlinted script syntax
               run: node scripts/check-script-syntax.mjs
 
-            - name: Service dependency acyclic check
-              run: node scripts/generate-service-map.mjs
+            - name: No import circles
+              run: node scripts/check-import-cycles.mjs
 
             - name: Check i18n completeness
               run: pnpm run check:i18n

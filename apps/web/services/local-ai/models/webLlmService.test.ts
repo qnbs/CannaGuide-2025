@@ -30,13 +30,9 @@ vi.mock('./modelLoader', () => ({
     createInferenceTimer: vi.fn(),
 }))
 
-vi.mock('../core/infrastructureService', () => ({
+vi.mock('../telemetry/telemetryService', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../telemetry/telemetryService')>()),
     createInferenceTimer: vi.fn().mockReturnValue({ stop: vi.fn() }),
-    getCachedInference: vi.fn().mockReturnValue(null),
-    setCachedInference: vi.fn(),
-    debouncedPersistSnapshot: vi.fn(),
-    recordCacheHit: vi.fn(),
-    recordCacheMiss: vi.fn(),
 }))
 
 vi.mock('../../errorReporting', () => ({
@@ -55,7 +51,7 @@ vi.mock('../cache/progressEmitter', () => ({
 
 import { releaseGpu } from '../device/gpuResourceManager'
 import { generateWithWebLlm, disposeWebLlm } from './webLlmService'
-import { createInferenceTimer } from '../core/infrastructureService'
+import { createInferenceTimer } from '../telemetry/telemetryService'
 
 // ---------------------------------------------------------------------------
 // Helpers

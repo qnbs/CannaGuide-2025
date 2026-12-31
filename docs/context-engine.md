@@ -77,8 +77,9 @@ was built. A commit that only changes `graphify-out/` does not count.
 
 ## Checks that use the import graph
 
-`node ./scripts/generate-service-map.mjs` draws the AI services. `import/no-cycle` in ESLint stops
-at three steps.
+`node ./scripts/check-import-cycles.mjs` runs in CI and fails when source files import each other in
+a circle that exists at run time. `import/no-cycle` in ESLint stops at three steps. `codegraph
+cycles` also counts `import type`, so it reports larger groups that do not exist at run time.
 
 ## Handing a failed run to an agent
 

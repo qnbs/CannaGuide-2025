@@ -4,7 +4,7 @@ import { Button } from '@/components/common/Button'
 import { useTranslation } from 'react-i18next'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { useAppDispatch } from '@/stores/store'
-import { startNewPlant } from '@/stores/slices/simulationSlice'
+import { startNewPlant } from '@/stores/slices/simulation/simulationThunks'
 import { Card } from '@/components/common/Card'
 import { useUIStore } from '@/stores/useUIStore'
 

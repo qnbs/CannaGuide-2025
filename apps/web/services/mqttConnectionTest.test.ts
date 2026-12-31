@@ -40,7 +40,13 @@ const answer = (qos: 0 | 128, error: Error | null = null) => {
 beforeEach(() => {
     vi.useFakeTimers()
     client = createClient()
-    broker.connect.mockReset().mockImplementation(() => client)
+    broker.connect.mockReset().mockImplementation((_url: string, options: IClientOptions) => {
+        // mqtt.js gives up by itself after the same time, with a message in English.
+        const giveUp = () => client.emit('error', new Error('connack timeout'))
+        const timer = setTimeout(giveUp, options.connectTimeout)
+        client.end.mockImplementation(() => clearTimeout(timer))
+        return client
+    })
 })
 
 afterEach(() => {
@@ -150,5 +156,6 @@ describe('testMqttConnection (GH #675)', () => {
         })
         const message = 'common.mqtt.connectionFailed'
         await expect(start().result).resolves.toEqual({ state: 'failed', message })
+        expect(vi.getTimerCount()).toBe(0)
     })
 })

@@ -66,30 +66,32 @@ const watchForEnd = (
 
 const runTest = (target: MqttTestTarget, signal: AbortSignal): Promise<MqttTestResult> =>
     new Promise((resolve) => {
-        const client = mqtt.connect(target.brokerUrl, brokerOptions(target))
-        const stopWatching = watchForEnd(target, signal, (result) => finish(result))
+        let client: MqttClient | null = null
         const finish = (result: MqttTestResult): void => {
             stopWatching()
-            client.end(true)
+            client?.end(true)
             resolve(result)
         }
-        listen(client, sensorTopic(target.topicPrefix), finish)
+        // Before connecting: mqtt.js has a timer of the same length, and its message is English only.
+        const stopWatching = watchForEnd(target, signal, finish)
+        try {
+            client = mqtt.connect(target.brokerUrl, brokerOptions(target))
+            listen(client, sensorTopic(target.topicPrefix), finish)
+        } catch {
+            finish(failed(text('common.mqtt.connectionFailed')))
+        }
     })
 
 /**
  * Opens one connection of its own, subscribes to the topic of the sensors and closes it again.
  * The connection that receives the readings, and the status it shows, stay untouched.
  */
-export const testMqttConnection = async (
+export const testMqttConnection = (
     target: MqttTestTarget,
     signal: AbortSignal,
 ): Promise<MqttTestResult> => {
     const refusal = brokerRefusal(target)
-    if (refusal !== null) return failed(refusal)
-    if (signal.aborted) return { state: 'aborted' }
-    try {
-        return await runTest(target, signal)
-    } catch {
-        return failed(text('common.mqtt.connectionFailed'))
-    }
+    if (refusal !== null) return Promise.resolve(failed(refusal))
+    if (signal.aborted) return Promise.resolve({ state: 'aborted' })
+    return runTest(target, signal)
 }

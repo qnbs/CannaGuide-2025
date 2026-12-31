@@ -9,7 +9,7 @@ export type BrokerTestState = { state: 'idle' | 'running' } | MqttTestResult
 export const useBrokerTest = (
     { brokerUrl, username, password, topicPrefix }: MqttTestTarget,
     isEnabled: boolean,
-) => {
+): { result: BrokerTestState; runTest: () => Promise<void> } => {
     const { t } = useTranslation()
     const [result, setResult] = useState<BrokerTestState>({ state: 'idle' })
     const runningRef = useRef<AbortController | null>(null)

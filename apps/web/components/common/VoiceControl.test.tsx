@@ -347,6 +347,58 @@ describe('VoiceControl -- error handling', () => {
         )
     })
 
+    it('shows a refused microphone to everybody, and the end event does not wipe it', async () => {
+        const VC = await importVoiceControl()
+        render(React.createElement(VC))
+        const main = mockInstances[0]
+        const message = 'common.voiceControl.errors.notAllowed'
+
+        main?.fire('error', { error: 'not-allowed' })
+        main?.fire('end')
+
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(message)
+        expect(mockAddNotification).toHaveBeenCalledExactlyOnceWith({ message, type: 'error' })
+
+        // The next session starts clean, so its end clears the live region again.
+        fireEvent.click(screen.getByRole('button'))
+        main?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(null)
+    })
+
+    it('consumes endedByError on end and ignores wake-word errors when clearing command status', async () => {
+        mockHotwordEnabled = true
+        const VC = await importVoiceControl()
+        render(React.createElement(VC))
+        const [command, hotword] = mockInstances
+
+        // A wake-word error must not prevent a later command end from clearing status.
+        act(() => hotword?.fire('error', { error: 'no-speech' }))
+        command?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(null)
+
+        // A command error suppresses only its own matching end event, not a later end.
+        command?.fire('error', { error: 'not-allowed' })
+        command?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(
+            'common.voiceControl.errors.notAllowed',
+        )
+        command?.fire('end')
+        expect(mockSetVoiceStatusMessage).toHaveBeenLastCalledWith(null)
+    })
+
+    it('shows silence only to somebody who is speaking a command', async () => {
+        const VC = await importVoiceControl()
+        render(React.createElement(VC))
+        const main = mockInstances[0]
+
+        main?.fire('error', { error: 'no-speech' })
+        expect(mockAddNotification).not.toHaveBeenCalled()
+
+        fireEvent.click(screen.getByRole('button'))
+        main?.fire('error', { error: 'no-speech' })
+        expect(mockAddNotification).toHaveBeenCalledOnce()
+    })
+
     it('sets generic error message for unknown errors', async () => {
         const VC = await importVoiceControl()
         render(React.createElement(VC))

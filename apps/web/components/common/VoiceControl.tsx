@@ -16,14 +16,33 @@ import {
     abortSpeechRecognition,
     HOTWORD_ACTIVATION_MS,
     hasSpeechRecognitionSupport,
+    microphoneRefused,
     micTitleKey,
     recognitionLang,
+    speechErrorKey,
     SpeechRecognitionAPI,
     wakeWordAllowed,
     type WSpeechRecognition,
     type WSpeechRecognitionErrorEvent,
     type WSpeechRecognitionEvent,
 } from './voiceRecognition'
+
+interface AutoRestartContext {
+    consentGranted: boolean
+    speechBlocked: boolean
+    continuousListening: boolean
+    isListening: boolean
+    recognition: WSpeechRecognition | null
+}
+
+const shouldAutoRestartCommand = ({
+    consentGranted,
+    speechBlocked,
+    continuousListening,
+    isListening,
+    recognition,
+}: AutoRestartContext): boolean =>
+    consentGranted && !speechBlocked && continuousListening && isListening && recognition !== null
 
 export const VoiceControl: React.FC = () => {
     const { t } = useTranslation()
@@ -57,11 +76,14 @@ export const VoiceControl: React.FC = () => {
     const setVoiceListening = useUIStore((s) => s.setVoiceListening)
     const setVoiceStatusMessage = useUIStore((s) => s.setVoiceStatusMessage)
     const processVoiceCommand = useUIStore((s) => s.processVoiceCommand)
+    const addNotification = useUIStore((s) => s.addNotification)
     const recognitionRef = useRef<WSpeechRecognition | null>(null)
     // Read by the end and hotword handlers. As a dependency, isListening made
     // every start or stop of a session rebuild (and abort) the recognizers.
     const isListeningRef = useRef(isListening)
     const statusMessageRef = useRef(statusMessage)
+    // The browser sends 'end' right after an error; the error has to stay readable.
+    const endedByErrorRef = useRef(false)
     const wakeWordEngineRef = useRef(wakeWordEngine)
     useLayoutEffect(() => {
         isListeningRef.current = isListening
@@ -160,31 +182,36 @@ export const VoiceControl: React.FC = () => {
     const handleError = useCallback(
         (event: WSpeechRecognitionErrorEvent) => {
             console.debug('Speech recognition error:', event.error)
-            let errorMessageKey = 'common.voiceControl.errors.generic'
-            if (event.error === 'no-speech') {
-                errorMessageKey = 'common.voiceControl.errors.noSpeech'
-            } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                errorMessageKey = 'common.voiceControl.errors.notAllowed'
+            const message = t(speechErrorKey(event.error))
+            setVoiceStatusMessage(message)
+            // The wake word waits in the background and hears nothing most of the time.
+            if (microphoneRefused(event.error) || isListeningRef.current) {
+                addNotification({ message, type: 'error' })
             }
-            setVoiceStatusMessage(t(errorMessageKey))
             isListeningRef.current = false
             setVoiceListening(false)
-            setTimeout(() => setVoiceStatusMessage(null), 4000)
+            setTimeout(() => {
+                if (statusMessageRef.current === message) setVoiceStatusMessage(null)
+            }, 4000)
         },
-        [setVoiceStatusMessage, setVoiceListening, t],
+        [addNotification, setVoiceStatusMessage, setVoiceListening, t],
     )
 
     const handleEnd = useCallback(() => {
         // In continuous listening mode, auto-restart recognition
+        const recognition = recognitionRef.current
         if (
-            speechConsentRef.current &&
-            !speechBlockedRef.current &&
-            continuousListening &&
-            isListeningRef.current &&
-            recognitionRef.current
+            recognition &&
+            shouldAutoRestartCommand({
+                consentGranted: speechConsentRef.current,
+                speechBlocked: speechBlockedRef.current,
+                continuousListening,
+                isListening: isListeningRef.current,
+                recognition,
+            })
         ) {
             try {
-                recognitionRef.current.start()
+                recognition.start()
                 return
             } catch {
                 // Recognition may already be running -- fall through to idle
@@ -193,7 +220,9 @@ export const VoiceControl: React.FC = () => {
         isListeningRef.current = false
         setCommandListenerRequested(false)
         setVoiceListening(false)
-        setVoiceStatusMessage(null)
+        const endedByError = endedByErrorRef.current
+        endedByErrorRef.current = false
+        if (!endedByError) setVoiceStatusMessage(null)
     }, [continuousListening, setCommandListenerRequested, setVoiceListening, setVoiceStatusMessage])
 
     useEffect(() => {
@@ -225,7 +254,10 @@ export const VoiceControl: React.FC = () => {
         }
         // The abort at the switch fires 'aborted'; it must not replace the reason.
         const onError = (event: WSpeechRecognitionErrorEvent): void => {
-            if (!speechBlockedRef.current && speechConsentRef.current) handleError(event)
+            if (!speechBlockedRef.current && speechConsentRef.current) {
+                endedByErrorRef.current = true
+                handleError(event)
+            }
         }
 
         recognition.addEventListener('result', onResult)
@@ -336,6 +368,7 @@ export const VoiceControl: React.FC = () => {
         if (speechBlockedRef.current || !speechConsentRef.current || isListeningRef.current) return
         const startGeneration = ++pendingStartGenerationRef.current
         isListeningRef.current = true
+        endedByErrorRef.current = false
         const start = () => {
             if (
                 startGeneration !== pendingStartGenerationRef.current ||
@@ -538,7 +571,6 @@ export const VoiceControl: React.FC = () => {
         releasePorcupine,
     ])
 
-    const addNotification = useUIStore((s) => s.addNotification)
     // Visible and announced: the mic does nothing while Local-Only Mode is on.
     const explainSpeechBlocked = () => {
         const reason = t('common.voiceControl.errors.localOnly')
@@ -546,30 +578,11 @@ export const VoiceControl: React.FC = () => {
         addNotification({ message: reason, type: 'info' })
     }
 
-    const toggleListening = () => {
+    const stopListening = (): void => {
         if (!isAvailable || !hasSpeechRecognitionSupport || !recognitionRef.current) return
-
-        if (isListening) {
-            // An explicit stop: continuous mode must not restart on the 'end'.
-            isListeningRef.current = false
-            recognitionRef.current.stop()
-        } else {
-            try {
-                recognitionRef.current.start()
-                setVoiceListening(true)
-                setVoiceStatusMessage(t('common.voiceControl.listening'))
-            } catch (e) {
-                console.debug('Error starting recognition:', e)
-                // This can happen if recognition is already started, so we defensively stop it.
-                try {
-                    recognitionRef.current.stop()
-                } catch {
-                    // Ignore errors on stopping if it was already stopped.
-                }
-                setVoiceStatusMessage(t('common.voiceControl.errors.startFailed'))
-                setVoiceListening(false)
-            }
-        }
+        // An explicit stop: continuous mode must not restart on the 'end'.
+        isListeningRef.current = false
+        recognitionRef.current.stop()
     }
 
     const handleMicClick = (): void => {
@@ -577,9 +590,10 @@ export const VoiceControl: React.FC = () => {
         else if (!speechConsentGranted) {
             pendingStartAfterConsentRef.current = true
             setSpeechConsentDialogOpen(true)
+        } else if (isListening) {
+            stopListening()
         } else {
-            if (isListening) toggleListening()
-            else requestCommandListening()
+            requestCommandListening()
         }
     }
 

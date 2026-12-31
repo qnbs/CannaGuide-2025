@@ -57,6 +57,17 @@ export function abortSpeechRecognition(
     recognition.abort()
 }
 
+export const microphoneRefused = (error: string): boolean =>
+    error === 'not-allowed' || error === 'service-not-allowed'
+
+/** The text that explains an error of the recognizer. */
+export function speechErrorKey(error: string): string {
+    if (microphoneRefused(error)) return 'common.voiceControl.errors.notAllowed'
+    return error === 'no-speech'
+        ? 'common.voiceControl.errors.noSpeech'
+        : 'common.voiceControl.errors.generic'
+}
+
 /** Regex that matches "hey canna" or "hey cannaguide" (case-insensitive). */
 export const HOTWORD_REGEX = /hey\s+canna(?:guide)?\b/i
 

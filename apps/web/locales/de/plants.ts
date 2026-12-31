@@ -786,7 +786,7 @@ export const plantsView = {
         exitFullscreen: 'Vollbild verlassen',
         contextLost:
             'Die Grafikkarte zeichnet den Raum nicht mehr. Deine Pflanzen und ihr Journal sind davon nicht betroffen.',
-        canvasAriaLabel: '3D-Visualisierung des Grow-Rooms mit {{count}} aktiven Pflanzen',
+        canvasAriaLabel: '3D-Visualisierung des Grow-Rooms mit {{count}} Pflanzen',
         keyboardHint:
             'Mit den Pfeiltasten die Kamera drehen, mit Plus und Minus zoomen, mit Pos1 die Ansicht zurücksetzen.',
         legendAriaLabel: 'VPD-Status-Legende',

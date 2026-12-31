@@ -726,7 +726,7 @@ export const plantsView = {
         exitFullscreen: 'Salir de pantalla completa',
         contextLost:
             'La tarjeta gráfica dejó de dibujar la sala. Tus plantas y su diario no se ven afectados.',
-        canvasAriaLabel: 'Visualizacion 3D de la sala de cultivo con {{count}} plantas activas',
+        canvasAriaLabel: 'Visualización 3D de la sala de cultivo con {{count}} plantas',
         keyboardHint:
             'Usa las flechas para girar la camara, mas y menos para acercar, e Inicio para restablecer la vista.',
         legendAriaLabel: 'Leyenda de estado VPD',

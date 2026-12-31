@@ -728,7 +728,7 @@ export const plantsView = {
         exitFullscreen: 'Quitter le plein ecran',
         contextLost:
             'La carte graphique a cessé de dessiner la salle. Vos plantes et leur journal ne sont pas touchés.',
-        canvasAriaLabel: 'Visualisation 3D de la salle de culture avec {{count}} plantes actives',
+        canvasAriaLabel: 'Visualisation 3D de la salle de culture avec {{count}} plantes',
         keyboardHint:
             'Utilisez les fleches pour faire pivoter la camera, plus et moins pour zoomer, et Origine pour reinitialiser la vue.',
         legendAriaLabel: 'Legende du statut VPD',

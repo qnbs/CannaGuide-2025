@@ -62,7 +62,7 @@ apps/
     types/               # Zod schemas for AI response validation
     lib/                 # Utility library (cn(), VPD calculations)
     public/              # Static assets, SW, manifest
-    tests/               # E2E (tests/e2e/) + Component tests (tests/ct/)
+    tests/               # E2E (tests/e2e/); component tests sit next to the components
 
 packages/
   ai-core/               # Shared AI types, provider configs, key validation, ML isolation
@@ -308,7 +308,7 @@ typecheck` previously built five tasks on top of the cold TypeScript 6 check and
 
 - Vitest for unit/integration tests (files next to source: `*.test.ts(x)`)
 - Playwright E2E tests in `tests/e2e/` (pattern: `*.e2e.ts`)
-- Playwright Component tests in `tests/ct/` (pattern: `*.ct.tsx`)
+- Component tests with Vitest and Testing Library next to the component (pattern: `*.test.tsx`)
 - Mocks in `tests/mocks/` for Gemini, IndexedDB, etc.
 - Baseline: 2812 tests, 0 failures
 - **E2E critical-path coverage:** Plants (navigation, add-plant, empty state), Strains (search, tabs, list), AI/Knowledge (Mentor chat, settings, tab switching)
@@ -428,7 +428,6 @@ pnpm --filter @cannaguide/web dev       # Vite dev server (localhost:5173)
 pnpm --filter @cannaguide/web build     # Production build
 pnpm --filter @cannaguide/web test:run <spec>  # one spec; no `--` before it (whole suite is CI-only)
 pnpm --filter @cannaguide/web test:e2e  # Playwright E2E (requires build)
-pnpm --filter @cannaguide/web test:ct   # Playwright Component tests
 pnpm --filter @cannaguide/web typecheck # tsc --noEmit (TS2719 filtered)
 pnpm exec stryker run                   # Stryker mutation testing (Redux slices)
 ```

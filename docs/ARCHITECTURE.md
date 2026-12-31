@@ -134,7 +134,7 @@ apps/web/                 Main PWA (@cannaguide/web)
   types/                  Zod schemas for AI response validation
   lib/                    cn() utility, VPD calculation library
   public/                 Static assets, sw.js, manifest.json
-  tests/                  E2E (tests/e2e/) + Component tests (tests/ct/)
+  tests/                  E2E (tests/e2e/); component tests sit next to the components
 
 packages/
   ai-core/                Shared AI types, provider configs, key validation, ML isolation

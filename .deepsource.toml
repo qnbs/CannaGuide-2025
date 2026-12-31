@@ -21,7 +21,6 @@ test_patterns = [
     "**/*.test.mjs",
     "**/tests/**",
     "**/*.e2e.ts",
-    "**/*.ct.tsx",
 ]
 
 [[analyzers]]

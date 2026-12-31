@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "cannaguide-desktop"
-version = "1.12.6"
+version = "1.12.7"
 dependencies = [
  "serde",
  "serde_json",

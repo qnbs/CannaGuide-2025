@@ -6,6 +6,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ## [Unreleased]
 
+## [1.12.7] - 2026-12-31
+
+Your changes save sooner, the 3D grow room puts plants in their correct slots, and you can browse OpenRouter models in Settings.
+
 ### Added
 
 - **You can now browse OpenRouter's live model catalog in Settings with search, Free/Vision/JSON/Favorites/context filters, real per-1M-token pricing, and optional per-task model selection for text and JSON features.** Unknown prices are shown as unknown, `z-ai/glm-5.3:free` stays the default, `openrouter/free` is only used when explicitly chosen, and Local-Only Mode blocks the catalog before any network call. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
@@ -62,7 +66,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 - **The building blocks of the CI are up to date.** harden-runner 2.24.1, tauri-action 1.0.1, upload-pages-artifact 5.0.1 and claude-code-action 1.0.298. The new tauri-action no longer loses entries of the desktop update file when several builds finish at once. ([#1054](https://github.com/qnbs/CannaGuide-2025/pull/1054), [#1053](https://github.com/qnbs/CannaGuide-2025/pull/1053), [#1052](https://github.com/qnbs/CannaGuide-2025/pull/1052), [#1039](https://github.com/qnbs/CannaGuide-2025/pull/1039))
 - **Shorter agent instructions with current numbers.** `CLAUDE.md` keeps its rules and points to the runbooks for background. It and `AGENTS.md` now name the measured cost of the native typecheck instead of the older TypeScript 6 figures. ([#1092](https://github.com/qnbs/CannaGuide-2025/pull/1092))
 - **Branch cleanup preserves reused branch names with unmerged work.** The `cleanup-branches` action now skips every open pull request head and base branch, and only treats a merged pull request branch as a delete candidate when its current tip matches the merged PR head SHA. ([#1080](https://github.com/qnbs/CannaGuide-2025/issues/1080))
-- **OpenRouter adapter (part 1, unreleased).** Added the OpenRouter provider adapter with streaming, abort, silence timeout, `data_collection: "deny"`, and structured error classification. It stays marked `unreleased` and is not offered to users yet. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
+- **OpenRouter adapter.** Added the provider adapter with streaming, abort, silence timeout, `data_collection: "deny"`, and structured error classification before enabling it in Settings. ([#900](https://github.com/qnbs/CannaGuide-2025/issues/900))
 - **Download and install guides point to v1.12.6** and name what was tested: the in-app DEB update with the released package, but no update from an earlier version on Windows and macOS. ([verification record](https://github.com/qnbs/CannaGuide-2025/issues/742#issuecomment-8027700632))
 - **Release Publish finds the CI result of a commit with many checks.** It read only the first 30 check runs, so v1.12.6 stopped before the build although CI had passed. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
 

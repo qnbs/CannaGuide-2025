@@ -136,6 +136,7 @@ const CatalogFilterControls: React.FC<{
                         value={filters.query}
                         onChange={(e) => onPatch({ query: e.target.value })}
                         placeholder={t('settingsView.openRouter.searchPlaceholder')}
+                        className="min-h-11"
                     />
                 </div>
                 <div>

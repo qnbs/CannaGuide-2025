@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const mocks = vi.hoisted(() => ({
     store: new Map<string, string>(),
-    localOnly: false,
 }))
 
 vi.mock('react-i18next', () => {
@@ -35,10 +34,7 @@ vi.mock('@/services/cryptoService', () => ({
     ),
 }))
 
-vi.mock('@/services/localOnlyModeService', () => ({
-    isLocalOnlyMode: () => mocks.localOnly,
-}))
-
+import { setLocalOnlyMode } from '@/services/localOnlyModeService'
 import { GeminiSecurityCard } from './GeminiSecurityCard'
 import { OPENROUTER_KEY_ENDPOINT } from '@/services/ai/openRouterKeyService'
 
@@ -61,7 +57,7 @@ describe('GeminiSecurityCard OpenRouter key management', () => {
     beforeEach(() => {
         localStorage.clear()
         mocks.store.clear()
-        mocks.localOnly = false
+        setLocalOnlyMode(false)
         Element.prototype.scrollIntoView = vi.fn()
     })
 
@@ -141,7 +137,7 @@ describe('GeminiSecurityCard OpenRouter key management', () => {
     it('blocks OpenRouter key test in Local-Only Mode without calling fetch', async () => {
         const fetchMock = vi.fn()
         vi.stubGlobal('fetch', fetchMock)
-        mocks.localOnly = true
+        setLocalOnlyMode(true)
 
         render(<GeminiSecurityCard />)
         await selectProvider('OpenRouter')

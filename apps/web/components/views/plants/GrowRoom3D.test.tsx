@@ -254,10 +254,14 @@ describe('GrowRoom3D', () => {
         getContext.mockReturnValue(webglContext)
         fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         settle()
+        expect(getContext).toHaveBeenLastCalledWith('webgl2', {
+            alpha: true,
+            antialias: true,
+            failIfMajorPerformanceCaveat: true,
+        })
         expect(WebGLRenderer).toHaveBeenCalledExactlyOnceWith({
             canvas: canvas(),
             context: webglContext,
-            antialias: true,
         })
         expect(lastDrawing().plantsAt).toEqual([-0.8])
     })

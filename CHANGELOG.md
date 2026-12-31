@@ -47,6 +47,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **The 3D grow room starts its renderer only after the browser gives it a graphics context.** Firefox can show the fallback without a startup error from Three.js. ([#1136](https://github.com/qnbs/CannaGuide-2025/pull/1136))
 - **The browser tests for voice test voice.** They looked for a settings tab that does not exist and passed anyway. They now cover the consent, a spoken command, a refused microphone, Local-Only Mode and a browser without speech recognition. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **Every pull request compares the main views with checked pictures.** 58 references, in all nine color themes on the desktop and in the standard theme on the phone. A difference or a missing picture fails. ([#1134](https://github.com/qnbs/CannaGuide-2025/issues/1134))
 - **CI now proves that every planned browser test ran.** A filter that matched too much, a missing shard or a failed Firefox test were green before. The runs are compared with an unfiltered list, and whatever does not run needs a written reason. The weekly dependency check no longer fails on the TypeScript compiler. ([#1128](https://github.com/qnbs/CannaGuide-2025/issues/1128))

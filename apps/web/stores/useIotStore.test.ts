@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { useIotStore, type IotConnectionStatus } from '@/stores/useIotStore'
 
 // ---------------------------------------------------------------------------
@@ -93,71 +93,6 @@ describe('useIotStore', () => {
             const state = useIotStore.getState()
             expect(state.connectionStatus).toBe(status)
             expect(state.lastError).toBe(expectedLastError)
-        })
-    })
-
-    describe('testConnection', () => {
-        beforeEach(() => {
-            vi.useFakeTimers()
-        })
-
-        afterEach(() => {
-            vi.useRealTimers()
-        })
-
-        it('succeeds with valid wss:// URL', async () => {
-            useIotStore.getState().setBrokerUrl('wss://broker.example.com:8883')
-            const promise = useIotStore.getState().testConnection()
-            await vi.runAllTimersAsync()
-            const result = await promise
-            expect(result).toBe(true)
-            expect(useIotStore.getState().connectionStatus).toBe('connected')
-        })
-
-        it('succeeds with valid ws:// URL', async () => {
-            useIotStore.getState().setBrokerUrl('ws://localhost:1883')
-            const promise = useIotStore.getState().testConnection()
-            await vi.runAllTimersAsync()
-            const result = await promise
-            expect(result).toBe(true)
-        })
-
-        it('fails with empty URL', async () => {
-            useIotStore.getState().setBrokerUrl('')
-            const result = await useIotStore.getState().testConnection()
-            expect(result).toBe(false)
-            expect(useIotStore.getState().connectionStatus).toBe('error')
-            expect(useIotStore.getState().lastError).toBe('No broker URL configured')
-        })
-
-        it('fails with non-websocket protocol', async () => {
-            useIotStore.getState().setBrokerUrl('https://broker.example.com')
-            const result = await useIotStore.getState().testConnection()
-            expect(result).toBe(false)
-            expect(useIotStore.getState().connectionStatus).toBe('error')
-            expect(useIotStore.getState().lastError).toContain('ws://')
-        })
-
-        it('fails with invalid URL', async () => {
-            useIotStore.getState().setBrokerUrl('not-a-url')
-            const result = await useIotStore.getState().testConnection()
-            expect(result).toBe(false)
-            expect(useIotStore.getState().connectionStatus).toBe('error')
-        })
-
-        it('transitions through connecting state', async () => {
-            const states: IotConnectionStatus[] = []
-            const unsub = useIotStore.subscribe(
-                (s) => s.connectionStatus,
-                (status) => states.push(status),
-            )
-            useIotStore.getState().setBrokerUrl('wss://broker.example.com:8883')
-            const promise = useIotStore.getState().testConnection()
-            await vi.runAllTimersAsync()
-            await promise
-            unsub()
-            expect(states).toContain('connecting')
-            expect(states).toContain('connected')
         })
     })
 })

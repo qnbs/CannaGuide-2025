@@ -1,7 +1,14 @@
 import mqtt from 'mqtt'
-import type { MqttClient, IClientOptions } from 'mqtt'
+import type { MqttClient } from 'mqtt'
 import { getT } from '@/i18n'
-import { EgressBlockedError, isEgressAllowed } from '@/services/net/egress'
+import {
+    blockedBrokerMessage,
+    brokerOptions,
+    isBrokerAllowed,
+    isValidBrokerUrl,
+    sendsCredentialsInClear,
+    sensorTopic,
+} from '@/services/mqttBrokerRules'
 import { permanentConnackRefusal } from '@/services/mqttConnackRefusal'
 import { useIotStore } from '@/stores/useIotStore'
 import { addJournalEntry } from '@/stores/slices/simulationSlice'
@@ -18,15 +25,6 @@ import { mqttJournalPayloadSchema, type MqttJournalPayload } from '@/types/iotSc
 // ---------------------------------------------------------------------------
 // Validation helpers
 // ---------------------------------------------------------------------------
-
-const isValidBrokerUrl = (url: string): boolean => {
-    try {
-        const parsed = new URL(url)
-        return parsed.protocol === 'ws:' || parsed.protocol === 'wss:'
-    } catch {
-        return false
-    }
-}
 
 /** Validate sensor payload via Zod schema (replaces inline sanitizePayload). */
 const validatePayload = (raw: unknown): MqttJournalPayload | null => {
@@ -168,32 +166,23 @@ class MqttClientService {
         this.pausedByLocalOnly = false
 
         // WSS enforcement: block credentials over unencrypted ws://
-        try {
-            const parsed = new URL(brokerUrl)
-            if (parsed.protocol === 'ws:' && (username || password)) {
-                useIotStore
-                    .getState()
-                    .setConnectionStatus('error', String(getT()('common.mqtt.credentialsNeedWss')))
-                console.debug('[MQTT] BLOCKED: credentials over unencrypted ws:// -- use wss://')
-                return
-            }
-        } catch {
-            // URL validation already handled above
+        if (sendsCredentialsInClear({ brokerUrl, username, password })) {
+            useIotStore
+                .getState()
+                .setConnectionStatus('error', String(getT()('common.mqtt.credentialsNeedWss')))
+            console.debug('[MQTT] BLOCKED: credentials over unencrypted ws:// -- use wss://')
+            return
         }
 
         useIotStore.getState().setConnectionStatus('connecting')
 
-        const opts: IClientOptions = {
-            reconnectPeriod: 0, // We handle reconnect ourselves with exponential backoff
-            connectTimeout: 10_000,
-            keepalive: KEEPALIVE_SECONDS,
-        }
-        if (username) opts.username = username
-        if (password) opts.password = password
-
         let client: MqttClient
         try {
-            client = mqtt.connect(brokerUrl, opts)
+            // The options turn off the reconnect of mqtt.js: this service has its own backoff.
+            client = mqtt.connect(brokerUrl, {
+                ...brokerOptions({ brokerUrl, username, password }),
+                keepalive: KEEPALIVE_SECONDS,
+            })
             this.client = client
             this.connectedBrokerUrl = brokerUrl
         } catch (err) {
@@ -203,7 +192,7 @@ class MqttClientService {
             return
         }
 
-        const topic = `${topicPrefix}/#`
+        const topic = sensorTopic(topicPrefix)
         this.currentTopic = topic
         // A client this one replaced (a reconnect for new credentials or a new broker) still
         // closes asynchronously; its events must not touch the state of its successor, or its
@@ -272,22 +261,16 @@ class MqttClientService {
      * broker is blocked.
      */
     private refuseBlockedBroker(brokerUrl: string): boolean {
-        if (isEgressAllowed(brokerUrl, { allowPrivateNetwork: true })) return false
+        if (isBrokerAllowed(brokerUrl)) return false
         this.pausedByLocalOnly = true
-        const { destination } = new EgressBlockedError(brokerUrl)
-        useIotStore
-            .getState()
-            .setConnectionStatus(
-                'error',
-                String(getT()('common.egress.blockedByLocalOnly', { destination })),
-            )
+        useIotStore.getState().setConnectionStatus('error', blockedBrokerMessage(brokerUrl))
         return true
     }
 
     /** The broker the open client was created for, when the gate now refuses it. */
     private blockedConnectionUrl(): string | null {
         const url = this.client ? this.connectedBrokerUrl : null
-        return url !== null && !isEgressAllowed(url, { allowPrivateNetwork: true }) ? url : null
+        return url !== null && !isBrokerAllowed(url) ? url : null
     }
 
     /** Local-Only Mode was switched on: close a connection to a broker it blocks. */

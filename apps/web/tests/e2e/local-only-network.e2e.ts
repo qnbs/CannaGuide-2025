@@ -49,6 +49,13 @@ test.describe('Local-Only Mode', () => {
         // Without the mode the app does call the broker. If this fails, the record is blind.
         await expect.poll(() => outside.hosts, { timeout: 30_000 }).toContain(BROKER_HOST)
 
+        // The test of the connection makes a real attempt, and this broker cannot be reached.
+        await openSettingsTab(page, 'iot')
+        const testResult = page.getByRole('alert').filter({ hasText: 'The test failed' })
+        await page.getByRole('button', { name: 'Test Connection' }).click()
+        await expect(testResult).toBeVisible({ timeout: 15_000 })
+        await expect(testResult).not.toContainText('Local-Only')
+
         await openSettingsTab(page, 'privacy')
         const mode = page.getByRole('switch', { name: 'Local-Only Mode' })
         // Emptied right before the click, so that nothing sent after it is lost.
@@ -66,6 +73,7 @@ test.describe('Local-Only Mode', () => {
         await openSettingsTab(page, 'iot')
         await expect(page.locator('#iot-broker-url')).toHaveValue(`wss://${BROKER_HOST}`)
         await page.getByRole('button', { name: 'Test Connection' }).click()
+        await expect(testResult).toContainText('Local-Only')
         for (const view of VIEWS) {
             await page.locator(`[data-view-id="${view}"]`).first().click()
             await page.waitForTimeout(1_500)

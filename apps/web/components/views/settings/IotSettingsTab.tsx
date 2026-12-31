@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useState } from 'react'
+import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIotStore, type IotConnectionStatus } from '@/stores/useIotStore'
 import { Switch } from '@/components/common/Switch'
@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/common/Card'
 import { SettingsRow } from './SettingsShared'
+import { type BrokerTestState, useBrokerTest } from './useBrokerTest'
 
 const STATUS_DOT: Record<IotConnectionStatus, string> = {
     disconnected: 'bg-slate-500',
@@ -43,9 +44,25 @@ const ConnectionStatusBadge: React.FC<{
 })
 ConnectionStatusBadge.displayName = 'ConnectionStatusBadge'
 
+/** What the last test found. The status is always there, so that screen readers hear a change. */
+const BrokerTestResult: React.FC<{ result: BrokerTestState }> = ({ result }) => {
+    const { t } = useTranslation()
+    return (
+        <div className="min-w-0 break-words text-sm">
+            <p role="status" className="text-emerald-300">
+                {result.state === 'ok' && t('settingsView.iot.testOk')}
+            </p>
+            {result.state === 'failed' && (
+                <p role="alert" className="text-red-300">
+                    {t('settingsView.iot.testFailed', { reason: result.message })}
+                </p>
+            )}
+        </div>
+    )
+}
+
 const IotSettingsTab: React.FC = () => {
     const { t } = useTranslation()
-    const [isTesting, setIsTesting] = useState(false)
 
     const brokerUrl = useIotStore((s) => s.brokerUrl)
     const username = useIotStore((s) => s.username)
@@ -60,16 +77,11 @@ const IotSettingsTab: React.FC = () => {
     const setPassword = useIotStore((s) => s.setPassword)
     const setTopicPrefix = useIotStore((s) => s.setTopicPrefix)
     const setEnabled = useIotStore((s) => s.setEnabled)
-    const testConnection = useIotStore((s) => s.testConnection)
-
-    const handleTestConnection = useCallback(async () => {
-        setIsTesting(true)
-        try {
-            await testConnection()
-        } finally {
-            setIsTesting(false)
-        }
-    }, [testConnection])
+    const { result, runTest } = useBrokerTest(
+        { brokerUrl, username, password, topicPrefix },
+        isEnabled,
+    )
+    const isTesting = result.state === 'running'
 
     return (
         <Card>
@@ -204,11 +216,11 @@ const IotSettingsTab: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-3 pt-2">
                     <Button
                         variant="default"
                         size="sm"
-                        onClick={handleTestConnection}
+                        onClick={() => void runTest()}
                         disabled={!isEnabled || isTesting || !brokerUrl}
                     >
                         {isTesting
@@ -217,6 +229,7 @@ const IotSettingsTab: React.FC = () => {
                                   defaultValue: 'Test Connection',
                               })}
                     </Button>
+                    <BrokerTestResult result={result} />
                 </div>
             </div>
         </Card>

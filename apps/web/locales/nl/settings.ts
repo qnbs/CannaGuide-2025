@@ -1337,6 +1337,13 @@ export const settingsView = {
         topicPrefixHint: 'De app abonneert op {prefix}/+/temperature, {prefix}/+/humidity, enz.',
         testing: 'Testen...',
         testConnection: 'Verbinding Testen',
+        testOk: 'De broker antwoordt en accepteert het onderwerp van de sensoren.',
+        testFailed: 'De test is mislukt: {{reason}}',
+        testNoAnswer: 'De broker heeft niet binnen 10 seconden geantwoord.',
+        testLoginRefused: 'De broker heeft de gebruikersnaam of het wachtwoord geweigerd.',
+        testRefused: 'De broker heeft de verbinding geweigerd (code {{code}}).',
+        testTopicRefused:
+            'De broker heeft de verbinding geaccepteerd, maar het onderwerp van de sensoren geweigerd.',
         telemetryTitle: 'MQTT Telemetrie',
         messages: 'Berichten',
         validRate: 'Geldigheidspercentage',

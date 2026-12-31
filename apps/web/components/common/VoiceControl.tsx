@@ -57,11 +57,14 @@ export const VoiceControl: React.FC = () => {
     const setVoiceListening = useUIStore((s) => s.setVoiceListening)
     const setVoiceStatusMessage = useUIStore((s) => s.setVoiceStatusMessage)
     const processVoiceCommand = useUIStore((s) => s.processVoiceCommand)
+    const addNotification = useUIStore((s) => s.addNotification)
     const recognitionRef = useRef<WSpeechRecognition | null>(null)
     // Read by the end and hotword handlers. As a dependency, isListening made
     // every start or stop of a session rebuild (and abort) the recognizers.
     const isListeningRef = useRef(isListening)
     const statusMessageRef = useRef(statusMessage)
+    // The browser sends 'end' right after an error; the error has to stay readable.
+    const endedByErrorRef = useRef(false)
     const wakeWordEngineRef = useRef(wakeWordEngine)
     useLayoutEffect(() => {
         isListeningRef.current = isListening
@@ -160,18 +163,25 @@ export const VoiceControl: React.FC = () => {
     const handleError = useCallback(
         (event: WSpeechRecognitionErrorEvent) => {
             console.debug('Speech recognition error:', event.error)
+            const refused = event.error === 'not-allowed' || event.error === 'service-not-allowed'
             let errorMessageKey = 'common.voiceControl.errors.generic'
             if (event.error === 'no-speech') {
                 errorMessageKey = 'common.voiceControl.errors.noSpeech'
-            } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            } else if (refused) {
                 errorMessageKey = 'common.voiceControl.errors.notAllowed'
             }
-            setVoiceStatusMessage(t(errorMessageKey))
+            const message = t(errorMessageKey)
+            endedByErrorRef.current = true
+            setVoiceStatusMessage(message)
+            // The wake word waits in the background and hears nothing most of the time.
+            if (refused || isListeningRef.current) addNotification({ message, type: 'error' })
             isListeningRef.current = false
             setVoiceListening(false)
-            setTimeout(() => setVoiceStatusMessage(null), 4000)
+            setTimeout(() => {
+                if (statusMessageRef.current === message) setVoiceStatusMessage(null)
+            }, 4000)
         },
-        [setVoiceStatusMessage, setVoiceListening, t],
+        [addNotification, setVoiceStatusMessage, setVoiceListening, t],
     )
 
     const handleEnd = useCallback(() => {
@@ -193,7 +203,7 @@ export const VoiceControl: React.FC = () => {
         isListeningRef.current = false
         setCommandListenerRequested(false)
         setVoiceListening(false)
-        setVoiceStatusMessage(null)
+        if (!endedByErrorRef.current) setVoiceStatusMessage(null)
     }, [continuousListening, setCommandListenerRequested, setVoiceListening, setVoiceStatusMessage])
 
     useEffect(() => {
@@ -336,6 +346,7 @@ export const VoiceControl: React.FC = () => {
         if (speechBlockedRef.current || !speechConsentRef.current || isListeningRef.current) return
         const startGeneration = ++pendingStartGenerationRef.current
         isListeningRef.current = true
+        endedByErrorRef.current = false
         const start = () => {
             if (
                 startGeneration !== pendingStartGenerationRef.current ||
@@ -538,7 +549,6 @@ export const VoiceControl: React.FC = () => {
         releasePorcupine,
     ])
 
-    const addNotification = useUIStore((s) => s.addNotification)
     // Visible and announced: the mic does nothing while Local-Only Mode is on.
     const explainSpeechBlocked = () => {
         const reason = t('common.voiceControl.errors.localOnly')

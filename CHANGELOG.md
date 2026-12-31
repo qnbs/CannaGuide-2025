@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **Voice input says when the microphone is refused.** The message was only for screen readers, and the browser's end event deleted it at once. Now everybody sees it. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **The sliders of the simulation match their numbers.** Pest pressure, for example, was 0.04 in the number field and 0.05 on the slider next to it. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **The 3D grow room shows each plant at its own place.** With an empty place in the middle, the third plant stood in the second place, and harvested plants you had hidden were shown. With reduced motion the arrow keys and zoom now show their effect, and the room rests when nothing changes. A change of plants or climate no longer resets the view, and after a failure of the graphics card there is a "Try Again". ([#1125](https://github.com/qnbs/CannaGuide-2025/pull/1125))
 - **Temperature, humidity and pH can be changed again, and drying and curing work.** The sliders on the dashboard, saved climate readings, values taken over from a sensor, climate settings per grow and the steps after the harvest all ended in an error, so nothing was stored. ([#1124](https://github.com/qnbs/CannaGuide-2025/pull/1124))

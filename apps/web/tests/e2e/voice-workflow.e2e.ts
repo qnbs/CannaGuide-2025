@@ -49,7 +49,14 @@ const installStandIn = (page: Page) =>
                 const result = Object.assign([{ transcript, confidence: 1 }], { isFinal: true })
                 send('result', { results: [result] })
             },
-            fail: (error) => send('error', { error }),
+            // Like a browser: an error ends the session.
+            fail: (error) => {
+                send('error', { error })
+                for (const recognizer of [...running]) {
+                    running.delete(recognizer)
+                    recognizer.dispatchEvent(new Event('end'))
+                }
+            },
         }
         Object.assign(window, { SpeechRecognition: StandIn, webkitSpeechRecognition: StandIn })
     })
@@ -84,6 +91,7 @@ test.beforeEach(({ page }) => {
 
 test.afterEach(async ({ page }) => {
     await expectNoCrashPatterns(page)
+    tracker.detach()
     expect(tracker.messages).toEqual([])
 })
 
@@ -92,8 +100,9 @@ test('the settings have a tab for speech output and voice input', async ({ page 
     await openSettingsTab(page, 'tts')
 
     const panel = page.getByRole('tabpanel', { name: 'Voice & Speech' })
-    await expect(panel.getByText('Speech Output (Text-to-Speech)')).toBeVisible()
-    await expect(panel.getByText('Voice Control (Input)')).toBeVisible()
+    for (const section of ['Speech Output (Text-to-Speech)', 'Voice Control (Input)']) {
+        await expect(panel.locator('summary').filter({ hasText: section })).toBeVisible()
+    }
     await expect(panel.getByRole('switch', { name: 'Enable Text-to-Speech' })).toBeVisible()
 })
 
@@ -140,9 +149,7 @@ test('says so when the microphone is refused', async ({ page }) => {
     await expect(microphoneOf(page)).toHaveAttribute('aria-pressed', 'true')
     await page.evaluate(() => window.speech.fail('not-allowed'))
 
-    await expect(
-        page.getByRole('status').filter({ hasText: 'Microphone access denied.' }),
-    ).toBeAttached()
+    await expect(page.getByText(/^Microphone access denied\.$/u).last()).toBeVisible()
     await expect(microphoneOf(page)).toHaveAttribute('aria-pressed', 'false')
 })
 

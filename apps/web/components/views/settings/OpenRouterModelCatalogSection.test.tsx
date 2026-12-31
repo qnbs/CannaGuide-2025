@@ -17,6 +17,7 @@ vi.mock('@/services/localOnlyModeService', () => ({
 }))
 
 import { OPENROUTER_MODEL_CATALOG_KEY } from '@/constants'
+import { EgressBlockedError } from '@/services/net/egress'
 import { indexedDBStorage } from '@/stores/indexedDBStorage'
 import { clearOpenRouterModelCache } from '@/services/ai/openRouterModelsService'
 import { OpenRouterModelCatalogSection } from './OpenRouterModelCatalogSection'
@@ -184,6 +185,15 @@ describe('OpenRouterModelCatalogSection', () => {
             screen.getByRole('button', { name: 'settingsView.openRouter.refreshCatalog' }),
         ).toBeDisabled()
         expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('speaks of the catalog, not of a key test, when the mode stops a running request', async () => {
+        const blocked = new EgressBlockedError('https://openrouter.ai/api/v1/models')
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(blocked))
+        render(<OpenRouterModelCatalogSection />)
+        expect(
+            await screen.findByText('settingsView.openRouter.catalogBlockedLocalOnly'),
+        ).toBeTruthy()
     })
 
     it('revalidates an expired cached catalog automatically on mount', async () => {

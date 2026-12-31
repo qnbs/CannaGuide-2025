@@ -17,6 +17,7 @@ import {
     toggleOpenRouterFavorite,
 } from '@/services/ai/openRouterModelsService'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
+import { EgressBlockedError } from '@/services/net/egress'
 import { formatSecurityError } from './securityKeyHelpers'
 
 interface FetchCatalogParams {
@@ -27,6 +28,12 @@ interface FetchCatalogParams {
     onError: (message: string) => void
     onDone: (controller: AbortController) => void
 }
+
+/** The shared helper words a blocked request as a key test; here it was the catalog. */
+const catalogErrorText = (error: unknown, t: TFunction): string =>
+    error instanceof EgressBlockedError
+        ? t('settingsView.openRouter.catalogBlockedLocalOnly')
+        : formatSecurityError(error, 'settingsView.openRouter.catalogError', t)
 
 const executeCatalogFetch = async ({
     forceRefresh,
@@ -41,7 +48,7 @@ const executeCatalogFetch = async ({
         if (!controller.signal.aborted) onLoaded(loaded)
     } catch (error) {
         if (!controller.signal.aborted) {
-            onError(formatSecurityError(error, 'settingsView.openRouter.catalogError', t))
+            onError(catalogErrorText(error, t))
         }
     } finally {
         onDone(controller)

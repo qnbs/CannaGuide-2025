@@ -146,7 +146,7 @@ const CatalogFilterControls: React.FC<{
                         id={contextId}
                         value={filters.minContextLength}
                         onChange={(e) => onPatch({ minContextLength: Number(e.target.value) })}
-                        className="h-10 w-full rounded-md border border-white/20 bg-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        className="min-h-11 w-full rounded-md border border-white/20 bg-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                         {CONTEXT_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>

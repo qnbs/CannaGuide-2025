@@ -210,7 +210,7 @@ describe('openRouterModelsService', () => {
 
         mocks.localOnly = true
         await expect(fetchOpenRouterModels()).rejects.toThrow(
-            'settingsView.security.testBlockedLocalOnly',
+            'settingsView.openRouter.catalogBlockedLocalOnly',
         )
         expect(fetchMock).toHaveBeenCalledTimes(1)
     })
@@ -239,6 +239,18 @@ describe('openRouterModelsService', () => {
             outputPer1MTokens: 10,
         })
         expect(resolveOpenRouterModelPrice('vendor/unknown-price-model')).toBeUndefined()
+    })
+})
+
+describe('stored favorites', () => {
+    it('can be removed when they were stored with spaces or twice', () => {
+        localStorage.setItem(
+            'cg.ai.provider.openrouter.favorites.v1',
+            JSON.stringify([' vendor/model ', 'vendor/model', '  ', 7]),
+        )
+        expect(getOpenRouterFavorites()).toEqual(['vendor/model'])
+        expect(toggleOpenRouterFavorite('vendor/model')).toEqual([])
+        expect(getOpenRouterFavorites()).toEqual([])
     })
 })
 

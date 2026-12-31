@@ -152,7 +152,7 @@ export const renderUnverifiedTabNotice = (reload: () => void): void => {
 export const renderAppWithStore = (store: AppStore): void => {
     getAppRoot().render(
         <React.StrictMode>
-            <ErrorBoundary>
+            <ErrorBoundary wholePage>
                 <Provider store={store}>
                     <I18nextProvider i18n={i18nInstance}>
                         <App />

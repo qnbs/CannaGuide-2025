@@ -355,7 +355,7 @@ When proposing significant changes, please follow these guidelines:
 - **AI calls**: All AI API calls go through the provider abstraction in `services/`.
 - **Security**: All user-facing HTML must use DOMPurify. All external links need `rel="noopener noreferrer"`.
 - **Error tracking**: There is no crash reporting; errors never leave the device. Log error details with `console.debug` (production builds drop it); record handled local AI failures with `captureLocalAiError()` from `services/errorReporting.ts`.
-- **Testing**: Component tests use Playwright (`tests/ct/`), unit tests use Vitest, E2E tests use Playwright (`tests/e2e/`).
+- **Testing**: Unit and component tests use Vitest and sit next to the code, E2E tests use Playwright (`tests/e2e/`).
 
 ---
 
@@ -461,7 +461,7 @@ Looking for a place to start? Here are some beginner-friendly task areas:
 | Area                | Description                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | **Translations**    | Add or improve ES/FR/NL translations in `apps/web/locales/` (EN/DE are the reference)    |
-| **Component Tests** | Add Playwright component tests in `tests/ct/` -- only Button, Card, Input covered so far |
+| **Component Tests** | Add a `*.test.tsx` next to a component in `components/common/` that has none yet         |
 | **Strain Data**     | Enrich strain entries with missing terpene or flavonoid data in `apps/web/data/strains/` |
 | **Accessibility**   | Improve ARIA labels, keyboard nav, or screen reader support in UI components             |
 | **Documentation**   | Fix typos, improve README sections, or add JSDoc to public service functions             |

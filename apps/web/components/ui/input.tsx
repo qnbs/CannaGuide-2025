@@ -9,8 +9,11 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-    ({ className, type = 'text', error, errorId, ...props }, ref) => {
-        const describedBy = error && errorId ? errorId : props['aria-describedby']
+    (
+        { className, type = 'text', error, errorId, 'aria-describedby': description, ...props },
+        ref,
+    ) => {
+        const describedBy = [description, error && errorId].filter(Boolean).join(' ') || undefined
 
         return (
             <>

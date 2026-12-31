@@ -181,9 +181,6 @@ overrides:
     # JS injection). conventional-changelog-writer still depends on <=4.7.9.
     # Dev-only changelog tooling; stay on 4.x.
     handlebars: '>=4.7.10 <5'
-    # Unify playwright-core for @playwright/test 1.66 while CT-react stays on 1.62.x
-    # (no playwright package override -- CT-core must keep its matched runner API).
-    playwright-core: '>=1.66.1 <1.67'
 
 # Advisories whose patched release is not on npm yet. Each entry must also
 # exist in scripts/security/audit-exceptions.json with reachability notes and

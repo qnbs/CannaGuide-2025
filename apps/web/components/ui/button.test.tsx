@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Button } from '@/components/ui/button'
 
 describe('Button', () => {
@@ -42,6 +43,19 @@ describe('Button', () => {
         render(<Button size="icon">I</Button>)
         const btn = screen.getByRole('button', { name: 'I' })
         expect(btn.className).toContain('w-11')
+    })
+
+    it('reports a click, but not while it is disabled', async () => {
+        const onClick = vi.fn()
+        const { rerender } = render(<Button onClick={onClick}>Save</Button>)
+        await userEvent.click(screen.getByRole('button'))
+        rerender(
+            <Button onClick={onClick} disabled>
+                Save
+            </Button>,
+        )
+        await userEvent.click(screen.getByRole('button'), { pointerEventsCheck: 0 })
+        expect(onClick).toHaveBeenCalledTimes(1)
     })
 
     it('is disabled when disabled prop set', () => {

@@ -4,11 +4,9 @@ import { test } from 'node:test'
 import {
     captureCommand,
     nodeSatisfiesDeclaredEngines,
-    playwrightLockfileSharesMinor,
     playwrightMajorMinorMatch,
     playwrightReleaseLineOk,
-    playwrightSpecsShareMinor,
-    resolvedPlaywrightVersions,
+    resolvedPlaywrightPackages,
 } from './agent-doctor.mjs'
 import { upsertBuildMeta } from './stamp-build-metadata.mjs'
 
@@ -37,8 +35,6 @@ test('playwright image match uses major.minor, not a substring', () => {
     assert.equal(playwrightMajorMinorMatch('1.62.1', '^1.62.0'), true)
     assert.equal(playwrightMajorMinorMatch('1.62.1', '^1.63.0'), false)
     assert.equal(playwrightMajorMinorMatch('1.62.1', '^1.62.10'), true)
-    assert.equal(playwrightSpecsShareMinor('^1.62.1', '^1.62.1'), true)
-    assert.equal(playwrightSpecsShareMinor('^1.63.0', '^1.62.1'), false)
 })
 
 test('declared node engines accept 24.15 through 24.x and reject 24.14 and 25', () => {
@@ -60,7 +56,9 @@ test('declared node engines accept 24.15 through 24.x and reject 24.14 and 25', 
 test('the devcontainer installs the checked-in Node version before running its setup', () => {
     const { build } = JSON.parse(readFileSync('.devcontainer/devcontainer.json', 'utf8'))
     const dockerfile = readFileSync('.devcontainer/Dockerfile', 'utf8')
-    const context = readFileSync('.devcontainer/Dockerfile.dockerignore', 'utf8').replace(/\r\n/g, '\n').trim()
+    const context = readFileSync('.devcontainer/Dockerfile.dockerignore', 'utf8')
+        .replace(/\r\n/g, '\n')
+        .trim()
     const setup = readFileSync('.devcontainer/setup.sh', 'utf8')
 
     assert.equal(build.context, '..')
@@ -110,45 +108,22 @@ test('Windows doctor and setup enforce the repository Node engine range', () => 
     }
 })
 
-test('playwright test and component packages stay on one release line', () => {
-    const root = JSON.parse(readFileSync('package.json', 'utf8'))
-    const web = JSON.parse(readFileSync('apps/web/package.json', 'utf8'))
-    const testSpec = web.devDependencies['@playwright/test']
-    const componentSpec = web.devDependencies['@playwright/experimental-ct-react']
-    const rootSpec = root.devDependencies['@playwright/test']
-    const live = playwrightReleaseLineOk({
-        testSpec,
-        componentSpec,
-        rootSpec,
+test('root and web use one Playwright release line, and the lockfile holds no other', () => {
+    const specOf = (path) =>
+        JSON.parse(readFileSync(path, 'utf8')).devDependencies['@playwright/test']
+    const real = {
+        testSpec: specOf('apps/web/package.json'),
+        rootSpec: specOf('package.json'),
         lockText: readFileSync('pnpm-lock.yaml', 'utf8'),
-        workspaceText: readFileSync('pnpm-workspace.yaml', 'utf8'),
-    })
+    }
+    const live = playwrightReleaseLineOk(real)
     assert.equal(live.ok, true, live.detail)
-})
 
-test('matching caret specs fail when the lockfile resolved different minors', () => {
-    const lock = `
-importers:
-
-  .:
-    devDependencies:
-      '@playwright/test':
-        specifier: ^1.62.1
-        version: 1.63.0
-
-  apps/web:
-    devDependencies:
-      '@playwright/experimental-ct-react':
-        specifier: ^1.62.1
-        version: 1.62.1(vite@8.3.2)
-      '@playwright/test':
-        specifier: ^1.62.1
-        version: 1.63.0
-`
-    const resolved = playwrightLockfileSharesMinor(resolvedPlaywrightVersions(lock))
-    assert.equal(resolved.ok, false)
-    assert.match(resolved.detail, /1\.63\.0/)
-    assert.match(resolved.detail, /1\.62\.1/)
+    const older = `${real.lockText}\n  playwright@1.62.1:\n    engines: {}\n`
+    assert.equal(playwrightReleaseLineOk({ ...real, lockText: older }).ok, false)
+    assert.ok(resolvedPlaywrightPackages(older).includes('playwright@1.62.1'))
+    assert.equal(playwrightReleaseLineOk({ ...real, lockText: '' }).ok, false)
+    assert.equal(playwrightReleaseLineOk({ ...real, rootSpec: '^1.62.1' }).ok, false)
 })
 
 test('running build meta is stamped into the document head', () => {

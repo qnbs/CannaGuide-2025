@@ -23,6 +23,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 - **The update card in the desktop app shows what is new.** The release notes there held only the name and number of the version. This works for updates to versions after v1.12.6. ([#742](https://github.com/qnbs/CannaGuide-2025/issues/742))
 - **Favorite OpenRouter models can always be removed again,** also when one was stored with spaces. When Local-Only Mode is switched on while the model list is open, the page now notices, ends a running request and says so once. The error page of a view no longer adds a second main heading for screen readers, and the 3D room no longer calls harvested plants active there. ([#1126](https://github.com/qnbs/CannaGuide-2025/pull/1126))
 - **"Test Connection" for sensors now really tests the connection.** It waited a moment and reported "Connected" for any address that looked right. Now it connects to the broker, checks that the broker accepts the topic of the sensors, closes the connection again and says what went wrong. The status of the live connection is no longer changed by a test. In Local-Only Mode a broker on the internet is not contacted. ([#1127](https://github.com/qnbs/CannaGuide-2025/pull/1127))
+- **Screen readers read the error of a field that also has a hint.** The hint replaced the link to the error message. ([#1129](https://github.com/qnbs/CannaGuide-2025/issues/1129))
 
 ### Changed
 
@@ -40,6 +41,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **Component tests run again.** The four files in `tests/ct` were run by no workflow and could not start. Their checks are now unit tests that run on every pull request, and the outdated test package is gone. ([#1129](https://github.com/qnbs/CannaGuide-2025/issues/1129))
 - **The map of the code is current again, and it says so when it is not.** It was five months old: the check in CI read the date of the checkout, not of the map. One command now refreshes both code graphs, only a short report of 14 KB instead of 11 MB is committed, and the weekly run fails when that report is older than 45 days. ([#1122](https://github.com/qnbs/CannaGuide-2025/pull/1122))
 - **Two new npm advisories in build and test tools are closed.** `ws` 8.23.4 (GHSA-rx28-c24h-x234) and `js-yaml` 3.15.3 and 4.3.3 (GHSA-2xrw-5p2q-h55j). The app itself already used the fixed `ws`; `js-yaml` is not part of it. The pin of `ws` now has an upper bound, so an update cannot move it to the next major unasked. ([#1123](https://github.com/qnbs/CannaGuide-2025/pull/1123))
 - **The libraries for Gemini and for AI in the browser are current.** @google/genai 3.12.0 and web-llm 0.2.89, which no longer fails on very long prompts. Two optional AI libraries accepted any version; they are now limited to their current line. ([#911](https://github.com/qnbs/CannaGuide-2025/pull/911))

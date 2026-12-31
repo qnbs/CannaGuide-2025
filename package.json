@@ -44,7 +44,6 @@
         "test:e2e:deps:chromium": "pnpm --filter @cannaguide/web test:e2e:deps:chromium",
         "test:e2e:install:ci": "pnpm --filter @cannaguide/web test:e2e:install:ci",
         "test:e2e:install:chromium:ci": "pnpm --filter @cannaguide/web test:e2e:install:chromium:ci",
-        "test:ct": "pnpm --filter @cannaguide/web test:ct",
         "test:mutate": "pnpm exec stryker run",
         "lint": "node ./scripts/lint-changed.mjs",
         "lint:changed": "node ./scripts/lint-changed.mjs",

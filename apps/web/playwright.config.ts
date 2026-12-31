@@ -16,6 +16,7 @@ const visualProject = (name: Device, base: (typeof devices)[string]) => ({
         locale: 'en-US',
         timezoneId: 'Europe/Berlin',
         bypassCSP: false,
+        trace: 'retain-on-failure' as const,
         contextOptions: { reducedMotion: 'reduce' as const },
     },
 })
@@ -37,7 +38,7 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     // A missing reference is a failure, not a new reference.
-    updateSnapshots: process.env.CI ? 'none' : 'missing',
+    updateSnapshots: 'none',
     retries: process.env.CI ? 1 : 0,
     workers: process.env.CI ? 2 : '50%',
     // scripts/check-e2e-evidence.mjs reads the JSON report and these two values.

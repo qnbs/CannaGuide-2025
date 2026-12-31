@@ -314,7 +314,7 @@ typecheck` previously built five tasks on top of the cold TypeScript 6 check and
 - **E2E critical-path coverage:** Plants (navigation, add-plant, empty state), Strains (search, tabs, list), AI/Knowledge (Mentor chat, settings, tab switching)
 - **Playwright E2E browser strategy:** Chromium for all tests. Firefox enabled in CI with extended timeouts (120s) and `continue-on-error`. Firefox skips IoT/WebGPU tests (`test.skip` with `browserName` check). WebKit is local-only (Safari API gaps).
 - **CI E2E timeout:** 30 minutes (step), 45 minutes (job)
-- **Visual tests:** `tests/visual/` compares the main views in all nine themes with checked references, on every pull request. How to check and update them: `docs/visual-tests.md`.
+- **Visual tests:** `tests/visual/` compares five core views across all nine color themes plus four more views in the standard theme on desktop, and all nine views in the standard theme on phone (58 checked references), on every pull request. How to check and update them: `docs/visual-tests.md`.
 - **Mutation Testing:** Stryker Mutator (`stryker.conf.json`) targets Redux slices, IoT store, calculator services, SAB utils, workerPool. `coverageAnalysis: "perTest"` + TypeScript checker for fast targeted runs. `concurrency: 6`, `timeoutMS: 120000`. Incremental cache persisted in CI via `actions/cache`. Run: `pnpm run test:mutate`. Break threshold: 50% mutation score. Reports in `reports/mutation/`.
 
 ### Git

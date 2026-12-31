@@ -61,7 +61,7 @@ const VIEWS: Record<View, (page: Page) => Promise<Locator>> = {
     },
     equipment: async (page) => {
         await openView(page, 'equipment', 'Equipment')
-        return page.locator('main h2').first()
+        return page.getByRole('button', { name: '1 Plant', exact: true })
     },
     settings: async (page) => {
         await openView(page, 'settings', 'Settings')
@@ -144,7 +144,7 @@ const prepare = async (page: Page) => {
     })
 }
 
-export const compareViews = (theme: Theme) => {
+export const compareViews = (theme: Theme): void => {
     test(`${theme} shows every view as checked`, async ({ page }) => {
         test.slow()
         const blocked: string[] = []

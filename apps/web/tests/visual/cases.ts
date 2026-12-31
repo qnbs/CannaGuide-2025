@@ -49,4 +49,4 @@ export const themesOf = (device: Device): Theme[] =>
 export const viewsOf = (theme: Theme): View[] =>
     theme === 'midnight' ? [...CORE_VIEWS, ...MORE_VIEWS] : [...CORE_VIEWS]
 
-export const pictureOf = (theme: Theme, view: View) => `${theme}-${view}.png`
+export const pictureOf = (theme: Theme, view: View): string => `${theme}-${view}.png`

@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-06 (live merge gate reconciled with `ci.yml`)
 
-## Current policy (2026-10-06)
+## Current policy (2026-12-31)
 
 The dated session notes below are history. They are not the live merge gate.
 `workflow-inventory: 31`
@@ -12,13 +12,14 @@ The dated session notes below are history. They are not the live merge gate.
 | Required check          | `✅ CI Status`                                                                                                                                                                                                                                                                        |
 | What it requires        | build, unit tests and coverage, lint/types, security, and Chromium E2E. Rust runs when `apps/desktop` changes. Agent Policy (`check-agent-policy.mjs` + `scripts/security/*.test.mjs`) runs when agent instructions or gate docs change.                                              |
 | Chromium E2E            | Blocking. `ci-status` fails unless `needs.e2e.result` is `success`.                                                                                                                                                                                                                   |
-| Cross-browser E2E       | Advisory (`continue-on-error`) and label-gated. A skip there does not satisfy Chromium E2E.                                                                                                                                                                                           |
+| Cross-browser E2E       | Firefox runs on `main`, on demand and on pull requests with the label `e2e-cross-browser`. Where it runs, it counts through E2E Evidence.                                                                                                                                             |
+| E2E Evidence            | Blocking. `scripts/check-e2e-evidence.mjs` lists all browser tests without a filter and compares them with the reports of the shards. A missing shard, another commit, an empty run and a test that did not run without a reason in `scripts/e2e-exceptions.json` fail.               |
 | Docs-only pull requests | The workflow still runs. `changes` skips the code pipeline, and `✅ CI Status` passes only after that decision -- except agent instructions and gate docs, which still have to pass the Agent Policy job. A push to `main` still ignores `**/*.md`, `docs/**`, and `graphify-out/**`. |
 | Signatures              | Required by the Main ruleset (`required_signatures`). Merges are squash-only. There is no admin bypass.                                                                                                                                                                               |
 | Snyk weekly scan        | Not a merge gate. A missing `SNYK_TOKEN` is an explicit skip, not a clean scan. High or Critical findings fail that workflow.                                                                                                                                                         |
 | Mutation                | Weekly Stryker job. The break score stays at 50. It is not part of `✅ CI Status`.                                                                                                                                                                                                    |
 
-`.github/workflows/ci.yml` header: `workflow-version: 2026-08-04-e2e-blocking`.
+`.github/workflows/ci.yml` header: `workflow-version: 2026-12-31-e2e-evidence`.
 
 ## Quick commands
 

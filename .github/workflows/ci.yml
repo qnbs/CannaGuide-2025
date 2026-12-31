@@ -1,6 +1,6 @@
 name: CI
 
-# workflow-version: 2026-08-04-e2e-blocking (CI Status = build+test+verify+security+e2e)
+# workflow-version: 2026-12-31-e2e-evidence (CI Status = build+test+verify+security+e2e+e2e-evidence)
 
 on:
     push:
@@ -215,6 +215,21 @@ jobs:
               with:
                   name: dist
                   path: apps/web/dist/
+                  retention-days: 1
+
+            # Without a filter, a project or a shard: `e2e-evidence` compares the runs with it.
+            - name: List all browser tests
+              working-directory: apps/web
+              env:
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/plan.json
+              run: pnpm exec playwright test -c playwright.config.ts --list --reporter=json
+
+            - name: Upload the list of all browser tests
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: e2e-plan
+                  path: ${{ runner.temp }}/plan.json
+                  if-no-files-found: error
                   retention-days: 1
 
     # ---------------------------------------------------------------------
@@ -796,11 +811,23 @@ jobs:
 
             - name: Run E2E tests (Chromium)
               working-directory: apps/web
+              env:
+                  E2E_GROUP: chromium
               run: |
                   START_TIME=$SECONDS
                   pnpm exec playwright test -c playwright.config.ts --project=chromium --project=mobile-chrome --grep-invert "Visual Regression|App Screenshots" --shard=${{ matrix.shard }} --retries=2
                   echo "E2E Chromium shard ${{ matrix.shard }} duration: $(( SECONDS - START_TIME ))s"
               timeout-minutes: 30
+
+            - name: Upload the report for the evidence check
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: e2e-report-chromium-${{ strategy.job-index }}
+                  path: apps/web/e2e-report/report.json
+                  if-no-files-found: error
+                  overwrite: true
+                  retention-days: 7
 
             - name: Upload Playwright traces on failure
               if: failure()
@@ -810,9 +837,8 @@ jobs:
                   path: apps/web/test-results/
                   retention-days: 7
 
-    # Firefox only (WebKit is excluded -- see the note further down). This job is
-    # advisory: continue-on-error means it can never block a merge, so on a pull
-    # request it spends two runners on a signal nobody is allowed to gate on.
+    # Firefox only (WebKit is excluded -- see the note further down). Where this job
+    # runs it counts: `e2e-evidence` fails when a Firefox test failed or is missing.
     # Cross-browser breakage is almost always introduced by a browser or Playwright
     # update rather than by one PR's diff, so main and workflow_dispatch catch it
     # just as well, one build later.
@@ -826,7 +852,6 @@ jobs:
             always() && needs.build.result == 'success' &&
             (github.event_name != 'pull_request' ||
             contains(github.event.pull_request.labels.*.name, 'e2e-cross-browser'))
-        continue-on-error: true
         runs-on: ubuntu-latest
         timeout-minutes: 90
         strategy:
@@ -854,7 +879,7 @@ jobs:
                   restore-keys: |
                       playwright-browsers-firefox-${{ runner.os }}-
 
-            # This advisory matrix executes Firefox only; WebKit is not part of CI.
+            # This matrix executes Firefox only; WebKit is not part of CI.
             - name: Install Playwright OS dependencies
               run: pnpm --filter @cannaguide/web exec playwright install-deps firefox
 
@@ -871,6 +896,8 @@ jobs:
             - name: Run E2E tests (Firefox)
               if: steps.playwright-cache.outcome != 'failure'
               working-directory: apps/web
+              env:
+                  E2E_GROUP: firefox
               run: |
                   START_TIME=$SECONDS
                   pnpm exec playwright test -c playwright.config.ts --project=firefox --grep-invert "Visual Regression|App Screenshots|WebGPU|Bluetooth|mobile-no-overflow" --shard=${{ matrix.shard }}
@@ -880,6 +907,16 @@ jobs:
             # WebKit/Safari: excluded from CI — post-hydration service init is too slow/flaky
             # on GitHub runners; Chromium shard + local `playwright test --project=webkit` cover it.
 
+            - name: Upload the report for the evidence check
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: e2e-report-firefox-${{ strategy.job-index }}
+                  path: apps/web/e2e-report/report.json
+                  if-no-files-found: error
+                  overwrite: true
+                  retention-days: 7
+
             - name: Upload Playwright traces on failure
               if: failure()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -887,6 +924,60 @@ jobs:
                   name: e2e-cross-browser-traces-shard${{ strategy.job-index }}-${{ github.run_id }}
                   path: apps/web/test-results/
                   retention-days: 7
+
+    # A green shard only says that nothing failed in what it was asked to run. This job
+    # compares the shards with a list of all tests, made without any filter, so a missing
+    # shard, a filter that matches too much or an empty run is red (GH #1099).
+    e2e-evidence:
+        name: E2E Evidence
+        needs: [build, e2e, e2e-cross-browser]
+        # Without code to test, `e2e` is skipped, and there is nothing to prove.
+        if: always() && needs.e2e.result != 'skipped'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+              with:
+                  egress-policy: audit
+
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .node-version
+
+            - name: Download the list of all browser tests
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: e2e-plan
+                  path: ${{ runner.temp }}/plan
+
+            - name: Download the reports of the shards
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: e2e-report-*
+                  path: ${{ runner.temp }}/reports
+
+            - name: Compare the plan with the reports
+              env:
+                  PLAN: ${{ runner.temp }}/plan/plan.json
+                  REPORTS: ${{ runner.temp }}/reports
+                  # The same condition as for the job itself, so a skip by mistake is noticed.
+                  WITH_FIREFOX: >-
+                      ${{ github.event_name != 'pull_request' ||
+                      contains(github.event.pull_request.labels.*.name, 'e2e-cross-browser') }}
+              run: |
+                  PROJECTS=chromium,mobile-chrome
+                  if [[ "$WITH_FIREFOX" == "true" ]]; then PROJECTS="$PROJECTS,firefox"; fi
+                  node scripts/check-e2e-evidence.mjs --plan "$PLAN" --reports "$REPORTS" \
+                      --commit "$GITHUB_SHA" --projects "$PROJECTS"
 
     # IoT integration: covered by e2e-integration.yml
 
@@ -939,7 +1030,7 @@ jobs:
         # therefore mergeable -- by the repository's own required check -- with the
         # browser tests unfinished, and a shard failing afterwards changed nothing.
         # A required gate that concludes before its evidence is in is not a gate.
-        needs: [changes, build, test, verify, security, policy, rust, e2e]
+        needs: [changes, build, test, verify, security, policy, rust, e2e, e2e-evidence]
         runs-on: ubuntu-latest
         steps:
             - name: Check all jobs passed
@@ -989,6 +1080,7 @@ jobs:
                   echo "Verify:   ${{ needs.verify.result }}"
                   echo "Security: ${{ needs.security.result }}"
                   echo "E2E:      ${{ needs.e2e.result }}"
+                  echo "Evidence: ${{ needs.e2e-evidence.result }}"
                   echo "---"
                   FAILED=0
                   if [[ "${{ needs.build.result }}" != "success" ]]; then
@@ -1013,6 +1105,9 @@ jobs:
                   if [[ "${{ needs.e2e.result }}" != "success" ]]; then
                     echo "[FAIL] Chromium E2E failed or did not complete"; FAILED=1
                   fi
+                  if [[ "${{ needs.e2e-evidence.result }}" != "success" ]]; then
+                    echo "[FAIL] Not every planned browser test is proven to have passed"; FAILED=1
+                  fi
 
                   # Folded in from the pre-docs-exit check above. `rust` is
                   # path-gated, so `skipped` is legitimate when apps/desktop was
@@ -1021,4 +1116,4 @@ jobs:
                   if [[ "$RUST_FAILED" -ne 0 ]]; then FAILED=1; fi
                   if [[ "$POLICY_FAILED" -ne 0 ]]; then FAILED=1; fi
                   if [[ "$FAILED" -ne 0 ]]; then exit 1; fi
-                  echo "[PASS] CI merge gate passed (build + test + verify + security + Chromium E2E)"
+                  echo "[PASS] CI merge gate passed (build + test + verify + security + browser tests with evidence)"

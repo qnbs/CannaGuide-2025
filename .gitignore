@@ -33,6 +33,7 @@ benchmark-metrics.json
 *.sln
 *.sw?
 test-results/
+e2e-report/
 .turbo/
 
 # Cargo build output (Tauri). Never part of the source tree.

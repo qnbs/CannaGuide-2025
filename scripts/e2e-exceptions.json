@@ -1,7 +1,7 @@
 [
     {
         "file": "visual-regression.e2e.ts",
-        "reason": "The 45 references are outdated and 36 of them do not show their color theme (evidence in #1099). New visual tests with their own required job replace them."
+        "reason": "The 45 references are outdated and 36 of them do not show their color theme (evidence in #1099). The required tests in tests/visual compare the same views in all nine themes."
     },
     {
         "file": "screenshots.e2e.ts",

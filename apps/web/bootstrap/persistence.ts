@@ -13,6 +13,7 @@ import {
     type PendingSnapshotSaveFailureMarker,
 } from '@/services/persistenceFailureMarker'
 import { schedulePersistenceWrite } from './persistenceCoordinator'
+import { createSaveTimer } from './saveTimer'
 
 export type FlushPersistedState = () => Promise<boolean>
 
@@ -100,26 +101,21 @@ export const setupPersistedStateSync = (
         }
     }
 
-    let saveTimeout: number
+    const saveTimer = createSaveTimer(saveState)
     hydratedStore.subscribe(() => {
-        clearTimeout(saveTimeout)
-        const persistenceDelay =
-            hydratedStore.getState().settings.settings.data.persistenceIntervalMs ?? 1500
-        saveTimeout = window.setTimeout(() => {
-            void saveState()
-        }, persistenceDelay)
+        saveTimer.change(
+            hydratedStore.getState().settings.settings.data.persistenceIntervalMs ?? 1500,
+        )
     })
 
     window.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-            clearTimeout(saveTimeout)
-            void saveState()
+            void saveTimer.flush()
         }
     })
 
     window.addEventListener('pagehide', () => {
-        clearTimeout(saveTimeout)
-        void saveState()
+        void saveTimer.flush()
         markPersistenceFailureTabClosed(failureMarkerTabId)
         workerBus.dispose()
     })

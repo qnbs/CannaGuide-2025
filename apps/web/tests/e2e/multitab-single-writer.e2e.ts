@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { bootFreshAppWithLegalGates, expectShellVisible } from './helpers'
+import { bootFreshAppWithLegalGates, expectShellVisible, readStoredValue } from './helpers'
 
 // GH #669: two tabs must not both persist. The first tab owns the saved data;
 // a second one pauses behind a notice and takes over once the first is closed.
@@ -49,50 +49,10 @@ const isStoredSnapshot = (value: unknown): value is StoredSnapshot => {
     )
 }
 
-const readStoredRevision = (page: Page): Promise<string | null> =>
-    page.evaluate(
-        (key) =>
-            new Promise<string | null>((resolve, reject) => {
-                const open = indexedDB.open('CannaGuideStateDB')
-                open.onerror = () => reject(open.error)
-                open.onsuccess = () => {
-                    const db = open.result
-                    const read = db
-                        .transaction('zustand_state')
-                        .objectStore('zustand_state')
-                        .get(key)
-                    read.onerror = () => reject(read.error)
-                    read.onsuccess = () => {
-                        db.close()
-                        resolve(typeof read.result === 'string' ? read.result : null)
-                    }
-                }
-            }),
-        REVISION_KEY,
-    )
+const readStoredRevision = (page: Page) => readStoredValue(page, REVISION_KEY)
 
 const readStoredSnapshot = async (page: Page): Promise<StoredSnapshot | null> => {
-    const serialized = await page.evaluate(
-        (key) =>
-            new Promise<string | null>((resolve, reject) => {
-                const open = indexedDB.open('CannaGuideStateDB')
-                open.onerror = () => reject(open.error)
-                open.onsuccess = () => {
-                    const db = open.result
-                    const read = db
-                        .transaction('zustand_state')
-                        .objectStore('zustand_state')
-                        .get(key)
-                    read.onerror = () => reject(read.error)
-                    read.onsuccess = () => {
-                        db.close()
-                        resolve(typeof read.result === 'string' ? read.result : null)
-                    }
-                }
-            }),
-        REDUX_STATE_KEY,
-    )
-
+    const serialized = await readStoredValue(page, REDUX_STATE_KEY)
     if (serialized === null) return null
 
     const parsed: unknown = JSON.parse(serialized)

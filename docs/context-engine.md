@@ -72,7 +72,8 @@ Claude Code CLI reads the root `.mcp.json`. It registers graphify through
 those tools; its rules are in `.cursor/rules/*.mdc`, and this repository has no `.cursor/mcp.json`.
 
 `pnpm run graphify:mcp:doctor` checks the setup. It fails when the report has no commit and day,
-and warns when the report is older than 30 days or when `graph.json` is older than HEAD.
+and warns when the report is older than 30 days, or when source files changed since `graph.json`
+was built. A commit that only changes `graphify-out/` does not count.
 
 ## Checks that use the import graph
 

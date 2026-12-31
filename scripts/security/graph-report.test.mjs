@@ -170,6 +170,17 @@ test('tells equal, report-only, behind, ahead, diverged and unknown apart', (t) 
     assert.equal(stateOf('0'.repeat(40)), 'unknown')
 })
 
+test('a commit whose files are missing counts as unknown, not as changed source', (t) => {
+    const { root, git, commit } = repository(t)
+    const first = commit('a.ts', 'one')
+    const tree = git('rev-parse', `${first}^{tree}`)
+    commit('a.ts', 'two')
+    assert.equal(compareToHead(root, first).state, 'behind')
+    // The commit itself stays, as in a clone that has the history without all of its files.
+    rmSync(path.join(root, '.git', 'objects', tree.slice(0, 2), tree.slice(2)))
+    assert.deepEqual(compareToHead(root, first), { state: 'unknown', ahead: 0, behind: 1 })
+})
+
 test('an old graph stays old when its report is written again', (t) => {
     const { root, commit } = repository(t)
     // 23:30 in New York is already the next day in UTC.

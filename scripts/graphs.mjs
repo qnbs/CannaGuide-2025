@@ -6,7 +6,7 @@
  *   node ./scripts/graphs.mjs report    only the short report, from the local graph.json
  *   node ./scripts/graphs.mjs status    age of the source of the report; --max-age-days N fails above
  *
- * CodeGraph runs with telemetry and its update check off, and only `init`, `sync` and `status`
+ * CodeGraph runs with telemetry and its update check off, and only `--version`, `init` and `sync`
  * are used here. `codegraph upgrade` and `codegraph install` rewrite the agent files of the whole
  * machine (~/.claude/CLAUDE.md, ~/.codex/config.toml), so this script never calls them.
  */

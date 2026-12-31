@@ -217,6 +217,6 @@ test('the doctor warns on an old graph and requires the launcher entry', () => {
     assert.equal(selectsGraphifyNodeLauncher([]), false)
     assert.match(
         read('docs/context-engine.md'),
-        /warns when the report is older than 30 days or when `graph\.json` is older than HEAD/,
+        /warns when the report is older than 30 days, or when source files changed since `graph\.json`/,
     )
 })

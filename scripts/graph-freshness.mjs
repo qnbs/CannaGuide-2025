@@ -55,7 +55,7 @@ export function ageProblem(day, limit, now = Date.now()) {
 
 /**
  * Where the commit of the graph stands: `equal`, `same-source` (only graph output changed since),
- * `behind`, `ahead`, `diverged`, or `unknown` when this clone does not have the commit.
+ * `behind`, `ahead`, `diverged`, or `unknown` when this clone cannot compare the two.
  */
 export function compareToHead(root, commit) {
     const counts = git(root, ['rev-list', '--left-right', '--count', `${commit}...HEAD`, '--'])
@@ -64,10 +64,20 @@ export function compareToHead(root, commit) {
     return { state: stateOf(root, commit, ahead, behind), ahead, behind }
 }
 
-function stateOf(root, commit, ahead, behind) {
-    if (ahead + behind === 0) return 'equal'
-    const changed = git(root, ['diff', '--quiet', commit, 'HEAD', '--', '.', OWN_OUTPUT])
-    if (changed.status === 0) return 'same-source'
+/** `git diff --quiet`: 0 without a difference, 1 with one; any other code is a failure. */
+const WITHOUT_CHANGED_SOURCE = new Map([
+    [0, 'same-source'],
+    [1, null],
+])
+
+const sideOf = (ahead, behind) => {
     if (ahead === 0) return 'behind'
     return behind === 0 ? 'ahead' : 'diverged'
+}
+
+function stateOf(root, commit, ahead, behind) {
+    if (ahead + behind === 0) return 'equal'
+    const { status } = git(root, ['diff', '--quiet', commit, 'HEAD', '--', '.', OWN_OUTPUT])
+    if (!WITHOUT_CHANGED_SOURCE.has(status)) return 'unknown'
+    return WITHOUT_CHANGED_SOURCE.get(status) ?? sideOf(ahead, behind)
 }

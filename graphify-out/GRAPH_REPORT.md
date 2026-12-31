@@ -6,8 +6,9 @@
 - Day of that commit: 2026-12-30
 - 16441 nodes, 39029 links, 921 source files without tests
 
-Refresh both graphs with `node ./scripts/graphs.mjs update`. The numbers below count
-distinct source files without tests, so they say how far a change can reach.
+Refresh both graphs with `node ./scripts/graphs.mjs update`. The first three tables count
+distinct source files without tests, so they say how far a change can reach. The last one
+counts nodes; a file has one for each of its functions, types and other symbols.
 
 ## Most imported files
 

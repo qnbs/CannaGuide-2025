@@ -108,7 +108,10 @@ const chooseTheme = async (page: Page, theme: Theme) => {
 const expectOnlyTheView = async (page: Page, theme: Theme) => {
     await expect(page.locator('html')).toHaveClass(new RegExp(`(^| )theme-${theme}( |$)`))
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.locator('main [aria-busy="true"], main .animate-spin')).toHaveCount(0)
+    // The turning fans of a plant are icons (svg), loading indicators are not.
+    await expect(page.locator('main [aria-busy="true"], main .animate-spin:not(svg)')).toHaveCount(
+        0,
+    )
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
 

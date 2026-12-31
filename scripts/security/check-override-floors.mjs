@@ -74,6 +74,7 @@ const DEPENDABOT_PATH = resolve('.github/dependabot.yml')
  *   @babel/*    retired 2026-12-30: bounded to 7.x. The open floor sent the React
  *                                  Compiler and workbox-build to Babel 8 with any
  *                                  lockfile update.
+ *   ws          retired 2026-12-30: bounded to '>=8.23.4 <9' with GHSA-rx28-c24h-x234.
  */
 const LEGACY_UNBOUNDED = new Map([
     ['tmp', '>=0.2.6'],
@@ -81,7 +82,6 @@ const LEGACY_UNBOUNDED = new Map([
     ['protobufjs', '>=8.2.0'],
     ['uuid', '>=11.1.1'],
     ['esbuild', '>=0.25.0'],
-    ['ws', '>=8.20.1'],
 ])
 
 const read = (path, label) => {

@@ -179,6 +179,15 @@ describe('OpenRouterModelCatalogSection', () => {
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
+    it('drops an older failure to load when the mode is switched on', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+        render(<OpenRouterModelCatalogSection />)
+        await screen.findByRole('alert')
+        act(() => setLocalOnlyMode(true))
+        expect(screen.queryByRole('alert')).toBeNull()
+        screen.getByText('settingsView.openRouter.catalogBlockedLocalOnly')
+    })
+
     it('says once that the mode stopped a running request, and ends the request', async () => {
         const signals: AbortSignal[] = []
         const fetchMock = vi.fn((_url: string, { signal }: { signal: AbortSignal }) => {

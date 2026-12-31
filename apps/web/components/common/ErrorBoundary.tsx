@@ -8,7 +8,7 @@ import { Button } from './Button'
 interface ErrorBoundaryProps {
     children: ReactNode
     /** Around the whole app: the error page has no header above it and needs the main heading. */
-    wholePage?: boolean
+    wholePage?: boolean | undefined
 }
 
 interface ErrorBoundaryState {

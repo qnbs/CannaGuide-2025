@@ -93,6 +93,8 @@ const useCatalogFetcher = (
 
     useEffect(() => {
         let active = true
+        // An older failure to load says nothing once the mode allows no loading.
+        if (localOnly) setErrorMessage(null)
         const showStoredThenRefresh = async (): Promise<void> => {
             await loadOpenRouterCatalog()
             if (!active) return
@@ -106,7 +108,7 @@ const useCatalogFetcher = (
             cancelPendingFetch()
             setIsLoading(false)
         }
-    }, [localOnly, setModels, startCatalogFetch, cancelPendingFetch])
+    }, [localOnly, setModels, setErrorMessage, startCatalogFetch, cancelPendingFetch])
 
     return { isLoading, refreshCatalog: () => void startCatalogFetch(true) }
 }

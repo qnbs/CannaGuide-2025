@@ -1342,6 +1342,11 @@ export const settingsView = {
         topicPrefixHint: 'Die App abonniert {prefix}/+/temperature, {prefix}/+/humidity usw.',
         testing: 'Teste...',
         testConnection: 'Verbindung testen',
+        testOk: 'Der Broker antwortet und nimmt das Thema der Sensoren an.',
+        testFailed: 'Der Test ist fehlgeschlagen: {{reason}}',
+        testNoAnswer: 'Der Broker hat innerhalb von 10 Sekunden nicht geantwortet.',
+        testTopicRefused:
+            'Der Broker hat die Verbindung angenommen, aber das Thema der Sensoren abgelehnt.',
         telemetryTitle: 'MQTT-Telemetrie',
         messages: 'Nachrichten',
         validRate: 'G\u00fcltigkeitsrate',

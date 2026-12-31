@@ -2,6 +2,7 @@ import mqtt from 'mqtt'
 import type { SensorReading } from './webBluetoothSensorService'
 import { getT } from '@/i18n'
 import { EgressBlockedError, isEgressAllowed } from '@/services/net/egress'
+import { isValidBrokerUrl } from '@/services/mqttBrokerRules'
 import { permanentConnackRefusal } from '@/services/mqttConnackRefusal'
 import { sensorStore } from '@/stores/sensorStore'
 import {
@@ -88,15 +89,6 @@ const CONNECT_TIMEOUT_MS = 10_000
 const KEEPALIVE_SECONDS = 30
 /** Maximum allowed MQTT payload size (64 KB) to prevent memory abuse. */
 const MAX_PAYLOAD_SIZE = 65_536
-/** Only allow WebSocket URLs to prevent SSRF / protocol confusion. */
-const isValidBrokerUrl = (url: string): boolean => {
-    try {
-        const parsed = new URL(url)
-        return parsed.protocol === 'ws:' || parsed.protocol === 'wss:'
-    } catch {
-        return false
-    }
-}
 
 /** Only alphanumeric, hyphen, underscore — prevents path traversal & wildcard injection. */
 const isValidSubtopic = (subtopic: string): boolean => /^[a-zA-Z0-9_-]+$/.test(subtopic)

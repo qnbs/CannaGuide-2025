@@ -1308,6 +1308,11 @@ export const settingsView = {
         topicPrefixHint: 'The app subscribes to {prefix}/+/temperature, {prefix}/+/humidity, etc.',
         testing: 'Testing...',
         testConnection: 'Test Connection',
+        testOk: 'The broker answered and accepts the topic of the sensors.',
+        testFailed: 'The test failed: {{reason}}',
+        testNoAnswer: 'The broker did not answer within 10 seconds.',
+        testTopicRefused:
+            'The broker accepted the connection but refused the topic of the sensors.',
         telemetryTitle: 'MQTT Telemetry',
         messages: 'Messages',
         validRate: 'Valid Rate',

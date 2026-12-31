@@ -64,6 +64,7 @@ const VIEWS: Record<View, (page: Page) => Promise<Locator>> = {
     },
     settings: async (page) => {
         await openView(page, 'settings', 'Settings')
+        await page.getByRole('tab', { name: 'General & UI' }).click()
         return page.getByRole('button', { name: 'Purple Haze' })
     },
     help: async (page) => {
@@ -90,6 +91,8 @@ const startGrow = async (page: Page) => {
 
 const chooseTheme = async (page: Page, theme: Theme) => {
     await openView(page, 'settings', 'Settings')
+    // The settings open at the tab that fits the view one comes from.
+    await page.getByRole('tab', { name: 'General & UI' }).click()
     const button = page.getByRole('button', { name: THEME_NAMES[theme], exact: true })
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')

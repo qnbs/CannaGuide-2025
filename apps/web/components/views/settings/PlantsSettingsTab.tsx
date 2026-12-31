@@ -107,7 +107,7 @@ const PlantsSettingsTab: React.FC = () => {
                                 onChange={(v) => handleSetSetting('simulation.pestPressure', v)}
                                 min={0}
                                 max={1}
-                                step={0.05}
+                                step={0.01}
                                 label=""
                                 unit=""
                             />
@@ -124,7 +124,7 @@ const PlantsSettingsTab: React.FC = () => {
                                 }
                                 min={0.5}
                                 max={1.5}
-                                step={0.05}
+                                step={0.01}
                                 label=""
                                 unit="x"
                             />
@@ -141,7 +141,7 @@ const PlantsSettingsTab: React.FC = () => {
                                 }
                                 min={0.5}
                                 max={1}
-                                step={0.05}
+                                step={0.01}
                                 label=""
                                 unit=""
                             />
@@ -215,7 +215,7 @@ const PlantsSettingsTab: React.FC = () => {
                                     }
                                     min={0.4}
                                     max={1.0}
-                                    step={0.05}
+                                    step={0.01}
                                     label=""
                                     unit="k"
                                 />
@@ -237,7 +237,7 @@ const PlantsSettingsTab: React.FC = () => {
                                     }
                                     min={0.2}
                                     max={0.8}
-                                    step={0.05}
+                                    step={0.01}
                                     label=""
                                     unit=""
                                 />
@@ -254,7 +254,7 @@ const PlantsSettingsTab: React.FC = () => {
                                     }
                                     min={0.5}
                                     max={1.5}
-                                    step={0.05}
+                                    step={0.01}
                                     label=""
                                     unit="x"
                                 />

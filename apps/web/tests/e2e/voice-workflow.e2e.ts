@@ -1,188 +1,179 @@
-import { test, expect } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
+    attachRuntimeErrorTracking,
     bootFreshAppPastOnboarding,
     expectNoCrashPatterns,
-    attachRuntimeErrorTracking,
     expectShellVisible,
 } from './helpers'
 
-// ---------------------------------------------------------------------------
-// Voice Workflow -- Critical Path E2E Tests
-//
-// Validates the voice control UI and settings:
-// - Settings > Voice tab accessibility and controls
-// - VoiceControl mic button in the app header
-// - Graceful degradation when SpeechRecognition is unavailable
-// - TTS voice settings rendering
-//
-// Note: SpeechRecognition API is unavailable in headless Playwright
-// (no microphone access). Tests focus on UI presence, settings rendering,
-// and graceful fallback behavior. Actual voice recognition cannot be
-// tested in E2E -- covered by unit tests in VoiceControl.test.tsx.
-// ---------------------------------------------------------------------------
+// Voice input and its settings. Playwright has no microphone, so a stand-in for the browser's
+// SpeechRecognition delivers what the test "says". Everything after it is the real app. Whether a
+// real microphone is understood can only be checked on a device (#1071).
 
-test.describe('Voice Workflow Critical Path', () => {
-    test.beforeEach(async ({ page }) => {
-        await bootFreshAppPastOnboarding(page)
-        await expectShellVisible(page)
-    })
+interface Speech {
+    starts: number
+    say: (transcript: string) => void
+    fail: (error: string) => void
+}
 
-    test('navigates to Settings Voice tab', async ({ page }) => {
-        const tracker = attachRuntimeErrorTracking(page)
+declare global {
+    interface Window {
+        /** The stand-in's remote control. */
+        speech: Speech
+    }
+}
 
-        // Navigate to Settings view
-        const settingsNav = page.locator('[data-view-id="settings"]')
-        await expect(settingsNav.first()).toBeVisible({ timeout: 15_000 })
-        await settingsNav.first().click()
-        await expect(page.locator('main').first()).toBeVisible({ timeout: 15_000 })
-
-        // Look for Voice tab
-        const voiceTab = page
-            .locator('[data-tab-id="voice"]')
-            .or(page.getByRole('tab', { name: /voice|sprach/i }))
-        const hasVoiceTab = await voiceTab
-            .first()
-            .isVisible()
-            .catch(() => false)
-        if (hasVoiceTab) {
-            await voiceTab.first().click({ timeout: 15_000 })
-            await page.waitForTimeout(1_000)
+const installStandIn = (page: Page) =>
+    page.addInitScript(() => {
+        const running = new Set<EventTarget>()
+        const send = (type: string, detail: object) => {
+            for (const recognizer of running) {
+                recognizer.dispatchEvent(Object.assign(new Event(type), detail))
+            }
         }
-
-        await expectNoCrashPatterns(page)
-        tracker.detach()
-        expect(tracker.messages).toHaveLength(0)
-    })
-
-    test('voice settings show TTS and voice control sections', async ({ page }) => {
-        const tracker = attachRuntimeErrorTracking(page)
-
-        // Navigate to Settings > Voice tab
-        const settingsNav = page.locator('[data-view-id="settings"]')
-        await settingsNav.first().click()
-        await expect(page.locator('main').first()).toBeVisible({ timeout: 15_000 })
-
-        const voiceTab = page
-            .locator('[data-tab-id="voice"]')
-            .or(page.getByRole('tab', { name: /voice|sprach/i }))
-        const hasVoiceTab = await voiceTab
-            .first()
-            .isVisible()
-            .catch(() => false)
-        if (hasVoiceTab) {
-            await voiceTab.first().click({ timeout: 15_000 })
-            await page.waitForTimeout(1_000)
+        class StandIn extends EventTarget {
+            start() {
+                window.speech.starts += 1
+                running.add(this)
+            }
+            stop() {
+                if (running.delete(this)) this.dispatchEvent(new Event('end'))
+            }
+            abort() {
+                this.stop()
+            }
         }
-
-        // Check for TTS or voice control related content in the settings area
-        const mainContent = page.locator('main').first()
-        const text = await mainContent.textContent()
-        const hasVoiceContent =
-            text !== null &&
-            (/tts|text.to.speech|voice|sprach|stimme/i.test(text) ||
-                /hotword|wake.word|mikrofon|microphone/i.test(text))
-
-        // Voice content should be accessible (either in a visible tab or integrated)
-        if (hasVoiceTab) {
-            expect(hasVoiceContent).toBe(true)
+        window.speech = {
+            starts: 0,
+            say: (transcript) => {
+                const result = Object.assign([{ transcript, confidence: 1 }], { isFinal: true })
+                send('result', { results: [result] })
+            },
+            // Like a browser: an error ends the session.
+            fail: (error) => {
+                send('error', { error })
+                for (const recognizer of Array.from(running)) {
+                    running.delete(recognizer)
+                    recognizer.dispatchEvent(new Event('end'))
+                }
+            },
         }
-
-        await expectNoCrashPatterns(page)
-        tracker.detach()
-        expect(tracker.messages).toHaveLength(0)
+        Object.assign(window, { SpeechRecognition: StandIn, webkitSpeechRecognition: StandIn })
     })
 
-    test('mic button is present in the header', async ({ page }) => {
-        const tracker = attachRuntimeErrorTracking(page)
-
-        // The VoiceControl component renders a mic button in the app header
-        // with aria-label="voiceControl.toggle"
-        const micButton = page.locator(
-            'button[aria-label*="voice" i], button[aria-label*="Voice" i], button[aria-label*="mikro" i]',
-        )
-        const micIcon = page.locator('[data-testid="mic-icon"]')
-
-        // In headless Playwright, SpeechRecognition may not be available,
-        // so the mic button might be conditionally hidden.
-        // We check for either the button or graceful absence (no crash).
-        const hasMicButton = await micButton
-            .first()
-            .isVisible({ timeout: 5_000 })
-            .catch(() => false)
-        const hasMicIcon = await micIcon
-            .first()
-            .isVisible({ timeout: 2_000 })
-            .catch(() => false)
-
-        // If the browser supports SpeechRecognition, mic button should be visible
-        const hasSpeechApi = await page.evaluate(
-            () => 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window,
-        )
-
-        if (hasSpeechApi) {
-            expect(hasMicButton || hasMicIcon).toBe(true)
+const removeRecognition = (page: Page) =>
+    page.addInitScript(() => {
+        for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) {
+            Object.defineProperty(window, name, { value: undefined })
         }
-
-        // Either way, no crashes
-        await expectNoCrashPatterns(page)
-        tracker.detach()
-        expect(tracker.messages).toHaveLength(0)
     })
 
-    test('graceful degradation without SpeechRecognition API', async ({ page, browserName }) => {
-        // Firefox in headless mode does not support SpeechRecognition
-        test.skip(
-            browserName !== 'firefox',
-            'SpeechRecognition unavailability test -- Firefox only (Chromium has SpeechRecognition)',
-        )
+const boot = async (page: Page) => {
+    await bootFreshAppPastOnboarding(page)
+    await expectShellVisible(page)
+}
 
-        const tracker = attachRuntimeErrorTracking(page)
+const openSettingsTab = async (page: Page, tab: string) => {
+    await page.locator('[data-view-id="settings"]').first().click()
+    await page.locator(`[data-tab-id="${tab}"]`).click({ timeout: 15_000 })
+}
 
-        // Navigate settings to verify no voice-related errors in console
-        const settingsNav = page.locator('[data-view-id="settings"]')
-        await settingsNav.first().click()
-        await expect(page.locator('main').first()).toBeVisible({ timeout: 15_000 })
+const startsOf = (page: Page) => page.evaluate(() => window.speech.starts)
+const microphoneOf = (page: Page) => page.getByRole('button', { name: 'Toggle Voice Control' })
+const consentOf = (page: Page) =>
+    page.getByRole('dialog', { name: 'Allow browser speech recognition?' })
 
-        // App should run without runtime errors even without SpeechRecognition
-        await page.waitForTimeout(2_000)
-        await expectNoCrashPatterns(page)
-        tracker.detach()
-        expect(tracker.messages).toHaveLength(0)
-    })
+let tracker: ReturnType<typeof attachRuntimeErrorTracking>
 
-    test('app remains stable after visiting voice settings', async ({ page }) => {
-        const tracker = attachRuntimeErrorTracking(page)
+test.beforeEach(({ page }) => {
+    tracker = attachRuntimeErrorTracking(page)
+})
 
-        // Navigate to Settings
-        const settingsNav = page.locator('[data-view-id="settings"]')
-        await settingsNav.first().click()
-        await expect(page.locator('main').first()).toBeVisible({ timeout: 15_000 })
+test.afterEach(async ({ page }) => {
+    await expectNoCrashPatterns(page)
+    tracker.detach()
+    expect(tracker.messages).toEqual([])
+})
 
-        // Try to open voice tab
-        const voiceTab = page
-            .locator('[data-tab-id="voice"]')
-            .or(page.getByRole('tab', { name: /voice|sprach/i }))
-        const hasVoiceTab = await voiceTab
-            .first()
-            .isVisible()
-            .catch(() => false)
-        if (hasVoiceTab) {
-            await voiceTab.first().click({ timeout: 15_000 })
-            await page.waitForTimeout(1_000)
-        }
+test('the settings have a tab for speech output and voice input', async ({ page }) => {
+    await boot(page)
+    await openSettingsTab(page, 'tts')
 
-        // Navigate away and back to plants view
-        const plantsNav = page.locator('[data-view-id="plants"]')
-        await plantsNav.first().click()
-        await expect(page.locator('main').first()).toBeVisible({ timeout: 15_000 })
+    const panel = page.getByRole('tabpanel', { name: 'Voice & Speech' })
+    for (const section of ['Speech Output (Text-to-Speech)', 'Voice Control (Input)']) {
+        await expect(panel.locator('summary').filter({ hasText: section })).toBeVisible()
+    }
+    await expect(panel.getByRole('switch', { name: 'Enable Text-to-Speech' })).toBeVisible()
+})
 
-        // Back to settings
-        await settingsNav.first().click()
-        await expect(page.locator('main').first()).toBeVisible({ timeout: 15_000 })
+test('asks before the first use, and "Not now" starts nothing', async ({ page }) => {
+    await installStandIn(page)
+    await boot(page)
 
-        // App should be stable throughout
-        await expectNoCrashPatterns(page)
-        tracker.detach()
-        expect(tracker.messages).toHaveLength(0)
-    })
+    await microphoneOf(page).click()
+    await consentOf(page).getByRole('button', { name: 'Not now' }).click()
+
+    await expect(consentOf(page)).toBeHidden()
+    await expect(microphoneOf(page)).toHaveAttribute('aria-pressed', 'false')
+    expect(await startsOf(page)).toBe(0)
+})
+
+test('runs a spoken command, and stops on a second click', async ({ page }) => {
+    await installStandIn(page)
+    await boot(page)
+    const microphone = microphoneOf(page)
+
+    await microphone.click()
+    await consentOf(page).getByRole('button', { name: 'Allow and continue' }).click()
+    await expect(microphone).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => window.speech.say('go to strains'))
+    await expect(page.locator('[data-view-id="strains"]').first()).toHaveAttribute(
+        'aria-current',
+        'page',
+    )
+    await expect(microphone).toHaveAttribute('aria-pressed', 'false')
+
+    await microphone.click()
+    await expect(microphone).toHaveAttribute('aria-pressed', 'true')
+    await microphone.click()
+    await expect(microphone).toHaveAttribute('aria-pressed', 'false')
+    expect(await startsOf(page)).toBe(2)
+})
+
+test('says so when the microphone is refused', async ({ page }) => {
+    await installStandIn(page)
+    await boot(page)
+
+    await microphoneOf(page).click()
+    await consentOf(page).getByRole('button', { name: 'Allow and continue' }).click()
+    await expect(microphoneOf(page)).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => window.speech.fail('not-allowed'))
+
+    await expect(page.getByText(/^Microphone access denied\.$/u).last()).toBeVisible()
+    await expect(microphoneOf(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('stays off in Local-Only Mode and names the reason', async ({ page }) => {
+    await installStandIn(page)
+    await boot(page)
+    await openSettingsTab(page, 'privacy')
+    const mode = page.getByRole('switch', { name: 'Local-Only Mode' })
+    await mode.dispatchEvent('click')
+    await expect(mode).toHaveAttribute('aria-checked', 'true')
+
+    await microphoneOf(page).click()
+
+    await expect(page.getByText(/Voice input is off in Local-Only Mode/u).first()).toBeAttached()
+    await expect(consentOf(page)).toBeHidden()
+    expect(await startsOf(page)).toBe(0)
+})
+
+test('a browser without speech recognition shows no microphone', async ({ page }) => {
+    await removeRecognition(page)
+    await boot(page)
+
+    await expect(page.locator('[data-view-id="settings"]').first()).toBeVisible()
+    await expect(microphoneOf(page)).toHaveCount(0)
+    await openSettingsTab(page, 'tts')
+    await expect(page.getByRole('tabpanel', { name: 'Voice & Speech' })).toBeVisible()
 })

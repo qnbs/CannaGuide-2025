@@ -13,30 +13,75 @@ const LONGEST_WAIT_INTERVALS = 4
 export const createSaveTimer = (save: () => Promise<unknown>) => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let waitingSince: number | null = null
+    let inFlight = false
+    let pendingIntervalMs: number | null = null
+    let flushPending = false
     // The app changes a lot while it starts; that counts as the first save.
     let lastSaveAt = performance.now()
 
-    const cancel = (): void => {
+    const clearTimer = (): void => {
         clearTimeout(timer)
+        timer = undefined
+    }
+
+    const cancel = (): void => {
+        clearTimer()
         waitingSince = null
+        pendingIntervalMs = null
+        flushPending = false
     }
 
-    const run = async (): Promise<void> => {
-        cancel()
-        lastSaveAt = performance.now()
-        await save()
-        // A slow device gets its pause after the work, not during it.
-        lastSaveAt = performance.now()
-    }
-
-    const change = (intervalMs: number): void => {
+    const schedule = (intervalMs: number): void => {
         const now = performance.now()
         waitingSince ??= now
         const next = Math.max(now + SOON_MS, lastSaveAt + intervalMs)
         const latest = waitingSince + intervalMs * LONGEST_WAIT_INTERVALS
-        clearTimeout(timer)
+        clearTimer()
         timer = setTimeout(() => void run(), Math.max(0, Math.min(next, latest) - now))
     }
 
-    return { change, cancel }
+    const run = async (): Promise<void> => {
+        clearTimer()
+        waitingSince = null
+        pendingIntervalMs = null
+        flushPending = false
+        inFlight = true
+        try {
+            await save()
+        } catch {
+            // The caller reports save failures; keep timer pacing intact and avoid unhandled rejections.
+        } finally {
+            inFlight = false
+            // A slow device gets its pause after the work, not during it.
+            lastSaveAt = performance.now()
+            if (flushPending) {
+                void run()
+            } else if (pendingIntervalMs !== null) {
+                const nextInterval = pendingIntervalMs
+                pendingIntervalMs = null
+                schedule(nextInterval)
+            }
+        }
+    }
+
+    const change = (intervalMs: number): void => {
+        if (inFlight) {
+            waitingSince ??= performance.now()
+            pendingIntervalMs = intervalMs
+            return
+        }
+        schedule(intervalMs)
+    }
+
+    const flush = (): Promise<void> => {
+        if (inFlight) {
+            clearTimer()
+            pendingIntervalMs = null
+            flushPending = true
+            return Promise.resolve()
+        }
+        return run()
+    }
+
+    return { change, cancel, flush }
 }

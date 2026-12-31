@@ -110,14 +110,12 @@ export const setupPersistedStateSync = (
 
     window.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-            saveTimer.cancel()
-            void saveState()
+            void saveTimer.flush()
         }
     })
 
     window.addEventListener('pagehide', () => {
-        saveTimer.cancel()
-        void saveState()
+        void saveTimer.flush()
         markPersistenceFailureTabClosed(failureMarkerTabId)
         workerBus.dispose()
     })

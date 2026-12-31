@@ -36,10 +36,11 @@ cannaguide-2025 (workspace root)
 
 ## ESLint Enforcement
 
-| Rule                                   | Scope               | Purpose                                                                          |
-| -------------------------------------- | ------------------- | -------------------------------------------------------------------------------- |
-| `import/no-cycle` (error, maxDepth: 3) | All `*.ts`, `*.tsx` | Prevents circular imports within and across packages                             |
-| `no-restricted-imports` (error)        | All `*.ts`, `*.tsx` | Blocks `**/packages/*/src/*` deep imports -- forces `@cannaguide/*` entry points |
+| Rule                                   | Scope                               | Purpose                                                                          |
+| -------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
+| `import/no-cycle` (error, maxDepth: 3) | All `*.ts`, `*.tsx`                 | Prevents circular imports within and across packages                             |
+| `check-import-cycles.mjs` (CI)         | `apps/`, `packages/`, without tests | Import circles of any length; types and lazy imports do not count                |
+| `no-restricted-imports` (error)        | All `*.ts`, `*.tsx`                 | Blocks `**/packages/*/src/*` deep imports -- forces `@cannaguide/*` entry points |
 
 ## TurboRepo Pipeline Dependencies
 

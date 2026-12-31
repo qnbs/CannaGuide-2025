@@ -1,5 +1,5 @@
 import type { Strain } from '@/types'
-import { defaultSettings } from '@/stores/slices/settingsSlice'
+import { defaultSettings } from '@/stores/defaultSettings'
 import { APP_VERSION, SLICE_SCHEMA_VERSIONS, DEFAULT_GROW_ID, DEFAULT_GROW_NAME } from '@/constants'
 import type { PersistedState } from '@/services/migration/migrationTypes'
 import { deepMergeSettings } from '@/services/migration/settingsMerge'

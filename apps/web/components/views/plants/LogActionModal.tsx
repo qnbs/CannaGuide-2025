@@ -15,13 +15,13 @@ import { Button } from '@/components/common/Button'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/common/Modal'
 import { useAppDispatch } from '@/stores/store'
+import { addJournalEntry } from '@/stores/slices/simulationSlice'
 import {
-    addJournalEntry,
     applyWateringAction,
     applyTrainingAction,
     applyPestControlAction,
     applyAmendmentAction,
-} from '@/stores/slices/simulationSlice'
+} from '@/stores/slices/simulation/simulationThunks'
 import { Select } from '@/components/ui/form'
 import { Textarea } from '@/components/ui/textarea'
 import { CameraModal } from '@/components/common/CameraModal'

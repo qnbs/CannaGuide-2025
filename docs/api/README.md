@@ -22,7 +22,7 @@ Developer reference documentation for CannaGuide 2025 service APIs.
 - [Local AI Developer Guide](../local-ai-developer-guide.md) -- Runtime selection, streaming, WebLLM diagnostics, GPU management
 - [Settings Modules](settings-modules.md) -- SettingsView / DataManagement tab architecture
 - [Architecture Overview](../ARCHITECTURE.md) -- High-level stack, directory structure, data flow
-- [Service Dependency Graph](../architecture/service-dependencies.md) -- Auto-generated Mermaid flowchart (117 services)
+- [Code graphs](../context-engine.md) -- callers, impact and dependencies of every module
 - [Housekeeping Checklist](../HOUSEKEEPING.md) -- Release and audit doc sync
 
 ## Convention

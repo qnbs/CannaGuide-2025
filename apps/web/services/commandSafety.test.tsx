@@ -13,7 +13,7 @@ vi.mock('@/i18n', () => ({
         options?.count === undefined ? key : `${key}:${options.count}`,
 }))
 vi.mock('@/stores/store', () => ({ useAppDispatch: () => mocks.dispatch }))
-vi.mock('@/stores/slices/simulationSlice', () => ({
+vi.mock('@/stores/slices/simulation/simulationThunks', () => ({
     waterAllPlants: (ids?: readonly string[]) => ({ type: 'simulation/waterAll', ids }),
 }))
 vi.mock('@/stores/slices/settingsSlice', () => ({

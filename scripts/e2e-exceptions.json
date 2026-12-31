@@ -8,12 +8,6 @@
         "reason": "Takes pictures for the help pages and checks nothing (#657)."
     },
     {
-        "project": "chromium",
-        "file": "voice-workflow.e2e.ts",
-        "title": "graceful degradation without SpeechRecognition API",
-        "reason": "Chromium has this interface; the test is about a browser without it and runs in Firefox."
-    },
-    {
         "project": "firefox",
         "file": "mobile-no-overflow.e2e.ts",
         "reason": "Playwright cannot emulate a phone in Firefox. It runs in Chromium and in mobile Chrome."

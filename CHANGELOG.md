@@ -13,6 +13,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The sliders of the simulation match their numbers.** Pest pressure, for example, was 0.04 in the number field and 0.05 on the slider next to it. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **The 3D grow room shows each plant at its own place.** With an empty place in the middle, the third plant stood in the second place, and harvested plants you had hidden were shown. With reduced motion the arrow keys and zoom now show their effect, and the room rests when nothing changes. A change of plants or climate no longer resets the view, and after a failure of the graphics card there is a "Try Again". ([#1125](https://github.com/qnbs/CannaGuide-2025/pull/1125))
 - **Temperature, humidity and pH can be changed again, and drying and curing work.** The sliders on the dashboard, saved climate readings, values taken over from a sensor, climate settings per grow and the steps after the harvest all ended in an error, so nothing was stored. ([#1124](https://github.com/qnbs/CannaGuide-2025/pull/1124))
 - **A view that could not be loaded once no longer stays broken until the app is reloaded.** A lost connection was enough for that. The app now tries the file up to three times, "Try Again" really loads it anew, and the message says that a part could not be loaded or that you are offline. ([#1104](https://github.com/qnbs/CannaGuide-2025/issues/1104))
@@ -41,6 +42,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **The browser tests for voice test voice.** They looked for a settings tab that does not exist and passed anyway. They now cover the consent, a spoken command, a refused microphone, Local-Only Mode and a browser without speech recognition. ([#1132](https://github.com/qnbs/CannaGuide-2025/issues/1132))
 - **CI now proves that every planned browser test ran.** A filter that matched too much, a missing shard or a failed Firefox test were green before. The runs are compared with an unfiltered list, and whatever does not run needs a written reason. The weekly dependency check no longer fails on the TypeScript compiler. ([#1128](https://github.com/qnbs/CannaGuide-2025/issues/1128))
 - **Component tests run again.** The four files in `tests/ct` were run by no workflow and could not start. Their checks are now unit tests that run on every pull request, and the outdated test package is gone. ([#1129](https://github.com/qnbs/CannaGuide-2025/issues/1129))
 - **The map of the code is current again, and it says so when it is not.** It was five months old: the check in CI read the date of the checkout, not of the map. One command now refreshes both code graphs, only a short report of 14 KB instead of 11 MB is committed, and the weekly run fails when that report is older than 45 days. ([#1122](https://github.com/qnbs/CannaGuide-2025/pull/1122))

@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction, createEntityAdapter } from '@reduxjs/toolkit'
+import { createSlice, current, PayloadAction, createEntityAdapter } from '@reduxjs/toolkit'
 import {
     Plant,
     PlantStage,
@@ -105,6 +105,16 @@ const slotIfFree = (slots: (string | null)[], plantId: string): void => {
     const index = firstFreeSlot(slots)
     if (index >= 0) slots[index] = plantId
 }
+
+/**
+ * The climate of a plant with its VPD worked out again. Inside a reducer a plant is an Immer
+ * draft; the simulation clones what it gets, and a draft cannot be cloned.
+ */
+const correctedClimate = (
+    draft: Plant,
+    settings?: AppSettings['simulation'],
+): Plant['environment'] =>
+    plantSimulationService.applyEnvironmentalCorrections(current(draft), settings).environment
 
 export const simulationSlice = createSlice({
     name: 'simulation',
@@ -257,10 +267,7 @@ export const simulationSlice = createSlice({
                         if (ph !== undefined) {
                             plant.medium.ph = ph
                         }
-                        plant.environment = plantSimulationService.applyEnvironmentalCorrections(
-                            plant,
-                            simulationSettings,
-                        ).environment
+                        plant.environment = correctedClimate(plant, simulationSettings)
                     }
                 }
             })
@@ -277,7 +284,7 @@ export const simulationSlice = createSlice({
             if (plant) {
                 const { updatedPlant, newJournalEntries } =
                     plantSimulationService.advancePostHarvestState(
-                        plant,
+                        current(plant),
                         action.payload.action,
                         action.payload.simulationSettings,
                     )
@@ -333,10 +340,7 @@ export const simulationSlice = createSlice({
                     if (ph !== undefined) {
                         plant.medium.ph = ph
                     }
-                    plant.environment = plantSimulationService.applyEnvironmentalCorrections(
-                        plant,
-                        simulationSettings,
-                    ).environment
+                    plant.environment = correctedClimate(plant, simulationSettings)
                 }
             }
         },
@@ -369,8 +373,7 @@ export const simulationSlice = createSlice({
                     if (sourcePh !== undefined) {
                         plant.medium.ph = sourcePh
                     }
-                    plant.environment =
-                        plantSimulationService.applyEnvironmentalCorrections(plant).environment
+                    plant.environment = correctedClimate(plant)
                 }
             }
         },

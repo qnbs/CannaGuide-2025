@@ -235,12 +235,19 @@ const buildView = (
 
 /** Throws when the browser gives no graphics context, and then leaves nothing behind. */
 export const createRoomView = (canvas: HTMLCanvasElement, container: HTMLElement): RoomView => {
-    const renderer = new THREE.WebGLRenderer({
-        canvas,
+    // Request the context on the room's canvas before Three.js attaches its error logger.
+    // Three.js requests an alpha channel even for this room's opaque scene.
+    const attributes = {
+        alpha: true,
         antialias: true,
-        alpha: false,
         failIfMajorPerformanceCaveat: true,
-    })
+    }
+    const context = canvas.getContext('webgl2', attributes)
+    if (!context || !(context instanceof WebGL2RenderingContext)) {
+        throw new Error('The WebGL2 context is unavailable.')
+    }
+
+    const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: attributes.antialias })
     const cleanups = [() => renderer.dispose()]
     // The last thing that was set up goes first, also when only a part of the room exists.
     const dispose = (): void => {

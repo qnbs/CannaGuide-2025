@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react'
-import type { Object3D, PerspectiveCamera, Scene } from 'three'
+import { type Object3D, type PerspectiveCamera, type Scene, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { plantSimulationService } from '@/services/plantSimulationService'
 import { setSetting } from '@/stores/slices/settingsSlice'
@@ -17,7 +17,6 @@ import { GrowRoom3D } from './GrowRoom3D'
 const gpu = vi.hoisted(() => ({
     created: 0,
     disposed: 0,
-    refuse: false,
     drawings: [] as { plantsAt: number[]; camera: number[]; parts: string[] }[],
 }))
 
@@ -30,7 +29,6 @@ vi.mock('three', async (importOriginal) => {
         object.geometry.parameters.radiusTop === 0.18
 
     const WebGLRenderer = vi.fn(function () {
-        if (gpu.refuse) throw new Error('no context')
         gpu.created += 1
         return {
             setSize: vi.fn(),
@@ -123,8 +121,18 @@ const roomWith = (slots: Record<number, ReturnType<typeof plant>>, still = false
 
 const canvas = () => screen.getByRole('img', { hidden: true })
 
+// Select the WebGL2 overload because Vitest otherwise uses the last overload (WebGPU).
+const webglCanvas: {
+    getContext(type: 'webgl2', attributes?: WebGLContextAttributes): WebGL2RenderingContext | null
+} = HTMLCanvasElement.prototype
+class TestWebGL2Context {}
+const webglContext = new TestWebGL2Context() as WebGL2RenderingContext
+
 beforeEach(() => {
-    Object.assign(gpu, { created: 0, disposed: 0, refuse: false, drawings: [] })
+    Object.assign(gpu, { created: 0, disposed: 0, drawings: [] })
+    vi.mocked(WebGLRenderer).mockClear()
+    vi.stubGlobal('WebGL2RenderingContext', TestWebGL2Context)
+    vi.spyOn(webglCanvas, 'getContext').mockReturnValue(webglContext)
     frames.clear()
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
         frames.set(nextFrame, callback)
@@ -231,18 +239,26 @@ describe('GrowRoom3D', () => {
         expect(gpu.created - gpu.disposed).toBe(1)
     })
 
-    it('says so when there is no graphics context, and tries again on request', () => {
-        gpu.refuse = true
+    it('shows the fallback without a renderer error when the browser refuses WebGL2', () => {
+        const getContext = vi.mocked(webglCanvas.getContext).mockReturnValue(null)
+        const consoleError = vi.spyOn(console, 'error')
         roomWith({ 0: plant('one') })
         expect(screen.getByRole('alert')).toBeInTheDocument()
         // Nobody was working in the room yet, so the focus stays where it is.
         expect(document.body).toHaveFocus()
-        expect(gpu.drawings).toEqual([])
         fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         expect(screen.getByRole('button', { name: 'Try Again' })).toHaveFocus()
-        gpu.refuse = false
+        expect(WebGLRenderer).not.toHaveBeenCalled()
+        expect(consoleError).not.toHaveBeenCalled()
+
+        getContext.mockReturnValue(webglContext)
         fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
         settle()
+        expect(WebGLRenderer).toHaveBeenCalledExactlyOnceWith({
+            canvas: canvas(),
+            context: webglContext,
+            antialias: true,
+        })
         expect(lastDrawing().plantsAt).toEqual([-0.8])
     })
 

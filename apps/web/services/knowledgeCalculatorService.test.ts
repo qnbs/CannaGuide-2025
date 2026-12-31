@@ -104,9 +104,10 @@ describe('calculateTranspiration', () => {
         expect(result.canopyRate).toBeCloseTo(result.leafRate * 3, 1)
     })
 
-    it('daily water use is positive for valid inputs', () => {
+    it('computes daily water use in mL/m2/day without dividing by 1000 twice', () => {
         const result = calculateTranspiration(base)
-        expect(result.dailyWaterMlPerM2).toBeGreaterThan(0)
+        // 5.91 mmol/m2/s * 18.015 g/mol / 1000 * 3600 s/h * 18 h/day = ~6899 mL/m2/day
+        expect(result.dailyWaterMlPerM2).toBe(6899)
     })
 
     it('returns optimal status for moderate VPD', () => {

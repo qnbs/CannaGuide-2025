@@ -14,18 +14,18 @@ const navIcons: Record<string, React.ReactNode> = {
 
 const mainNavViews: View[] = [View.Plants, View.Strains, View.Equipment, View.Knowledge]
 
+const triggerHaptics = (): void => {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate?.(10)
+    }
+}
+
 export const BottomNav: React.FC = () => {
     const { t } = useTranslation()
     const activeView = useUIStore((s) => s.activeView)
     const setActiveView = useUIStore((s) => s.setActiveView)
     const navRef = useRef<HTMLDivElement>(null)
-    const [indicatorStyle, setIndicatorStyle] = useState({})
-
-    const triggerHaptics = () => {
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-            navigator.vibrate?.(10)
-        }
-    }
+    const [indicatorStyle, setIndicatorStyle] = useState<React.CSSProperties | null>(null)
 
     const navLabels: Record<View, string> = {
         [View.Strains]: t('nav.strains'),
@@ -38,17 +38,17 @@ export const BottomNav: React.FC = () => {
 
     useLayoutEffect(() => {
         const calculateStyle = () => {
-            if (navRef.current) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-                const activeButton = navRef.current.querySelector(
-                    `[data-view-id="${activeView}"]`,
-                ) as HTMLElement
-                if (activeButton) {
-                    setIndicatorStyle({
-                        left: `${activeButton.offsetLeft}px`,
-                        width: `${activeButton.offsetWidth}px`,
-                    })
-                }
+            if (!navRef.current) return
+            const activeButton = navRef.current.querySelector<HTMLElement>(
+                `[data-view-id="${activeView}"]`,
+            )
+            if (activeButton) {
+                setIndicatorStyle({
+                    left: `${activeButton.offsetLeft}px`,
+                    width: `${activeButton.offsetWidth}px`,
+                })
+            } else {
+                setIndicatorStyle(null)
             }
         }
 
@@ -73,14 +73,17 @@ export const BottomNav: React.FC = () => {
             </div>
             <div
                 ref={navRef}
-                className="glass-pane relative mx-auto flex max-w-md justify-around rounded-[1.75rem] border-white/10 px-2 py-2 shadow-[0_-12px_48px_rgba(2,6,23,0.34)]"
+                className="bottom-nav-surface relative mx-auto flex max-w-md justify-around rounded-[1.75rem] border-white/10 px-2 py-2"
             >
-                <div
-                    className="absolute inset-y-2 h-auto rounded-2xl border border-white/10 bg-white/8 transition-all duration-300 ease-out"
-                    style={indicatorStyle}
-                >
-                    <div className="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-primary-300/70 to-transparent"></div>
-                </div>
+                {indicatorStyle && (
+                    <div
+                        data-testid="bottom-nav-indicator"
+                        className="absolute inset-y-2 h-auto rounded-2xl border border-white/10 bg-white/8 transition-all duration-300 ease-out"
+                        style={indicatorStyle}
+                    >
+                        <div className="absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-primary-300/70 to-transparent"></div>
+                    </div>
+                )}
                 {mainNavViews.map((view) => (
                     <button
                         type="button"

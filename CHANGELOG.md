@@ -42,6 +42,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **Every pull request compares the main views with checked pictures.** 58 references, in all nine color themes on the desktop and in the standard theme on the phone. A difference or a missing picture fails. ([#1134](https://github.com/qnbs/CannaGuide-2025/issues/1134))
 - **CI now proves that every planned browser test ran.** A filter that matched too much, a missing shard or a failed Firefox test were green before. The runs are compared with an unfiltered list, and whatever does not run needs a written reason. The weekly dependency check no longer fails on the TypeScript compiler. ([#1128](https://github.com/qnbs/CannaGuide-2025/issues/1128))
 - **Component tests run again.** The four files in `tests/ct` were run by no workflow and could not start. Their checks are now unit tests that run on every pull request, and the outdated test package is gone. ([#1129](https://github.com/qnbs/CannaGuide-2025/issues/1129))
 - **Two groups of files no longer import each other in a circle.** 14 files around the store and 6 of the on-device AI could be loaded in an order in which a default value was not ready yet. The check that should have found them looked only at files directly in one folder, which has been almost empty since the last move; the new one reads all source files and finds circles of any length. ([#1130](https://github.com/qnbs/CannaGuide-2025/issues/1130))

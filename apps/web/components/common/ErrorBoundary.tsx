@@ -7,6 +7,8 @@ import { Button } from './Button'
 
 interface ErrorBoundaryProps {
     children: ReactNode
+    /** Around the whole app: the error page has no header above it and needs the main heading. */
+    wholePage?: boolean | undefined
 }
 
 interface ErrorBoundaryState {
@@ -15,11 +17,12 @@ interface ErrorBoundaryState {
 }
 
 const ErrorPage: React.FC<{
+    heading: 'h1' | 'h2'
     title: string
     description: string
     onRetry: () => void
     children?: ReactNode
-}> = ({ title, description, onRetry, children }) => {
+}> = ({ heading: Heading, title, description, onRetry, children }) => {
     const { t } = useTranslation()
     return (
         <div
@@ -27,7 +30,7 @@ const ErrorPage: React.FC<{
             className="flex flex-col h-full bg-slate-900 text-slate-300 font-sans items-center justify-center p-4 text-center"
         >
             <PhosphorIcons.WarningCircle weight="fill" className="w-24 h-24 text-red-400 mb-4" />
-            <h1 className="text-2xl font-bold font-display text-red-400 mb-2">{title}</h1>
+            <Heading className="text-2xl font-bold font-display text-red-400 mb-2">{title}</Heading>
             <p className="text-slate-400 mb-6 max-w-sm">{description}</p>
             <Button variant="primary" onClick={onRetry}>
                 {t('common.errorBoundary.retry')}
@@ -41,11 +44,15 @@ const ErrorPage: React.FC<{
 }
 
 /** A missing file says nothing about the user's data, so no backup is offered here. */
-const PartLoadFallback: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
+const PartLoadFallback: React.FC<{ heading: 'h1' | 'h2'; onRetry: () => void }> = ({
+    heading,
+    onRetry,
+}) => {
     const { t } = useTranslation()
     const isOffline = useOnlineStatus()
     return (
         <ErrorPage
+            heading={heading}
             title={t('common.errorBoundary.partTitle')}
             description={
                 isOffline
@@ -57,13 +64,15 @@ const PartLoadFallback: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
     )
 }
 
-const ErrorFallback: React.FC<{ onRetry: () => void; onSafeRecovery: () => void }> = ({
-    onRetry,
-    onSafeRecovery,
-}) => {
+const ErrorFallback: React.FC<{
+    heading: 'h1' | 'h2'
+    onRetry: () => void
+    onSafeRecovery: () => void
+}> = ({ heading, onRetry, onSafeRecovery }) => {
     const { t } = useTranslation()
     return (
         <ErrorPage
+            heading={heading}
             title={t('common.errorBoundary.title')}
             description={t('common.errorBoundary.description')}
             onRetry={onRetry}
@@ -111,12 +120,14 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     }
 
     render(): React.ReactNode {
+        const heading = this.props.wholePage ? 'h1' : 'h2'
         if (this.state.error instanceof PartLoadError) {
-            return <PartLoadFallback onRetry={this.resetErrorState} />
+            return <PartLoadFallback heading={heading} onRetry={this.resetErrorState} />
         }
         if (this.state.hasError) {
             return (
                 <ErrorFallback
+                    heading={heading}
                     onRetry={this.resetErrorState}
                     onSafeRecovery={this.requestSafeRecovery}
                 />

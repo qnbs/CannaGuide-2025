@@ -163,7 +163,7 @@ export const fetchOpenRouterModels = async (
     options: FetchOpenRouterModelsOptions = {},
 ): Promise<OpenRouterCatalogModel[]> => {
     if (isLocalOnlyMode()) {
-        throw new Error('settingsView.security.testBlockedLocalOnly')
+        throw new Error('settingsView.openRouter.catalogBlockedLocalOnly')
     }
     const cached = await getFreshCachedModels(options)
     if (cached) return cached
@@ -236,9 +236,9 @@ export const getOpenRouterFavorites = (): string[] => {
     }
     const parsed = parseStoredJson(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-        (item): item is string => typeof item === 'string' && item.trim().length > 0,
-    )
+    // Trimmed like the id that toggles it; otherwise such an entry could never be removed.
+    const ids = parsed.map((item) => (typeof item === 'string' ? item.trim() : ''))
+    return [...new Set(ids.filter(Boolean))]
 }
 
 export const toggleOpenRouterFavorite = (modelId: string): string[] => {

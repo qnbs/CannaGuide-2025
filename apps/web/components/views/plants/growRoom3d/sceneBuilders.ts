@@ -162,11 +162,14 @@ export interface Atmosphere {
     color: number
 }
 
-/** How the air looks at this vapour pressure deficit. */
-export const atmosphereOf = (vpd: number): Atmosphere => ({
-    count: Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES),
-    color: vpdToColor(vpd).getHex(),
-})
+/** How the air looks at this vapour pressure deficit; a value that is no number gives still air. */
+export const atmosphereOf = (value: number): Atmosphere => {
+    const vpd = Number.isFinite(value) ? value : 0
+    return {
+        count: Math.min(Math.round(30 + vpd * 40), MAX_PARTICLES),
+        color: vpdToColor(vpd).getHex(),
+    }
+}
 
 export const createAtmosphereParticles = ({ count, color }: Atmosphere): THREE.Points => {
     const geometry = new THREE.BufferGeometry()

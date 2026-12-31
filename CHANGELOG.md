@@ -36,6 +36,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Internal
 
+- **The map of the code is current again, and it says so when it is not.** It was five months old: the check in CI read the date of the checkout, not of the map. One command now refreshes both code graphs, only a short report of 14 KB instead of 11 MB is committed, and the weekly run fails when that report is older than 45 days. ([#1122](https://github.com/qnbs/CannaGuide-2025/pull/1122))
 - **Two new npm advisories in build and test tools are closed.** `ws` 8.23.4 (GHSA-rx28-c24h-x234) and `js-yaml` 3.15.3 and 4.3.3 (GHSA-2xrw-5p2q-h55j). The app itself already used the fixed `ws`; `js-yaml` is not part of it. The pin of `ws` now has an upper bound, so an update cannot move it to the next major unasked. ([#1123](https://github.com/qnbs/CannaGuide-2025/pull/1123))
 - **The libraries for Gemini and for AI in the browser are current.** @google/genai 3.12.0 and web-llm 0.2.89, which no longer fails on very long prompts. Two optional AI libraries accepted any version; they are now limited to their current line. ([#911](https://github.com/qnbs/CannaGuide-2025/pull/911))
 - **Unit tests run on jsdom 31.** Its new CSS engine makes tests that search by role about twice as fast. The test of the settings tabs no longer fails when the machine is busy: it loads the large privacy tab before the time limit starts. ([#1119](https://github.com/qnbs/CannaGuide-2025/pull/1119), [#1057](https://github.com/qnbs/CannaGuide-2025/pull/1057))

@@ -556,7 +556,7 @@ test('ci.yml routes agent files to the policy gate and judges it before the docs
         ...AGENT_FILES,
         'docs/DEVOPS-GATES.md',
         '.github/workflows/README.md',
-        'graphify-out/graph.json',
+        'graphify-out/GRAPH_REPORT.md',
     ]) {
         assert.ok(policy.test(file), `${file} does not reach the policy gate`)
     }

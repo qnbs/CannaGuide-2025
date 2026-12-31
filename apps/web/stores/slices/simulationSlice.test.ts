@@ -4,7 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SIM_SECONDS_PER_DAY } from '@/constants'
 import { plantSimulationService } from '@/services/plantSimulationService'
 import settingsReducer, { defaultSettings } from '@/stores/slices/settingsSlice'
-import simulationReducer, { addPlant, updatePlantToNow, setSelectedPlantId, completeTask, toggleLight, toggleFan, setLightHours, setLightWattage, toggleCirculationFan, setVentilationPower, resetPlants, setCatchUpState, setPlantVpdProfile, removePlant, addJournalEntry } from '@/stores/slices/simulationSlice'
+import { updatePlantToNow } from '@/stores/slices/simulation/simulationThunks'
+import simulationReducer, {
+    addPlant,
+    setSelectedPlantId,
+    completeTask,
+    toggleLight,
+    toggleFan,
+    setLightHours,
+    setLightWattage,
+    toggleCirculationFan,
+    setVentilationPower,
+    resetPlants,
+    setCatchUpState,
+    setPlantVpdProfile,
+    removePlant,
+    addJournalEntry,
+} from '@/stores/slices/simulationSlice'
 import { StrainType, JournalEntryType, type Strain } from '@/types'
 
 const testStrain: Strain = {
@@ -221,10 +237,12 @@ describe('simulationSlice basic reducers', () => {
         const store = createTestStore()
         const plant = plantSimulationService.createPlant(testStrain, testSetup, 'Journal Plant')
         store.dispatch(addPlant({ plant, slotIndex: 0 }))
-        store.dispatch(addJournalEntry({
-            plantId: plant.id,
-            entry: { type: JournalEntryType.Observation, notes: 'Test entry' },
-        }))
+        store.dispatch(
+            addJournalEntry({
+                plantId: plant.id,
+                entry: { type: JournalEntryType.Observation, notes: 'Test entry' },
+            }),
+        )
         const updated = store.getState().simulation.plants.entities[plant.id]
         expect(updated?.journal.length).toBeGreaterThan(plant.journal.length)
     })
@@ -233,7 +251,16 @@ describe('simulationSlice basic reducers', () => {
         const store = createTestStore()
         const plant = plantSimulationService.createPlant(testStrain, testSetup, 'Task Plant')
         // Add a task manually
-        plant.tasks = [{ id: 'task-1', title: 'Water', description: '', isCompleted: false, priority: 'medium', createdAt: Date.now() }]
+        plant.tasks = [
+            {
+                id: 'task-1',
+                title: 'Water',
+                description: '',
+                isCompleted: false,
+                priority: 'medium',
+                createdAt: Date.now(),
+            },
+        ]
         store.dispatch(addPlant({ plant, slotIndex: 0 }))
         store.dispatch(completeTask({ plantId: plant.id, taskId: 'task-1' }))
         const updated = store.getState().simulation.plants.entities[plant.id]

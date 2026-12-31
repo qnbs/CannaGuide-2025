@@ -11,7 +11,7 @@ import { isLocalOnlyMode } from '@/services/localOnlyModeService'
 import { getResolvedProfile } from './modelLoader'
 import { reportModelDownloadBlocked } from './modelDownloadBlocked'
 import { isWebLlmModelCached } from './webLlmCacheAdmission'
-import { createInferenceTimer } from '../core/infrastructureService'
+import { createInferenceTimer } from '../telemetry/telemetryService'
 import {
     setEvictWebLlmHook,
     setRehydrateWebLlmHook,

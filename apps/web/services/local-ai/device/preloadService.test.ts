@@ -9,7 +9,7 @@ vi.mock('../core/localAI', () => ({
     },
 }))
 
-vi.mock('./healthService', () => ({
+vi.mock('./gpuVram', () => ({
     probeGpuVram: vi
         .fn()
         .mockResolvedValue({ vramMB: null, probed: true, adapterDescription: null }),

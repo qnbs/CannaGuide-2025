@@ -1,5 +1,5 @@
 import type { LocalAiPreloadReport } from '../core/localAI'
-import { probeGpuVram, isVramInsufficient } from './healthService'
+import { probeGpuVram, isVramInsufficient } from './gpuVram'
 import { setVramInsufficientOverride } from '../models/modelLoader'
 import { applyAdaptiveMode, isEcoMode } from './ecoModeService'
 import { isNetworkSuitableForBulkDownload } from '../models/preloadOrchestrator'

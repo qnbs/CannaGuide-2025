@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
 import {
@@ -7,6 +11,7 @@ import {
     eagerImports,
     findCycles,
     resolveImport,
+    readSources,
 } from '../check-import-cycles.mjs'
 
 const cyclesOf = (files) => findCycles(buildGraph(new Map(Object.entries(files))))
@@ -78,4 +83,17 @@ test('the message names the imports that close the circle', () => {
         '  apps/web/a.ts -> apps/web/b.ts',
         '  apps/web/b.ts -> apps/web/a.ts',
     ])
+})
+
+test('a file that is deleted but not staged does not stop the check', (t) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'import-cycles-'))
+    t.after(() => rmSync(root, { recursive: true }))
+    mkdirSync(path.join(root, 'apps/web'), { recursive: true })
+    for (const file of ['apps/web/kept.ts', 'apps/web/gone.ts']) {
+        writeFileSync(path.join(root, file), 'export {}')
+    }
+    execFileSync('git', ['init', '--quiet'], { cwd: root })
+    execFileSync('git', ['add', 'apps'], { cwd: root })
+    rmSync(path.join(root, 'apps/web/gone.ts'))
+    assert.deepEqual([...readSources(root).keys()], ['apps/web/kept.ts'])
 })

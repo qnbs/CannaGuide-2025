@@ -80,7 +80,16 @@ const BROKEN = [
             reports[1].report.config.shard.total = 3
             return check(reports)
         },
-        /shards 1, 2 instead of 1, 2, 3/,
+        /chromium: shards disagree, of 2 or of 3/,
+    ],
+    [
+        'a first shard that claims to be the only one',
+        () => {
+            const reports = good()
+            reports[0].report.config.shard.total = 1
+            return check(reports)
+        },
+        /chromium: shards disagree, of 1 or of 2/,
     ],
     [
         'a run in which every test is excused',

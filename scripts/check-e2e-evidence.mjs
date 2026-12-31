@@ -52,8 +52,9 @@ const problemsOfReport = ({ name, report: { errors = [] }, commit: found }, comm
 
 const problemsOfGroup = ([group, reports]) => {
     const present = reports.map(({ shard }) => shard.current).toSorted((a, b) => a - b)
-    const total = Math.max(...reports.map(({ shard }) => shard.total))
-    const wanted = Array.from({ length: total }, (_, i) => i + 1)
+    const totals = [...new Set(reports.map(({ shard }) => shard.total))]
+    if (totals.length > 1) return [`${group}: shards disagree, of ${totals.join(' or of ')}`]
+    const wanted = Array.from({ length: totals[0] }, (_, i) => i + 1)
     if (present.join() === wanted.join()) return []
     return [`${group}: shards ${present.join(', ')} instead of ${wanted.join(', ')}`]
 }

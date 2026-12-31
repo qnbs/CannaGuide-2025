@@ -1,6 +1,6 @@
 # CI Audit & Health Dashboard
 
-Last updated: 2026-10-06 (live merge gate reconciled with `ci.yml`)
+Last updated: 2026-12-31 (live merge gate reconciled with `ci.yml`)
 
 ## Current policy (2026-12-31)
 
@@ -127,13 +127,13 @@ Full Vitest (2812 tests) and E2E remain in GitHub Actions `ci.yml`.
 
 ## Merge policy (main)
 
-See [Current policy (2026-10-06)](#current-policy-2026-10-06). The required check is `✅ CI Status` (build + unit/coverage + lint/types + security + Chromium E2E). Signatures are required. Squash is the only merge method.
+See [Current policy (2026-12-31)](#current-policy-2026-12-31). The required check is `✅ CI Status` (build + unit/coverage + lint/types + security + Chromium E2E + E2E Evidence). Signatures are required. Squash is the only merge method.
 
 ## Architecture decisions (unchanged)
 
 ### E2E blocking policy (`ci.yml`)
 
-Chromium E2E is blocking inside `✅ CI Status`. Cross-browser E2E stays advisory.
+Chromium E2E is blocking inside `✅ CI Status`. Firefox does not run on every pull request, but where it runs (`main`, on demand, label `e2e-cross-browser`), a failed or missing test blocks as well, through `e2e-evidence`.
 
 ### Lighthouse
 

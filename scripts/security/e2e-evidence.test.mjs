@@ -74,6 +74,24 @@ const BROKEN = [
         /shards 1, 1, 2 instead of 1, 2/,
     ],
     [
+        'shards that disagree about their number',
+        () => {
+            const reports = good()
+            reports[1].report.config.shard.total = 3
+            return check(reports)
+        },
+        /shards 1, 2 instead of 1, 2, 3/,
+    ],
+    [
+        'a run in which every test is excused',
+        () => {
+            const tests = ALL.slice(0, 4).map((test) => [...test, 'skipped'])
+            const reports = [shard('chromium', 1, tests), shard('chromium', 2, [])]
+            return check(reports, { exceptions: [{ reason: 'Everything is excused.' }] })
+        },
+        /not one test passed/,
+    ],
+    [
         'a test that a filter left out',
         () => check([shard('chromium', 1, [ALL[0]]), good()[1]]),
         /waters a plant: missing/,

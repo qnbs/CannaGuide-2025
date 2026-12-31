@@ -52,7 +52,8 @@ const problemsOfReport = ({ name, report: { errors = [] }, commit: found }, comm
 
 const problemsOfGroup = ([group, reports]) => {
     const present = reports.map(({ shard }) => shard.current).toSorted((a, b) => a - b)
-    const wanted = Array.from({ length: reports[0].shard.total }, (_, i) => i + 1)
+    const total = Math.max(...reports.map(({ shard }) => shard.total))
+    const wanted = Array.from({ length: total }, (_, i) => i + 1)
     if (present.join() === wanted.join()) return []
     return [`${group}: shards ${present.join(', ')} instead of ${wanted.join(', ')}`]
 }
@@ -131,9 +132,10 @@ export function checkEvidence({ plan, reports, exceptions, commit, projects }) {
     const { problems, excused, used } = judge(planned, results, exceptions)
     const known = new Set(planned.map(keyOf))
     const unknown = [...results.keys()].filter((key) => !known.has(key))
-    const statuses = [...results.values()]
+    const passed = [...results.values()].filter((status) => PASSED.has(status)).length
     return {
         problems: [
+            ...(passed > 0 ? [] : ['not one test passed']),
             ...problemsOfPlan(planned, projects),
             ...problemsOfShards(reports, commit),
             ...doubled,
@@ -142,7 +144,7 @@ export function checkEvidence({ plan, reports, exceptions, commit, projects }) {
             ...problemsOfExceptions(exceptions, used, planned),
         ],
         planned: planned.length,
-        passed: statuses.filter((status) => PASSED.has(status)).length,
+        passed,
         flaky: [...results].filter(([, status]) => status === 'flaky').map(([key]) => key),
         excused: excused.length,
     }

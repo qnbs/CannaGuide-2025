@@ -37,13 +37,16 @@ export function areaOf(file, depth = 2) {
     return parts.slice(0, fixed + depth).join('/') || '.'
 }
 
+/** A `|` in a name, such as a union type, would start a new column, also inside backticks. */
+const cell = (value) => String(value).replaceAll('|', String.raw`\|`)
+
 const table = (head, rows) =>
     rows.length === 0
         ? ['None.', '']
         : [
               `| ${head.join(' | ')} |`,
               `| ${head.map(() => '---').join(' | ')} |`,
-              ...rows.map((row) => `| ${row.join(' | ')} |`),
+              ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
               '',
           ]
 

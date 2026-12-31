@@ -191,6 +191,14 @@ test('an old graph stays old when its report is written again', (t) => {
     assert.throws(() => dayOfCommit(root, '0'.repeat(40)), /not in this clone/)
 })
 
+test('a name with a vertical line stays in its column', () => {
+    const nodes = GRAPH.nodes.map((entry) => ({ ...entry, label: `${entry.label}|null` }))
+    const rows = renderReport({ ...GRAPH, nodes }, '2026-07-14').split('\n')
+    const names = rows.filter((row) => row.includes('null`'))
+    assert.ok(names.length > 0)
+    for (const row of names) assert.equal(row.split(/(?<!\\)\|/).length, 5, row)
+})
+
 test('folders are cut below the app or package', () => {
     assert.equal(areaOf('apps/web/services/local-ai/core/localAI.ts'), 'apps/web/services/local-ai')
     assert.equal(areaOf('packages/ai-core/src/domain/plant.ts'), 'packages/ai-core/src/domain')

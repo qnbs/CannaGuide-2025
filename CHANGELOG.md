@@ -6,6 +6,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ## [Unreleased]
 
+### Security
+
+- **The Linux desktop app uses a patched D-Bus library to address a potential hang.** The desktop lockfile updates `zbus` to 5.19.3 for [RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752). ([#1138](https://github.com/qnbs/CannaGuide-2025/issues/1138))
+
 ## [1.12.7] - 2026-12-31
 
 Your changes save sooner, the 3D grow room puts plants in their correct slots, and you can browse OpenRouter models in Settings.

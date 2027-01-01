@@ -227,8 +227,8 @@ class PlantSimulationService {
             isTopped: false,
             lstApplied: 0,
             environment: {
-                internalTemperature: 24,
-                internalHumidity: 65,
+                internalTemperature: 23,
+                internalHumidity: 79,
                 vpd: 0,
                 co2Level: 400,
             },

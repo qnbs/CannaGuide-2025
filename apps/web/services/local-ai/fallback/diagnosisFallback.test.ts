@@ -10,7 +10,11 @@ const baseStrain = {
     thc: 18,
     cbd: 1,
     floweringTime: 9,
-    agronomic: { difficulty: 'Medium' as const, yield: 'Medium' as const, height: 'Medium' as const },
+    agronomic: {
+        difficulty: 'Medium' as const,
+        yield: 'Medium' as const,
+        height: 'Medium' as const,
+    },
     geneticModifiers: {
         pestResistance: 0.5,
         nutrientUptakeRate: 0.5,
@@ -71,19 +75,49 @@ const buildPlant = (overrides: Partial<Plant> = {}): Plant => ({
 })
 
 describe('diagnosisFallback thresholds', () => {
-    it('flags VPD at lower flowering boundary', () => {
+    it.each([
+        {
+            label: 'flowering lower boundary',
+            stage: PlantStage.Flowering,
+            humidity: 70,
+            vpd: 0.9,
+            expected: 'VPD',
+        },
+        {
+            label: 'germination transition',
+            stage: PlantStage.Germination,
+            humidity: 80,
+            vpd: 0.3,
+            expected: 'VPD',
+        },
+        {
+            label: 'seed stage shared target',
+            stage: PlantStage.Seed,
+            humidity: 65,
+            vpd: 1.0,
+            expected: '0.4',
+        },
+    ])('flags VPD for $label', ({ stage, humidity, vpd, expected }) => {
         const result = diagnosePlant(
             buildPlant({
-                stage: PlantStage.Flowering,
-                environment: { internalTemperature: 24, internalHumidity: 70, vpd: 0.9, co2Level: 600 },
+                stage,
+                environment: {
+                    internalTemperature: 24,
+                    internalHumidity: humidity,
+                    vpd,
+                    co2Level: 600,
+                },
             }),
             'en',
         )
-        expect(result.issues.some((i) => i.includes('VPD'))).toBe(true)
+        expect(result.issues.some((i) => i.includes(expected))).toBe(true)
     })
 
     it('flags pH above upper threshold', () => {
-        const result = diagnosePlant(buildPlant({ medium: { ...buildPlant().medium, ph: 7.0 } }), 'en')
+        const result = diagnosePlant(
+            buildPlant({ medium: { ...buildPlant().medium, ph: 7.0 } }),
+            'en',
+        )
         expect(result.issues.some((i) => i.includes('pH'))).toBe(true)
     })
 
@@ -107,16 +141,5 @@ describe('diagnosisFallback thresholds', () => {
             'en',
         )
         expect(result.issues.some((i) => i.toLowerCase().includes('root'))).toBe(true)
-    })
-
-    it('uses seedling VPD range on germination stage transition', () => {
-        const result = diagnosePlant(
-            buildPlant({
-                stage: PlantStage.Germination,
-                environment: { internalTemperature: 24, internalHumidity: 80, vpd: 0.3, co2Level: 600 },
-            }),
-            'en',
-        )
-        expect(result.issues.some((i) => i.includes('VPD'))).toBe(true)
     })
 })

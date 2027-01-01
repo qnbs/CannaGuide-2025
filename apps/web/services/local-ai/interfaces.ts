@@ -75,7 +75,7 @@ export interface IGpuLockState {
 }
 
 export interface IGpuResourceManager {
-    acquireGpu(consumer: GpuConsumer, priority?: GpuPriority): Promise<void>
+    acquireGpu(consumer: GpuConsumer, priority?: GpuPriority, signal?: AbortSignal): Promise<void>
     releaseGpu(consumer: GpuConsumer): void
     getGpuLockState(): IGpuLockState
     getQueueState(): { current: string | null; queue: string[] }

@@ -61,6 +61,21 @@ describe('gpuResourceManager', () => {
         expect(isGpuHeldBy('image-gen')).toBe(true)
     })
 
+    it('removes an aborted waiter without granting the GPU', async () => {
+        await acquireGpu('image-gen')
+        const controller = new AbortController()
+        const pending = acquireGpu('webllm', 'normal', controller.signal)
+        const rejection = expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+
+        expect(getGpuLockState().queueLength).toBe(1)
+        controller.abort()
+        await rejection
+
+        expect(getGpuLockState().queueLength).toBe(0)
+        releaseGpu('image-gen')
+        expect(getGpuLockState()).toEqual({ locked: false, holder: null, queueLength: 0 })
+    })
+
     it('evicts WebLLM when image-gen requests GPU', async () => {
         const evictFn = vi.fn().mockResolvedValue(undefined)
         setEvictWebLlmHook(evictFn)

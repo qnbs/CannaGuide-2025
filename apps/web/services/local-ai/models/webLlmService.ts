@@ -22,6 +22,7 @@ import {
     reportWebLlmProgress,
     reportWebLlmReady,
     reportWebLlmError,
+    resetWebLlmLoadingState,
 } from '../cache/progressEmitter'
 import { checkStorageQuota, isMobileDevice, getConnectionInfo } from '@/utils/browserApis'
 
@@ -118,8 +119,9 @@ export const applyLocalOnlyModeToWebLlm = async (): Promise<void> => {
 }
 
 /** Storage and connection checks before a download of 500 MB or more. */
-const passesDownloadPreflight = async (): Promise<boolean> => {
+const passesDownloadPreflight = async (signal: AbortSignal): Promise<boolean> => {
     const quota = await checkStorageQuota(500)
+    if (signal.aborted) return false
     if (!quota.ok) {
         const avail = quota.availableMB !== null ? `${quota.availableMB}` : 'unknown'
         const errorMsg = `Insufficient storage for WebLLM model (${avail} MB available, ~500 MB needed)`
@@ -291,8 +293,9 @@ const handleLoadError = async (
 ): Promise<null | typeof RETRY> => {
     const { modelId, controller } = context
     if (controller.signal.aborted) return abandonLoad(controller)
-    if (await isDownloadStopped(modelId)) return refuseDownload(modelId, controller)
+    const stopped = await isDownloadStopped(modelId)
     if (controller.signal.aborted) return abandonLoad(controller)
+    if (stopped) return refuseDownload(modelId, controller)
     captureLocalAiError(error, { model: modelId, stage: 'webllm', retryAttempt: attempt })
     if (attempt >= retries) return giveUp(error, controller)
     return RETRY
@@ -331,13 +334,15 @@ const loadWithRetries = async (
 
 /** Cancel an in-progress WebLLM model download. */
 export const cancelWebLlmDownload = (): void => {
+    const wasLoading = activeAbortController !== null
     const stopping = download
     if (stopping) {
         stopping.stopped = true
-        void abortRequests(stopping.engine).catch((error: unknown) => {
+        abortRequests(stopping.engine).catch((error: unknown) => {
             captureLocalAiError(error, { stage: 'webllm' })
         })
     }
+    if (wasLoading) resetWebLlmLoadingState()
     if (activeAbortController) {
         activeAbortController.abort()
         activeAbortController = null
@@ -366,6 +371,17 @@ const evictEngine = async (): Promise<void> => {
     releaseGpu('webllm')
 }
 
+/** Acquire without letting a canceled waiter receive a late GPU grant. */
+const acquireLoadGpu = async (controller: AbortController): Promise<boolean> => {
+    try {
+        await acquireGpu('webllm', 'normal', controller.signal)
+        return !controller.signal.aborted
+    } catch (error) {
+        if (controller.signal.aborted) return false
+        throw error
+    }
+}
+
 /**
  * Load (or return cached) the WebLLM MLC engine.
  * Registers GPU mutex hooks on first call, retries up to 2x.
@@ -385,14 +401,11 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
         activeAbortController = controller
         enginePromise = (async () => {
             // Local-Only downloads nothing, so the download pre-flights do not apply.
-            if (!isLocalOnlyMode() && !(await passesDownloadPreflight())) {
+            if (!isLocalOnlyMode() && !(await passesDownloadPreflight(controller.signal))) {
                 // Forget the refusal: with the mode on, a cached model may load later.
                 return clearLoad(controller, false)
             }
-            if (controller.signal.aborted) return abandonLoad(controller)
-
-            await acquireGpu('webllm')
-            if (controller.signal.aborted) return abandonLoad(controller)
+            if (!(await acquireLoadGpu(controller))) return abandonLoad(controller)
             return loadWithRetries(webLlmId, controller)
         })()
     }

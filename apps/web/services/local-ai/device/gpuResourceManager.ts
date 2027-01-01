@@ -64,6 +64,16 @@ interface QueueEntry {
     reject: (reason: Error) => void
 }
 
+const gpuAbortError = (): Error => {
+    const error = new Error('GPU acquisition aborted')
+    error.name = 'AbortError'
+    return error
+}
+
+const throwIfGpuAborted = (signal?: AbortSignal): void => {
+    if (signal?.aborted) throw gpuAbortError()
+}
+
 // ─── State ───────────────────────────────────────────────────────────────────
 
 let currentHolder: GpuConsumer | null = null
@@ -126,6 +136,35 @@ function insertByPriority(entry: QueueEntry): void {
     }
 }
 
+const waitForGpu = (
+    consumer: GpuConsumer,
+    priority: GpuPriority,
+    signal?: AbortSignal,
+): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+        let entry: QueueEntry
+        const onAbort = (): void => {
+            const index = waitQueue.indexOf(entry)
+            if (index === -1) return
+            waitQueue.splice(index, 1)
+            reject(gpuAbortError())
+        }
+        entry = {
+            consumer,
+            priority,
+            resolve: () => {
+                signal?.removeEventListener('abort', onAbort)
+                resolve()
+            },
+            reject,
+        }
+        insertByPriority(entry)
+        signal?.addEventListener('abort', onAbort, { once: true })
+        console.debug(
+            `[GpuMutex] ${consumer} queued at priority=${priority} (queue length: ${waitQueue.length}), held by ${currentHolder}`,
+        )
+    })
+
 // ─── Public API ──────────────────────────────────────────────────────────────
 
 /**
@@ -153,11 +192,14 @@ export const setRehydrateWebLlmHook = (hook: () => void): void => {
  *
  * @param consumer  Consumer identifier. Use GPU_CONSUMERS constants.
  * @param priority  Queue priority (default: 'normal'). High skips normal/low waiters.
+ * @param signal    Optional cancellation for a request that may still be queued.
  */
 export const acquireGpu = async (
     consumer: GpuConsumer,
     priority: GpuPriority = 'normal',
+    signal?: AbortSignal,
 ): Promise<void> => {
+    throwIfGpuAborted(signal)
     // Fast path: GPU is free
     if (currentHolder === null) {
         currentHolder = consumer
@@ -188,12 +230,7 @@ export const acquireGpu = async (
     }
 
     // Otherwise: priority-ordered queue and wait
-    return new Promise<void>((resolve, reject) => {
-        insertByPriority({ consumer, priority, resolve, reject })
-        console.debug(
-            `[GpuMutex] ${consumer} queued at priority=${priority} (queue length: ${waitQueue.length}), held by ${currentHolder}`,
-        )
-    })
+    return waitForGpu(consumer, priority, signal)
 }
 
 /**

@@ -42,7 +42,7 @@ vi.mock('@/utils/browserApis', () => ({
     getConnectionInfo: () => ({ isCellular: false, saveData: false }),
 }))
 vi.mock('../device/gpuResourceManager', () => ({
-    acquireGpu: vi.fn().mockImplementation(async () => {}),
+    acquireGpu: vi.fn().mockImplementation(() => Promise.resolve()),
     releaseGpu: vi.fn(),
     setEvictWebLlmHook: vi.fn(),
     setRehydrateWebLlmHook: vi.fn(),
@@ -55,11 +55,17 @@ vi.mock('../cache/progressEmitter', () => ({
     reportWebLlmProgress: vi.fn(),
     reportWebLlmReady: vi.fn(),
     reportWebLlmError: vi.fn(),
+    resetWebLlmLoadingState: vi.fn(),
 }))
 
 import { loadWebLlm } from '@cannaguide/ai-core/ml'
 import { setLocalOnlyMode } from '@/services/localOnlyModeService'
-import { reportWebLlmProgress, reportWebLlmReady } from '../cache/progressEmitter'
+import {
+    reportWebLlmError,
+    reportWebLlmProgress,
+    reportWebLlmReady,
+    resetWebLlmLoadingState,
+} from '../cache/progressEmitter'
 import {
     applyLocalOnlyModeToWebLlm,
     cancelWebLlmDownload,
@@ -95,8 +101,8 @@ beforeEach(() => {
         model: 'https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
         model_lib: WASM,
     })
-    engines.reload.mockImplementation(async () => {})
-    engines.unload.mockImplementation(async () => {})
+    engines.reload.mockImplementation(() => Promise.resolve())
+    engines.unload.mockImplementation(() => Promise.resolve())
     engines.hasModelInCache.mockResolvedValue(true)
     quota.mockResolvedValue({ ok: true, availableMB: 5000 })
     stubCaches(completeCache())
@@ -178,19 +184,65 @@ describe('WebLLM in Local-Only Mode', () => {
         const loading = loadWebLlmEngine()
         await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(1))
         cancelWebLlmDownload()
-        engines.progress?.({ progress: 1, text: 'late completion' })
+        expect(vi.mocked(resetWebLlmLoadingState)).toHaveBeenCalledTimes(1)
+        const progress = engines.progress
+        expect(progress).not.toBeNull()
+        progress?.({ progress: 1, text: 'late completion' })
         expect(vi.mocked(reportWebLlmProgress)).not.toHaveBeenCalled()
         expect(vi.mocked(reportWebLlmReady)).not.toHaveBeenCalled()
 
-        engines.reload.mockImplementation(async () => {})
+        const replacement = hangingReload()
         const freshLoad = loadWebLlmEngine()
+        await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(2))
+        expect(loadWebLlmEngine()).toBe(freshLoad)
         load.settle()
 
         await expect(loading).resolves.toBeNull()
         expect(load.engine?.reloadController?.signal.aborted).toBe(true)
         expect(engines.unload).toHaveBeenCalledTimes(1)
+        expect(loadWebLlmEngine()).toBe(freshLoad)
+        replacement.settle()
         await expect(freshLoad).resolves.not.toBeNull()
         expect(vi.mocked(reportWebLlmReady)).toHaveBeenCalledTimes(1)
+    })
+
+    it('aborts the SDK controller owned by a replacement load', async () => {
+        setLocalOnlyMode(false)
+        engines.hasModelInCache.mockResolvedValue(false)
+        const first = hangingReload()
+        const firstLoad = loadWebLlmEngine()
+        await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(1))
+        cancelWebLlmDownload()
+
+        const replacement = hangingReload()
+        const replacementLoad = loadWebLlmEngine()
+        await vi.waitFor(() => expect(engines.reload).toHaveBeenCalledTimes(2))
+        cancelWebLlmDownload()
+
+        expect(replacement.engine?.reloadController?.signal.aborted).toBe(true)
+        first.settle()
+        replacement.settle()
+        await expect(firstLoad).resolves.toBeNull()
+        await expect(replacementLoad).resolves.toBeNull()
+    })
+
+    it('ignores a preflight result that arrives after cancellation', async () => {
+        setLocalOnlyMode(false)
+        let finish: (value: { ok: boolean; availableMB: number }) => void = () => undefined
+        quota.mockImplementation(
+            () =>
+                new Promise<{ ok: boolean; availableMB: number }>((resolve) => {
+                    finish = resolve
+                }),
+        )
+        const loading = loadWebLlmEngine()
+        await vi.waitFor(() => expect(quota).toHaveBeenCalledTimes(1))
+
+        cancelWebLlmDownload()
+        finish({ ok: false, availableMB: 0 })
+
+        await expect(loading).resolves.toBeNull()
+        expect(vi.mocked(reportWebLlmError)).not.toHaveBeenCalled()
     })
 
     it('does not report a stopped load as ready when the mode is off again', async () => {
@@ -206,7 +258,7 @@ describe('WebLLM in Local-Only Mode', () => {
         load.settle()
 
         await expect(loading).resolves.toBeNull()
-        engines.reload.mockImplementation(async () => {})
+        engines.reload.mockImplementation(() => Promise.resolve())
         await expect(loadWebLlmEngine()).resolves.not.toBeNull()
     })
 

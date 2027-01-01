@@ -149,9 +149,9 @@ const isDownloadStopped = async (modelId: string): Promise<boolean> => {
 }
 
 interface WebLlmProgress {
-    progress?: number
-    text?: string
-    timeElapsed?: number
+    progress?: number | undefined
+    text?: string | undefined
+    timeElapsed?: number | undefined
 }
 
 const progressReporter =
@@ -171,7 +171,9 @@ const progressReporter =
     }
 
 /** Frees what a load that delivers no engine holds. */
-const releaseEngine = async (engine: { unload?: () => Promise<void> }): Promise<void> => {
+const releaseEngine = async (engine: {
+    unload?: (() => Promise<void>) | undefined
+}): Promise<void> => {
     try {
         await engine.unload?.()
     } catch (error) {

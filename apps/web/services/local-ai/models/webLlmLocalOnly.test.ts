@@ -7,7 +7,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const MODEL_ID = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC'
 const BASE = 'https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/main/'
 const WASM = 'https://raw.githubusercontent.com/mlc-ai/web-llm-libs/main/qwen.wasm'
-type ProgressReport = { progress?: number; text?: string; timeElapsed?: number }
+type ProgressReport = {
+    progress?: number | undefined
+    text?: string | undefined
+    timeElapsed?: number | undefined
+}
 type ProgressListener = (report: ProgressReport) => void
 
 const engines = vi.hoisted(() => ({

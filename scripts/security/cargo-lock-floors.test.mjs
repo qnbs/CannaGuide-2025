@@ -27,7 +27,8 @@ const FLOORS = [
     { name: 'webpki-root-certs', min: '1.0.11', below: '2.0.0' },
     // RUSTSEC-2026-0724 and RUSTSEC-2026-0740: a D-Bus message can cut the app off from
     // the bus or use up its memory. Both are fixed on this line in 5.19.2.
-    { name: 'zbus', min: '5.19.2', below: '6.0.0' },
+    // RUSTSEC-2026-0752: a D-Bus service can hang. Fixed on this line in 5.19.3.
+    { name: 'zbus', min: '5.19.3', below: '6.0.0' },
     // RUSTSEC-2026-0741: memory use and panics on untrusted D-Bus data.
     { name: 'zvariant', min: '5.15.2', below: '6.0.0' },
     // RUSTSEC-2026-0486 (unsound): xattr calls with a zero-length buffer.

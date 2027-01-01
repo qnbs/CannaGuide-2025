@@ -6,6 +6,10 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- **Canceling the large local language model download now stays canceled.** Late progress and completion are ignored, the late engine is unloaded, and a new download can start without the canceled one changing its state. ([#696](https://github.com/qnbs/CannaGuide-2025/issues/696))
+
 ### Security
 
 - **The Linux desktop app uses a patched D-Bus library to address a potential hang.** The desktop lockfile updates `zbus` to 5.19.3 for [RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752). ([#1138](https://github.com/qnbs/CannaGuide-2025/issues/1138))

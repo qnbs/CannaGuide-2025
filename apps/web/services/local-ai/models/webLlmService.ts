@@ -153,8 +153,9 @@ interface WebLlmProgress {
 }
 
 const progressReporter =
-    (loadStartTime: number) =>
+    (loadStartTime: number, signal: AbortSignal) =>
     (report: WebLlmProgress): void => {
+        if (signal.aborted) return
         const elapsed =
             typeof report.timeElapsed === 'number'
                 ? report.timeElapsed
@@ -168,12 +169,17 @@ const progressReporter =
     }
 
 /** Frees what a load that delivers no engine holds. */
-const releaseEngine = async (engine: Download['engine']): Promise<void> => {
+const releaseEngine = async (engine: { unload?: () => Promise<void> }): Promise<void> => {
     try {
-        await engine.unload()
+        await engine.unload?.()
     } catch (error) {
         console.debug('[WebLLM] Could not unload the engine.', error)
     }
+}
+
+/** Clear the global pointer only when it still belongs to this attempt. */
+const clearDownload = (attempt: Download): void => {
+    if (download === attempt) download = null
 }
 
 /** False, with the engine released, when Local-Only Mode stopped or forbids the load. */
@@ -194,24 +200,30 @@ const reloadEngine = async (
             throw error
         }
     } finally {
-        download = null
+        clearDownload(attempt)
     }
     if (!refused()) return true
     await releaseEngine(engine)
     return false
 }
 
+/** Cache and permission state after the asynchronous admission checks. */
+const cacheLoadRefused = (controller: AbortController, cached: boolean): boolean =>
+    controller.signal.aborted || (!cached && isLocalOnlyMode())
+
 /** One load; null when Local-Only Mode does not allow it (GH #700). */
 const loadEngineOnce = async (
     modelId: string,
     loadStartTime: number,
+    controller: AbortController,
 ): Promise<LocalWebLlmEngine | null> => {
     const webLlm = await loadWebLlm()
+    if (controller.signal.aborted) return null
     // Also with the mode off: a load from the cache must survive the switch.
     const cached = await isWebLlmModelCached(webLlm, modelId)
-    if (!cached && isLocalOnlyMode()) return null
+    if (cacheLoadRefused(controller, cached)) return null
     const engine = new webLlm.MLCEngine({
-        initProgressCallback: progressReporter(loadStartTime),
+        initProgressCallback: progressReporter(loadStartTime, controller.signal),
     })
     if (!(await reloadEngine(engine, modelId, cached))) return null
     // Safe cast: @mlc-ai/web-llm types diverge from LocalWebLlmEngine.
@@ -219,56 +231,113 @@ const loadEngineOnce = async (
     return engine as unknown as LocalWebLlmEngine
 }
 
-/** Resets the state of a load that will not deliver an engine. */
-const abandonLoad = (): null => {
+/** Resets only the state still owned by this load. */
+const clearLoad = (controller: AbortController, release: boolean): null => {
+    if (activeAbortController !== controller) return null
     download = null
     activeAbortController = null
-    releaseGpu('webllm')
     enginePromise = null
+    if (release) releaseGpu('webllm')
     return null
 }
 
+/** Resets the state of a load that will not deliver an engine. */
+const abandonLoad = (controller: AbortController): null => clearLoad(controller, true)
+
 /** Ends a load that Local-Only Mode does not allow; the caller falls back. */
-const refuseDownload = (modelId: string): null => {
+const refuseDownload = (modelId: string, controller: AbortController): null => {
     reportModelDownloadBlocked(new ModelDownloadBlockedError(modelId))
-    return abandonLoad()
+    return abandonLoad(controller)
 }
 
-const giveUp = (error: unknown): null => {
+const giveUp = (error: unknown, controller: AbortController): null => {
     console.debug('[WebLLM] Unavailable after retries, falling back to Transformers.js.', error)
     reportWebLlmError('WebLLM failed to load after retries')
-    return abandonLoad()
+    return abandonLoad(controller)
 }
-
-const wasCancelled = (): boolean => activeAbortController?.signal.aborted === true
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-const loadWithRetries = async (modelId: string): Promise<LocalWebLlmEngine | null> => {
+interface LoadContext {
+    modelId: string
+    loadStartTime: number
+    controller: AbortController
+}
+
+const RETRY = Symbol('webllm-retry')
+
+type LoadAttemptResult = LocalWebLlmEngine | null | typeof RETRY
+
+const finishLoadAttempt = async (
+    engine: LocalWebLlmEngine | null,
+    modelId: string,
+    controller: AbortController,
+): Promise<LocalWebLlmEngine | null> => {
+    if (controller.signal.aborted) {
+        if (engine) await releaseEngine(engine)
+        return abandonLoad(controller)
+    }
+    if (!engine) return refuseDownload(modelId, controller)
+    reportWebLlmReady()
+    if (activeAbortController === controller) activeAbortController = null
+    return engine
+}
+
+const handleLoadError = async (
+    error: unknown,
+    context: LoadContext,
+    attempt: number,
+    retries: number,
+): Promise<null | typeof RETRY> => {
+    const { modelId, controller } = context
+    if (controller.signal.aborted) return abandonLoad(controller)
+    if (await isDownloadStopped(modelId)) return refuseDownload(modelId, controller)
+    if (controller.signal.aborted) return abandonLoad(controller)
+    captureLocalAiError(error, { model: modelId, stage: 'webllm', retryAttempt: attempt })
+    if (attempt >= retries) return giveUp(error, controller)
+    return RETRY
+}
+
+const runLoadAttempt = async (
+    context: LoadContext,
+    attempt: number,
+    retries: number,
+): Promise<LoadAttemptResult> => {
+    const { modelId, loadStartTime, controller } = context
+    if (controller.signal.aborted) {
+        console.debug('[WebLLM] Download cancelled by user')
+        return abandonLoad(controller)
+    }
+    try {
+        const engine = await loadEngineOnce(modelId, loadStartTime, controller)
+        return finishLoadAttempt(engine, modelId, controller)
+    } catch (error) {
+        return handleLoadError(error, context, attempt, retries)
+    }
+}
+
+const loadWithRetries = async (
+    modelId: string,
+    controller: AbortController,
+): Promise<LocalWebLlmEngine | null> => {
     const retries = isMobileDevice() ? 1 : 2
-    const loadStartTime = performance.now()
+    const context: LoadContext = { modelId, loadStartTime: performance.now(), controller }
     for (let attempt = 0; ; attempt++) {
-        if (wasCancelled()) {
-            console.debug('[WebLLM] Download cancelled by user')
-            return abandonLoad()
-        }
-        try {
-            const engine = await loadEngineOnce(modelId, loadStartTime)
-            if (!engine) return refuseDownload(modelId)
-            reportWebLlmReady()
-            activeAbortController = null
-            return engine
-        } catch (error) {
-            if (await isDownloadStopped(modelId)) return refuseDownload(modelId)
-            captureLocalAiError(error, { model: modelId, stage: 'webllm', retryAttempt: attempt })
-            if (attempt >= retries) return giveUp(error)
-            await pause(1000 * (attempt + 1))
-        }
+        const result = await runLoadAttempt(context, attempt, retries)
+        if (result !== RETRY) return result
+        await pause(1000 * (attempt + 1))
     }
 }
 
 /** Cancel an in-progress WebLLM model download. */
 export const cancelWebLlmDownload = (): void => {
+    const stopping = download
+    if (stopping) {
+        stopping.stopped = true
+        void abortRequests(stopping.engine).catch((error: unknown) => {
+            captureLocalAiError(error, { stage: 'webllm' })
+        })
+    }
     if (activeAbortController) {
         activeAbortController.abort()
         activeAbortController = null
@@ -312,17 +381,19 @@ export const loadWebLlmEngine = (): Promise<LocalWebLlmEngine | null> => {
             evicted = true
         })
 
+        const controller = new AbortController()
+        activeAbortController = controller
         enginePromise = (async () => {
             // Local-Only downloads nothing, so the download pre-flights do not apply.
             if (!isLocalOnlyMode() && !(await passesDownloadPreflight())) {
                 // Forget the refusal: with the mode on, a cached model may load later.
-                enginePromise = null
-                return null
+                return clearLoad(controller, false)
             }
+            if (controller.signal.aborted) return abandonLoad(controller)
 
             await acquireGpu('webllm')
-            activeAbortController = new AbortController()
-            return loadWithRetries(webLlmId)
+            if (controller.signal.aborted) return abandonLoad(controller)
+            return loadWithRetries(webLlmId, controller)
         })()
     }
     return enginePromise

@@ -91,13 +91,18 @@ function changedFiles() {
         .filter((file) => existsSync(file)) // a deleted file cannot be linted
 }
 
-export function resolveLintTargets(onlyChanged, strictScopes, changed = changedFiles()) {
-    if (!onlyChanged || changed === null) {
+export function resolveLintTargets(onlyChanged, strictScopes, changed) {
+    if (!onlyChanged) {
+        console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
+        return { targets: strictScopes, scoped: false }
+    }
+    const files = changed === undefined ? changedFiles() : changed
+    if (files === null) {
         console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
         return { targets: strictScopes, scoped: false }
     }
     const scopePatterns = strictScopes.map(scopeToRegExp)
-    const matched = changed.filter((file) => matchesScope(file, scopePatterns))
+    const matched = files.filter((file) => matchesScope(file, scopePatterns))
     if (matched.length === 0) {
         console.log(`${TAG} No changed file falls in a strict scope. Skipping.`)
         return { targets: [], scoped: true }

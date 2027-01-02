@@ -1,10 +1,7 @@
 import { PlantStage } from '@/types'
 import { calculateVPD } from '@/lib/vpd/calculator'
 import type { LegacyPlant } from '@/services/migration/migrationTypes'
-import {
-    LEGACY_SEED_DEFAULT_CLIMATE,
-    SEED_INITIAL_CLIMATE,
-} from '@/services/simulation/plantStageDetails'
+import { SEED_INITIAL_CLIMATE } from '@/services/simulation/plantStageDetails'
 
 /* eslint-disable @typescript-eslint/no-unsafe-type-assertion --
  * Persisted state from IndexedDB has unknown shapes; runtime narrowing via typeof checks. */
@@ -113,25 +110,11 @@ const defaultLegacyEnvironment = (isSeed: boolean): LegacyEnvironmentDefaults =>
         }
     }
     return {
-        internalTemperature: LEGACY_SEED_DEFAULT_CLIMATE.temperature,
-        internalHumidity: LEGACY_SEED_DEFAULT_CLIMATE.humidity,
+        internalTemperature: 24,
+        internalHumidity: 65,
         vpd: 0,
         co2Level: 400,
     }
-}
-
-const isLegacySeedDefaultClimate = (environment: Record<string, unknown>): boolean =>
-    environment.internalTemperature === LEGACY_SEED_DEFAULT_CLIMATE.temperature &&
-    environment.internalHumidity === LEGACY_SEED_DEFAULT_CLIMATE.humidity
-
-const migrateLegacySeedEnvironment = (
-    plant: LegacyPlant,
-    environment: Record<string, unknown>,
-): void => {
-    if (plant.stage !== PlantStage.Seed || !isLegacySeedDefaultClimate(environment)) return
-    environment.internalTemperature = SEED_INITIAL_CLIMATE.temperature
-    environment.internalHumidity = SEED_INITIAL_CLIMATE.humidity
-    environment.vpd = calculateVPD(SEED_INITIAL_CLIMATE.temperature, SEED_INITIAL_CLIMATE.humidity)
 }
 
 const ensureLegacyEnvironment = (plant: LegacyPlant): void => {
@@ -146,7 +129,6 @@ const ensureLegacyEnvironment = (plant: LegacyPlant): void => {
     ensureNumeric(environment, 'internalHumidity', defaults.internalHumidity)
     ensureNumeric(environment, 'vpd', defaults.vpd)
     ensureNumeric(environment, 'co2Level', defaults.co2Level)
-    migrateLegacySeedEnvironment(plant, environment)
 }
 
 const ensureLegacyRootSystem = (plant: LegacyPlant): void => {

@@ -25,8 +25,9 @@ test('starting a grow does not open the cloud consent window', async ({ page }) 
         .first()
         .click()
 
-    // GH #1114: a newly created default Seed plant starts inside its climate targets and
-    // must not emit a critical coach alert on its own.
+    // GH #1114: wait past the 2s proactive coach debounce + local advice settlement and verify
+    // that a newly created default Seed plant emits no critical coach alert on its own.
+    await page.waitForTimeout(3_000)
     await expect(page.getByRole('alert').filter({ hasText: /critical/i })).toHaveCount(0)
 
     // Now push the Seed plant out of its climate range via the Environment controls so the

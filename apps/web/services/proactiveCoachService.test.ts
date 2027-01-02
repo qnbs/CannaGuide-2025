@@ -707,4 +707,73 @@ describe('proactiveCoachService', () => {
             await changeAppLanguage(previousLang)
         }
     })
+
+    it('prevents a stale pre-dispose request from clearing a newer in-flight lock or recording alerts', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        const adviceMock = vi.mocked(getUnaskedPlantAdvice)
+        let resolveFirst: ((value: { content: string }) => void) | undefined
+        let resolveSecond: ((value: { content: string }) => void) | undefined
+
+        adviceMock
+            .mockClear()
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        resolveFirst = resolve as (value: { content: string }) => void
+                    }) as never,
+            )
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        resolveSecond = resolve as (value: { content: string }) => void
+                    }) as never,
+            )
+
+        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+
+        const hotPlant = {
+            id: 'p-gen',
+            name: 'Gen Plant',
+            environment: { internalTemperature: 35, internalHumidity: 55, vpd: 1.0, co2Level: 400 },
+            medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+        }
+        let notifyStore: (() => void) | undefined
+        const makeStore = () => ({
+            ...createMockStore(hotPlant),
+            subscribe: vi.fn((cb: () => void) => {
+                notifyStore = cb
+                cb()
+                return () => undefined
+            }),
+        })
+
+        // Generation 1 starts request A
+        proactiveCoachService.init(makeStore() as never)
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(adviceMock).toHaveBeenCalledTimes(1)
+
+        // dispose() advances generation; Generation 2 starts request B
+        proactiveCoachService.dispose()
+        proactiveCoachService.init(makeStore() as never)
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(adviceMock).toHaveBeenCalledTimes(2)
+
+        // Stale request A settles with blank advice -> must NOT release B's lock or record an alert
+        resolveFirst?.({ content: '' })
+        await vi.advanceTimersByTimeAsync(0)
+        expect(freshAlertsStore.getState().alerts).toHaveLength(0)
+
+        // Trigger another store update while B is still in-flight -> must NOT start request C
+        notifyStore?.()
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(adviceMock).toHaveBeenCalledTimes(2)
+
+        // Request B settles -> creates exactly one alert
+        resolveSecond?.({ content: 'Fresh advice' })
+        await vi.advanceTimersByTimeAsync(0)
+        expect(freshAlertsStore.getState().alerts).toHaveLength(1)
+
+        proactiveCoachService.dispose()
+    })
 })

@@ -41,12 +41,6 @@ export const SEED_INITIAL_CLIMATE = {
     humidity: 79,
 } as const
 
-/** Untouched pre-fix Seed defaults that produced a ~1.04 kPa VPD on startup. */
-export const LEGACY_SEED_DEFAULT_CLIMATE = {
-    temperature: 24,
-    humidity: 65,
-} as const
-
 export const isPostHarvestStage = (stage: PlantStage): boolean => POST_HARVEST_STAGES.has(stage)
 
 export const getStageVpdTarget = (stage: PlantStage): StageThresholdRange | null => {

@@ -67,6 +67,7 @@ let pendingCalls = 0
 const MAX_CONCURRENT_CALLS = 2
 
 let unsubscribe: (() => void) | null = null
+let serviceGeneration = 0
 
 // ---------------------------------------------------------------------------
 // Stage-aware threshold resolution
@@ -268,6 +269,27 @@ function markBreachCooldowns(plantId: string, breaches: readonly AlertBreach[]):
 
 const getCoachLanguage = (): 'de' | 'en' => (document.documentElement.lang === 'de' ? 'de' : 'en')
 
+interface InFlightRequestToken {
+    generation: number
+    plantId: string
+    breaches: readonly AlertBreach[]
+}
+
+const shouldRecordAdvice = ({
+    token,
+    advice,
+}: {
+    token: InFlightRequestToken
+    advice: string
+}): boolean => token.generation === serviceGeneration && advice.length > 0
+
+function finishInFlightRequest(token: InFlightRequestToken): void {
+    if (token.generation === serviceGeneration) {
+        clearBreachesInFlight(token.plantId, token.breaches)
+    }
+    pendingCalls--
+}
+
 async function requestAiAdvice(
     plant: Plant,
     breaches: readonly AlertBreach[],
@@ -277,12 +299,17 @@ async function requestAiAdvice(
     if (!primary || pendingCalls >= MAX_CONCURRENT_CALLS) return
 
     pendingCalls++
+    const token: InFlightRequestToken = {
+        generation: serviceGeneration,
+        plantId: plant.id,
+        breaches,
+    }
     markBreachesInFlight(plant.id, breaches)
     try {
         const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
         const response = await getUnaskedPlantAdvice(plant, getCoachLanguage())
         const advice = response.content.trim()
-        if (!advice) return
+        if (!shouldRecordAdvice({ token, advice })) return
 
         recordCoachAlert({ plant, primary, breaches, advice, context })
         markBreachCooldowns(plant.id, breaches)
@@ -291,8 +318,7 @@ async function requestAiAdvice(
         // Silently swallow -- the coach is best-effort
         console.debug('[ProactiveCoach] AI advice request failed for', primary.metric)
     } finally {
-        clearBreachesInFlight(plant.id, breaches)
-        pendingCalls--
+        finishInFlightRequest(token)
     }
 }
 
@@ -361,6 +387,7 @@ export const proactiveCoachService = {
             unsubscribe()
             unsubscribe = null
         }
+        serviceGeneration++
         cooldownMap.clear()
         inFlightBreaches.clear()
     },

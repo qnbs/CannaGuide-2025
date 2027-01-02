@@ -759,8 +759,8 @@ describe('proactiveCoachService', () => {
         await vi.advanceTimersByTimeAsync(2500)
         expect(adviceMock).toHaveBeenCalledTimes(2)
 
-        // Stale request A settles with blank advice -> must NOT release B's lock or record an alert
-        resolveFirst?.({ content: '' })
+        // Stale request A settles with nonempty advice -> must NOT release B's lock or record an alert
+        resolveFirst?.({ content: 'Stale pre-dispose advice' })
         await vi.advanceTimersByTimeAsync(0)
         expect(freshAlertsStore.getState().alerts).toHaveLength(0)
 
@@ -941,6 +941,71 @@ describe('proactiveCoachService', () => {
 
         expect(freshAlertsStore.getState().alerts).toHaveLength(1)
         expect(notifyMock).not.toHaveBeenCalled()
+
+        proactiveCoachService.dispose()
+    })
+
+    it('records and cools down only still-active breaches after partial recovery in-flight', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        const { PlantStage } = await import('@/types')
+        const adviceMock = vi.mocked(getUnaskedPlantAdvice)
+
+        let resolveFirst: ((v: { content: string }) => void) | undefined
+        adviceMock
+            .mockClear()
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        resolveFirst = resolve as (v: { content: string }) => void
+                    }) as never,
+            )
+            .mockResolvedValueOnce({ content: 'Reduce humidity now.' } as never)
+
+        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+
+        const plantState = {
+            id: 'p-partial',
+            name: 'Partial Plant',
+            stage: PlantStage.Vegetative,
+            growId: 'g1',
+            environment: { internalTemperature: 35, internalHumidity: 85, vpd: 1.0, co2Level: 400 },
+            medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+        }
+        let notifyStore: (() => void) | undefined
+        const store = {
+            getState: () => ({
+                simulation: {
+                    plants: { entities: { 'p-partial': plantState }, ids: ['p-partial'] },
+                },
+                grows: { grows: { entities: {} } },
+                settings: { settings: {} },
+            }),
+            subscribe: vi.fn((cb: () => void) => {
+                notifyStore = cb
+                cb()
+                return () => undefined
+            }),
+        }
+
+        proactiveCoachService.init(store as never)
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(adviceMock).toHaveBeenCalledTimes(1)
+
+        // Humidity recovers while temperature stays critical
+        plantState.environment = { ...plantState.environment, internalHumidity: 55 }
+        resolveFirst?.({ content: 'Lower tent temperature.' })
+        await vi.advanceTimersByTimeAsync(0)
+
+        const firstAlert = freshAlertsStore.getState().alerts[0]
+        expect(firstAlert?.breaches?.map((b) => b.metric)).toEqual(['temperature'])
+
+        // A renewed humidity spike must NOT be suppressed by a stale 2h cooldown
+        plantState.environment = { ...plantState.environment, internalHumidity: 85 }
+        notifyStore?.()
+        await vi.advanceTimersByTimeAsync(2500)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(adviceMock).toHaveBeenCalledTimes(2)
 
         proactiveCoachService.dispose()
     })

@@ -277,19 +277,24 @@ interface InFlightRequestToken {
     breaches: readonly AlertBreach[]
 }
 
-const isPlantAlertStillValid = (
+const filterStillActiveBreaches = (
     plant: Plant,
     breaches: readonly AlertBreach[],
     context: AdviceRequestContext,
-): boolean => {
+): AlertBreach[] => {
     const livePlant = context.getLivePlant(plant.id)
-    if (!livePlant) return false
-    if (livePlant.stage !== plant.stage || livePlant.growId !== plant.growId) return false
-    const liveBreachMetrics = new Set(detectBreaches(livePlant).map((breach) => breach.metric))
-    return breaches.some((breach) => liveBreachMetrics.has(breach.metric))
+    if (!livePlant) return []
+    if (livePlant.stage !== plant.stage || livePlant.growId !== plant.growId) return []
+    const liveBreachesByMetric = new Map(
+        detectBreaches(livePlant).map((breach) => [breach.metric, breach]),
+    )
+    return breaches.flatMap((breach) => {
+        const liveBreach = liveBreachesByMetric.get(breach.metric)
+        return liveBreach ? [liveBreach] : []
+    })
 }
 
-interface AdviceValidationInput {
+interface ResolveActiveBreachesInput {
     token: InFlightRequestToken
     advice: string
     plant: Plant
@@ -297,16 +302,16 @@ interface AdviceValidationInput {
     context: AdviceRequestContext
 }
 
-const shouldRecordAdvice = ({
+const resolveActiveAdviceBreaches = ({
     token,
     advice,
     plant,
     breaches,
     context,
-}: AdviceValidationInput): boolean =>
-    token.generation === serviceGeneration &&
-    advice.length > 0 &&
-    isPlantAlertStillValid(plant, breaches, context)
+}: ResolveActiveBreachesInput): AlertBreach[] => {
+    if (token.generation !== serviceGeneration || advice.length === 0) return []
+    return filterStillActiveBreaches(plant, breaches, context)
+}
 
 function finishInFlightRequest(token: InFlightRequestToken): void {
     if (token.generation === serviceGeneration) {
@@ -334,11 +339,25 @@ async function requestAiAdvice(
         const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
         const response = await getUnaskedPlantAdvice(plant, getCoachLanguage())
         const advice = response.content.trim()
-        if (!shouldRecordAdvice({ token, advice, plant, breaches, context })) return
+        const activeBreaches = resolveActiveAdviceBreaches({
+            token,
+            advice,
+            plant,
+            breaches,
+            context,
+        })
+        const activePrimary = activeBreaches[0]
+        if (!activePrimary) return
 
-        recordCoachAlert({ plant, primary, breaches, advice, context })
-        markBreachCooldowns(plant.id, breaches)
-        await dispatchProactiveNotification(plant, breaches, advice, context.mayNotify)
+        recordCoachAlert({
+            plant,
+            primary: activePrimary,
+            breaches: activeBreaches,
+            advice,
+            context,
+        })
+        markBreachCooldowns(plant.id, activeBreaches)
+        await dispatchProactiveNotification(plant, activeBreaches, advice, context.mayNotify)
     } catch {
         // Silently swallow -- the coach is best-effort
         console.debug('[ProactiveCoach] AI advice request failed for', primary.metric)

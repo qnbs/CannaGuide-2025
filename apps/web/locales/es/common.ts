@@ -18,7 +18,7 @@ export const common = {
     none: 'Ninguno',
     growDeleted: 'Grow eliminado.',
     outOfStock: 'Agotado',
-    critical: 'critico',
+    critical: 'cr\u00EDtico',
     dismiss: 'Descartar',
     metrics: {
         temperature: 'Temp',

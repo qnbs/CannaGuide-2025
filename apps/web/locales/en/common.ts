@@ -229,6 +229,10 @@ export const common = {
             notAllowed: 'Microphone access denied.',
             consentRequired: 'Allow browser speech recognition before using voice input.',
             startFailed: 'Could not start listening.',
+            porcupineMissingKey:
+                'Porcupine wake word is not listening: add a Picovoice access key in Settings.',
+            porcupineStartFailed:
+                'Porcupine wake word could not start. Check your access key and microphone permissions.',
             localOnly:
                 "Voice input is off in Local-Only Mode: the browser's speech recognition may process audio online.",
             notUnderstood: 'Not understood. Please try again.',

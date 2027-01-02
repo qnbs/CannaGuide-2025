@@ -239,6 +239,10 @@ export const common = {
             notAllowed: 'Microfoontoegang geweigerd.',
             consentRequired: 'Sta eerst spraakherkenning door de browser toe.',
             startFailed: 'Kon niet beginnen met luisteren.',
+            porcupineMissingKey:
+                'Het Porcupine-activeringswoord luistert niet: voeg een Picovoice-toegangssleutel toe in Instellingen.',
+            porcupineStartFailed:
+                'Het Porcupine-activeringswoord kon niet worden gestart. Controleer je toegangssleutel en microfoonrechten.',
             localOnly:
                 'Spraakinvoer staat uit in de alleen-lokaal-modus: de spraakherkenning van de browser kan audio online verwerken.',
             notUnderstood: 'Niet begrepen. Probeer het opnieuw.',

@@ -832,6 +832,20 @@ describe('proactiveCoachService', () => {
                 }
             },
         ],
+        [
+            'flipped to opposite breach direction',
+            (entities) => {
+                entities.pStale = {
+                    ...entities.pStale,
+                    environment: {
+                        internalTemperature: 5,
+                        internalHumidity: 55,
+                        vpd: 1.0,
+                        co2Level: 400,
+                    },
+                }
+            },
+        ],
     ]
 
     it.each(stalePlantCases)(
@@ -950,7 +964,7 @@ describe('proactiveCoachService', () => {
         const { PlantStage } = await import('@/types')
         const adviceMock = vi.mocked(getUnaskedPlantAdvice)
 
-        let resolveFirst: ((v: { content: string }) => void) | undefined
+        let resolveFirst: (v: { content: string }) => void = () => undefined
         adviceMock
             .mockClear()
             .mockImplementationOnce(
@@ -972,7 +986,7 @@ describe('proactiveCoachService', () => {
             environment: { internalTemperature: 35, internalHumidity: 85, vpd: 1.0, co2Level: 400 },
             medium: { ph: 6.2, ec: 1.5, moisture: 60 },
         }
-        let notifyStore: (() => void) | undefined
+        let notifyStore: () => void = () => undefined
         const store = {
             getState: () => ({
                 simulation: {
@@ -988,24 +1002,30 @@ describe('proactiveCoachService', () => {
             }),
         }
 
+        const alertMetricsAt = (index: number): string[] =>
+            freshAlertsStore.getState().alerts[index]?.breaches?.map((b) => b.metric) ?? []
+
         proactiveCoachService.init(store as never)
         await vi.advanceTimersByTimeAsync(2500)
         expect(adviceMock).toHaveBeenCalledTimes(1)
 
         // Humidity recovers while temperature stays critical
         plantState.environment = { ...plantState.environment, internalHumidity: 55 }
-        resolveFirst?.({ content: 'Lower tent temperature.' })
+        resolveFirst({ content: 'Lower tent temperature.' })
         await vi.advanceTimersByTimeAsync(0)
-
-        const firstAlert = freshAlertsStore.getState().alerts[0]
-        expect(firstAlert?.breaches?.map((b) => b.metric)).toEqual(['temperature'])
+        expect(alertMetricsAt(0)).toEqual(['temperature'])
 
         // A renewed humidity spike must NOT be suppressed by a stale 2h cooldown
+        // while temperature remains cooled down
         plantState.environment = { ...plantState.environment, internalHumidity: 85 }
-        notifyStore?.()
+        notifyStore()
         await vi.advanceTimersByTimeAsync(2500)
         await vi.advanceTimersByTimeAsync(0)
         expect(adviceMock).toHaveBeenCalledTimes(2)
+        const alerts = freshAlertsStore.getState().alerts
+        expect(alerts).toHaveLength(2)
+        expect(alertMetricsAt(1)).toEqual(['humidity'])
+        expect(alerts[1]?.aiAdvice).toBe('Reduce humidity now.')
 
         proactiveCoachService.dispose()
     })

@@ -149,20 +149,26 @@ function clearBreachesInFlight(plantId: string, breaches: readonly AlertBreach[]
     }
 }
 
-function detectBreaches(plant: Plant): AlertBreach[] {
+interface DetectedBreach extends AlertBreach {
+    direction: 'low' | 'high'
+}
+
+function detectBreaches(plant: Plant): DetectedBreach[] {
     const stage: PlantStage = (plant.stage as PlantStage) ?? PlantStage.Vegetative
     if (isPostHarvestStage(stage)) {
         return []
     }
 
-    const breaches: AlertBreach[] = []
+    const breaches: DetectedBreach[] = []
     const env = plant.environment
     const med = plant.medium
 
     const check = (metric: AlertMetric, value: number): void => {
         const range = resolveThreshold(stage, metric)
-        if (value < range.min || value > range.max) {
-            breaches.push({ metric, value })
+        if (value < range.min) {
+            breaches.push({ metric, value, direction: 'low' })
+        } else if (value > range.max) {
+            breaches.push({ metric, value, direction: 'high' })
         }
     }
 
@@ -277,28 +283,35 @@ interface InFlightRequestToken {
     breaches: readonly AlertBreach[]
 }
 
+const isSameLiveBreach = (
+    breach: DetectedBreach,
+    liveBreachesByMetric: ReadonlyMap<AlertMetric, DetectedBreach>,
+): DetectedBreach | undefined => {
+    const live = liveBreachesByMetric.get(breach.metric)
+    return live?.direction === breach.direction ? live : undefined
+}
+
 const filterStillActiveBreaches = (
     plant: Plant,
-    breaches: readonly AlertBreach[],
+    breaches: readonly DetectedBreach[],
     context: AdviceRequestContext,
-): AlertBreach[] => {
+): DetectedBreach[] => {
     const livePlant = context.getLivePlant(plant.id)
     if (!livePlant) return []
     if (livePlant.stage !== plant.stage || livePlant.growId !== plant.growId) return []
     const liveBreachesByMetric = new Map(
         detectBreaches(livePlant).map((breach) => [breach.metric, breach]),
     )
-    return breaches.flatMap((breach) => {
-        const liveBreach = liveBreachesByMetric.get(breach.metric)
-        return liveBreach ? [liveBreach] : []
-    })
+    return breaches
+        .map((breach) => isSameLiveBreach(breach, liveBreachesByMetric))
+        .filter((breach): breach is DetectedBreach => breach !== undefined)
 }
 
 interface ResolveActiveBreachesInput {
     token: InFlightRequestToken
     advice: string
     plant: Plant
-    breaches: readonly AlertBreach[]
+    breaches: readonly DetectedBreach[]
     context: AdviceRequestContext
 }
 
@@ -308,7 +321,7 @@ const resolveActiveAdviceBreaches = ({
     plant,
     breaches,
     context,
-}: ResolveActiveBreachesInput): AlertBreach[] => {
+}: ResolveActiveBreachesInput): DetectedBreach[] => {
     if (token.generation !== serviceGeneration || advice.length === 0) return []
     return filterStillActiveBreaches(plant, breaches, context)
 }
@@ -322,7 +335,7 @@ function finishInFlightRequest(token: InFlightRequestToken): void {
 
 async function requestAiAdvice(
     plant: Plant,
-    breaches: readonly AlertBreach[],
+    breaches: readonly DetectedBreach[],
     context: AdviceRequestContext,
 ): Promise<void> {
     const primary = breaches[0]

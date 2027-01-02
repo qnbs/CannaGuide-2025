@@ -4,6 +4,7 @@ vi.mock('./modelLoader', () => ({
     loadTransformersPipeline: vi.fn(),
     clearPipelineCache: vi.fn(),
     evictIdlePipelines: vi.fn(),
+    setPreferredModelOverride: vi.fn(),
     getResolvedProfile: vi.fn(() => ({
         transformersModelId: 'test-model',
         useQuantized: true,
@@ -27,9 +28,15 @@ vi.mock('../core/inferenceRouter', () => ({
     clearInferenceCache: vi.fn(),
 }))
 
+import { ModelDownloadBlockedError } from '@cannaguide/ai-core/ml'
 import { LocalAiModelManager } from './modelManager'
-import { loadTransformersPipeline, clearPipelineCache } from './modelLoader'
+import {
+    loadTransformersPipeline,
+    clearPipelineCache,
+    setPreferredModelOverride,
+} from './modelLoader'
 import { disposeWebLlm } from './webLlmService'
+import { captureLocalAiError } from '@/services/errorReporting'
 import { clearInferenceCache } from '../core/inferenceRouter'
 import { setLocalOnlyMode } from '@/services/localOnlyModeService'
 
@@ -129,5 +136,50 @@ describe('LocalAiModelManager', () => {
         } finally {
             setLocalOnlyMode(false)
         }
+    })
+
+    it('supports A -> B -> A model switching and disposes previous state', () => {
+        manager.switchModel('model-b')
+        manager.switchModel('auto')
+
+        expect(disposeWebLlm).toHaveBeenCalledTimes(2)
+        expect(clearPipelineCache).toHaveBeenCalledTimes(2)
+        expect(clearInferenceCache).toHaveBeenCalledTimes(2)
+        expect(setPreferredModelOverride).toHaveBeenNthCalledWith(1, 'model-b')
+        expect(setPreferredModelOverride).toHaveBeenNthCalledWith(2, 'auto')
+    })
+
+    it('ignores stale primary failures after switchModel without overwriting the new load', async () => {
+        let rejectFirst: (error: Error) => void = () => undefined
+        const modelBPipeline = vi.fn()
+        vi.mocked(loadTransformersPipeline)
+            .mockReturnValueOnce(
+                new Promise((_, reject) => {
+                    rejectFirst = reject
+                }),
+            )
+            .mockResolvedValueOnce(modelBPipeline)
+
+        const staleLoad = manager.loadTextPipeline()
+        manager.switchModel('model-b')
+        const freshLoad = manager.loadTextPipeline()
+
+        rejectFirst(new Error('stale abort'))
+        await expect(staleLoad).rejects.toThrow('stale abort')
+        await expect(freshLoad).resolves.toBe(modelBPipeline)
+        // Only the two primary loads ran -- no stale fallback download for model A
+        expect(loadTransformersPipeline).toHaveBeenCalledTimes(2)
+        await expect(manager.loadTextPipeline()).resolves.toBe(modelBPipeline)
+        expect(loadTransformersPipeline).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not trigger fallback download or error telemetry on ModelDownloadBlockedError', async () => {
+        vi.mocked(loadTransformersPipeline).mockRejectedValueOnce(
+            new ModelDownloadBlockedError('test-model'),
+        )
+
+        await expect(manager.loadTextPipeline()).rejects.toBeInstanceOf(ModelDownloadBlockedError)
+        expect(loadTransformersPipeline).toHaveBeenCalledTimes(1)
+        expect(captureLocalAiError).not.toHaveBeenCalled()
     })
 })

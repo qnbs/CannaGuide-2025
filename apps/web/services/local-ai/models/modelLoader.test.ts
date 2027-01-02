@@ -7,6 +7,8 @@ import {
     getModelQuantOverride,
     setModelSizeTier,
     getModelSizeTierOverride,
+    setPreferredModelOverride,
+    getPreferredModelOverride,
     resolveModelProfile,
     getResolvedProfile,
     invalidateModelProfile,
@@ -555,5 +557,16 @@ describe('loadTransformersPipeline in Local-Only Mode (GH #700)', () => {
 
         expect(transformers.pipeline).toHaveBeenCalledTimes(1)
         expect(transformers.env.allowRemoteModels).toBe(false)
+    })
+
+    it('normalizes auto and blank values to null in setPreferredModelOverride', () => {
+        setPreferredModelOverride('  Qwen2.5-0.5B-Instruct-q4f16_1-MLC  ')
+        expect(getPreferredModelOverride()).toBe('Qwen2.5-0.5B-Instruct-q4f16_1-MLC')
+
+        setPreferredModelOverride('auto')
+        expect(getPreferredModelOverride()).toBeNull()
+
+        setPreferredModelOverride('   ')
+        expect(getPreferredModelOverride()).toBeNull()
     })
 })

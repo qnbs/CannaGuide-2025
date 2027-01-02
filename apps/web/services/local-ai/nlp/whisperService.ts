@@ -138,6 +138,36 @@ async function awaitPendingLoad(
     return loadedOrThrow(await pending)
 }
 
+async function disposePipelineInstance(instance: WhisperPipeline | null): Promise<void> {
+    if (!instance) return
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+        const p = instance as unknown as { dispose?: () => Promise<void> }
+        if (typeof p.dispose === 'function') {
+            await p.dispose()
+        }
+    } catch {
+        // Ignore disposal errors
+    }
+}
+
+async function createWhisperPipeline(): Promise<WhisperPipeline> {
+    const { pipeline: createPipeline } = await getTransformersModule()
+    // Local-Only Mode: only a model already in the browser cache loads (GH #700).
+    await applyLiveModeToLoad(WHISPER_MODEL_ID)
+    const startedInLocalOnly = isLocalOnlyMode()
+    const raw = await createPipeline('automatic-speech-recognition', WHISPER_MODEL_ID, {
+        quantized: true,
+    })
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    const instance = raw as unknown as WhisperPipeline
+    if (!startedInLocalOnly && isLocalOnlyMode()) {
+        await disposePipelineInstance(instance)
+        throw new ModelDownloadBlockedError(WHISPER_MODEL_ID)
+    }
+    return instance
+}
+
 /**
  * Lazily load the Whisper-Tiny model. Returns the pipeline instance.
  * Coordinates GPU access via the gpu resource manager mutex.
@@ -150,14 +180,7 @@ async function ensurePipeline(): Promise<WhisperPipeline> {
     loadingPromise = (async (): Promise<WhisperPipeline | null> => {
         await acquireGpu(GPU_RESOURCE_KEY)
         try {
-            const { pipeline: createPipeline } = await getTransformersModule()
-            // Local-Only Mode: only a model already in the browser cache loads (GH #700).
-            await applyLiveModeToLoad(WHISPER_MODEL_ID)
-            const p = await createPipeline('automatic-speech-recognition', WHISPER_MODEL_ID, {
-                quantized: true,
-            })
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-            pipeline = p as unknown as WhisperPipeline
+            pipeline = await createWhisperPipeline()
             return pipeline
         } catch (err) {
             lastLoadError = asDownloadBlocked(err, WHISPER_MODEL_ID)
@@ -242,19 +265,8 @@ export function getStatus(): WhisperServiceStatus {
 
 /** Dispose the Whisper pipeline and free memory. */
 export async function dispose(): Promise<void> {
-    if (pipeline) {
-        try {
-            // @xenova/transformers pipelines may have a dispose method
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-            const p = pipeline as unknown as { dispose?: () => Promise<void> }
-            if (typeof p.dispose === 'function') {
-                await p.dispose()
-            }
-        } catch {
-            // Ignore disposal errors
-        }
-        pipeline = null
-    }
+    await disposePipelineInstance(pipeline)
+    pipeline = null
     loadingPromise = null
 }
 

@@ -108,7 +108,10 @@ export const ProactiveAlertBanner: React.FC<ProactiveAlertBannerProps> = memo(({
                     className="relative flex items-start gap-3 rounded-xl bg-amber-500/10 p-3 ring-1 ring-inset ring-amber-400/30 animate-fade-in"
                     role="alert"
                 >
-                    <PhosphorIcons.Sparkle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                    <PhosphorIcons.Sparkle
+                        className="mt-0.5 h-5 w-5 shrink-0 text-amber-400"
+                        aria-hidden="true"
+                    />
                     <div className="min-w-0 flex-1 space-y-1">
                         <p className="text-sm font-semibold text-amber-300">
                             {formatHeadline(alert)}

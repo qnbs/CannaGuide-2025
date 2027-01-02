@@ -802,4 +802,146 @@ describe('proactiveCoachService', () => {
         expect(adviceMock).not.toHaveBeenCalled()
         expect(freshAlertsStore.getState().alerts).toHaveLength(0)
     })
+
+    const stalePlantCases: Array<
+        [string, (entities: Record<string, Record<string, unknown>>, dryingStage: string) => void]
+    > = [
+        [
+            'deleted',
+            (entities) => {
+                delete entities.pStale
+            },
+        ],
+        [
+            'moved to Drying',
+            (entities, dryingStage) => {
+                entities.pStale = { ...entities.pStale, stage: dryingStage }
+            },
+        ],
+        [
+            'recovered into safe range',
+            (entities) => {
+                entities.pStale = {
+                    ...entities.pStale,
+                    environment: {
+                        internalTemperature: 24,
+                        internalHumidity: 55,
+                        vpd: 1.0,
+                        co2Level: 400,
+                    },
+                }
+            },
+        ],
+    ]
+
+    it.each(stalePlantCases)(
+        'drops stale in-flight advice when the plant is %s before settlement',
+        async (_label, mutate) => {
+            const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+            const { sendNotification } = await import('@/services/nativeBridgeService')
+            const { PlantStage } = await import('@/types')
+            const adviceMock = vi.mocked(getUnaskedPlantAdvice)
+            const notifyMock = vi.mocked(sendNotification)
+            notifyMock.mockClear()
+
+            let resolveAdvice: ((v: { content: string }) => void) | undefined
+            adviceMock.mockClear().mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        resolveAdvice = resolve as (v: { content: string }) => void
+                    }) as never,
+            )
+
+            const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+            const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+
+            const entities: Record<string, Record<string, unknown>> = {
+                pStale: {
+                    id: 'pStale',
+                    name: 'Stale Plant',
+                    stage: PlantStage.Vegetative,
+                    growId: 'g1',
+                    environment: {
+                        internalTemperature: 35,
+                        internalHumidity: 55,
+                        vpd: 1.0,
+                        co2Level: 400,
+                    },
+                    medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+                },
+            }
+            const store = {
+                getState: () => ({
+                    simulation: { plants: { entities, ids: Object.keys(entities) } },
+                    grows: { grows: { entities: {} } },
+                    settings: {
+                        settings: {
+                            notifications: {
+                                enabled: true,
+                                userOptedIn: true,
+                                problemDetected: true,
+                            },
+                        },
+                    },
+                }),
+                subscribe: vi.fn((cb: () => void) => {
+                    cb()
+                    return () => undefined
+                }),
+            }
+
+            proactiveCoachService.init(store as never)
+            await vi.advanceTimersByTimeAsync(2500)
+            expect(adviceMock).toHaveBeenCalledTimes(1)
+
+            mutate(entities, PlantStage.Drying)
+            resolveAdvice?.({ content: 'Stale advice' })
+            await vi.advanceTimersByTimeAsync(0)
+
+            expect(freshAlertsStore.getState().alerts).toHaveLength(0)
+            expect(notifyMock).not.toHaveBeenCalled()
+            proactiveCoachService.dispose()
+        },
+    )
+
+    it('respects revoked notification consent that changes while AI advice is in-flight', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        const { sendNotification } = await import('@/services/nativeBridgeService')
+        const adviceMock = vi.mocked(getUnaskedPlantAdvice)
+        const notifyMock = vi.mocked(sendNotification)
+        notifyMock.mockClear()
+
+        let resolveAdvice: ((v: { content: string }) => void) | undefined
+        adviceMock.mockClear().mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveAdvice = resolve as (v: { content: string }) => void
+                }) as never,
+        )
+
+        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+
+        const notifications = { enabled: true, userOptedIn: true, problemDetected: true }
+        const hotPlant = {
+            id: 'p-consent',
+            name: 'Consent Plant',
+            environment: { internalTemperature: 35, internalHumidity: 55, vpd: 1.0, co2Level: 400 },
+            medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+        }
+        const store = createMockStore(hotPlant, { settings: { settings: { notifications } } })
+
+        proactiveCoachService.init(store as never)
+        await vi.advanceTimersByTimeAsync(2500)
+
+        // Revoke consent before advice arrives
+        notifications.userOptedIn = false
+        resolveAdvice?.({ content: 'Lower tent temperature.' })
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(freshAlertsStore.getState().alerts).toHaveLength(1)
+        expect(notifyMock).not.toHaveBeenCalled()
+
+        proactiveCoachService.dispose()
+    })
 })

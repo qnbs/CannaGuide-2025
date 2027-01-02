@@ -191,6 +191,7 @@ interface AdviceRequestContext {
     growId: string
     growName: string
     mayNotify: () => boolean
+    getLivePlant: (plantId: string) => Plant | undefined
 }
 
 /** One getT() call per metric with a fixed key string so the i18n usage check sees every key. */
@@ -276,13 +277,36 @@ interface InFlightRequestToken {
     breaches: readonly AlertBreach[]
 }
 
+const isPlantAlertStillValid = (
+    plant: Plant,
+    breaches: readonly AlertBreach[],
+    context: AdviceRequestContext,
+): boolean => {
+    const livePlant = context.getLivePlant(plant.id)
+    if (!livePlant) return false
+    if (livePlant.stage !== plant.stage || livePlant.growId !== plant.growId) return false
+    const liveBreachMetrics = new Set(detectBreaches(livePlant).map((breach) => breach.metric))
+    return breaches.some((breach) => liveBreachMetrics.has(breach.metric))
+}
+
+interface AdviceValidationInput {
+    token: InFlightRequestToken
+    advice: string
+    plant: Plant
+    breaches: readonly AlertBreach[]
+    context: AdviceRequestContext
+}
+
 const shouldRecordAdvice = ({
     token,
     advice,
-}: {
-    token: InFlightRequestToken
-    advice: string
-}): boolean => token.generation === serviceGeneration && advice.length > 0
+    plant,
+    breaches,
+    context,
+}: AdviceValidationInput): boolean =>
+    token.generation === serviceGeneration &&
+    advice.length > 0 &&
+    isPlantAlertStillValid(plant, breaches, context)
 
 function finishInFlightRequest(token: InFlightRequestToken): void {
     if (token.generation === serviceGeneration) {
@@ -310,7 +334,7 @@ async function requestAiAdvice(
         const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
         const response = await getUnaskedPlantAdvice(plant, getCoachLanguage())
         const advice = response.content.trim()
-        if (!shouldRecordAdvice({ token, advice })) return
+        if (!shouldRecordAdvice({ token, advice, plant, breaches, context })) return
 
         recordCoachAlert({ plant, primary, breaches, advice, context })
         markBreachCooldowns(plant.id, breaches)
@@ -327,9 +351,12 @@ async function requestAiAdvice(
 // Store subscriber
 // ---------------------------------------------------------------------------
 
-function handleStateChange(state: RootState, mayNotify: () => boolean): void {
+function handleStateChange(getState: () => RootState, mayNotify: () => boolean): void {
+    const state = getState()
     const plants = Object.values(state.simulation.plants.entities)
     const growEntities = state.grows?.grows?.entities ?? {}
+    const getLivePlant = (plantId: string): Plant | undefined =>
+        getState().simulation.plants.entities[plantId]
 
     for (const plant of plants) {
         if (!plant) continue
@@ -345,7 +372,7 @@ function handleStateChange(state: RootState, mayNotify: () => boolean): void {
 
         // Fire-and-forget -- non-blocking; requestAiAdvice marks breaches in-flight
         // synchronously and only records the 2h cooldown once an alert is created.
-        void requestAiAdvice(plant, breaches, { growId, growName, mayNotify })
+        void requestAiAdvice(plant, breaches, { growId, growName, mayNotify, getLivePlant })
     }
 }
 
@@ -377,7 +404,7 @@ export const proactiveCoachService = {
                         notifications.problemDetected === true
                     )
                 }
-                handleStateChange(store.getState() as RootState, mayNotify)
+                handleStateChange(() => store.getState() as RootState, mayNotify)
             }, 2000)
         })
     },

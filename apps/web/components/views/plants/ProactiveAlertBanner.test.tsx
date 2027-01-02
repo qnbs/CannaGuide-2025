@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ProactiveAlertBanner } from '@/components/views/plants/ProactiveAlertBanner'
 import { useAlertsStore } from '@/stores/useAlertsStore'
@@ -8,7 +8,7 @@ describe('ProactiveAlertBanner', () => {
         useAlertsStore.getState().clearAlerts()
     })
 
-    it('renders all breached metrics and the shared AiDisclaimer', () => {
+    it('renders all breached metrics, the shared AiDisclaimer, and an accessible dismiss button', () => {
         useAlertsStore.getState().addAlert({
             id: 'alert-multi-1',
             timestamp: Date.now(),
@@ -33,5 +33,9 @@ describe('ProactiveAlertBanner', () => {
         expect(alert.textContent).toContain('90.0%')
         expect(alert.textContent).toContain('Increase exhaust airflow and lower temperature.')
         expect(screen.getByTestId('ai-disclaimer')).toBeInTheDocument()
+
+        const dismissButton = screen.getByRole('button', { name: /dismiss/i })
+        fireEvent.click(dismissButton)
+        expect(screen.queryByRole('alert')).toBeNull()
     })
 })

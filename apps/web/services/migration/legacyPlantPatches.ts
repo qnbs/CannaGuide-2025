@@ -117,8 +117,16 @@ const defaultLegacyEnvironment = (isSeed: boolean): LegacyEnvironmentDefaults =>
     }
 }
 
+const deriveMissingSeedVpd = (environment: Record<string, unknown>): void => {
+    if (typeof environment.vpd === 'number') return
+    const temp = environment.internalTemperature as number
+    const humidity = environment.internalHumidity as number
+    environment.vpd = calculateVPD(temp, humidity)
+}
+
 const ensureLegacyEnvironment = (plant: LegacyPlant): void => {
-    const defaults = defaultLegacyEnvironment(plant.stage === PlantStage.Seed)
+    const isSeed = plant.stage === PlantStage.Seed
+    const defaults = defaultLegacyEnvironment(isSeed)
     if (!plant.environment || typeof plant.environment !== 'object') {
         plant.environment = defaults
         return
@@ -127,8 +135,12 @@ const ensureLegacyEnvironment = (plant: LegacyPlant): void => {
     const environment = plant.environment as Record<string, unknown>
     ensureNumeric(environment, 'internalTemperature', defaults.internalTemperature)
     ensureNumeric(environment, 'internalHumidity', defaults.internalHumidity)
-    ensureNumeric(environment, 'vpd', defaults.vpd)
     ensureNumeric(environment, 'co2Level', defaults.co2Level)
+    if (isSeed) {
+        deriveMissingSeedVpd(environment)
+    } else {
+        ensureNumeric(environment, 'vpd', defaults.vpd)
+    }
 }
 
 const ensureLegacyRootSystem = (plant: LegacyPlant): void => {

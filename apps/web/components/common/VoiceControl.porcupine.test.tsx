@@ -16,17 +16,37 @@ const keyStore = vi.hoisted(() => ({
     listeners: new Set<() => void>(),
 }))
 const porcupineCallback = vi.hoisted(() => ({ current: null as null | (() => void) }))
-const translate = vi.hoisted(() => (key: string) => key)
+const porcupineState = vi.hoisted(() => ({
+    current: 'uninitialized' as 'uninitialized' | 'ready' | 'listening' | 'error' | 'disposed',
+}))
+const translateLocale = vi.hoisted(() => ({ current: 'en' as 'en' | 'de' }))
+const PORCUPINE_TRANSLATIONS: Record<'en' | 'de', Record<string, string>> = {
+    en: {
+        'common.voiceControl.errors.porcupineMissingKey': 'Porcupine access key is missing.',
+        'common.voiceControl.errors.porcupineStartFailed': 'Porcupine wake word failed to start.',
+    },
+    de: {
+        'common.voiceControl.errors.porcupineMissingKey': 'Porcupine-Zugangsschluessel fehlt.',
+        'common.voiceControl.errors.porcupineStartFailed': 'Porcupine-Start fehlgeschlagen.',
+    },
+}
+const translate = vi.hoisted(() => (key: string) => {
+    const dict = PORCUPINE_TRANSLATIONS[translateLocale.current]
+    return dict[key] ?? key
+})
 let legacyKey: string | null = null
 let localOnly = false
 let hotword = true
 let engine: 'regex' | 'porcupine' = 'porcupine'
 let speechConsentVersion: number | null = null
 let voiceListening = false
+let voiceStatusMessage: string | null = null
 const setVoiceListening = vi.fn((listening: boolean) => {
     voiceListening = listening
 })
-const setVoiceStatusMessage = vi.fn()
+const setVoiceStatusMessage = vi.fn((message: string | null) => {
+    voiceStatusMessage = message
+})
 const processVoiceCommand = vi.fn()
 const addNotification = vi.fn()
 
@@ -41,10 +61,23 @@ vi.mock('@/services/porcupineKeyService', () => ({
 }))
 vi.mock('@/services/porcupineWakeWordService', () => ({
     porcupineWakeWordService: {
-        init: vi.fn(async () => true),
-        start: vi.fn(async () => undefined),
-        stop: vi.fn(async () => undefined),
-        dispose: vi.fn(async () => undefined),
+        getState: vi.fn(() => porcupineState.current),
+        init: vi.fn(() => {
+            porcupineState.current = 'ready'
+            return Promise.resolve(true)
+        }),
+        start: vi.fn(() => {
+            porcupineState.current = 'listening'
+            return Promise.resolve()
+        }),
+        stop: vi.fn(() => {
+            porcupineState.current = 'ready'
+            return Promise.resolve()
+        }),
+        dispose: vi.fn(() => {
+            porcupineState.current = 'disposed'
+            return Promise.resolve()
+        }),
         setCallback: vi.fn((callback: () => void) => {
             porcupineCallback.current = callback
         }),
@@ -67,7 +100,11 @@ vi.mock('./BrowserSpeechConsentDialog', () => ({
 vi.mock('@/stores/useUIStore', () => ({
     useUIStore: (selector: (s: Record<string, unknown>) => unknown) =>
         selector({
-            voiceControl: { isListening: voiceListening, isAvailable: true, statusMessage: null },
+            voiceControl: {
+                isListening: voiceListening,
+                isAvailable: true,
+                statusMessage: voiceStatusMessage,
+            },
             setVoiceListening,
             setVoiceStatusMessage,
             processVoiceCommand,
@@ -168,12 +205,15 @@ describe('VoiceControl -- Porcupine access key (#709)', () => {
         keyStore.key = null
         keyStore.listeners.clear()
         porcupineCallback.current = null
+        porcupineState.current = 'uninitialized'
+        translateLocale.current = 'en'
         legacyKey = null
         localOnly = false
         hotword = true
         engine = 'porcupine'
         speechConsentVersion = null
         voiceListening = false
+        voiceStatusMessage = null
         mockSpeechInstances.length = 0
         ;(window as WindowWithSpeech).SpeechRecognition = MockSpeechRecognition
     })
@@ -533,49 +573,168 @@ describe('VoiceControl -- Porcupine access key (#709)', () => {
         expect(porcupine.dispose).toHaveBeenCalledTimes(1)
     })
 
+    const failureSetupHandlers: Record<
+        'missing' | 'storeError' | 'initFalse' | 'initThrows' | 'startErrorState' | 'startThrows',
+        () => Promise<void>
+    > = {
+        missing: () => Promise.resolve(),
+        storeError: async () => {
+            const { porcupineKeyService } = await import('@/services/porcupineKeyService')
+            vi.mocked(porcupineKeyService.getApiKey).mockRejectedValueOnce(
+                new Error('IndexedDB unavailable'),
+            )
+        },
+        initFalse: async () => {
+            const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
+            vi.mocked(porcupineWakeWordService.init).mockImplementationOnce(() => {
+                porcupineState.current = 'error'
+                return Promise.resolve(false)
+            })
+        },
+        initThrows: async () => {
+            const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
+            vi.mocked(porcupineWakeWordService.init).mockRejectedValueOnce(new Error('wasm failed'))
+        },
+        startErrorState: async () => {
+            const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
+            vi.mocked(porcupineWakeWordService.start).mockImplementationOnce(() => {
+                porcupineState.current = 'error'
+                return Promise.resolve()
+            })
+        },
+        startThrows: async () => {
+            const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
+            vi.mocked(porcupineWakeWordService.start).mockRejectedValueOnce(
+                new Error('microphone unavailable'),
+            )
+        },
+    }
+
     it.each([
         {
             label: 'the Porcupine key is missing',
             storedKey: null as string | null,
-            failMode: 'none' as const,
-            expectedKey: 'common.voiceControl.errors.porcupineMissingKey',
+            failMode: 'missing' as const,
+            expectedMessage: 'Porcupine access key is missing.',
+            expectInit: false,
+            expectStart: false,
+            expectDispose: false,
+        },
+        {
+            label: 'reading the Porcupine key store fails without a legacy key',
+            storedKey: null as string | null,
+            failMode: 'storeError' as const,
+            expectedMessage: 'Porcupine wake word failed to start.',
+            expectInit: false,
+            expectStart: false,
             expectDispose: false,
         },
         {
             label: 'Porcupine initialization returns false',
             storedKey: STORED,
             failMode: 'initFalse' as const,
-            expectedKey: 'common.voiceControl.errors.porcupineStartFailed',
+            expectedMessage: 'Porcupine wake word failed to start.',
+            expectInit: true,
+            expectStart: false,
+            expectDispose: true,
+        },
+        {
+            label: 'Porcupine initialization throws',
+            storedKey: STORED,
+            failMode: 'initThrows' as const,
+            expectedMessage: 'Porcupine wake word failed to start.',
+            expectInit: true,
+            expectStart: false,
+            expectDispose: true,
+        },
+        {
+            label: 'Porcupine start() resolves in error state',
+            storedKey: STORED,
+            failMode: 'startErrorState' as const,
+            expectedMessage: 'Porcupine wake word failed to start.',
+            expectInit: true,
+            expectStart: true,
             expectDispose: true,
         },
         {
             label: 'Porcupine start() throws',
             storedKey: STORED,
             failMode: 'startThrows' as const,
-            expectedKey: 'common.voiceControl.errors.porcupineStartFailed',
+            expectedMessage: 'Porcupine wake word failed to start.',
+            expectInit: true,
+            expectStart: true,
             expectDispose: true,
         },
     ])(
         'announces visibly and to screen readers when $label without browser fallback (GH #1072)',
-        async ({ storedKey, failMode, expectedKey, expectDispose }) => {
+        async ({
+            storedKey,
+            failMode,
+            expectedMessage,
+            expectInit,
+            expectStart,
+            expectDispose,
+        }) => {
             keyStore.key = storedKey
             speechConsentVersion = 1
-            const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
-            if (failMode === 'initFalse') {
-                vi.mocked(porcupineWakeWordService.init).mockResolvedValueOnce(false)
-            } else if (failMode === 'startThrows') {
-                vi.mocked(porcupineWakeWordService.start).mockRejectedValueOnce(
-                    new Error('microphone unavailable'),
-                )
-            }
+            await failureSetupHandlers[failMode]()
 
-            const { porcupine } = await renderVoiceControl()
+            const { porcupine, view, VoiceControl } = await renderVoiceControl()
+            view.rerender(<VoiceControl />)
 
-            expect(setVoiceStatusMessage).toHaveBeenCalledWith(expectedKey)
-            expect(addNotification).toHaveBeenCalledWith({ message: expectedKey, type: 'error' })
+            expect(setVoiceStatusMessage).toHaveBeenCalledWith(expectedMessage)
+            expect(view.getByRole('status').textContent).toBe(expectedMessage)
+            expect(addNotification).toHaveBeenCalledWith({
+                message: expectedMessage,
+                type: 'error',
+            })
             expect(constructBrowserSpeech).not.toHaveBeenCalled()
             expect(startBrowserSpeech).not.toHaveBeenCalled()
-            if (expectDispose) expect(porcupine.dispose).toHaveBeenCalledOnce()
+            expect(porcupine.init).toHaveBeenCalledTimes(expectInit ? 1 : 0)
+            expect(porcupine.start).toHaveBeenCalledTimes(expectStart ? 1 : 0)
+            expect(porcupine.dispose).toHaveBeenCalledTimes(expectDispose ? 1 : 0)
         },
     )
+
+    it('deduplicates repeated Porcupine errors, re-announces on key change, and clears stale status across locale switches (GH #1072)', async () => {
+        keyStore.key = STORED
+        speechConsentVersion = 1
+        const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
+        vi.mocked(porcupineWakeWordService.init).mockResolvedValue(false)
+
+        const { view, VoiceControl } = await renderVoiceControl()
+        expect(addNotification).toHaveBeenCalledTimes(1)
+
+        // Same configuration re-render does not duplicate the toast
+        view.rerender(<VoiceControl />)
+        await settle()
+        expect(addNotification).toHaveBeenCalledTimes(1)
+
+        // Saving a different key resets deduplication and announces again on failure
+        await changeStoredKey(LEGACY)
+        expect(addNotification).toHaveBeenCalledTimes(2)
+
+        // Switching locale before a successful start still clears the old-language status message
+        translateLocale.current = 'de'
+        vi.mocked(porcupineWakeWordService.init).mockImplementation(() => {
+            porcupineState.current = 'ready'
+            return Promise.resolve(true)
+        })
+        await changeStoredKey(STORED)
+        view.rerender(<VoiceControl />)
+        expect(voiceStatusMessage).toBeNull()
+        expect(view.getByRole('status').textContent).toBe('')
+    })
+
+    it('re-initializes Porcupine when legacy key changes between two non-null values (GH #1072)', async () => {
+        legacyKey = LEGACY
+        const { porcupine, view, VoiceControl } = await renderVoiceControl()
+        expect(porcupine.init).toHaveBeenCalledWith(LEGACY, 'porcupine')
+
+        legacyKey = STORED
+        view.rerender(<VoiceControl />)
+        await settle()
+        expect(porcupine.dispose).toHaveBeenCalledTimes(1)
+        expect(porcupine.init).toHaveBeenLastCalledWith(STORED, 'porcupine')
+    })
 })

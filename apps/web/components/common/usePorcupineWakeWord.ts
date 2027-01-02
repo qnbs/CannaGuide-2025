@@ -31,10 +31,17 @@ export interface UsePorcupineWakeWordOptions {
 
 interface FailureReporter {
     lastFailureRef: Ref<string | null>
+    lastStatusTextRef: Ref<string | null>
     statusMessageRef: Ref<string | null>
     setVoiceStatusMessage: (message: string | null) => void
     addNotification: (notification: { message: string; type: 'info' | 'error' }) => void
     translate: (key: string) => string
+}
+
+interface FailureReport {
+    reporter: FailureReporter
+    configuration: string
+    errorKey: string
 }
 
 interface PorcupineAttempt {
@@ -48,47 +55,61 @@ interface PorcupineAttempt {
     reporter: FailureReporter
 }
 
-const reportPorcupineFailure = (
-    reporter: FailureReporter,
-    configuration: string,
-    errorKey: string,
-): void => {
+interface ConfigKeyInput {
+    keyVersion: number
+    keyword: string
+    legacyKeyVersion: number
+    hasLegacyKey: boolean
+}
+
+type ResolvedPorcupineKey =
+    { status: 'ok'; key: string } | { status: 'missing' } | { status: 'store-error' }
+
+const reportPorcupineFailure = ({ reporter, configuration, errorKey }: FailureReport): void => {
     const failureToken = `${configuration}:${errorKey}`
     if (reporter.lastFailureRef.current === failureToken) return
     reporter.lastFailureRef.current = failureToken
     const message = reporter.translate(errorKey)
+    reporter.lastStatusTextRef.current = message
     reporter.setVoiceStatusMessage(message)
     reporter.addNotification({ message, type: 'error' })
 }
 
 const clearPorcupineFailure = (reporter: FailureReporter): void => {
     reporter.lastFailureRef.current = null
-    const current = reporter.statusMessageRef.current
-    const missingText = reporter.translate(PORCUPINE_MISSING_KEY)
-    const failedText = reporter.translate(PORCUPINE_START_FAILED)
-    if (current === missingText || current === failedText) {
+    const previousMessage = reporter.lastStatusTextRef.current
+    reporter.lastStatusTextRef.current = null
+    if (previousMessage !== null && reporter.statusMessageRef.current === previousMessage) {
         reporter.setVoiceStatusMessage(null)
     }
 }
 
-const resolvePorcupineKey = async (legacyKey: string | null): Promise<string | null> => {
-    const storedKey = await porcupineKeyService.getApiKey().catch(() => null)
-    return storedKey ?? legacyKey
+const resolvePorcupineKey = async (legacyKey: string | null): Promise<ResolvedPorcupineKey> => {
+    try {
+        const storedKey = await porcupineKeyService.getApiKey()
+        if (storedKey) return { status: 'ok', key: storedKey }
+        return legacyKey ? { status: 'ok', key: legacyKey } : { status: 'missing' }
+    } catch {
+        return legacyKey ? { status: 'ok', key: legacyKey } : { status: 'store-error' }
+    }
 }
 
-const resetStalePorcupineConfig = async (
-    configRef: Ref<string | null>,
-    configuration: string,
-): Promise<void> => {
-    if (configRef.current === null || configRef.current === configuration) return
+const resetStalePorcupineConfig = async (attempt: PorcupineAttempt): Promise<void> => {
+    if (attempt.configRef.current === null || attempt.configRef.current === attempt.configuration) {
+        return
+    }
     await porcupineWakeWordService.dispose()
-    configRef.current = null
+    attempt.configRef.current = null
 }
 
 const handleStartFailure = async (attempt: PorcupineAttempt): Promise<void> => {
     await attempt.releasePorcupine()
     if (!attempt.isDisposed()) {
-        reportPorcupineFailure(attempt.reporter, attempt.configuration, PORCUPINE_START_FAILED)
+        reportPorcupineFailure({
+            reporter: attempt.reporter,
+            configuration: attempt.configuration,
+            errorKey: PORCUPINE_START_FAILED,
+        })
     }
 }
 
@@ -100,6 +121,11 @@ const startInitializedPorcupine = async (attempt: PorcupineAttempt): Promise<voi
         attempt.activateFromHotword()
     })
     await porcupineWakeWordService.start()
+    if (attempt.isDisposed()) return
+    if (porcupineWakeWordService.getState() !== 'listening') {
+        await handleStartFailure(attempt)
+        return
+    }
     clearPorcupineFailure(attempt.reporter)
 }
 
@@ -107,8 +133,8 @@ const initializePorcupineEngine = async (
     attempt: PorcupineAttempt,
     accessKey: string,
 ): Promise<void> => {
-    const initialized = await porcupineWakeWordService.init(accessKey, attempt.keyword)
     attempt.configRef.current = attempt.configuration
+    const initialized = await porcupineWakeWordService.init(accessKey, attempt.keyword)
     if (!initialized) {
         await handleStartFailure(attempt)
         return
@@ -116,17 +142,29 @@ const initializePorcupineEngine = async (
     await startInitializedPorcupine(attempt)
 }
 
+const reportKeyResolutionFailure = (
+    attempt: PorcupineAttempt,
+    status: 'missing' | 'store-error',
+): void => {
+    const errorKey = status === 'missing' ? PORCUPINE_MISSING_KEY : PORCUPINE_START_FAILED
+    reportPorcupineFailure({
+        reporter: attempt.reporter,
+        configuration: attempt.configuration,
+        errorKey,
+    })
+}
+
 const runPorcupineAttempt = async (attempt: PorcupineAttempt): Promise<void> => {
     try {
-        const accessKey = await resolvePorcupineKey(attempt.legacyKey)
+        const keyResult = await resolvePorcupineKey(attempt.legacyKey)
         if (attempt.isDisposed()) return
-        await resetStalePorcupineConfig(attempt.configRef, attempt.configuration)
+        await resetStalePorcupineConfig(attempt)
         if (attempt.isDisposed()) return
-        if (!accessKey) {
-            reportPorcupineFailure(attempt.reporter, attempt.configuration, PORCUPINE_MISSING_KEY)
+        if (keyResult.status !== 'ok') {
+            reportKeyResolutionFailure(attempt, keyResult.status)
             return
         }
-        await initializePorcupineEngine(attempt, accessKey)
+        await initializePorcupineEngine(attempt, keyResult.key)
     } catch {
         console.debug('[VoiceControl] Porcupine init failed')
         await handleStartFailure(attempt)
@@ -136,19 +174,33 @@ const runPorcupineAttempt = async (attempt: PorcupineAttempt): Promise<void> => 
 const createReporter = (
     latestRef: Ref<UsePorcupineWakeWordOptions>,
     lastFailureRef: Ref<string | null>,
+    lastStatusTextRef: Ref<string | null>,
 ): FailureReporter => ({
     lastFailureRef,
+    lastStatusTextRef,
     statusMessageRef: latestRef.current.statusMessageRef,
     setVoiceStatusMessage: (message) => latestRef.current.setVoiceStatusMessage(message),
     addNotification: (notification) => latestRef.current.addNotification(notification),
     translate: (key) => latestRef.current.translate(key),
 })
 
-const buildConfigurationKey = (
-    keyVersion: number,
-    keyword: string,
-    legacyKey: string | null,
-): string => [keyVersion, keyword, legacyKey === null ? 'store' : 'legacy'].join('|')
+const buildConfigurationKey = (input: ConfigKeyInput): string =>
+    [
+        input.keyVersion,
+        input.keyword,
+        input.hasLegacyKey ? `legacy:${input.legacyKeyVersion}` : 'store',
+    ].join('|')
+
+const useLegacyKeyVersion = (legacyKey: string | null): number => {
+    const trackingRef = useRef<{ value: string | null; version: number }>({
+        value: legacyKey,
+        version: 0,
+    })
+    if (trackingRef.current.value !== legacyKey) {
+        trackingRef.current = { value: legacyKey, version: trackingRef.current.version + 1 }
+    }
+    return trackingRef.current.version
+}
 
 /**
  * Owns the Porcupine WASM wake-word lifecycle and announces missing-key or
@@ -163,6 +215,8 @@ export const usePorcupineWakeWord = (options: UsePorcupineWakeWordOptions): void
 
     const [porcupineKeyVersion, setPorcupineKeyVersion] = useState(0)
     const lastFailureRef = useRef<string | null>(null)
+    const lastStatusTextRef = useRef<string | null>(null)
+    const legacyKeyVersion = useLegacyKeyVersion(options.legacyPorcupineKey)
 
     useEffect(
         () => porcupineKeyService.subscribe(() => setPorcupineKeyVersion((version) => version + 1)),
@@ -172,11 +226,12 @@ export const usePorcupineWakeWord = (options: UsePorcupineWakeWordOptions): void
     const engineSelected =
         options.wakeWordEngine === 'porcupine' &&
         wakeWordAllowed(options.hotwordEnabled, options.isAvailable, options.speechBlocked)
-    const configuration = buildConfigurationKey(
-        porcupineKeyVersion,
-        options.porcupineKeyword,
-        options.legacyPorcupineKey,
-    )
+    const configuration = buildConfigurationKey({
+        keyVersion: porcupineKeyVersion,
+        keyword: options.porcupineKeyword,
+        legacyKeyVersion,
+        hasLegacyKey: options.legacyPorcupineKey !== null,
+    })
     const lifecycleKey = JSON.stringify([
         engineSelected,
         options.isListening,
@@ -186,14 +241,15 @@ export const usePorcupineWakeWord = (options: UsePorcupineWakeWordOptions): void
 
     useEffect(() => {
         const current = latestOptionsRef.current
+        const reporter = createReporter(latestOptionsRef, lastFailureRef, lastStatusTextRef)
         if (!engineSelected || current.isListening) {
-            if (!engineSelected) lastFailureRef.current = null
+            if (!engineSelected) clearPorcupineFailure(reporter)
+            else lastFailureRef.current = null
             current.enqueuePorcupine(current.releasePorcupine)
             return undefined
         }
 
         let disposed = false
-        const reporter = createReporter(latestOptionsRef, lastFailureRef)
         current.porcupineWasScheduledRef.current = true
         current.enqueuePorcupine(() =>
             runPorcupineAttempt({
@@ -213,4 +269,13 @@ export const usePorcupineWakeWord = (options: UsePorcupineWakeWordOptions): void
             latestOptionsRef.current.enqueuePorcupine(() => porcupineWakeWordService.stop())
         }
     }, [lifecycleKey, engineSelected, configuration])
+
+    useEffect(
+        () => () => {
+            latestOptionsRef.current.enqueuePorcupine(() =>
+                latestOptionsRef.current.releasePorcupine(),
+            )
+        },
+        [],
+    )
 }

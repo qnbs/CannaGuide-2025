@@ -240,9 +240,9 @@ export const common = {
             consentRequired: 'Permite primero el reconocimiento de voz del navegador.',
             startFailed: 'No se pudo iniciar la escucha.',
             porcupineMissingKey:
-                'La palabra de activaci\u00F3n Porcupine no est\u00E1 escuchando: a\u00F1ade una clave de acceso de Picovoice en Ajustes.',
+                'La escucha de la palabra clave Porcupine no est\u00E1 activa: a\u00F1ade una clave de acceso de Picovoice en Ajustes.',
             porcupineStartFailed:
-                'No se pudo iniciar la palabra de activaci\u00F3n Porcupine. Revisa tu clave de acceso y los permisos del micr\u00F3fono.',
+                'No se pudo iniciar la escucha de la palabra clave Porcupine. Revisa tu clave de acceso y los permisos del micr\u00F3fono.',
             localOnly:
                 'La entrada de voz est\u00E1 desactivada en el Modo Solo Local: el reconocimiento de voz del navegador puede procesar el audio en l\u00EDnea.',
             notUnderstood: 'No se entendio. Intenta de nuevo.',

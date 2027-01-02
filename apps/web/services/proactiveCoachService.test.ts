@@ -776,4 +776,30 @@ describe('proactiveCoachService', () => {
 
         proactiveCoachService.dispose()
     })
+
+    it('cancels a pending debounce timer on dispose()', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        const adviceMock = vi.mocked(getUnaskedPlantAdvice)
+        adviceMock.mockClear()
+
+        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+
+        const hotPlant = {
+            id: 'p-timer',
+            name: 'Timer Plant',
+            environment: { internalTemperature: 35, internalHumidity: 55, vpd: 1.0, co2Level: 400 },
+            medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+        }
+
+        proactiveCoachService.init(createMockStore(hotPlant) as never)
+        // Dispose before the 2s debounce fires
+        await vi.advanceTimersByTimeAsync(1000)
+        proactiveCoachService.dispose()
+
+        // Advance well past the debounce window -> no AI call and no alert
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(adviceMock).not.toHaveBeenCalled()
+        expect(freshAlertsStore.getState().alerts).toHaveLength(0)
+    })
 })

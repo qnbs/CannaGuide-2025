@@ -67,6 +67,7 @@ let pendingCalls = 0
 const MAX_CONCURRENT_CALLS = 2
 
 let unsubscribe: (() => void) | null = null
+let debounceTimer: number | undefined
 let serviceGeneration = 0
 
 // ---------------------------------------------------------------------------
@@ -364,10 +365,10 @@ export const proactiveCoachService = {
 
         // Debounce: only evaluate after 2 seconds of no state changes to
         // avoid thrashing during rapid simulation ticks.
-        let timer: number | undefined
         unsubscribe = store.subscribe(() => {
-            clearTimeout(timer)
-            timer = window.setTimeout(() => {
+            clearTimeout(debounceTimer)
+            debounceTimer = window.setTimeout(() => {
+                debounceTimer = undefined
                 const mayNotify = () => {
                     const notifications = store.getState().settings?.settings?.notifications
                     return (
@@ -383,6 +384,8 @@ export const proactiveCoachService = {
 
     /** Tear down the subscription (used in tests or cleanup). */
     dispose(): void {
+        clearTimeout(debounceTimer)
+        debounceTimer = undefined
         if (unsubscribe) {
             unsubscribe()
             unsubscribe = null

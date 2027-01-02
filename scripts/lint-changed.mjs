@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { eslintHookCacheArgs } from './lint-scopes.mjs'
 
 const LINT_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
 
@@ -135,16 +136,7 @@ function changedFilesOrExit(baseRef) {
     }
 }
 
-function resolveHookCacheArgs() {
-    if (process.argv.includes('--no-cache') || process.env.CI === 'true') return []
-    return [
-        '--cache',
-        '--cache-strategy',
-        'content',
-        '--cache-location',
-        'node_modules/.cache/eslint/hooks.cache',
-    ]
-}
+const isCacheEnabled = () => !process.argv.includes('--no-cache') && process.env.CI !== 'true'
 
 function main() {
     const inGitRepo = tryRunGit(['rev-parse', '--is-inside-work-tree']) === 'true'
@@ -161,7 +153,7 @@ function main() {
         process.exit(0)
     }
 
-    const cacheArgs = resolveHookCacheArgs()
+    const cacheArgs = eslintHookCacheArgs(isCacheEnabled())
 
     console.log(`[lint:changed] Linting ${changedFiles.length} changed files (base: ${baseRef}).`)
     const result = spawnSync(

@@ -25,7 +25,7 @@ const CONFIG_PATH = new URL('./lint-burndown.config.json', import.meta.url)
 const TAG = '[lint:scopes]'
 export const HOOK_ESLINT_CACHE_LOCATION = 'node_modules/.cache/eslint/hooks.cache'
 
-const cacheArgsFor = (enabled) =>
+export const eslintHookCacheArgs = (enabled) =>
     enabled
         ? ['--cache', '--cache-strategy', 'content', '--cache-location', HOOK_ESLINT_CACHE_LOCATION]
         : []
@@ -36,7 +36,7 @@ export function buildEslintArgs(targets, options) {
         '--report-unused-disable-directives',
         '--max-warnings',
         '0',
-        ...cacheArgsFor(useCache),
+        ...eslintHookCacheArgs(useCache),
         ...targets,
     ]
 }
@@ -91,24 +91,19 @@ function changedFiles() {
         .filter((file) => existsSync(file)) // a deleted file cannot be linted
 }
 
-function resolveLintTargets(onlyChanged, strictScopes) {
-    if (!onlyChanged) {
+export function resolveLintTargets(onlyChanged, strictScopes, changed = changedFiles()) {
+    if (!onlyChanged || changed === null) {
         console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
-        return strictScopes
-    }
-    const changed = changedFiles()
-    if (changed === null) {
-        console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
-        return strictScopes
+        return { targets: strictScopes, scoped: false }
     }
     const scopePatterns = strictScopes.map(scopeToRegExp)
     const matched = changed.filter((file) => matchesScope(file, scopePatterns))
     if (matched.length === 0) {
         console.log(`${TAG} No changed file falls in a strict scope. Skipping.`)
-        return []
+        return { targets: [], scoped: true }
     }
     console.log(`${TAG} Strict lint for ${matched.length} changed file(s).`)
-    return matched
+    return { targets: matched, scoped: true }
 }
 
 function main() {
@@ -121,10 +116,10 @@ function main() {
         process.exit(0)
     }
 
-    const targets = resolveLintTargets(onlyChanged, strictScopes)
+    const { targets, scoped } = resolveLintTargets(onlyChanged, strictScopes)
     if (targets.length === 0) process.exit(0)
 
-    const args = buildEslintArgs(targets, { onlyChanged, noCache })
+    const args = buildEslintArgs(targets, { onlyChanged: scoped, noCache })
     const eslint = resolveLocalTool('eslint')
     const result = spawnSync(eslint.command, [...eslint.argsPrefix, ...args], {
         stdio: 'inherit',

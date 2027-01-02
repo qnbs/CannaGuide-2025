@@ -689,9 +689,16 @@ test('actual pre-push rejects ref deletions and releases its repository lock', (
 })
 
 test('lint-scopes enables shared content ESLint cache only for --changed runs', async () => {
-    const { buildEslintArgs, HOOK_ESLINT_CACHE_LOCATION } = await import('../lint-scopes.mjs')
+    const { buildEslintArgs, resolveLintTargets, HOOK_ESLINT_CACHE_LOCATION } =
+        await import('../lint-scopes.mjs')
     const fullArgs = buildEslintArgs(['apps/web/services/**/*.ts'], { onlyChanged: false })
     assert.ok(!fullArgs.includes('--cache'))
+
+    const fallback = resolveLintTargets(true, ['apps/web/services/**/*.ts'], null)
+    assert.equal(fallback.scoped, false)
+    assert.ok(
+        !buildEslintArgs(fallback.targets, { onlyChanged: fallback.scoped }).includes('--cache'),
+    )
 
     const changedArgs = buildEslintArgs(['apps/web/services/foo.ts'], { onlyChanged: true })
     assert.ok(changedArgs.includes('--cache'))

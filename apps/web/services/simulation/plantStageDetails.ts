@@ -1,15 +1,52 @@
 import { PlantStage } from '@/types'
 
+export type StageThresholdRange = {
+    min: number
+    max: number
+}
+
 export type PlantStageDetail = {
     duration: number
     idealVitals: {
-        ph: { min: number; max: number }
-        ec: { min: number; max: number }
-        vpd: { min: number; max: number }
-        temp: { min: number; max: number }
+        ph: StageThresholdRange
+        ec: StageThresholdRange
+        vpd: StageThresholdRange
+        temp: StageThresholdRange
     }
     nutrientRatio: { n: number; p: number; k: number }
     biomassPartitioning: { roots: number; stem: number; leaves: number; flowers: number }
+}
+
+const POST_HARVEST_STAGES = new Set<PlantStage>([
+    PlantStage.Drying,
+    PlantStage.Curing,
+    PlantStage.Finished,
+])
+
+export const STAGE_HUMIDITY_THRESHOLDS: Partial<Record<PlantStage, StageThresholdRange>> = {
+    [PlantStage.Seed]: { min: 60, max: 80 },
+    [PlantStage.Germination]: { min: 60, max: 80 },
+    [PlantStage.Seedling]: { min: 60, max: 75 },
+    [PlantStage.Vegetative]: { min: 40, max: 70 },
+    [PlantStage.Flowering]: { min: 30, max: 50 },
+    [PlantStage.Harvest]: { min: 35, max: 55 },
+}
+
+/**
+ * Default starting climate for a new Seed plant, chosen inside the shared
+ * Seed temperature (22-26 C), humidity (60-80%), and VPD (0.4-0.8 kPa) targets.
+ */
+export const SEED_INITIAL_CLIMATE = {
+    temperature: 23,
+    humidity: 79,
+} as const
+
+export const isPostHarvestStage = (stage: PlantStage): boolean => POST_HARVEST_STAGES.has(stage)
+
+export const getStageVpdTarget = (stage: PlantStage): StageThresholdRange | null => {
+    const vpd = PLANT_STAGE_DETAILS[stage]?.idealVitals.vpd
+    if (!vpd || vpd.max <= 0) return null
+    return vpd
 }
 
 /** Stage metadata for the mechanistic plant simulation model. */

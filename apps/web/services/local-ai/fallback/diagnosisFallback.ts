@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 
 import { PlantStage, type Plant, type Language } from '@/types'
+import { getStageVpdTarget } from '@/services/simulation/plantStageDetails'
 import { localizeStr } from './localeHelpers'
 
 export interface PlantDiagnostic {
@@ -13,12 +14,8 @@ export interface PlantDiagnostic {
 }
 
 function analyzeVpd(vpd: number, stage: PlantStage, lang: Language): string | null {
-    const ideal =
-        stage === PlantStage.Seedling || stage === PlantStage.Germination
-            ? { min: 0.4, max: 0.8 }
-            : stage === PlantStage.Flowering
-              ? { min: 1.0, max: 1.5 }
-              : { min: 0.8, max: 1.2 }
+    const ideal = getStageVpdTarget(stage)
+    if (!ideal) return null
 
     if (vpd < ideal.min) {
         return localizeStr(lang, {

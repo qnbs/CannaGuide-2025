@@ -241,6 +241,10 @@ export const common = {
             notAllowed: 'Acces au microphone refuse.',
             consentRequired: 'Autorisez la reconnaissance vocale du navigateur avant de parler.',
             startFailed: "Impossible de demarrer l'ecoute.",
+            porcupineMissingKey:
+                "Le mot d'activation Porcupine n'\u00E9coute pas : ajoutez une cl\u00E9 d'acc\u00E8s Picovoice dans les Param\u00E8tres.",
+            porcupineStartFailed:
+                "Impossible de d\u00E9marrer le mot d'activation Porcupine. V\u00E9rifiez votre cl\u00E9 d'acc\u00E8s et les autorisations du microphone.",
             localOnly:
                 "La saisie vocale est d\u00E9sactiv\u00E9e en mode local uniquement : la reconnaissance vocale du navigateur peut traiter l'audio en ligne.",
             notUnderstood: 'Pas compris. Veuillez reessayer.',

@@ -9,6 +9,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 ### Fixed
 
 - **New plants no longer start with duplicate critical coach warnings, and proactive alerts show the AI disclaimer.** Default seed-stage climate values now stay within the shared stage VPD target, field-capacity moisture no longer triggers a false critical warning, simultaneous out-of-range values produce one combined AI request and alert banner listing every affected metric, and the banner displays the shared AI disclaimer. ([#1114](https://github.com/qnbs/CannaGuide-2025/issues/1114))
+- **Porcupine wake-word failures are now announced instead of failing silently.** When Porcupine is selected without a Picovoice access key or fails to start, the app shows a visible error notification and updates the screen-reader status region across all five languages without falling back to browser speech recognition. ([#1072](https://github.com/qnbs/CannaGuide-2025/issues/1072))
 - **Canceling the large local language model download now stays canceled.** Late progress and completion are ignored, the late engine is unloaded, and a new download can start without the canceled one changing its state. ([#696](https://github.com/qnbs/CannaGuide-2025/issues/696))
 
 ### Security

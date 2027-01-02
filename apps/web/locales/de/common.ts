@@ -231,6 +231,10 @@ export const common = {
             notAllowed: 'Mikrofonzugriff verweigert.',
             consentRequired: 'Erteile zuerst die Zustimmung zur Browser-Spracherkennung.',
             startFailed: 'Zuhören konnte nicht gestartet werden.',
+            porcupineMissingKey:
+                'Porcupine-Aktivierungswort hört nicht zu: Hinterlege einen Picovoice-Zugriffsschlüssel in den Einstellungen.',
+            porcupineStartFailed:
+                'Porcupine-Aktivierungswort konnte nicht gestartet werden. Prüfe Zugriffsschlüssel und Mikrofonberechtigung.',
             localOnly:
                 'Spracheingabe ist im Nur-Lokal-Modus aus: Die Spracherkennung des Browsers kann Audio online verarbeiten.',
             notUnderstood: 'Nicht verstanden. Bitte versuche es erneut.',

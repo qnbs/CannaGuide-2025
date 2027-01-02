@@ -73,6 +73,8 @@ export const common = {
         ...enCommon.imageGenCapability,
         localOnly:
             "Le g\u00E9n\u00E9rateur d'images local ne d\u00E9marre pas en mode local uniquement.",
+        pipelineUnavailable:
+            "La g\u00E9n\u00E9ration d'images locale n'est pas disponible dans cette version.",
     },
     otherTab: {
         title: 'Ouvert dans un autre onglet',

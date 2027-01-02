@@ -15,6 +15,7 @@ export const common = {
     outOfStock: 'Out of stock',
     imageGenCapability: {
         localOnly: 'The local image generator does not start in Local-Only Mode.',
+        pipelineUnavailable: 'Local image generation is currently unavailable in this build.',
         webgpuRequired: 'WebGPU is required for image generation. This device only supports WASM.',
         deviceInsufficient: 'Device capabilities are insufficient for image generation.',
         insufficientVram:

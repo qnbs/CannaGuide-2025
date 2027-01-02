@@ -8,6 +8,7 @@ All notable changes to CannaGuide 2025 are documented in this file. Format follo
 
 ### Fixed
 
+- **The local strain image generator no longer displays a broken Generate button.** Because the installed `@xenova/transformers` runtime does not provide `AutoPipelineForText2Image`, capability detection now reports local image generation unavailable with a clear message and a test guards against missing pipeline exports. ([#1074](https://github.com/qnbs/CannaGuide-2025/issues/1074))
 - **Porcupine wake-word failures are now announced instead of failing silently.** When Porcupine is selected without a Picovoice access key or fails to start, the app shows a visible error notification and updates the screen-reader status region across all five languages without falling back to browser speech recognition. ([#1072](https://github.com/qnbs/CannaGuide-2025/issues/1072))
 - **Canceling the large local language model download now stays canceled.** Late progress and completion are ignored, the late engine is unloaded, and a new download can start without the canceled one changing its state. ([#696](https://github.com/qnbs/CannaGuide-2025/issues/696))
 

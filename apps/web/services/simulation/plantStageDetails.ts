@@ -32,6 +32,21 @@ export const STAGE_HUMIDITY_THRESHOLDS: Partial<Record<PlantStage, StageThreshol
     [PlantStage.Harvest]: { min: 35, max: 55 },
 }
 
+/**
+ * Default starting climate for a new Seed plant, chosen inside the shared
+ * Seed temperature (22-26 C), humidity (60-80%), and VPD (0.4-0.8 kPa) targets.
+ */
+export const SEED_INITIAL_CLIMATE = {
+    temperature: 23,
+    humidity: 79,
+} as const
+
+/** Untouched pre-fix Seed defaults that produced a ~1.04 kPa VPD on startup. */
+export const LEGACY_SEED_DEFAULT_CLIMATE = {
+    temperature: 24,
+    humidity: 65,
+} as const
+
 export const isPostHarvestStage = (stage: PlantStage): boolean => POST_HARVEST_STAGES.has(stage)
 
 export const getStageVpdTarget = (stage: PlantStage): StageThresholdRange | null => {

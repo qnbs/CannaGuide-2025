@@ -12,6 +12,7 @@
 
 import type { AppStore, RootState } from '@/stores/store'
 import { useAlertsStore, type AlertBreach, type AlertMetric } from '@/stores/useAlertsStore'
+import { getT } from '@/i18n'
 import { secureRandom } from '@/utils/random'
 import { PlantStage, type Plant } from '@/types'
 import { DEFAULT_GROW_ID, DEFAULT_GROW_NAME } from '@/constants'
@@ -57,6 +58,9 @@ const COOLDOWN_SESSION_KEY = 'cannaguide_coach_cooldown'
 
 /** In-memory mirror of sessionStorage cooldown (faster lookup). */
 const cooldownMap = new Map<string, number>()
+
+/** Tracks plant:metric keys with an in-flight AI request to prevent duplicates without locking out failures. */
+const inFlightBreaches = new Set<string>()
 
 /** Prevents concurrent AI calls from stacking up. */
 let pendingCalls = 0
@@ -114,16 +118,33 @@ function saveCooldownToSession(): void {
     }
 }
 
+const breachKey = (plantId: string, metric: AlertMetric): string => `${plantId}:${metric}`
+
 function isCooldownActive(plantId: string, metric: AlertMetric): boolean {
-    const key = `${plantId}:${metric}`
-    const lastAlert = cooldownMap.get(key)
+    const lastAlert = cooldownMap.get(breachKey(plantId, metric))
     if (lastAlert === undefined) return false
     return Date.now() - lastAlert < COOLDOWN_MS
 }
 
+function isBreachSuppressed(plantId: string, metric: AlertMetric): boolean {
+    return inFlightBreaches.has(breachKey(plantId, metric)) || isCooldownActive(plantId, metric)
+}
+
 function setCooldown(plantId: string, metric: AlertMetric): void {
-    cooldownMap.set(`${plantId}:${metric}`, Date.now())
+    cooldownMap.set(breachKey(plantId, metric), Date.now())
     saveCooldownToSession()
+}
+
+function markBreachesInFlight(plantId: string, breaches: readonly AlertBreach[]): void {
+    for (const breach of breaches) {
+        inFlightBreaches.add(breachKey(plantId, breach.metric))
+    }
+}
+
+function clearBreachesInFlight(plantId: string, breaches: readonly AlertBreach[]): void {
+    for (const breach of breaches) {
+        inFlightBreaches.delete(breachKey(plantId, breach.metric))
+    }
 }
 
 function detectBreaches(plant: Plant): AlertBreach[] {
@@ -170,18 +191,19 @@ interface AdviceRequestContext {
     mayNotify: () => boolean
 }
 
-const metricNotificationLabels: Record<AlertMetric, string> = {
-    temperature: 'Temperature',
-    humidity: 'Humidity',
-    vpd: 'VPD',
-    ph: 'pH',
-    ec: 'EC',
-    co2: 'CO2',
-    moisture: 'Moisture',
+/** One getT() call per metric with a fixed key string so the i18n usage check sees every key. */
+const METRIC_NOTIFICATION_LABELS: Record<AlertMetric, () => string> = {
+    temperature: () => String(getT()('common.metrics.temperature')),
+    humidity: () => String(getT()('common.metrics.humidity')),
+    vpd: () => String(getT()('common.metrics.vpd')),
+    ph: () => String(getT()('common.metrics.ph')),
+    ec: () => String(getT()('common.metrics.ec')),
+    co2: () => String(getT()('common.metrics.co2')),
+    moisture: () => String(getT()('common.metrics.moisture')),
 }
 
 function formatNotificationMetrics(breaches: readonly AlertBreach[]): string {
-    return breaches.map((breach) => metricNotificationLabels[breach.metric]).join(', ')
+    return breaches.map((breach) => METRIC_NOTIFICATION_LABELS[breach.metric]()).join(', ')
 }
 
 async function dispatchProactiveNotification(
@@ -194,9 +216,10 @@ async function dispatchProactiveNotification(
         if (!mayNotify() || breaches.length === 0) return
         const { sendNotification } = await import('@/services/nativeBridgeService')
         const metricTag = breaches.map((breach) => breach.metric).join('_')
+        const criticalLabel = String(getT()('common.critical'))
         void sendNotification(
             {
-                title: `${plant.name}: ${formatNotificationMetrics(breaches)} critical`,
+                title: `${plant.name}: ${formatNotificationMetrics(breaches)} ${criticalLabel}`,
                 body: advice.slice(0, 200),
                 tag: `coach_${plant.id}_${metricTag}`,
             },
@@ -254,6 +277,7 @@ async function requestAiAdvice(
     if (!primary || pendingCalls >= MAX_CONCURRENT_CALLS) return
 
     pendingCalls++
+    markBreachesInFlight(plant.id, breaches)
     try {
         const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
         const response = await getUnaskedPlantAdvice(plant, getCoachLanguage())
@@ -261,12 +285,13 @@ async function requestAiAdvice(
         if (!advice) return
 
         recordCoachAlert({ plant, primary, breaches, advice, context })
-        await dispatchProactiveNotification(plant, breaches, advice, context.mayNotify)
         markBreachCooldowns(plant.id, breaches)
+        await dispatchProactiveNotification(plant, breaches, advice, context.mayNotify)
     } catch {
         // Silently swallow -- the coach is best-effort
         console.debug('[ProactiveCoach] AI advice request failed for', primary.metric)
     } finally {
+        clearBreachesInFlight(plant.id, breaches)
         pendingCalls--
     }
 }
@@ -287,16 +312,12 @@ function handleStateChange(state: RootState, mayNotify: () => boolean): void {
         const growName = growEntity?.name ?? DEFAULT_GROW_NAME
 
         const breaches = detectBreaches(plant).filter(
-            (breach) => !isCooldownActive(plant.id, breach.metric),
+            (breach) => !isBreachSuppressed(plant.id, breach.metric),
         )
         if (breaches.length === 0) continue
 
-        // Set cooldown immediately to prevent duplicate calls before
-        // the async AI request resolves.
-        for (const breach of breaches) {
-            setCooldown(plant.id, breach.metric)
-        }
-        // Fire-and-forget -- non-blocking
+        // Fire-and-forget -- non-blocking; requestAiAdvice marks breaches in-flight
+        // synchronously and only records the 2h cooldown once an alert is created.
         void requestAiAdvice(plant, breaches, { growId, growName, mayNotify })
     }
 }
@@ -341,5 +362,6 @@ export const proactiveCoachService = {
             unsubscribe = null
         }
         cooldownMap.clear()
+        inFlightBreaches.clear()
     },
 }

@@ -5,6 +5,11 @@ import {
     ensureSimulationRootShape,
     patchLegacyPlantShape,
 } from '@/services/migration/legacyPlantPatches'
+import {
+    getStageVpdTarget,
+    LEGACY_SEED_DEFAULT_CLIMATE,
+    SEED_INITIAL_CLIMATE,
+} from '@/services/simulation/plantStageDetails'
 
 describe('legacyPlantPatches', () => {
     it('ensureSimulationRootShape seeds slots and removes dev multiplier', () => {
@@ -37,5 +42,54 @@ describe('legacyPlantPatches', () => {
         patchLegacyPlantShape(plantWithGarbage)
         expect(plantWithGarbage.tasks).toEqual([])
         expect(plantWithGarbage.problems).toEqual([])
+    })
+
+    it('migrates untouched legacy Seed defaults into the shared Seed VPD range', () => {
+        const legacySeed = {
+            stage: PlantStage.Seed,
+            environment: {
+                internalTemperature: LEGACY_SEED_DEFAULT_CLIMATE.temperature,
+                internalHumidity: LEGACY_SEED_DEFAULT_CLIMATE.humidity,
+                vpd: 1.04,
+                co2Level: 400,
+            },
+        } as unknown as LegacyPlant
+        patchLegacyPlantShape(legacySeed)
+
+        const env = legacySeed.environment as Record<string, number>
+        const target = getStageVpdTarget(PlantStage.Seed)
+        expect(target).not.toBeNull()
+        if (!target) return
+        expect(env.internalTemperature).toBe(SEED_INITIAL_CLIMATE.temperature)
+        expect(env.internalHumidity).toBe(SEED_INITIAL_CLIMATE.humidity)
+        expect(env.vpd).toBeGreaterThanOrEqual(target.min)
+        expect(env.vpd).toBeLessThanOrEqual(target.max)
+    })
+
+    it('preserves custom Seed climates and non-Seed plants at 24C / 65% RH', () => {
+        const customSeed = {
+            stage: PlantStage.Seed,
+            environment: {
+                internalTemperature: 25,
+                internalHumidity: 70,
+                vpd: 0.95,
+                co2Level: 400,
+            },
+        } as unknown as LegacyPlant
+        const vegPlant = {
+            stage: PlantStage.Vegetative,
+            environment: {
+                internalTemperature: 24,
+                internalHumidity: 65,
+                vpd: 1.04,
+                co2Level: 400,
+            },
+        } as unknown as LegacyPlant
+
+        patchLegacyPlantShape(customSeed)
+        patchLegacyPlantShape(vegPlant)
+
+        expect((customSeed.environment as Record<string, number>).internalHumidity).toBe(70)
+        expect((vegPlant.environment as Record<string, number>).internalHumidity).toBe(65)
     })
 })

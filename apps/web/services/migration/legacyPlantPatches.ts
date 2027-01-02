@@ -1,9 +1,13 @@
 import { PlantStage } from '@/types'
+import { calculateVPD } from '@/lib/vpd/calculator'
 import type { LegacyPlant } from '@/services/migration/migrationTypes'
+import {
+    LEGACY_SEED_DEFAULT_CLIMATE,
+    SEED_INITIAL_CLIMATE,
+} from '@/services/simulation/plantStageDetails'
 
 /* eslint-disable @typescript-eslint/no-unsafe-type-assertion --
  * Persisted state from IndexedDB has unknown shapes; runtime narrowing via typeof checks. */
-
 
 export const ensureSimulationRootShape = (sim: Record<string, unknown>): void => {
     if (!Array.isArray(sim.plantSlots)) {
@@ -92,22 +96,57 @@ const ensureLegacyHarvestData = (plant: LegacyPlant): void => {
     }
 }
 
-const ensureLegacyEnvironment = (plant: LegacyPlant): void => {
-    if (!plant.environment || typeof plant.environment !== 'object') {
-        plant.environment = {
-            internalTemperature: 24,
-            internalHumidity: 65,
-            vpd: 0,
+interface LegacyEnvironmentDefaults {
+    internalTemperature: number
+    internalHumidity: number
+    vpd: number
+    co2Level: number
+}
+
+const defaultLegacyEnvironment = (isSeed: boolean): LegacyEnvironmentDefaults => {
+    if (isSeed) {
+        return {
+            internalTemperature: SEED_INITIAL_CLIMATE.temperature,
+            internalHumidity: SEED_INITIAL_CLIMATE.humidity,
+            vpd: calculateVPD(SEED_INITIAL_CLIMATE.temperature, SEED_INITIAL_CLIMATE.humidity),
             co2Level: 400,
         }
+    }
+    return {
+        internalTemperature: LEGACY_SEED_DEFAULT_CLIMATE.temperature,
+        internalHumidity: LEGACY_SEED_DEFAULT_CLIMATE.humidity,
+        vpd: 0,
+        co2Level: 400,
+    }
+}
+
+const isLegacySeedDefaultClimate = (environment: Record<string, unknown>): boolean =>
+    environment.internalTemperature === LEGACY_SEED_DEFAULT_CLIMATE.temperature &&
+    environment.internalHumidity === LEGACY_SEED_DEFAULT_CLIMATE.humidity
+
+const migrateLegacySeedEnvironment = (
+    plant: LegacyPlant,
+    environment: Record<string, unknown>,
+): void => {
+    if (plant.stage !== PlantStage.Seed || !isLegacySeedDefaultClimate(environment)) return
+    environment.internalTemperature = SEED_INITIAL_CLIMATE.temperature
+    environment.internalHumidity = SEED_INITIAL_CLIMATE.humidity
+    environment.vpd = calculateVPD(SEED_INITIAL_CLIMATE.temperature, SEED_INITIAL_CLIMATE.humidity)
+}
+
+const ensureLegacyEnvironment = (plant: LegacyPlant): void => {
+    const defaults = defaultLegacyEnvironment(plant.stage === PlantStage.Seed)
+    if (!plant.environment || typeof plant.environment !== 'object') {
+        plant.environment = defaults
         return
     }
 
     const environment = plant.environment as Record<string, unknown>
-    if (typeof environment.internalTemperature !== 'number') environment.internalTemperature = 24
-    if (typeof environment.internalHumidity !== 'number') environment.internalHumidity = 65
-    if (typeof environment.vpd !== 'number') environment.vpd = 0
-    if (typeof environment.co2Level !== 'number') environment.co2Level = 400
+    ensureNumeric(environment, 'internalTemperature', defaults.internalTemperature)
+    ensureNumeric(environment, 'internalHumidity', defaults.internalHumidity)
+    ensureNumeric(environment, 'vpd', defaults.vpd)
+    ensureNumeric(environment, 'co2Level', defaults.co2Level)
+    migrateLegacySeedEnvironment(plant, environment)
 }
 
 const ensureLegacyRootSystem = (plant: LegacyPlant): void => {

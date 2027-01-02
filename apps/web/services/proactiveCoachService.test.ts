@@ -603,6 +603,108 @@ describe('proactiveCoachService', () => {
 
         expect(getUnaskedPlantAdvice).toHaveBeenCalledTimes(1)
         expect(alerts).toHaveLength(1)
-        expect(alerts[0]?.breaches?.map((b) => b.metric)).toEqual(['temperature', 'humidity'])
+        expect(alerts[0]?.breaches).toEqual([
+            { metric: 'temperature', value: 35 },
+            { metric: 'humidity', value: 90 },
+        ])
+    })
+
+    it('does not lock out retries for 2 hours when AI advice fails or returns empty', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        const adviceMock = vi.mocked(getUnaskedPlantAdvice)
+        adviceMock
+            .mockClear()
+            .mockRejectedValueOnce(new Error('temporary error'))
+            .mockResolvedValueOnce({ content: '   ' } as never)
+            .mockResolvedValueOnce({ content: 'Cool the tent down.' } as never)
+
+        const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+        const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+
+        let notifyStore: (() => void) | undefined
+        const hotPlant = {
+            id: 'p-retry',
+            name: 'Retry Plant',
+            environment: { internalTemperature: 35, internalHumidity: 55, vpd: 1.0, co2Level: 400 },
+            medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+        }
+        const store = {
+            ...createMockStore(hotPlant),
+            subscribe: vi.fn((cb: () => void) => {
+                notifyStore = cb
+                cb()
+                return () => undefined
+            }),
+        }
+
+        proactiveCoachService.init(store as never)
+
+        // 1st attempt rejects -> no alert, no cooldown
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(freshAlertsStore.getState().alerts).toHaveLength(0)
+
+        // 2nd attempt returns blank advice -> still no alert, no cooldown
+        notifyStore?.()
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(freshAlertsStore.getState().alerts).toHaveLength(0)
+
+        // 3rd attempt succeeds immediately without waiting 2 hours
+        notifyStore?.()
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(freshAlertsStore.getState().alerts).toHaveLength(1)
+        expect(adviceMock).toHaveBeenCalledTimes(3)
+
+        proactiveCoachService.dispose()
+    })
+
+    it('localizes combined notification titles using the active locale', async () => {
+        const { changeAppLanguage, i18nInstance, i18nPromise } = await import('@/i18n')
+        await i18nPromise
+        const { sendNotification } = await import('@/services/nativeBridgeService')
+        const notifyMock = vi.mocked(sendNotification)
+        notifyMock.mockClear()
+
+        const previousLang = i18nInstance.language === 'de' ? 'de' : 'en'
+        await changeAppLanguage('de')
+        try {
+            const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+            const store = createMockStore(
+                {
+                    id: 'p-i18n',
+                    name: 'Alpen Haze',
+                    environment: {
+                        internalTemperature: 35,
+                        internalHumidity: 90,
+                        vpd: 1.0,
+                        co2Level: 400,
+                    },
+                    medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+                },
+                {
+                    settings: {
+                        settings: {
+                            notifications: {
+                                enabled: true,
+                                userOptedIn: true,
+                                problemDetected: true,
+                            },
+                        },
+                    },
+                },
+            )
+
+            proactiveCoachService.init(store as never)
+            await vi.advanceTimersByTimeAsync(2500)
+            proactiveCoachService.dispose()
+
+            expect(notifyMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: 'Alpen Haze: Temp, Feuchtigkeit kritisch',
+                }),
+                expect.any(Function),
+            )
+        } finally {
+            await changeAppLanguage(previousLang)
+        }
     })
 })

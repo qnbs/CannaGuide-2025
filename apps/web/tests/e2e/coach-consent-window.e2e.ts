@@ -25,8 +25,18 @@ test('starting a grow does not open the cloud consent window', async ({ page }) 
         .first()
         .click()
 
+    // GH #1114: a newly created default Seed plant starts inside its climate targets and
+    // must not emit a critical coach alert on its own.
+    await expect(page.getByRole('alert').filter({ hasText: /critical/i })).toHaveCount(0)
+
+    // Now push the Seed plant out of its climate range via the Environment controls so the
+    // proactive coach triggers on its own without user-initiated AI action.
+    await page.getByRole('tab', { name: 'Environment' }).click()
+    await page.getByRole('button', { name: 'Flowering', exact: true }).click()
+    await page.getByRole('button', { name: 'Log Readings', exact: true }).click()
+
     // The coach has answered on its own, and without consent the answer came from the device.
-    const advice = page.getByRole('alert').filter({ hasText: /VPD critical/ })
+    const advice = page.getByRole('alert').filter({ hasText: /Humidity.*VPD/ })
     await expect(advice).toContainText('Status: Northern Lights #1', { timeout: 20_000 })
     await expect(page.getByTestId('provider-consent-use-local-ai')).toHaveCount(0)
 })

@@ -11,64 +11,39 @@
 // ---------------------------------------------------------------------------
 
 import type { AppStore, RootState } from '@/stores/store'
-import { useAlertsStore, type AlertMetric } from '@/stores/useAlertsStore'
+import { useAlertsStore, type AlertBreach, type AlertMetric } from '@/stores/useAlertsStore'
 import { secureRandom } from '@/utils/random'
 import { PlantStage, type Plant } from '@/types'
 import { DEFAULT_GROW_ID, DEFAULT_GROW_NAME } from '@/constants'
+import {
+    getStageVpdTarget,
+    isPostHarvestStage,
+    STAGE_HUMIDITY_THRESHOLDS,
+    type StageThresholdRange,
+} from '@/services/simulation/plantStageDetails'
 
 // ---------------------------------------------------------------------------
 // Threshold configuration
 // ---------------------------------------------------------------------------
 
-interface ThresholdRange {
-    min: number
-    max: number
-}
-
 /** Global fallback thresholds (all stages). */
-const THRESHOLDS: Record<AlertMetric, ThresholdRange> = {
+const THRESHOLDS: Record<AlertMetric, StageThresholdRange> = {
     temperature: { min: 16, max: 30 },
     humidity: { min: 30, max: 75 },
     vpd: { min: 0.4, max: 1.6 },
     ph: { min: 5.5, max: 7.0 },
     ec: { min: 0.5, max: 3.0 },
     co2: { min: 300, max: 1500 },
-    moisture: { min: 20, max: 90 },
+    moisture: { min: 20, max: 100 },
 }
 
-/**
- * Stage-specific overrides for metrics that vary significantly across growth
- * phases. Any metric not listed here falls back to THRESHOLDS.
- * VPD optimums: seedling 0.4-0.8, vegetative 0.8-1.2, flowering 1.0-1.6.
- */
-const STAGE_THRESHOLDS: Partial<Record<PlantStage, Partial<Record<AlertMetric, ThresholdRange>>>> =
-    {
-        [PlantStage.Seed]: {
-            vpd: { min: 0.4, max: 0.8 },
-            temperature: { min: 20, max: 28 },
-            humidity: { min: 60, max: 80 },
-        },
-        [PlantStage.Germination]: {
-            vpd: { min: 0.4, max: 0.8 },
-            temperature: { min: 20, max: 28 },
-            humidity: { min: 60, max: 80 },
-        },
-        [PlantStage.Seedling]: {
-            vpd: { min: 0.4, max: 0.8 },
-            temperature: { min: 20, max: 28 },
-            humidity: { min: 60, max: 75 },
-        },
-        [PlantStage.Vegetative]: {
-            vpd: { min: 0.8, max: 1.2 },
-            temperature: { min: 18, max: 28 },
-            humidity: { min: 40, max: 70 },
-        },
-        [PlantStage.Flowering]: {
-            vpd: { min: 1.0, max: 1.6 },
-            temperature: { min: 17, max: 27 },
-            humidity: { min: 30, max: 50 },
-        },
-    }
+const STAGE_TEMPERATURE_THRESHOLDS: Partial<Record<PlantStage, StageThresholdRange>> = {
+    [PlantStage.Seed]: { min: 20, max: 28 },
+    [PlantStage.Germination]: { min: 20, max: 28 },
+    [PlantStage.Seedling]: { min: 20, max: 28 },
+    [PlantStage.Vegetative]: { min: 18, max: 28 },
+    [PlantStage.Flowering]: { min: 17, max: 27 },
+}
 
 /** Cooldown per metric per plant in milliseconds (2 hours). */
 const COOLDOWN_MS = 2 * 60 * 60 * 1000
@@ -93,9 +68,16 @@ let unsubscribe: (() => void) | null = null
 // Stage-aware threshold resolution
 // ---------------------------------------------------------------------------
 
-function resolveThreshold(stage: PlantStage, metric: AlertMetric): ThresholdRange {
-    const stageOverride = STAGE_THRESHOLDS[stage]
-    return stageOverride?.[metric] ?? THRESHOLDS[metric]
+const STAGE_THRESHOLD_RESOLVERS: Partial<
+    Record<AlertMetric, (stage: PlantStage) => StageThresholdRange | null | undefined>
+> = {
+    vpd: getStageVpdTarget,
+    humidity: (stage) => STAGE_HUMIDITY_THRESHOLDS[stage],
+    temperature: (stage) => STAGE_TEMPERATURE_THRESHOLDS[stage],
+}
+
+function resolveThreshold(stage: PlantStage, metric: AlertMetric): StageThresholdRange {
+    return STAGE_THRESHOLD_RESOLVERS[metric]?.(stage) ?? THRESHOLDS[metric]
 }
 
 // ---------------------------------------------------------------------------
@@ -144,16 +126,15 @@ function setCooldown(plantId: string, metric: AlertMetric): void {
     saveCooldownToSession()
 }
 
-interface Breach {
-    metric: AlertMetric
-    value: number
-}
+function detectBreaches(plant: Plant): AlertBreach[] {
+    const stage: PlantStage = (plant.stage as PlantStage) ?? PlantStage.Vegetative
+    if (isPostHarvestStage(stage)) {
+        return []
+    }
 
-function detectBreaches(plant: Plant): Breach[] {
-    const breaches: Breach[] = []
+    const breaches: AlertBreach[] = []
     const env = plant.environment
     const med = plant.medium
-    const stage: PlantStage = (plant.stage as PlantStage) ?? PlantStage.Vegetative
 
     const check = (metric: AlertMetric, value: number): void => {
         const range = resolveThreshold(stage, metric)
@@ -199,20 +180,25 @@ const metricNotificationLabels: Record<AlertMetric, string> = {
     moisture: 'Moisture',
 }
 
+function formatNotificationMetrics(breaches: readonly AlertBreach[]): string {
+    return breaches.map((breach) => metricNotificationLabels[breach.metric]).join(', ')
+}
+
 async function dispatchProactiveNotification(
     plant: Plant,
-    metric: AlertMetric,
+    breaches: readonly AlertBreach[],
     advice: string,
     mayNotify: () => boolean,
 ): Promise<void> {
     try {
-        if (!mayNotify()) return
+        if (!mayNotify() || breaches.length === 0) return
         const { sendNotification } = await import('@/services/nativeBridgeService')
+        const metricTag = breaches.map((breach) => breach.metric).join('_')
         void sendNotification(
             {
-                title: `${plant.name}: ${metricNotificationLabels[metric]} critical`,
+                title: `${plant.name}: ${formatNotificationMetrics(breaches)} critical`,
                 body: advice.slice(0, 200),
-                tag: `coach_${plant.id}_${metric}`,
+                tag: `coach_${plant.id}_${metricTag}`,
             },
             mayNotify,
         )
@@ -221,42 +207,65 @@ async function dispatchProactiveNotification(
     }
 }
 
+interface RecordCoachAlertInput {
+    plant: Plant
+    primary: AlertBreach
+    breaches: readonly AlertBreach[]
+    advice: string
+    context: AdviceRequestContext
+}
+
+function recordCoachAlert({
+    plant,
+    primary,
+    breaches,
+    advice,
+    context,
+}: RecordCoachAlertInput): void {
+    useAlertsStore.getState().addAlert({
+        id: generateAlertId(),
+        timestamp: Date.now(),
+        triggerValue: primary.value,
+        metric: primary.metric,
+        breaches: breaches.map((breach) => ({ metric: breach.metric, value: breach.value })),
+        aiAdvice: advice,
+        isDismissed: false,
+        plantId: plant.id,
+        plantName: plant.name,
+        growId: context.growId,
+        growName: context.growName,
+    })
+}
+
+function markBreachCooldowns(plantId: string, breaches: readonly AlertBreach[]): void {
+    for (const breach of breaches) {
+        setCooldown(plantId, breach.metric)
+    }
+}
+
+const getCoachLanguage = (): 'de' | 'en' => (document.documentElement.lang === 'de' ? 'de' : 'en')
+
 async function requestAiAdvice(
     plant: Plant,
-    breach: Breach,
+    breaches: readonly AlertBreach[],
     context: AdviceRequestContext,
 ): Promise<void> {
-    if (pendingCalls >= MAX_CONCURRENT_CALLS) return
+    const primary = breaches[0]
+    if (!primary || pendingCalls >= MAX_CONCURRENT_CALLS) return
 
     pendingCalls++
     try {
         const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
-        const lang = document.documentElement.lang === 'de' ? 'de' : 'en'
-        const response = await getUnaskedPlantAdvice(plant, lang)
+        const response = await getUnaskedPlantAdvice(plant, getCoachLanguage())
         const advice = response.content.trim()
         if (!advice) return
 
-        useAlertsStore.getState().addAlert({
-            id: generateAlertId(),
-            timestamp: Date.now(),
-            triggerValue: breach.value,
-            metric: breach.metric,
-            aiAdvice: advice,
-            isDismissed: false,
-            plantId: plant.id,
-            plantName: plant.name,
-            growId: context.growId,
-            growName: context.growName,
-        })
-
-        // Push native OS notification so the user is alerted even when the
-        // app is minimised or in the background.
-        await dispatchProactiveNotification(plant, breach.metric, advice, context.mayNotify)
-
-        setCooldown(plant.id, breach.metric)
+        recordCoachAlert({ plant, primary, breaches, advice, context })
+        await dispatchProactiveNotification(plant, breaches, advice, context.mayNotify)
+        markBreachCooldowns(plant.id, breaches)
     } catch {
         // Silently swallow -- the coach is best-effort
-        console.debug('[ProactiveCoach] AI advice request failed for', breach.metric)
+        console.debug('[ProactiveCoach] AI advice request failed for', primary.metric)
     } finally {
         pendingCalls--
     }
@@ -277,16 +286,18 @@ function handleStateChange(state: RootState, mayNotify: () => boolean): void {
         const growEntity = growEntities[growId]
         const growName = growEntity?.name ?? DEFAULT_GROW_NAME
 
-        const breaches = detectBreaches(plant)
+        const breaches = detectBreaches(plant).filter(
+            (breach) => !isCooldownActive(plant.id, breach.metric),
+        )
+        if (breaches.length === 0) continue
+
+        // Set cooldown immediately to prevent duplicate calls before
+        // the async AI request resolves.
         for (const breach of breaches) {
-            if (!isCooldownActive(plant.id, breach.metric)) {
-                // Fire-and-forget -- non-blocking
-                void requestAiAdvice(plant, breach, { growId, growName, mayNotify })
-                // Set cooldown immediately to prevent duplicate calls before
-                // the async AI request resolves.
-                setCooldown(plant.id, breach.metric)
-            }
+            setCooldown(plant.id, breach.metric)
         }
+        // Fire-and-forget -- non-blocking
+        void requestAiAdvice(plant, breaches, { growId, growName, mayNotify })
     }
 }
 

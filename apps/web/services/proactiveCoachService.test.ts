@@ -16,6 +16,34 @@ vi.mock('@/utils/random', () => ({
     secureRandom: () => 0.42,
 }))
 
+function createMockStore(
+    plant?: Record<string, unknown>,
+    extraState: Record<string, unknown> = {},
+) {
+    const entities = plant ? { [String(plant.id)]: plant } : {}
+    const ids = plant ? [String(plant.id)] : []
+    return {
+        getState: () => ({
+            simulation: { plants: { entities, ids } },
+            grows: { grows: { entities: {} } },
+            ...extraState,
+        }),
+        subscribe: vi.fn((cb: () => void) => {
+            cb()
+            return () => undefined
+        }),
+    }
+}
+
+async function evaluatePlantWithCoach(plant?: Record<string, unknown>) {
+    const { proactiveCoachService } = await import('@/services/proactiveCoachService')
+    const { useAlertsStore: freshAlertsStore } = await import('@/stores/useAlertsStore')
+    proactiveCoachService.init(createMockStore(plant) as never)
+    await vi.advanceTimersByTimeAsync(2500)
+    proactiveCoachService.dispose()
+    return freshAlertsStore.getState().alerts
+}
+
 describe('proactiveCoachService', () => {
     beforeEach(() => {
         sessionStorage.removeItem('cannaguide_coach_cooldown')
@@ -517,5 +545,64 @@ describe('proactiveCoachService', () => {
         await vi.advanceTimersByTimeAsync(2500)
 
         proactiveCoachService.dispose()
+    })
+
+    it('causes no warning for a newly created plant with the default setup', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        vi.mocked(getUnaskedPlantAdvice).mockClear()
+        const { plantSimulationService } = await import('@/services/plantSimulationService')
+        const { PlantStage, StrainType } = await import('@/types')
+
+        const newPlant = plantSimulationService.createPlant(
+            {
+                id: 'nl-default',
+                name: 'Northern Lights',
+                type: StrainType.Indica,
+                floweringType: 'Photoperiod',
+                thc: 18,
+                cbd: 0.5,
+                floweringTime: 8,
+                agronomic: { difficulty: 'Easy', yield: 'Medium', height: 'Short' },
+            } as never,
+            {
+                lightType: 'LED',
+                lightWattage: 300,
+                lightHours: 18,
+                ventilation: 'medium',
+                hasCirculationFan: true,
+                potSize: 11,
+                potType: 'Fabric',
+                medium: 'Soil',
+                dynamicLighting: false,
+            },
+            'Northern Lights #1',
+        )
+
+        expect(newPlant.stage).toBe(PlantStage.Seed)
+        const alerts = await evaluatePlantWithCoach(newPlant as unknown as Record<string, unknown>)
+
+        expect(alerts).toHaveLength(0)
+        expect(getUnaskedPlantAdvice).not.toHaveBeenCalled()
+    })
+
+    it('batches two simultaneous breaches into one AI request and one combined alert', async () => {
+        const { getUnaskedPlantAdvice } = await import('@/services/aiFacade')
+        vi.mocked(getUnaskedPlantAdvice).mockClear()
+
+        const alerts = await evaluatePlantWithCoach({
+            id: 'p1',
+            name: 'Stressed Plant',
+            environment: {
+                internalTemperature: 35,
+                internalHumidity: 90,
+                vpd: 1.0,
+                co2Level: 400,
+            },
+            medium: { ph: 6.2, ec: 1.5, moisture: 60 },
+        })
+
+        expect(getUnaskedPlantAdvice).toHaveBeenCalledTimes(1)
+        expect(alerts).toHaveLength(1)
+        expect(alerts[0]?.breaches?.map((b) => b.metric)).toEqual(['temperature', 'humidity'])
     })
 })

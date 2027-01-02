@@ -1,0 +1,347 @@
+/* Direction 2: the log is the plant. The stem is one line; leaves and rings sit on it. */
+.day {
+    margin-bottom: 10px;
+}
+.day p {
+    margin: 0;
+}
+.jobs h1 {
+    margin-bottom: 6px;
+}
+.jobs li {
+    padding: 14px 0;
+}
+.jobs li > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.jobs .do,
+.jobs .quiet {
+    min-width: 124px;
+}
+.written b {
+    font-weight: 400;
+}
+.later,
+.calm {
+    padding: 12px 0 0;
+    color: var(--ink2);
+}
+.calm {
+    font-size: 18px;
+    color: var(--ink);
+    padding: 6px 0 14px;
+    max-width: 34em;
+}
+.key {
+    color: var(--ink2);
+    font-size: 15px;
+    margin-top: 4px;
+}
+.stand {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+    gap: 0 12px;
+    align-items: end;
+    margin-top: 18px;
+}
+.stand button {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    align-self: stretch;
+    padding: 0;
+    text-align: left;
+    font-weight: 400;
+    min-width: 0;
+}
+.trunk {
+    align-self: end;
+    justify-self: start;
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin-left: -8px;
+}
+.who {
+    border-top: 5px solid var(--trunk);
+    padding-top: 10px;
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}
+.who > span {
+    font-size: 15px;
+}
+.who .name {
+    font-weight: 650;
+    font-size: 17px;
+}
+.trunk,
+.rail svg {
+    overflow: visible;
+}
+.brief b {
+    font: 600 19px/1.3 Lexend;
+    margin-right: 10px;
+    white-space: nowrap;
+}
+.brief {
+    margin: -4px 0 22px;
+}
+.who small {
+    font-size: 14px;
+    color: var(--ink2);
+}
+.who .src {
+    align-items: flex-start;
+    font-size: 14px;
+    margin-top: 2px;
+}
+.who .src svg {
+    margin-top: 2px;
+}
+.first {
+    display: grid;
+    gap: 8px;
+    padding-top: 40px;
+}
+.first p {
+    margin: 12px 0 22px;
+    max-width: 30em;
+}
+
+/* One plant */
+.who1 {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 20px;
+}
+.who1 p {
+    color: var(--ink2);
+    margin-top: 4px;
+}
+.back1 {
+    flex: none;
+    width: 56px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+}
+.jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.jump h2 {
+    margin-right: auto;
+}
+.small {
+    min-height: 48px;
+    font-size: 16px;
+    padding: 0 14px;
+}
+.stem2 {
+    --stem: 16px;
+    padding: 0;
+    margin: 8px 0 0;
+}
+.stem2 li {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr);
+    min-height: 74px;
+}
+.rail {
+    position: relative;
+}
+.rail::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 calc(var(--stem) - 3px);
+    width: 6px;
+    background: var(--trunk);
+}
+.rail svg {
+    position: absolute;
+    left: var(--stem);
+    top: 8px;
+}
+.tip .rail::before {
+    top: 66px;
+}
+.tip .rail svg {
+    left: calc(var(--stem) - 22px);
+    top: 10px;
+}
+.ring {
+    position: absolute;
+    left: calc(var(--stem) - 12px);
+    top: 24px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 5px solid var(--trunk);
+    background: var(--page);
+}
+.stem2 .txt {
+    padding: 10px 0 14px;
+    min-width: 0;
+}
+.stem2 .same .txt {
+    padding-top: 2px;
+}
+.stem2 .same .rail svg {
+    top: -6px;
+}
+.stem2 time {
+    display: block;
+    color: var(--ink2);
+    font-size: 15px;
+}
+.stem2 b {
+    display: block;
+    font-size: 18px;
+    line-height: 1.25;
+}
+.stem2 h3 {
+    font-size: 20px;
+    font-weight: 600;
+}
+.stem2 p {
+    margin-top: 2px;
+}
+.stem2 button {
+    margin-top: 10px;
+}
+.stem2 .do {
+    min-width: 150px;
+}
+.older {
+    margin-left: 68px;
+}
+.lt {
+    margin: 14px 0 14px;
+}
+.tools {
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+}
+.tools li {
+    list-style: none;
+    border-top: 2px solid var(--line);
+}
+.tools button {
+    width: 100%;
+    text-align: left;
+    padding: 0;
+    font-weight: 400;
+    min-height: 52px;
+}
+.nowcol {
+    margin-top: 34px;
+}
+.nowcol .vals {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 10px;
+}
+.add {
+    display: flex;
+    gap: 10px;
+    position: sticky;
+    bottom: 68px;
+    background: var(--page);
+    border-top: 2px solid var(--line);
+    padding: 10px 0;
+    margin-top: 26px;
+    z-index: 2;
+}
+.add .do {
+    flex: 1;
+}
+@media (min-width: 900px) {
+    .jobs ul {
+        max-width: 900px;
+        display: block;
+    }
+    .stand {
+        max-width: 900px;
+        gap: 0 34px;
+    }
+    .trunk {
+        width: 150px;
+        height: auto;
+        margin-left: -14px;
+    }
+    .first {
+        grid-template-columns: 130px 1fr;
+        align-items: end;
+    }
+    .both {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 56px;
+        align-items: start;
+    }
+    .nowcol {
+        margin-top: 0;
+    }
+    .stem2 li {
+        grid-template-columns: minmax(0, 1fr) 124px minmax(0, 1fr);
+        grid-auto-flow: dense;
+    }
+    .stem2 {
+        --stem: 62px;
+    }
+    .stem2 .rail {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .stem2 .txt {
+        grid-column: 3;
+        grid-row: 1;
+    }
+    .stem2 .l .txt {
+        grid-column: 1;
+        text-align: right;
+    }
+    .stem2 .l .src {
+        justify-content: flex-end;
+    }
+    .stem2 .l .rail svg {
+        left: auto;
+        right: var(--stem);
+        transform: scaleX(-1);
+    }
+    .older {
+        display: block;
+        margin: 0 auto;
+    }
+    .brief {
+        display: none;
+    }
+    .add {
+        position: absolute;
+        inset: 26px auto auto 128px;
+        width: min(1012px, 100vw - 168px);
+        justify-content: flex-end;
+        background: none;
+        pointer-events: none;
+        border: 0;
+        padding: 0;
+        margin: 0;
+    }
+    .add button {
+        pointer-events: auto;
+    }
+    .add .do {
+        flex: none;
+    }
+}

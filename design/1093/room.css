@@ -1,0 +1,164 @@
+/* The room: a drawing of the places, and the same places as a list. */
+.room {
+    display: grid;
+    gap: 26px;
+}
+.plan {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.plan .floor {
+    fill: var(--soft);
+    stroke: var(--ink2);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+.plan .door {
+    stroke: var(--page);
+    stroke-width: 6;
+}
+.plan .wall {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+.plan .spot {
+    fill: var(--page);
+    stroke: var(--line);
+    stroke-width: 2;
+}
+.plan .spot.free {
+    fill: none;
+    stroke: var(--ink2);
+    stroke-dasharray: 5 6;
+}
+.plan .spot.on {
+    stroke: var(--act);
+    stroke-width: 5;
+}
+.sign rect {
+    fill: var(--page);
+    stroke: var(--ink2);
+    stroke-width: 2;
+}
+.sign text {
+    font: 600 18px Lexend;
+    fill: var(--ink);
+}
+.sign.on rect {
+    fill: var(--act);
+    stroke: var(--act);
+}
+.sign.on text {
+    fill: var(--onact);
+}
+.viewtools,
+.steer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.steer button {
+    width: 56px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+}
+.room .key {
+    margin: 8px 0 14px;
+}
+.fail {
+    border-left: 5px solid var(--ink2);
+    padding-left: 14px;
+    margin: 0 0 14px;
+    max-width: 34em;
+}
+.places {
+    padding: 0;
+    margin: 8px 0 0;
+}
+.places li {
+    list-style: none;
+    border-top: 2px solid var(--line);
+    padding: 12px 0;
+}
+.places .free {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    color: var(--ink2);
+}
+.pick {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 14px;
+    width: 100%;
+    padding: 0;
+    text-align: left;
+    font-weight: 400;
+    min-height: 56px;
+    align-items: start;
+}
+.pick b,
+.pick span span {
+    display: block;
+}
+.places b {
+    font-size: 18px;
+}
+.no {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--ink2);
+    border-radius: 4px;
+    font: 600 18px Lexend;
+}
+.places .on .no {
+    background: var(--act);
+    border-color: var(--act);
+    color: var(--onact);
+}
+.places .do {
+    margin-top: 12px;
+    width: 100%;
+}
+/* Full screen shows the drawing and its controls only; the list is one button away. */
+.app:has(.full) .who1,
+.app:has(.full) + nav,
+.full > :not(:first-child) {
+    display: none;
+}
+.air h2 {
+    margin-bottom: 8px;
+}
+/* The drawing in the middle, the controls at the bottom, where the thumb is. */
+.full section {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100svh - 48px);
+}
+.full .plan {
+    margin: auto 0;
+}
+@media (min-width: 900px) {
+    .room {
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 26px 56px;
+        align-items: start;
+    }
+    .air .vals {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .room > :nth-child(2) {
+        grid-row: span 2;
+    }
+    .room.full {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 1000px;
+    }
+}

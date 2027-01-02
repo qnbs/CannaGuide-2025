@@ -1,6 +1,12 @@
 import React, { memo, useMemo } from 'react'
-import { useAlertsStore, type AlertMetric } from '@/stores/useAlertsStore'
+import {
+    useAlertsStore,
+    type AlertBreach,
+    type AlertMetric,
+    type SmartAlert,
+} from '@/stores/useAlertsStore'
 import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
+import { AiDisclaimer } from '@/components/common/AiDisclaimer'
 import { useTranslation } from 'react-i18next'
 
 // ---------------------------------------------------------------------------
@@ -53,6 +59,13 @@ function formatValue(metric: AlertMetric, value: number): string {
     return `${value.toFixed(decimals)}${metricUnit(metric)}`
 }
 
+function resolveAlertBreaches(alert: SmartAlert): readonly AlertBreach[] {
+    if (alert.breaches && alert.breaches.length > 0) {
+        return alert.breaches
+    }
+    return [{ metric: alert.metric, value: alert.triggerValue }]
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -73,6 +86,20 @@ export const ProactiveAlertBanner: React.FC<ProactiveAlertBannerProps> = memo(({
 
     if (activeAlerts.length === 0) return null
 
+    const formatBreach = (breach: AlertBreach): string =>
+        `${t(METRIC_I18N_KEY[breach.metric], METRIC_FALLBACK[breach.metric])} ${formatValue(breach.metric, breach.value)}`
+
+    const formatHeadline = (alert: SmartAlert): string => {
+        const breaches = resolveAlertBreaches(alert)
+        const criticalLabel = t('common.critical', 'critical')
+        const [first] = breaches
+        if (breaches.length === 1 && first) {
+            const label = t(METRIC_I18N_KEY[first.metric], METRIC_FALLBACK[first.metric])
+            return `${label} ${criticalLabel}: ${formatValue(first.metric, first.value)}`
+        }
+        return `${criticalLabel}: ${breaches.map(formatBreach).join(', ')}`
+    }
+
     return (
         <div className="space-y-2">
             {activeAlerts.map((alert) => (
@@ -81,14 +108,16 @@ export const ProactiveAlertBanner: React.FC<ProactiveAlertBannerProps> = memo(({
                     className="relative flex items-start gap-3 rounded-xl bg-amber-500/10 p-3 ring-1 ring-inset ring-amber-400/30 animate-fade-in"
                     role="alert"
                 >
-                    <PhosphorIcons.Sparkle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                    <PhosphorIcons.Sparkle
+                        className="mt-0.5 h-5 w-5 shrink-0 text-amber-400"
+                        aria-hidden="true"
+                    />
                     <div className="min-w-0 flex-1 space-y-1">
                         <p className="text-sm font-semibold text-amber-300">
-                            {t(METRIC_I18N_KEY[alert.metric], METRIC_FALLBACK[alert.metric])}{' '}
-                            {t('common.critical', 'critical')}:{' '}
-                            {formatValue(alert.metric, alert.triggerValue)}
+                            {formatHeadline(alert)}
                         </p>
                         <p className="text-xs text-slate-300 leading-relaxed">{alert.aiAdvice}</p>
+                        <AiDisclaimer className="mt-2 text-left" />
                     </div>
                     <button
                         type="button"

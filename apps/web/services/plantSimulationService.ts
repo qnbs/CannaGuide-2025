@@ -1,7 +1,7 @@
 import { Plant, PlantStage, GrowSetup, Strain, JournalEntry, Task } from '@/types'
 import { DEFAULT_GROW_ID } from '@/constants'
 import { calculateVPD as calculateScientificVPD } from '@/lib/vpd/calculator'
-import { PLANT_STAGE_DETAILS } from '@/services/simulation/plantStageDetails'
+import { PLANT_STAGE_DETAILS, SEED_INITIAL_CLIMATE } from '@/services/simulation/plantStageDetails'
 import {
     simulateOnePlantDay,
     type DailySimulationDeps,
@@ -227,8 +227,8 @@ class PlantSimulationService {
             isTopped: false,
             lstApplied: 0,
             environment: {
-                internalTemperature: 24,
-                internalHumidity: 65,
+                internalTemperature: SEED_INITIAL_CLIMATE.temperature,
+                internalHumidity: SEED_INITIAL_CLIMATE.humidity,
                 vpd: 0,
                 co2Level: 400,
             },

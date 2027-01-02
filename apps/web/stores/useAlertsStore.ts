@@ -15,11 +15,17 @@ import { subscribeWithSelector, devtools } from 'zustand/middleware'
 
 export type AlertMetric = 'temperature' | 'humidity' | 'vpd' | 'ph' | 'ec' | 'co2' | 'moisture'
 
+export interface AlertBreach {
+    metric: AlertMetric
+    value: number
+}
+
 export interface SmartAlert {
     id: string
     timestamp: number
     triggerValue: number
     metric: AlertMetric
+    breaches?: AlertBreach[] | undefined
     aiAdvice: string
     isDismissed: boolean
     plantId: string
@@ -49,24 +55,26 @@ const MAX_ALERTS = 50
 export const useAlertsStore = create<AlertsState>()(
     devtools(
         subscribeWithSelector((set) => ({
-        alerts: [],
+            alerts: [],
 
-        addAlert: (alert: SmartAlert) =>
-            set((state) => {
-                const next = [...state.alerts, alert]
-                if (next.length > MAX_ALERTS) {
-                    next.splice(0, next.length - MAX_ALERTS)
-                }
-                return { alerts: next }
-            }),
+            addAlert: (alert: SmartAlert) =>
+                set((state) => {
+                    const next = [...state.alerts, alert]
+                    if (next.length > MAX_ALERTS) {
+                        next.splice(0, next.length - MAX_ALERTS)
+                    }
+                    return { alerts: next }
+                }),
 
-        dismissAlert: (id: string) =>
-            set((state) => ({
-                alerts: state.alerts.map((a) => (a.id === id ? { ...a, isDismissed: true } : a)),
-            })),
+            dismissAlert: (id: string) =>
+                set((state) => ({
+                    alerts: state.alerts.map((a) =>
+                        a.id === id ? { ...a, isDismissed: true } : a,
+                    ),
+                })),
 
-        clearAlerts: () => set({ alerts: [] }),
-    })),
+            clearAlerts: () => set({ alerts: [] }),
+        })),
         { name: 'alerts', enabled: import.meta.env.DEV },
     ),
 )

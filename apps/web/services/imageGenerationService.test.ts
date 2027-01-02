@@ -1,7 +1,21 @@
-import { describe, it, expect } from 'vitest'
-import { buildImagePrompt } from './imageGenerationService'
+import { describe, it, expect, vi } from 'vitest'
+import { buildImagePrompt, checkImageGenCapability } from './imageGenerationService'
+import {
+    isTextToImagePipelineSupported,
+    TEXT_TO_IMAGE_PIPELINE_CLASS,
+} from './textToImagePipelineSupport'
 import type { Strain } from '@/types'
 import { StrainType } from '@/types'
+
+vi.mock('@/services/local-ai', () => ({
+    acquireGpu: vi.fn(),
+    releaseGpu: vi.fn(),
+    getGpuLockState: () => ({ locked: false }),
+    detectOnnxBackend: () => 'webgpu',
+    classifyDevice: () => 'high-end',
+    isVramInsufficient: () => false,
+    getCachedVramInfo: () => ({ vramMB: 8192 }),
+}))
 
 const mockStrain: Strain = {
     id: 'test-strain-1',
@@ -213,6 +227,22 @@ describe('imageGenerationService', () => {
             })
             expect(prompt).toContain('photorealistic')
             expect(prompt).toContain('8K quality')
+        })
+    })
+
+    describe('text-to-image pipeline guard (GH #1074)', () => {
+        it('matches whether the installed @xenova/transformers actually exports AutoPipelineForText2Image', async () => {
+            const transformers = (await import('@xenova/transformers')) as Record<string, unknown>
+            const candidate = transformers[TEXT_TO_IMAGE_PIPELINE_CLASS] as
+                { from_pretrained?: unknown } | undefined
+            const hasPipelineExport = typeof candidate?.from_pretrained === 'function'
+            expect(isTextToImagePipelineSupported()).toBe(hasPipelineExport)
+        })
+
+        it('reports local image generation unsupported even on WebGPU high-end devices while the pipeline export is absent', () => {
+            const capability = checkImageGenCapability()
+            expect(capability.supported).toBe(false)
+            expect(capability.reason).toBeTruthy()
         })
     })
 })

@@ -58,6 +58,33 @@ describe('whisperService in Local-Only Mode (GH #700)', () => {
         expect(captureLocalAiError).toHaveBeenCalledTimes(1)
     })
 
+    it('discards and disposes an in-flight download if Local-Only Mode turns on mid-load (GH #1079)', async () => {
+        vi.stubGlobal('AudioContext', class {})
+        const disposeMock = vi.fn(() => Promise.resolve())
+        const fakePipeline = Object.assign(() => Promise.resolve({ text: 'late' }), {
+            dispose: disposeMock,
+        })
+        let resolvePipeline: (value: unknown) => void = () => undefined
+        transformers.pipeline.mockReturnValueOnce(
+            new Promise((resolve) => {
+                resolvePipeline = resolve
+            }),
+        )
+        captureLocalAiError.mockClear()
+        const { transcribe, getStatus } = await import('./whisperService')
+
+        const pending = transcribe(new Float32Array([0.1, 0.2]))
+        await vi.waitFor(() => expect(transformers.pipeline).toHaveBeenCalledTimes(1))
+
+        setLocalOnlyMode(true)
+        resolvePipeline(fakePipeline)
+
+        await expect(pending).rejects.toBeInstanceOf(ModelDownloadBlockedError)
+        expect(disposeMock).toHaveBeenCalledTimes(1)
+        expect(getStatus().ready).toBe(false)
+        expect(captureLocalAiError).not.toHaveBeenCalled()
+    })
+
     // Last: a loaded model stays loaded.
     it('loads the model when the mode is switched off during the cache lookup (GH #1079)', async () => {
         setLocalOnlyMode(true)

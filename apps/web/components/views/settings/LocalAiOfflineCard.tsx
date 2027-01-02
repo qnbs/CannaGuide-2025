@@ -140,8 +140,8 @@ export const LocalAiOfflineCard: React.FC = () => {
 
     const handleModelChange = (modelId: string) => {
         dispatch(setLlmModel(modelId))
-        import('@/services/local-ai').then(({ setPreferredModelOverride }) => {
-            setPreferredModelOverride(modelId === 'auto' ? null : modelId)
+        void import('@/services/local-ai').then(({ localAiService }) => {
+            localAiService.switchModel(modelId)
         })
     }
 

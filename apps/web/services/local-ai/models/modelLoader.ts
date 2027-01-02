@@ -466,15 +466,21 @@ export const setModelSizeTier = (tier: ModelSizeTier | null): void => {
 /** Get the current model size tier override (null = auto). */
 export const getModelSizeTierOverride = (): ModelSizeTier | null => sizeOverride
 
+const normalizeModelOverride = (modelId: string | null): string | null => {
+    if (modelId === null) return null
+    const trimmed = modelId.trim()
+    return trimmed === '' || trimmed === 'auto' ? null : trimmed
+}
+
 /**
  * Set a preferred model ID override from the catalog.
  * When set, `resolveModelProfile()` uses this model's metadata instead of
- * VRAM-based auto-detection. Pass `null` to return to auto mode.
+ * VRAM-based auto-detection. Pass `null` or `'auto'` to return to auto mode.
  */
 export const setPreferredModelOverride = (modelId: string | null): void => {
-    modelIdOverride = modelId
+    modelIdOverride = normalizeModelOverride(modelId)
     cachedProfile = null
-    console.debug(`[LocalAI] Model ID override set to: ${modelId ?? 'auto'}`)
+    console.debug(`[LocalAI] Model ID override set to: ${modelIdOverride ?? 'auto'}`)
 }
 
 /** Get the current model ID override (null = auto). */

@@ -227,6 +227,10 @@ class LocalAiService implements BaseAIProvider {
         return handleDeepDive(topic, plant, lang, (p) => this.generateText(p))
     }
 
+    switchModel(modelId: string): void {
+        this.modelManager.switchModel(modelId)
+    }
+
     dispose(): void {
         this.modelManager.dispose()
     }

@@ -81,6 +81,7 @@ export const common = {
     imageGenCapability: {
         ...enCommon.imageGenCapability,
         localOnly: 'De lokale afbeeldingsgenerator start niet in de alleen-lokaal-modus.',
+        pipelineUnavailable: 'Lokale beeldgeneratie is momenteel niet beschikbaar in deze versie.',
     },
     otherTab: {
         title: 'Geopend in een ander tabblad',

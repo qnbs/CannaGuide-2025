@@ -1,7 +1,21 @@
-import { describe, it, expect } from 'vitest'
-import { buildImagePrompt } from './imageGenerationService'
+import { describe, it, expect, vi } from 'vitest'
+import { buildImagePrompt, checkImageGenCapability } from './imageGenerationService'
+import {
+    hasTextToImagePipelineExport,
+    isTextToImagePipelineSupported,
+} from './textToImagePipelineSupport'
 import type { Strain } from '@/types'
 import { StrainType } from '@/types'
+
+vi.mock('@/services/local-ai', () => ({
+    acquireGpu: vi.fn(),
+    releaseGpu: vi.fn(),
+    getGpuLockState: () => ({ locked: false }),
+    detectOnnxBackend: () => 'webgpu',
+    classifyDevice: () => 'high-end',
+    isVramInsufficient: () => false,
+    getCachedVramInfo: () => ({ vramMB: 8192 }),
+}))
 
 const mockStrain: Strain = {
     id: 'test-strain-1',
@@ -213,6 +227,31 @@ describe('imageGenerationService', () => {
             })
             expect(prompt).toContain('photorealistic')
             expect(prompt).toContain('8K quality')
+        })
+    })
+
+    describe('text-to-image pipeline guard (GH #1074)', () => {
+        it('matches whether the installed Transformers.js runtime exports AutoPipelineForText2Image', async () => {
+            const { loadTransformers } = await import('@cannaguide/ai-core/ml')
+            const transformers = await loadTransformers()
+            const hasPipelineExport = hasTextToImagePipelineExport(transformers)
+            expect(isTextToImagePipelineSupported()).toBe(hasPipelineExport)
+        })
+
+        it('detects AutoPipelineForText2Image.from_pretrained when a runtime provides it', () => {
+            expect(hasTextToImagePipelineExport(null)).toBe(false)
+            expect(hasTextToImagePipelineExport({})).toBe(false)
+            expect(
+                hasTextToImagePipelineExport({
+                    AutoPipelineForText2Image: { from_pretrained: () => Promise.resolve() },
+                }),
+            ).toBe(true)
+        })
+
+        it('reports local image generation unsupported even on WebGPU high-end devices while the pipeline export is absent', () => {
+            const capability = checkImageGenCapability()
+            expect(capability.supported).toBe(false)
+            expect(capability.reason).toBeTruthy()
         })
     })
 })

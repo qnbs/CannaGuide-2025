@@ -20,6 +20,7 @@ import type { ImageGenPayload, ImageGenProgressMessage } from '@/workers/imageGe
 import { secureRandom } from '@/utils/random'
 import { captureLocalAiError } from './errorReporting'
 import { isLocalOnlyMode } from '@/services/localOnlyModeService'
+import { isTextToImagePipelineSupported } from './textToImagePipelineSupport'
 import { detectOnnxBackend } from '@/services/local-ai'
 import {
     classifyDevice,
@@ -192,60 +193,78 @@ export interface ImageGenCapability {
     estimatedLatencyMs: number
 }
 
-/** Check if the current device supports image generation. */
-export const checkImageGenCapability = (): ImageGenCapability => {
-    const backend = detectOnnxBackend()
-    const deviceClass = classifyDevice()
+interface CapabilityContext {
+    backend: 'webgpu' | 'wasm'
+    deviceClass: DeviceClass
+}
 
-    // The pipeline offers no cache-only load, so Local-Only Mode does not start it (GH #700).
-    if (isLocalOnlyMode()) {
-        return {
-            supported: false,
-            reason: getT()('common.imageGenCapability.localOnly'),
-            backend,
-            deviceClass,
-            estimatedLatencyMs: 0,
-        }
-    }
+interface UnsupportedReason {
+    reason: string
+    estimatedLatencyMs: number
+}
 
+const resolveHardwareUnsupportedReason = ({
+    backend,
+    deviceClass,
+}: CapabilityContext): UnsupportedReason | null => {
     if (backend !== 'webgpu') {
         return {
-            supported: false,
             reason: getT()('common.imageGenCapability.webgpuRequired', {
                 defaultValue:
                     'WebGPU is required for image generation. This device only supports WASM.',
             }),
-            backend,
-            deviceClass,
             estimatedLatencyMs: -1,
         }
     }
-
     if (deviceClass === 'low-end') {
         return {
-            supported: false,
             reason: getT()('common.imageGenCapability.deviceInsufficient', {
                 defaultValue: 'Device capabilities are insufficient for image generation.',
             }),
-            backend,
-            deviceClass,
             estimatedLatencyMs: -1,
         }
     }
-
-    // Check VRAM threshold (4 GB minimum for SD-Turbo)
     if (isVramInsufficient()) {
         const vram = getCachedVramInfo()
         return {
-            supported: false,
             reason: getT()('common.imageGenCapability.insufficientVram', {
                 defaultValue:
                     'Insufficient VRAM ({{vram}}MB). At least 4096MB required for image generation.',
                 vram: String(vram?.vramMB ?? '?'),
             }),
+            estimatedLatencyMs: -1,
+        }
+    }
+    return null
+}
+
+const resolveUnsupportedCapability = (context: CapabilityContext): UnsupportedReason | null => {
+    // The pipeline offers no cache-only load, so Local-Only Mode does not start it (GH #700).
+    if (isLocalOnlyMode()) {
+        return { reason: getT()('common.imageGenCapability.localOnly'), estimatedLatencyMs: 0 }
+    }
+    // Bundled @xenova/transformers does not export AutoPipelineForText2Image (GH #1074).
+    if (!isTextToImagePipelineSupported()) {
+        return {
+            reason: getT()('common.imageGenCapability.pipelineUnavailable'),
+            estimatedLatencyMs: -1,
+        }
+    }
+    return resolveHardwareUnsupportedReason(context)
+}
+
+/** Check if the current device supports image generation. */
+export const checkImageGenCapability = (): ImageGenCapability => {
+    const backend = detectOnnxBackend()
+    const deviceClass = classifyDevice()
+    const unsupported = resolveUnsupportedCapability({ backend, deviceClass })
+    if (unsupported) {
+        return {
+            supported: false,
+            reason: unsupported.reason,
             backend,
             deviceClass,
-            estimatedLatencyMs: -1,
+            estimatedLatencyMs: unsupported.estimatedLatencyMs,
         }
     }
 

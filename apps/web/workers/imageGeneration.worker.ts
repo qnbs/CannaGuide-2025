@@ -16,6 +16,7 @@ import type { WorkerRequest } from '@/types/workerBus.types'
 import { workerOk, workerErr } from '@/types/workerBus.types'
 import { initAbortHandler, checkAborted, clearAborted } from '@/utils/workerAbort'
 import { loadTransformers } from '@cannaguide/ai-core/ml'
+import { hasTextToImagePipelineExport } from '@/services/textToImagePipelineSupport'
 
 type TransformersModule = Awaited<ReturnType<typeof loadTransformers>>
 
@@ -110,6 +111,41 @@ const isTrustedWorkerMessage = (event: MessageEvent<unknown>): boolean => {
     return !event.origin || event.origin === self.location.origin
 }
 
+type DiffusionPipeline = (
+    prompt: string,
+    options: Record<string, unknown>,
+) => Promise<{
+    images: Array<{
+        data: Uint8ClampedArray
+        width: number
+        height: number
+    }>
+}>
+
+const loadTextToImagePipeline = (
+    transformers: TransformersModule,
+    modelId: string,
+    startTime: number,
+): Promise<DiffusionPipeline> => {
+    // SD-Turbo uses AutoPipelineForText2Image in Transformers.js v3.
+    if (!hasTextToImagePipelineExport(transformers)) {
+        throw new Error(
+            'Local text-to-image pipeline (AutoPipelineForText2Image) is not exported by the installed Transformers.js runtime.',
+        )
+    }
+    const device = typeof navigator !== 'undefined' && 'gpu' in navigator ? 'webgpu' : 'wasm'
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    return transformers.AutoPipelineForText2Image.from_pretrained(modelId, {
+        dtype: 'fp32',
+        device,
+        progress_callback: (progress: { status: string; progress?: number }) => {
+            if (progress.status === 'progress' && typeof progress.progress === 'number') {
+                sendProgress('loading', 50 + progress.progress * 0.5, startTime)
+            }
+        },
+    }) as Promise<DiffusionPipeline>
+}
+
 self.onmessage = async (e: MessageEvent<WorkerRequest<ImageGenPayload>>) => {
     if (!isTrustedWorkerMessage(e)) {
         return
@@ -140,38 +176,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest<ImageGenPayload>>) => {
 
         sendProgress('loading', 50, startTime)
 
-        // Load the diffusion pipeline
-        // SD-Turbo uses AutoPipelineForText2Image in Transformers.js v3
-        /* eslint-disable @typescript-eslint/no-unsafe-type-assertion */
-        const sdModule = transformers as unknown as {
-            AutoPipelineForText2Image: {
-                from_pretrained: (
-                    modelId: string,
-                    options: Record<string, unknown>,
-                ) => Promise<{
-                    (
-                        prompt: string,
-                        options: Record<string, unknown>,
-                    ): Promise<{
-                        images: Array<{
-                            data: Uint8ClampedArray
-                            width: number
-                            height: number
-                        }>
-                    }>
-                }>
-            }
-        }
-        /* eslint-enable @typescript-eslint/no-unsafe-type-assertion */
-        const pipeline = await sdModule.AutoPipelineForText2Image.from_pretrained(modelId, {
-            dtype: 'fp32',
-            device: typeof navigator !== 'undefined' && 'gpu' in navigator ? 'webgpu' : 'wasm',
-            progress_callback: (progress: { status: string; progress?: number }) => {
-                if (progress.status === 'progress' && typeof progress.progress === 'number') {
-                    sendProgress('loading', 50 + progress.progress * 0.5, startTime)
-                }
-            },
-        })
+        const pipeline = await loadTextToImagePipeline(transformers, modelId, startTime)
 
         sendProgress('encoding', 0, startTime)
 

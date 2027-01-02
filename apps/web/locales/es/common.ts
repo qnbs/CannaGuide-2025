@@ -83,6 +83,8 @@ export const common = {
     imageGenCapability: {
         ...enCommon.imageGenCapability,
         localOnly: 'El generador de im\u00E1genes local no se inicia en el Modo Solo Local.',
+        pipelineUnavailable:
+            'La generaci\u00F3n local de im\u00E1genes no est\u00E1 disponible en esta versi\u00F3n.',
     },
     otherTab: {
         title: 'Abierto en otra pesta\u00F1a',

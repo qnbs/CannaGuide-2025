@@ -8,6 +8,10 @@ const cachedImage = vi.hoisted(() => vi.fn())
 const releaseGpu = vi.hoisted(() => vi.fn())
 
 vi.mock('@/i18n', () => ({ getT: () => (key: string) => key }))
+vi.mock('./textToImagePipelineSupport', () => ({
+    TEXT_TO_IMAGE_PIPELINE_CLASS: 'AutoPipelineForText2Image',
+    isTextToImagePipelineSupported: () => true,
+}))
 vi.mock('@/services/local-ai', () => ({
     acquireGpu,
     releaseGpu,

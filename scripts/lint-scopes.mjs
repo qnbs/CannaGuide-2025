@@ -16,11 +16,30 @@
  * CI keeps the full run, so coverage is not lost.
  */
 import { readFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { resolveLocalTool } from './git-hooks/hook-runtime.mjs'
 
 const CONFIG_PATH = new URL('./lint-burndown.config.json', import.meta.url)
 const TAG = '[lint:scopes]'
+export const HOOK_ESLINT_CACHE_LOCATION = 'node_modules/.cache/eslint/hooks.cache'
+
+export const eslintHookCacheArgs = (enabled) =>
+    enabled
+        ? ['--cache', '--cache-strategy', 'content', '--cache-location', HOOK_ESLINT_CACHE_LOCATION]
+        : []
+
+export function buildEslintArgs(targets, options) {
+    const useCache = Boolean(options?.onlyChanged) && !options?.noCache
+    return [
+        '--report-unused-disable-directives',
+        '--max-warnings',
+        '0',
+        ...eslintHookCacheArgs(useCache),
+        ...targets,
+    ]
+}
 
 function loadConfig() {
     const raw = readFileSync(CONFIG_PATH, 'utf8')
@@ -72,8 +91,29 @@ function changedFiles() {
         .filter((file) => existsSync(file)) // a deleted file cannot be linted
 }
 
+export function resolveLintTargets(onlyChanged, strictScopes, changed) {
+    if (!onlyChanged) {
+        console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
+        return { targets: strictScopes, scoped: false }
+    }
+    const files = changed === undefined ? changedFiles() : changed
+    if (files === null) {
+        console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
+        return { targets: strictScopes, scoped: false }
+    }
+    const scopePatterns = strictScopes.map(scopeToRegExp)
+    const matched = files.filter((file) => matchesScope(file, scopePatterns))
+    if (matched.length === 0) {
+        console.log(`${TAG} No changed file falls in a strict scope. Skipping.`)
+        return { targets: [], scoped: true }
+    }
+    console.log(`${TAG} Strict lint for ${matched.length} changed file(s).`)
+    return { targets: matched, scoped: true }
+}
+
 function main() {
     const onlyChanged = process.argv.includes('--changed')
+    const noCache = process.argv.includes('--no-cache') || process.env.CI === 'true'
     const { strictScopes } = loadConfig()
 
     if (strictScopes.length === 0) {
@@ -81,29 +121,10 @@ function main() {
         process.exit(0)
     }
 
-    let targets = strictScopes
+    const { targets, scoped } = resolveLintTargets(onlyChanged, strictScopes)
+    if (targets.length === 0) process.exit(0)
 
-    if (onlyChanged) {
-        const changed = changedFiles()
-        if (changed !== null) {
-            const scopePatterns = strictScopes.map(scopeToRegExp)
-            targets = changed.filter((file) => matchesScope(file, scopePatterns))
-
-            if (targets.length === 0) {
-                console.log(`${TAG} No changed file falls in a strict scope. Skipping.`)
-                process.exit(0)
-            }
-
-            console.log(`${TAG} Strict lint for ${targets.length} changed file(s).`)
-        }
-    }
-
-    if (targets === strictScopes) {
-        console.log(`${TAG} Running strict lint for ${strictScopes.length} scope(s).`)
-    }
-
-    const args = ['--report-unused-disable-directives', '--max-warnings', '0', ...targets]
-
+    const args = buildEslintArgs(targets, { onlyChanged: scoped, noCache })
     const eslint = resolveLocalTool('eslint')
     const result = spawnSync(eslint.command, [...eslint.argsPrefix, ...args], {
         stdio: 'inherit',
@@ -113,4 +134,6 @@ function main() {
     process.exit(result.status ?? 1)
 }
 
-main()
+if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
+    main()
+}

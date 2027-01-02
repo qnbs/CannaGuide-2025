@@ -152,7 +152,7 @@ try {
         }
         await runLocalTool('commitlint', ['--edit', hookArguments[0]], {
             label: 'commit message',
-            timeoutMs: 60_000,
+            timeoutMs: 180_000,
         })
     }
 

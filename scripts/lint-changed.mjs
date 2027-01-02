@@ -135,6 +135,17 @@ function changedFilesOrExit(baseRef) {
     }
 }
 
+function resolveHookCacheArgs() {
+    if (process.argv.includes('--no-cache') || process.env.CI === 'true') return []
+    return [
+        '--cache',
+        '--cache-strategy',
+        'content',
+        '--cache-location',
+        'node_modules/.cache/eslint/hooks.cache',
+    ]
+}
+
 function main() {
     const inGitRepo = tryRunGit(['rev-parse', '--is-inside-work-tree']) === 'true'
     if (!inGitRepo) {
@@ -150,12 +161,24 @@ function main() {
         process.exit(0)
     }
 
+    const cacheArgs = resolveHookCacheArgs()
+
     console.log(`[lint:changed] Linting ${changedFiles.length} changed files (base: ${baseRef}).`)
     const result = spawnSync(
         'pnpm',
         // The same bar as the pre-commit hook (lint-staged): warnings fail too, so a
         // warning in a file outside the strict scopes is found before the commit.
-        ['exec', 'eslint', '--max-warnings', '0', '--no-warn-ignored', '--', ...changedFiles],
+        [
+            'exec',
+            'eslint',
+            '--report-unused-disable-directives',
+            '--max-warnings',
+            '0',
+            '--no-warn-ignored',
+            ...cacheArgs,
+            '--',
+            ...changedFiles,
+        ],
         {
             stdio: 'inherit',
             shell: process.platform === 'win32',

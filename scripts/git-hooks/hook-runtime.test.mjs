@@ -687,3 +687,31 @@ test('actual pre-push rejects ref deletions and releases its repository lock', (
         )
     }
 })
+
+test('lint-scopes enables shared content ESLint cache only for --changed runs', async () => {
+    const { buildEslintArgs, HOOK_ESLINT_CACHE_LOCATION } = await import('../lint-scopes.mjs')
+    const fullArgs = buildEslintArgs(['apps/web/services/**/*.ts'], { onlyChanged: false })
+    assert.ok(!fullArgs.includes('--cache'))
+
+    const changedArgs = buildEslintArgs(['apps/web/services/foo.ts'], { onlyChanged: true })
+    assert.ok(changedArgs.includes('--cache'))
+    assert.ok(changedArgs.includes('content'))
+    assert.ok(changedArgs.includes(HOOK_ESLINT_CACHE_LOCATION))
+
+    const noCacheArgs = buildEslintArgs(['apps/web/services/foo.ts'], {
+        onlyChanged: true,
+        noCache: true,
+    })
+    assert.ok(!noCacheArgs.includes('--cache'))
+
+    const pkg = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8'))
+    const lintStagedCmds = pkg['lint-staged']['*.{js,jsx,ts,tsx,mjs,cjs}']
+    assert.ok(
+        lintStagedCmds.some(
+            (cmd) =>
+                cmd.includes('--cache-strategy content') &&
+                cmd.includes(HOOK_ESLINT_CACHE_LOCATION) &&
+                cmd.includes('--report-unused-disable-directives'),
+        ),
+    )
+})

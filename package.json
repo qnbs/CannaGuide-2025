@@ -107,7 +107,7 @@
     "lint-staged": {
         "*.{js,jsx,ts,tsx,mjs,cjs}": [
             "anti-trojan-source",
-            "eslint --fix --max-warnings 0 --no-warn-ignored"
+            "eslint --fix --report-unused-disable-directives --max-warnings 0 --no-warn-ignored --cache --cache-strategy content --cache-location node_modules/.cache/eslint/hooks.cache"
         ],
         "*.{json,yml,yaml,md}": [
             "anti-trojan-source",

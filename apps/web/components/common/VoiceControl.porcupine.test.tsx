@@ -532,4 +532,50 @@ describe('VoiceControl -- Porcupine access key (#709)', () => {
         await settle()
         expect(porcupine.dispose).toHaveBeenCalledTimes(1)
     })
+
+    it.each([
+        {
+            label: 'the Porcupine key is missing',
+            storedKey: null as string | null,
+            failMode: 'none' as const,
+            expectedKey: 'common.voiceControl.errors.porcupineMissingKey',
+            expectDispose: false,
+        },
+        {
+            label: 'Porcupine initialization returns false',
+            storedKey: STORED,
+            failMode: 'initFalse' as const,
+            expectedKey: 'common.voiceControl.errors.porcupineStartFailed',
+            expectDispose: true,
+        },
+        {
+            label: 'Porcupine start() throws',
+            storedKey: STORED,
+            failMode: 'startThrows' as const,
+            expectedKey: 'common.voiceControl.errors.porcupineStartFailed',
+            expectDispose: true,
+        },
+    ])(
+        'announces visibly and to screen readers when $label without browser fallback (GH #1072)',
+        async ({ storedKey, failMode, expectedKey, expectDispose }) => {
+            keyStore.key = storedKey
+            speechConsentVersion = 1
+            const { porcupineWakeWordService } = await import('@/services/porcupineWakeWordService')
+            if (failMode === 'initFalse') {
+                vi.mocked(porcupineWakeWordService.init).mockResolvedValueOnce(false)
+            } else if (failMode === 'startThrows') {
+                vi.mocked(porcupineWakeWordService.start).mockRejectedValueOnce(
+                    new Error('microphone unavailable'),
+                )
+            }
+
+            const { porcupine } = await renderVoiceControl()
+
+            expect(setVoiceStatusMessage).toHaveBeenCalledWith(expectedKey)
+            expect(addNotification).toHaveBeenCalledWith({ message: expectedKey, type: 'error' })
+            expect(constructBrowserSpeech).not.toHaveBeenCalled()
+            expect(startBrowserSpeech).not.toHaveBeenCalled()
+            if (expectDispose) expect(porcupine.dispose).toHaveBeenCalledOnce()
+        },
+    )
 })

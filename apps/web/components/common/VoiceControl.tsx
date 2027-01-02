@@ -8,9 +8,8 @@ import { PhosphorIcons } from '@/components/icons/PhosphorIcons'
 import { Button } from './Button'
 import { BrowserSpeechConsentDialog } from './BrowserSpeechConsentDialog'
 import { useRegexHotword } from './useRegexHotword'
+import { usePorcupineWakeWord } from './usePorcupineWakeWord'
 import { porcupineWakeWordService } from '@/services/porcupineWakeWordService'
-import { porcupineKeyService } from '@/services/porcupineKeyService'
-import { voiceTelemetryService } from '@/services/voiceTelemetryService'
 import { WEB_SPEECH_CONSENT_VERSION } from '@/services/webSpeechConsent'
 import {
     abortSpeechRecognition,
@@ -21,7 +20,6 @@ import {
     recognitionLang,
     speechErrorKey,
     SpeechRecognitionAPI,
-    wakeWordAllowed,
     type WSpeechRecognition,
     type WSpeechRecognitionErrorEvent,
     type WSpeechRecognitionEvent,
@@ -474,102 +472,25 @@ export const VoiceControl: React.FC = () => {
         hotwordCleanupRef,
     })
 
-    // ---------------------------------------------------------------------------
-    // V-03b: Porcupine WASM Wake-Word Detection (optional upgrade)
-    // When wakeWordEngine === 'porcupine' and an access key is set, use
-    // Porcupine for low-CPU always-on keyword detection.
-    // ---------------------------------------------------------------------------
-    // The access key lives in its encrypted store, not in the settings (#709).
-    // A legacy plaintext value whose migration failed keeps working until it
-    // moves; a saved or removed key restarts the engine via the version.
-    const legacyPorcupineKey = settings.voiceControl.porcupineAccessKey
-    const [porcupineKeyVersion, setPorcupineKeyVersion] = useState(0)
-    useEffect(
-        () => porcupineKeyService.subscribe(() => setPorcupineKeyVersion((version) => version + 1)),
-        [],
-    )
-
-    useEffect(() => {
-        const usePorcupine =
-            settings.voiceControl.wakeWordEngine === 'porcupine' &&
-            wakeWordAllowed(hotwordEnabled, isAvailable, speechBlocked) &&
-            !isListening
-
-        if (!usePorcupine) {
-            enqueuePorcupine(releasePorcupine)
-            return
-        }
-
-        let disposed = false
-        const configuration = [
-            porcupineKeyVersion,
-            settings.voiceControl.porcupineKeyword,
-            legacyPorcupineKey === null ? 'store' : 'legacy',
-        ].join('|')
-
-        const initPorcupine = async () => {
-            try {
-                // An unreadable store must not hide a legacy key that still works.
-                const storedKey = await porcupineKeyService.getApiKey().catch(() => null)
-                const accessKey = storedKey ?? legacyPorcupineKey
-                if (disposed) return
-                if (
-                    porcupineConfigRef.current !== null &&
-                    porcupineConfigRef.current !== configuration
-                ) {
-                    await porcupineWakeWordService.dispose()
-                    porcupineConfigRef.current = null
-                }
-                // No key or stale run: leave the selected engine stopped.
-                if (!accessKey || disposed) return
-                const initialized = await porcupineWakeWordService.init(
-                    accessKey,
-                    settings.voiceControl.porcupineKeyword,
-                )
-                porcupineConfigRef.current = configuration
-                if (!initialized) {
-                    await releasePorcupine()
-                    return
-                }
-                // Torn down during init(): the next run decides about this engine.
-                if (disposed) return
-                porcupineWakeWordService.setCallback(() => {
-                    if (disposed) return
-                    voiceTelemetryService.recordVoiceEvent('hotwordDetected', {
-                        engine: 'porcupine',
-                    })
-                    activateFromHotword()
-                })
-                await porcupineWakeWordService.start()
-            } catch {
-                console.debug('[VoiceControl] Porcupine init failed')
-            }
-        }
-
-        porcupineWasScheduledRef.current = true
-        enqueuePorcupine(initPorcupine)
-
-        return () => {
-            disposed = true
-            // Queued even while this run is still starting: it then stops the
-            // engine that run is about to leave listening (#744 review).
-            // The next run releases it if Porcupine is no longer wanted.
-            enqueuePorcupine(() => porcupineWakeWordService.stop())
-        }
-    }, [
-        settings.voiceControl.wakeWordEngine,
-        legacyPorcupineKey,
-        porcupineKeyVersion,
-        settings.voiceControl.porcupineKeyword,
+    usePorcupineWakeWord({
+        wakeWordEngine,
+        legacyPorcupineKey: settings.voiceControl.porcupineAccessKey,
+        porcupineKeyword: settings.voiceControl.porcupineKeyword,
         hotwordEnabled,
         isAvailable,
         isListening,
         speechBlocked,
-        wakeEngineRecoveryRevision,
+        recoveryRevision: wakeEngineRecoveryRevision,
         activateFromHotword,
         enqueuePorcupine,
         releasePorcupine,
-    ])
+        setVoiceStatusMessage,
+        addNotification,
+        translate: t,
+        porcupineConfigRef,
+        porcupineWasScheduledRef,
+        statusMessageRef,
+    })
 
     // Visible and announced: the mic does nothing while Local-Only Mode is on.
     const explainSpeechBlocked = () => {

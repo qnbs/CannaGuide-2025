@@ -16,6 +16,7 @@ import type { WorkerRequest } from '@/types/workerBus.types'
 import { workerOk, workerErr } from '@/types/workerBus.types'
 import { initAbortHandler, checkAborted, clearAborted } from '@/utils/workerAbort'
 import { loadTransformers } from '@cannaguide/ai-core/ml'
+import { hasTextToImagePipelineExport } from '@/services/textToImagePipelineSupport'
 
 type TransformersModule = Awaited<ReturnType<typeof loadTransformers>>
 
@@ -121,31 +122,20 @@ type DiffusionPipeline = (
     }>
 }>
 
-interface TextToImagePipelineLoader {
-    AutoPipelineForText2Image?: {
-        from_pretrained?: (
-            modelId: string,
-            options: Record<string, unknown>,
-        ) => Promise<DiffusionPipeline>
-    }
-}
-
 const loadTextToImagePipeline = (
     transformers: TransformersModule,
     modelId: string,
     startTime: number,
 ): Promise<DiffusionPipeline> => {
     // SD-Turbo uses AutoPipelineForText2Image in Transformers.js v3.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const sdModule = transformers as unknown as TextToImagePipelineLoader
-    const pipelineClass = sdModule.AutoPipelineForText2Image
-    if (typeof pipelineClass?.from_pretrained !== 'function') {
+    if (!hasTextToImagePipelineExport(transformers)) {
         throw new Error(
             'Local text-to-image pipeline (AutoPipelineForText2Image) is not exported by the installed Transformers.js runtime.',
         )
     }
     const device = typeof navigator !== 'undefined' && 'gpu' in navigator ? 'webgpu' : 'wasm'
-    return pipelineClass.from_pretrained(modelId, {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    return transformers.AutoPipelineForText2Image.from_pretrained(modelId, {
         dtype: 'fp32',
         device,
         progress_callback: (progress: { status: string; progress?: number }) => {
@@ -153,7 +143,7 @@ const loadTextToImagePipeline = (
                 sendProgress('loading', 50 + progress.progress * 0.5, startTime)
             }
         },
-    })
+    }) as Promise<DiffusionPipeline>
 }
 
 self.onmessage = async (e: MessageEvent<WorkerRequest<ImageGenPayload>>) => {
